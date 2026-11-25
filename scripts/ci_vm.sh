@@ -38,6 +38,8 @@ CPUS=8
 MEMORY_MB=16384
 DISK_GB=100
 REPO_URL="https://github.com/PocketAndPixel/Dirnex"
+# This checkout, whose HEAD fills the VM's package cache (see warm_packages).
+REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 RUNNER_LABELS="dirnex-mac"
 RUNNER_NAME="dirnex-vm"
 # Pinned with its digest, as CI pins its tools. The runner updates itself once it is running, so a
@@ -110,19 +112,25 @@ set_clock() {
     say "Set $1's clock, which was ${drift#-} s $([ "$drift" -gt 0 ] && echo behind || echo ahead)."
 }
 
-# Fill `$1`'s SwiftPM cache (~/Library/Caches/org.swift.swiftpm) with the app's packages, from a
-# shallow clone of the repository, before the runner takes a job. A job then fetches only what
-# changed since, as a job in a VM that has run one before does. The first full download of Sparkle
-# in a fresh clone failed inside a job four times in two days (CI on 2026-11-12, and three tries of
-# the release on 2026-11-17): `curl 56 LibreSSL SSL_read: … bad decrypt`, 0–40% in, every package
-# clone of the run alike. About 50 full downloads made through `tart exec` never failed, from a
-# launchd job shaped like the runner's, under full CPU, and straight after the DirnexCore tests, so
-# the cause is still unknown; every job that started from a filled cache went through.
+# Fill `$1`'s SwiftPM cache (~/Library/Caches/org.swift.swiftpm) with the app's packages, from this
+# checkout's HEAD, before the runner takes a job. A job then fetches only what changed since, as a
+# job in a VM that has run one before does. The first full download of Sparkle in a fresh clone
+# failed inside a job four times in two days (CI on 2026-11-12, and three tries of the release on
+# 2026-11-17): `curl 56 LibreSSL SSL_read: … bad decrypt`, 0–40% in, every package clone of the run
+# alike. About 50 full downloads made through `tart exec` never failed, from a launchd job shaped
+# like the runner's, under full CPU, and straight after the DirnexCore tests, so the cause is still
+# unknown; every job that started from a filled cache went through.
+#
+# The tree goes in over standard input because the repository is private. The VM has no sign-in for
+# it, and on 2026-11-25 its `git clone` sat in Git Credential Manager, waiting for a sign-in a
+# headless VM never shows, so the runner never started. GCM_INTERACTIVE and GIT_TERMINAL_PROMPT make
+# any later request for a sign-in, from a package moved or removed, fail instead of waiting.
 warm_packages() {
-    in_vm "$1" "
+    git -C "$REPO_DIR" archive --format=tar HEAD | "$TART" exec -i "$1" /bin/bash -lc "
+        export GCM_INTERACTIVE=never GIT_TERMINAL_PROMPT=0
         d=\$(mktemp -d)
         trap 'rm -rf \"\$d\"' EXIT
-        git clone -q --depth 1 $REPO_URL \"\$d/repo\" || exit 1
+        mkdir \"\$d/repo\" && tar -x -f - -C \"\$d/repo\" || exit 1
         for try in 1 2 3; do
             xcodebuild -resolvePackageDependencies -project \"\$d/repo/Dirnex.xcodeproj\" -scheme Dirnex \
                 -clonedSourcePackagesDirPath \"\$d/packages\" > \"\$d/log\" 2>&1 && exit 0

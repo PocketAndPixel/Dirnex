@@ -147,8 +147,10 @@ same name.
   up with no runner for 13 hours and every job waited. The loop now sets the clock before starting
   the runner and every minute after, since a Mac that sleeps leaves the VM's clock behind too, and
   starts the runner again up to five times in a row. Both show in the log.
-- **It fills the clone's package cache before the runner starts**, from a shallow clone of the
-  repository, about 15 s per start. In a fresh clone the first full download of Sparkle failed
+- **It fills the clone's package cache before the runner starts**, from this checkout's HEAD sent
+  in over `tart exec -i`, about 15 s per start. The repository is private and the VM has no sign-in
+  for it: on 2026-11-25 a `git clone` there waited in Git Credential Manager for a sign-in nobody
+  could give, and the runner never started. In a fresh clone the first full download of Sparkle failed
   inside a job four times in two days (`curl 56 LibreSSL SSL_read: … bad decrypt`, partway in, every
   package alike), while about 50 made from outside a job never did, so the cause is still unknown.
   Every job that started from a filled cache went through. A job then fetches only what changed;
