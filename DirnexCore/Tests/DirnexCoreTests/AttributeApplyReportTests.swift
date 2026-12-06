@@ -94,7 +94,7 @@ struct AttributeApplyReportTests {
         let fixture = try AttributeApplyFixture()
         defer { fixture.cleanup() }
         let remote = FileEntry(
-            path: VFSPath(backend: VFSBackendID("sftp"), path: "/home/oleg/x"),
+            path: VFSPath(backend: VFSBackendID("sftp"), path: "/home/jane/x"),
             name: "x",
             kind: .file,
             byteSize: 0,

@@ -34,8 +34,8 @@ struct PhotosLocationTests {
     @Test("an endpoint stored beside a Photos tab is ignored")
     func restoreIgnoresEndpoint() {
         let endpoint = ServerEndpoint.sftp(
-            location: SFTPLocation(host: "example.com", username: "oleg"),
-            authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+            location: SFTPLocation(host: "example.com", username: "jane"),
+            authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
         )
         let root = VFSPath(backend: .photos, path: "/")
         #expect(TabRestorePolicy.requirement(for: root, endpoint: endpoint) == .photosLibrary)

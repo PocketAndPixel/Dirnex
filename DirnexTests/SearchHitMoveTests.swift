@@ -115,8 +115,8 @@ struct SearchHitMoveTests {
     @Test("a hit moved off a server leaves and is not followed")
     func remoteHitIsNotFollowed() {
         let server = VFSPath(
-            backend: .sftp(SFTPLocation(host: "srv", username: "oleg")),
-            path: "/home/oleg"
+            backend: .sftp(SFTPLocation(host: "srv", username: "jane")),
+            path: "/home/jane"
         )
         let remote = Self.hit("r.txt", in: server)
         let pane = Self.pane([remote])

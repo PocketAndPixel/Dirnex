@@ -33,8 +33,8 @@ struct PermissionSentenceTests {
     )
     private static let ordinary = VFSPath.local(home + "/Documents/report.pdf")
     private static let remote = VFSPath(
-        backend: VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg")),
-        path: "/home/oleg/report.pdf"
+        backend: VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane")),
+        path: "/home/jane/report.pdf"
     )
 
     private func sentence(_ path: VFSPath) -> String {
@@ -223,7 +223,7 @@ struct PermissionSentenceTests {
     /// names whichever carries it.
     @Test("a locked refusal names the locked item and is not the Full Disk Access sentence")
     func lockedNamesTheItem() {
-        let folder = VFSPath.local("/Users/oleg/Projects/Frozen")
+        let folder = VFSPath.local("/Users/jane/Projects/Frozen")
         let text = sentence(Self.ordinary, refusedBy: .locked(folder))
         #expect(text != sentence(Self.ordinary))
         #expect(text != sentence(Self.ordinary, refusedBy: .itemPermissions))

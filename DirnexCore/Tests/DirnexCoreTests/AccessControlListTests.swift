@@ -32,7 +32,7 @@ struct AccessControlListTests {
         #expect(everyone.rights == [.delete])
 
         #expect(acl.entries[1].disposition == .deny)
-        #expect(acl.entries[1].subject.name == "oleg")
+        #expect(acl.entries[1].subject.name == "jane")
         #expect(acl.entries[1].rights == [.write, .delete])
 
         let allow = acl.entries[2]
@@ -51,10 +51,10 @@ struct AccessControlListTests {
         #expect(staff.inheritance == [.fileInherit, .onlyInherit])
         #expect(staff.rights == [.read])
 
-        let oleg = acl.entries[1]
-        #expect(oleg.inheritance == [.fileInherit, .directoryInherit])
-        #expect(oleg.rights == [.read, .write, .execute, .append])
-        #expect(!oleg.isInherited)
+        let jane = acl.entries[1]
+        #expect(jane.inheritance == [.fileInherit, .directoryInherit])
+        #expect(jane.rights == [.read, .write, .execute, .append])
+        #expect(!jane.isInherited)
     }
 
     // MARK: - Round-trip
@@ -90,7 +90,7 @@ struct AccessControlListTests {
     @Test("every canonical right token parses")
     func allRightTokens() throws {
         let tokens = ACLRight.directoryRights.map(\.rawValue).joined(separator: ",")
-        let line = "user:GUID:oleg:501:allow:\(tokens)"
+        let line = "user:GUID:jane:501:allow:\(tokens)"
         let acl = try AccessControlList.parse("!#acl 1\n\(line)")
         #expect(acl.entries[0].rights == Set(ACLRight.directoryRights))
         #expect(acl.entries[0].rights.contains(.deleteChild))
@@ -100,7 +100,7 @@ struct AccessControlListTests {
     /// would silently strip it — unacceptable for security metadata.
     @Test("unknown tokens are preserved verbatim")
     func unknownTokensPreserved() throws {
-        let line = "user:GUID:oleg:501:allow,some_future_flag:read,future_right"
+        let line = "user:GUID:jane:501:allow,some_future_flag:read,future_right"
         let acl = try AccessControlList.parse("!#acl 1\n\(line)")
         let entry = acl.entries[0]
         #expect(entry.rights == [.read])
@@ -182,7 +182,7 @@ struct AccessControlListTests {
     @Test("a non-numeric id still throws")
     func nonNumericIDThrows() {
         #expect(throws: ACLError.self) {
-            try AccessControlList.parse("!#acl 1\nuser:GUID:oleg:not-a-number:allow:read")
+            try AccessControlList.parse("!#acl 1\nuser:GUID:jane:not-a-number:allow:read")
         }
     }
 

@@ -16,7 +16,7 @@ import Testing
 /// is written.
 @Suite("Remote createFile")
 struct RemoteCreateFileTests {
-    private let sftpLocation = SFTPLocation(host: "example.com", port: 22, username: "oleg")
+    private let sftpLocation = SFTPLocation(host: "example.com", port: 22, username: "jane")
     private let ftpLocation = FTPLocation(
         host: "nas.local",
         port: 21,
@@ -45,9 +45,9 @@ struct RemoteCreateFileTests {
     @Test("SFTP: a free name is created, at the path that was asked for")
     func sftpCreatesFreeName() throws {
         let transport = FakeSFTPTransport()
-        transport.listings["/home/oleg"] = "" // the directory exists and holds nothing
-        try sftpBackend(transport).createFile(at: sftpPath("/home/oleg/notes.txt"))
-        #expect(transport.createdFiles == ["/home/oleg/notes.txt"])
+        transport.listings["/home/jane"] = "" // the directory exists and holds nothing
+        try sftpBackend(transport).createFile(at: sftpPath("/home/jane/notes.txt"))
+        #expect(transport.createdFiles == ["/home/jane/notes.txt"])
     }
 
     @Test("FTP: a free name is created, at the path that was asked for")
@@ -67,10 +67,10 @@ struct RemoteCreateFileTests {
     @Test("SFTP: an existing file is refused and nothing is written")
     func sftpRefusesExistingFile() {
         let transport = FakeSFTPTransport()
-        transport.listings["/home/oleg/notes.txt"] =
-            "-rw-r--r-- ? oleg staff 128 Jul 13 00:09 /home/oleg/notes.txt"
-        #expect(throws: VFSError.alreadyExists(sftpPath("/home/oleg/notes.txt"))) {
-            try sftpBackend(transport).createFile(at: sftpPath("/home/oleg/notes.txt"))
+        transport.listings["/home/jane/notes.txt"] =
+            "-rw-r--r-- ? jane staff 128 Jul 13 00:09 /home/jane/notes.txt"
+        #expect(throws: VFSError.alreadyExists(sftpPath("/home/jane/notes.txt"))) {
+            try sftpBackend(transport).createFile(at: sftpPath("/home/jane/notes.txt"))
         }
         #expect(transport.createdFiles.isEmpty)
     }
@@ -95,10 +95,10 @@ struct RemoteCreateFileTests {
     @Test("SFTP: an existing directory is refused and nothing is written")
     func sftpRefusesExistingDirectory() {
         let transport = FakeSFTPTransport()
-        transport.listings["/home/oleg/photos"] =
-            "drwxr-xr-x ? oleg staff 64 Jul 13 00:09 /home/oleg/photos/."
-        #expect(throws: VFSError.alreadyExists(sftpPath("/home/oleg/photos"))) {
-            try sftpBackend(transport).createFile(at: sftpPath("/home/oleg/photos"))
+        transport.listings["/home/jane/photos"] =
+            "drwxr-xr-x ? jane staff 64 Jul 13 00:09 /home/jane/photos/."
+        #expect(throws: VFSError.alreadyExists(sftpPath("/home/jane/photos"))) {
+            try sftpBackend(transport).createFile(at: sftpPath("/home/jane/photos"))
         }
         #expect(transport.createdFiles.isEmpty)
     }
@@ -147,8 +147,8 @@ struct RemoteCreateFileTests {
     func sftpMapsFailure() {
         let transport = FakeSFTPTransport()
         transport.error = .permissionDenied
-        #expect(throws: VFSError.permissionDenied(sftpPath("/home/oleg/notes.txt"))) {
-            try sftpBackend(transport).createFile(at: sftpPath("/home/oleg/notes.txt"))
+        #expect(throws: VFSError.permissionDenied(sftpPath("/home/jane/notes.txt"))) {
+            try sftpBackend(transport).createFile(at: sftpPath("/home/jane/notes.txt"))
         }
     }
 
@@ -185,7 +185,7 @@ struct RemoteCreateFileTests {
 /// other.
 @Suite("Remote createDirectory")
 struct RemoteCreateDirectoryTests {
-    private let sftpLocation = SFTPLocation(host: "example.com", port: 22, username: "oleg")
+    private let sftpLocation = SFTPLocation(host: "example.com", port: 22, username: "jane")
     private let ftpLocation = FTPLocation(
         host: "nas.local",
         port: 21,
@@ -216,11 +216,11 @@ struct RemoteCreateDirectoryTests {
     @Test("SFTP: a taken name answers alreadyExists, not the server's generic Failure")
     func sftpTakenNameIsAlreadyExists() {
         let transport = FakeSFTPTransport()
-        transport.makeDirectoryError = .failure(#"remote mkdir "/home/oleg/photos": Failure"#)
-        transport.listings["/home/oleg/photos"] =
-            "drwxr-xr-x ? oleg staff 64 Jul 13 00:09 /home/oleg/photos/."
-        #expect(throws: VFSError.alreadyExists(sftpPath("/home/oleg/photos"))) {
-            try sftpBackend(transport).createDirectory(at: sftpPath("/home/oleg/photos"))
+        transport.makeDirectoryError = .failure(#"remote mkdir "/home/jane/photos": Failure"#)
+        transport.listings["/home/jane/photos"] =
+            "drwxr-xr-x ? jane staff 64 Jul 13 00:09 /home/jane/photos/."
+        #expect(throws: VFSError.alreadyExists(sftpPath("/home/jane/photos"))) {
+            try sftpBackend(transport).createDirectory(at: sftpPath("/home/jane/photos"))
         }
     }
 
@@ -242,10 +242,10 @@ struct RemoteCreateDirectoryTests {
     func fileHoldingTheNameIsAlreadyExists() {
         let transport = FakeSFTPTransport()
         transport.makeDirectoryError = .failure("remote mkdir: Failure")
-        transport.listings["/home/oleg/notes.txt"] =
-            "-rw-r--r-- ? oleg staff 128 Jul 13 00:09 /home/oleg/notes.txt"
-        #expect(throws: VFSError.alreadyExists(sftpPath("/home/oleg/notes.txt"))) {
-            try sftpBackend(transport).createDirectory(at: sftpPath("/home/oleg/notes.txt"))
+        transport.listings["/home/jane/notes.txt"] =
+            "-rw-r--r-- ? jane staff 128 Jul 13 00:09 /home/jane/notes.txt"
+        #expect(throws: VFSError.alreadyExists(sftpPath("/home/jane/notes.txt"))) {
+            try sftpBackend(transport).createDirectory(at: sftpPath("/home/jane/notes.txt"))
         }
     }
 
@@ -259,8 +259,8 @@ struct RemoteCreateDirectoryTests {
         let transport = FakeSFTPTransport()
         transport.makeDirectoryError = .permissionDenied
         // No listing for the path: the disambiguating stat finds nothing.
-        #expect(throws: VFSError.permissionDenied(sftpPath("/home/oleg/new"))) {
-            try sftpBackend(transport).createDirectory(at: sftpPath("/home/oleg/new"))
+        #expect(throws: VFSError.permissionDenied(sftpPath("/home/jane/new"))) {
+            try sftpBackend(transport).createDirectory(at: sftpPath("/home/jane/new"))
         }
     }
 
@@ -279,8 +279,8 @@ struct RemoteCreateDirectoryTests {
     @Test("SFTP: a successful create costs no extra round trip")
     func sftpSuccessAsksNothingExtra() throws {
         let transport = FakeSFTPTransport()
-        try sftpBackend(transport).createDirectory(at: sftpPath("/home/oleg/new"))
-        #expect(transport.madeDirectories == ["/home/oleg/new"])
+        try sftpBackend(transport).createDirectory(at: sftpPath("/home/jane/new"))
+        #expect(transport.madeDirectories == ["/home/jane/new"])
     }
 
     @Test("FTP: a successful create costs no extra round trip")
@@ -298,8 +298,8 @@ struct RemoteCreateDirectoryTests {
     func unanswerableStatKeepsTheOriginalError() {
         let transport = FakeSFTPTransport()
         transport.error = .permissionDenied
-        #expect(throws: VFSError.permissionDenied(sftpPath("/home/oleg/new"))) {
-            try sftpBackend(transport).createDirectory(at: sftpPath("/home/oleg/new"))
+        #expect(throws: VFSError.permissionDenied(sftpPath("/home/jane/new"))) {
+            try sftpBackend(transport).createDirectory(at: sftpPath("/home/jane/new"))
         }
     }
 }

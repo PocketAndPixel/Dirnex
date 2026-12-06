@@ -18,7 +18,7 @@ struct SyncRecordBoxTests {
     func whichPairs() throws {
         let store = SyncRecordStore(parent: FileManager.default.temporaryDirectory)
         let sftp = VFSPath(
-            backend: .sftp(SFTPLocation(host: "example.test", username: "oleg")),
+            backend: .sftp(SFTPLocation(host: "example.test", username: "jane")),
             path: "/srv"
         )
         #expect(

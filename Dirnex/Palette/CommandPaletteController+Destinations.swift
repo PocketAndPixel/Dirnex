@@ -52,7 +52,7 @@ extension CommandPaletteController {
         }
         dismiss()
         guard let destination, let browser else {
-            NSSound.beep()
+            AppSound.beep()
             return
         }
         DispatchQueue.main.async {

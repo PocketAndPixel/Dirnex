@@ -24,7 +24,7 @@ struct CloudStorageLeftoverTests {
     /// The shape found on this Mac: Dropbox set its domain up again and left a dated folder behind.
     private func makeDropboxWithLeftover(in temp: TempTree) throws {
         try temp.makeDir("Library/CloudStorage/Dropbox")
-        try temp.makeDir("Library/CloudStorage/Dropbox-Home (18.10.2026 00:09)/Oleg V")
+        try temp.makeDir("Library/CloudStorage/Dropbox-Home (18.10.2026 00:09)/Jane D")
         try temp.makeDir("Library/CloudStorage/GoogleDrive-a@gmail.com")
     }
 

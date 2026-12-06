@@ -22,21 +22,21 @@ struct TransferAdmissionTests {
 
     @Test("a folder dropped onto itself, or inside itself, recurses")
     func recursesIntoItsOwnSubtree() {
-        let source = VFSPath.local("/Users/oleg/Docs")
+        let source = VFSPath.local("/Users/jane/Docs")
         #expect(TransferAdmission.recurses(source: source, into: source))
-        #expect(TransferAdmission.recurses(source: source, into: .local("/Users/oleg/Docs/sub")))
+        #expect(TransferAdmission.recurses(source: source, into: .local("/Users/jane/Docs/sub")))
         #expect(TransferAdmission.recurses(
-            source: source, into: .local("/Users/oleg/Docs/a/b/c")
+            source: source, into: .local("/Users/jane/Docs/a/b/c")
         ))
     }
 
     @Test("a sibling, an ancestor and a same-prefix neighbour do not recurse")
     func doesNotRecurseElsewhere() {
-        let source = VFSPath.local("/Users/oleg/Docs")
-        #expect(!TransferAdmission.recurses(source: source, into: .local("/Users/oleg")))
-        #expect(!TransferAdmission.recurses(source: source, into: .local("/Users/oleg/Other")))
+        let source = VFSPath.local("/Users/jane/Docs")
+        #expect(!TransferAdmission.recurses(source: source, into: .local("/Users/jane")))
+        #expect(!TransferAdmission.recurses(source: source, into: .local("/Users/jane/Other")))
         // The character-comparison trap: "Docs2" starts with "Docs" and is not inside it.
-        #expect(!TransferAdmission.recurses(source: source, into: .local("/Users/oleg/Docs2")))
+        #expect(!TransferAdmission.recurses(source: source, into: .local("/Users/jane/Docs2")))
     }
 
     @Test("the same path on two backends is not a recursion — what the string test got wrong")
@@ -61,7 +61,7 @@ struct TransferAdmissionTests {
 
     // MARK: - An archive lives inside its file
 
-    private let backup = VFSBackendID.archive(forArchiveAt: "/Users/oleg/proj/backup.zip")
+    private let backup = VFSBackendID.archive(forArchiveAt: "/Users/jane/proj/backup.zip")
 
     /// The one backend crossing that *is* a recursion (PLAN.md §M36). F6 of `proj` into the pane
     /// browsing `proj/backup.zip` added the folder and then moved it to the Trash, archive and all,
@@ -70,17 +70,17 @@ struct TransferAdmissionTests {
     @Test("a folder holding an archive recurses into that archive's contents")
     func aFolderHoldingAnArchiveRecursesIntoIt() {
         #expect(
-            TransferAdmission.recurses(source: .local("/Users/oleg/proj"), into: path(backup, "/"))
+            TransferAdmission.recurses(source: .local("/Users/jane/proj"), into: path(backup, "/"))
         )
         #expect(
-            TransferAdmission.recurses(source: .local("/Users/oleg"), into: path(backup, "/src/old"))
+            TransferAdmission.recurses(source: .local("/Users/jane"), into: path(backup, "/src/old"))
         )
     }
 
     @Test("the archive file itself recurses into its own contents")
     func anArchiveRecursesIntoItself() {
         #expect(TransferAdmission.recurses(
-            source: .local("/Users/oleg/proj/backup.zip"), into: path(backup, "/docs")
+            source: .local("/Users/jane/proj/backup.zip"), into: path(backup, "/docs")
         ))
     }
 
@@ -88,15 +88,15 @@ struct TransferAdmissionTests {
     func archiveContainmentStaysNarrow() {
         let inside = path(backup, "/")
         #expect(
-            !TransferAdmission.recurses(source: .local("/Users/oleg/proj/notes.txt"), into: inside)
+            !TransferAdmission.recurses(source: .local("/Users/jane/proj/notes.txt"), into: inside)
         )
-        #expect(!TransferAdmission.recurses(source: .local("/Users/oleg/pro"), into: inside))
-        #expect(!TransferAdmission.recurses(source: .local("/Users/oleg/proj/backup"), into: inside))
+        #expect(!TransferAdmission.recurses(source: .local("/Users/jane/pro"), into: inside))
+        #expect(!TransferAdmission.recurses(source: .local("/Users/jane/proj/backup"), into: inside))
         // The same spelling on a server is a different folder from the one holding this file.
-        #expect(!TransferAdmission.recurses(source: path(sftp, "/Users/oleg/proj"), into: inside))
+        #expect(!TransferAdmission.recurses(source: path(sftp, "/Users/jane/proj"), into: inside))
         // …and so is a folder of that name inside another archive.
-        let other = VFSBackendID.archive(forArchiveAt: "/Users/oleg/other.zip")
-        #expect(!TransferAdmission.recurses(source: path(other, "/Users/oleg/proj"), into: inside))
+        let other = VFSBackendID.archive(forArchiveAt: "/Users/jane/other.zip")
+        #expect(!TransferAdmission.recurses(source: path(other, "/Users/jane/proj"), into: inside))
     }
 
     // MARK: - One pasted source
@@ -131,10 +131,10 @@ struct TransferAdmissionTests {
         let destination = path(backup, "/")
         for kind in [FileOperation.Kind.copy, .move] {
             #expect(!TransferAdmission.pasteAdmits(
-                .local("/Users/oleg/proj"), into: destination, kind: kind
+                .local("/Users/jane/proj"), into: destination, kind: kind
             ))
             #expect(!TransferAdmission.pasteAdmits(
-                .local("/Users/oleg/proj/backup.zip"), into: destination, kind: kind
+                .local("/Users/jane/proj/backup.zip"), into: destination, kind: kind
             ))
             #expect(!TransferAdmission.pasteAdmits(
                 .local("/tmp/a"), into: .local("/tmp/a/b"), kind: kind
@@ -164,10 +164,10 @@ struct TransferAdmissionTests {
         // path, so two `nil`s compared equal and the drop defaulted to a move that deleted the
         // local original. Even a lookup insisting both are "disk1" must not make it one volume.
         #expect(!TransferAdmission.sharesVolume(
-            .local("/Users/oleg/a.txt"), path(sftp, "/srv"), volumeIdentifier: { _ in nil }
+            .local("/Users/jane/a.txt"), path(sftp, "/srv"), volumeIdentifier: { _ in nil }
         ))
         #expect(!TransferAdmission.sharesVolume(
-            .local("/Users/oleg/a.txt"), path(s3, "/prefix"), volumeIdentifier: { _ in "disk1" }
+            .local("/Users/jane/a.txt"), path(s3, "/prefix"), volumeIdentifier: { _ in "disk1" }
         ))
     }
 
@@ -186,10 +186,10 @@ struct TransferAdmissionTests {
     @Test("two paths on one real volume still share it — the local default is unchanged")
     func sameVolumeStillAnswersYes() {
         #expect(TransferAdmission.sharesVolume(
-            .local("/Users/oleg/a"), .local("/Users/oleg/b"), volumeIdentifier: { _ in "boot" }
+            .local("/Users/jane/a"), .local("/Users/jane/b"), volumeIdentifier: { _ in "boot" }
         ))
         #expect(!TransferAdmission.sharesVolume(
-            .local("/Users/oleg/a"), .local("/Volumes/Ext/b"),
+            .local("/Users/jane/a"), .local("/Volumes/Ext/b"),
             volumeIdentifier: { $0.path.hasPrefix("/Volumes/Ext") ? "ext" : "boot" }
         ))
     }
@@ -247,7 +247,7 @@ struct TransferAdmissionTests {
         // `sharesVolume` is false for a backend crossing (above), and this is what that buys: an
         // unmodified drag from this Mac onto a server copies rather than moving.
         let sharesVolume = TransferAdmission.sharesVolume(
-            .local("/Users/oleg/report.pdf"), path(s3, "/prefix"), volumeIdentifier: { _ in nil }
+            .local("/Users/jane/report.pdf"), path(s3, "/prefix"), volumeIdentifier: { _ in nil }
         )
         #expect(TransferAdmission.kind(
             offer: both, modifiers: .none, sharesVolume: sharesVolume

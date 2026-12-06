@@ -143,25 +143,25 @@ struct RemoteTransferCancellationTests {
 
     @Test("SFTP hands cancellation down to the download")
     func sftpDownloadIsCancellable() throws {
-        let location = SFTPLocation(host: "example.com", port: 22, username: "oleg")
+        let location = SFTPLocation(host: "example.com", port: 22, username: "jane")
         let transport = FakeSFTPTransport()
         let sut = SFTPBackend(location: location, transport: transport)
         let stop = StopAfterFirstAsk()
 
         #expect(throws: CancellationError.self) {
             try sut.copyFile(
-                at: VFSPath(backend: .sftp(location), path: "/home/oleg/big.tar"),
+                at: VFSPath(backend: .sftp(location), path: "/home/jane/big.tar"),
                 to: .local(temporaryPath()),
                 progress: { _ in },
                 isCancelled: { stop() }
             )
         }
-        #expect(transport.cancelledTransfers == ["/home/oleg/big.tar"])
+        #expect(transport.cancelledTransfers == ["/home/jane/big.tar"])
     }
 
     @Test("SFTP hands cancellation down to the upload")
     func sftpUploadIsCancellable() throws {
-        let location = SFTPLocation(host: "example.com", port: 22, username: "oleg")
+        let location = SFTPLocation(host: "example.com", port: 22, username: "jane")
         let transport = FakeSFTPTransport()
         let source = temporaryPath()
         try "payload".write(toFile: source, atomically: true, encoding: .utf8)
@@ -172,12 +172,12 @@ struct RemoteTransferCancellationTests {
         #expect(throws: CancellationError.self) {
             try sut.copyFile(
                 at: .local(source),
-                to: VFSPath(backend: .sftp(location), path: "/home/oleg/out.bin"),
+                to: VFSPath(backend: .sftp(location), path: "/home/jane/out.bin"),
                 progress: { _ in },
                 isCancelled: { stop() }
             )
         }
-        #expect(transport.cancelledTransfers == ["/home/oleg/out.bin"])
+        #expect(transport.cancelledTransfers == ["/home/jane/out.bin"])
     }
 
     // MARK: - The other half of the rule

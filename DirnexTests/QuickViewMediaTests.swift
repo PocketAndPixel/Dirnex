@@ -70,6 +70,7 @@ struct QuickViewMediaTests {
         try await show(url, on: view)
         #expect(view.mediaView?.hasItem == true)
         #expect(view.mediaView?.isHidden == false)
+        #expect(view.mediaView?.player.isMuted == true, "the test host plays it silently (AppSound)")
     }
 
     /// The fallback, and the control for the two above: the same route with a file AVFoundation will

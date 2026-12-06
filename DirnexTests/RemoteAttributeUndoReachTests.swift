@@ -17,11 +17,11 @@ import Testing
 @MainActor
 struct RemoteAttributeUndoReachTests {
     private let epoch = Date(timeIntervalSince1970: 1_700_000_000)
-    private let backendID = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+    private let backendID = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
 
     private func entry(permissions: UInt16? = 0o644) -> FileEntry {
         FileEntry(
-            path: VFSPath(backend: backendID, path: "/home/oleg/report.txt"),
+            path: VFSPath(backend: backendID, path: "/home/jane/report.txt"),
             name: "report.txt",
             kind: .file,
             byteSize: 10,
@@ -29,7 +29,7 @@ struct RemoteAttributeUndoReachTests {
             creationDate: FileEntry.unknownDate,
             isHidden: false,
             permissions: permissions,
-            ownerName: "oleg",
+            ownerName: "jane",
             groupName: "staff",
             inode: 1
         )

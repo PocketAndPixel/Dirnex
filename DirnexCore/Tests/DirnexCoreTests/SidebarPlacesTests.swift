@@ -8,9 +8,9 @@ struct SidebarPlacesTests {
     // MARK: - Fixtures
 
     private let search = SavedSearch(name: "All PDFs", query: FileQuery(nameContains: "pdf"))
-    private let favorite = FavoriteEntry(path: .local("/Users/oleg/Dev"))
+    private let favorite = FavoriteEntry(path: .local("/Users/jane/Dev"))
     private let iCloud = SidebarPlace.iCloudDrive(
-        .local("/Users/oleg/Library/Mobile Documents/com~apple~CloudDocs")
+        .local("/Users/jane/Library/Mobile Documents/com~apple~CloudDocs")
     )
     private let mount = SidebarPlace.cloudMount(
         CloudStorageMount(
@@ -18,11 +18,11 @@ struct SidebarPlacesTests {
             providerID: "GoogleDrive",
             accountLabel: "someone@gmail.com",
             name: "Google Drive",
-            path: .local("/Users/oleg/Library/CloudStorage/GoogleDrive-someone@gmail.com")
+            path: .local("/Users/jane/Library/CloudStorage/GoogleDrive-someone@gmail.com")
         )
     )
     private let vault = VaultLocation(
-        imagePath: "/Users/oleg/SecDocs.sparsebundle",
+        imagePath: "/Users/jane/SecDocs.sparsebundle",
         volumeName: "SecDocs"
     )
     private let server = ServerConnection(

@@ -32,7 +32,7 @@ protocol PathBarViewDelegate: AnyObject {
 /// The pane's location bar. Two modes over the same footprint:
 ///
 /// - **Breadcrumbs** (default): one clickable button per ancestor, so a click jumps
-///   straight to `/Users` or `/Users/oleg` without walking up a level at a time.
+///   straight to `/Users` or `/Users/jane` without walking up a level at a time.
 /// - **Edit** (Cmd+L): a text field prefilled with the path; Return navigates, Esc
 ///   reverts, and Tab completes against the child directories of what's typed —
 ///   shell-style, which is more predictable than a popup on every keystroke.

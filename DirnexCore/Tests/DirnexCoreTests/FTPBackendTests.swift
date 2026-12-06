@@ -99,7 +99,7 @@ struct FTPBackendTests {
     func refusesForeignPaths() {
         let transport = FakeFTPTransport()
         #expect(throws: (any Error).self) {
-            try backend(transport).listDirectory(at: .local("/Users/oleg"))
+            try backend(transport).listDirectory(at: .local("/Users/jane"))
         }
     }
 

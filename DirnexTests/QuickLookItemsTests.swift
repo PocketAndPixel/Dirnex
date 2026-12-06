@@ -25,9 +25,9 @@ import Testing
 struct QuickLookItemsTests {
     private enum Backend {
         static let sftp = VFSBackendID.sftp(
-            SFTPLocation(host: "example.com", port: 22, username: "oleg")
+            SFTPLocation(host: "example.com", port: 22, username: "jane")
         )
-        static let ftp = VFSBackendID.ftp(FTPLocation(host: "example.com", username: "oleg"))
+        static let ftp = VFSBackendID.ftp(FTPLocation(host: "example.com", username: "jane"))
         static let location = S3Location(
             host: "127.0.0.1",
             port: 9599,

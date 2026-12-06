@@ -18,7 +18,7 @@ struct ServerConnectionEditTests {
         ServerConnection(
             name: name,
             endpoint: .sftp(
-                location: SFTPLocation(host: host, username: "oleg"),
+                location: SFTPLocation(host: host, username: "jane"),
                 authentication: .password
             )
         )

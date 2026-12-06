@@ -131,7 +131,7 @@ final class QuickViewDataTableView: StripedTableView, NSMenuItemValidation {
 
     @objc func copy(_ sender: Any?) {
         guard let text = copiedText?(selectedRowIndexes), !text.isEmpty else {
-            NSSound.beep()
+            AppSound.beep()
             return
         }
         pasteboard.clearContents()

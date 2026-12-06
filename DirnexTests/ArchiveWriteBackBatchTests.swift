@@ -112,8 +112,8 @@ struct ArchiveWriteBackBatchTests {
         // would try to upload to an `archive:` path, and the sentence the user reads would be about
         // a server they were never on.
         let remotePath = VFSPath(
-            backend: .sftp(SFTPLocation(host: "srv", username: "oleg")),
-            path: "/home/oleg/r.txt"
+            backend: .sftp(SFTPLocation(host: "srv", username: "jane")),
+            path: "/home/jane/r.txt"
         )
         let batch = [
             pending("a.txt").edit,

@@ -11,7 +11,7 @@ struct FTPListingTimeTests {
     private static let kyiv = TimeZone(identifier: "Europe/Kyiv")
 
     /// The year-less row from the report: a Paris server lists a file written at 16:41 its time.
-    private static let row = "-rw-r--r-- 1 oleg wheel 2048000 Oct 19 16:41 orders.xml"
+    private static let row = "-rw-r--r-- 1 jane wheel 2048000 Oct 19 16:41 orders.xml"
 
     /// One wall-clock stamp, two clocks, two instants an hour apart — Paris is UTC+2 and Kyiv UTC+3
     /// on that date. Asserted as the gap between them rather than as either instant, so the year the
@@ -65,10 +65,10 @@ struct FTPListingTimeTests {
     // MARK: - Applying MLSD
 
     private static let listing = """
-    -rw-r--r--   1 oleg     wheel           3 Oct 19 16:41 a.txt
-    lrwxr-xr-x   1 oleg     wheel           3 Oct 19 17:51 linkdir -> sub
-    lrwxr-xr-x   1 oleg     wheel           5 Oct 19 17:51 linkfile -> a.txt
-    drwxr-xr-x   2 oleg     wheel          64 Oct 19 17:47 sub
+    -rw-r--r--   1 jane     wheel           3 Oct 19 16:41 a.txt
+    lrwxr-xr-x   1 jane     wheel           3 Oct 19 17:51 linkdir -> sub
+    lrwxr-xr-x   1 jane     wheel           5 Oct 19 17:51 linkfile -> a.txt
+    drwxr-xr-x   2 jane     wheel          64 Oct 19 17:47 sub
     """
 
     @Test("an MLSD time replaces the LIST stamp where the kinds agree")
@@ -84,7 +84,7 @@ struct FTPListingTimeTests {
         #expect(folder.modificationDate.timeIntervalSince1970 == 1_792_432_067) // 17:47:47 UTC
         // Only the time moved — the row is still LIST's.
         #expect(file.permissions == 0o644)
-        #expect(file.ownerName == "oleg")
+        #expect(file.ownerName == "jane")
     }
 
     /// **The case the whole design rests on.** This server follows links in `MLSD`, so it reports

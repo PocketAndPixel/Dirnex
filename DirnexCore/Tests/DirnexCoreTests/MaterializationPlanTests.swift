@@ -44,7 +44,7 @@ struct MaterializationPlanTests {
     }
 
     private func local(_ name: String, size: Int64 = 1024) -> FileEntry {
-        entry(.local("/Users/oleg/\(name)"), size: size)
+        entry(.local("/Users/jane/\(name)"), size: size)
     }
 
     private func plan(_ entries: [FileEntry], cached: Set<VFSPath> = []) -> MaterializationPlan {
@@ -56,7 +56,7 @@ struct MaterializationPlanTests {
     /// The whole point of the type, in one assertion per reason a row is not yet a readable file.
     @Test("every backend lands on the source that says what it will take to read it")
     func classifiesEverySource() {
-        let placeholder = entry(.local("/Users/oleg/evicted.raw"), isDataless: true)
+        let placeholder = entry(.local("/Users/jane/evicted.raw"), isDataless: true)
         let member = entry(
             VFSPath(backend: .archive(forArchiveAt: "/tmp/pkg.zip"), path: "/docs/x.md")
         )
@@ -77,7 +77,7 @@ struct MaterializationPlanTests {
     /// classification that answered `.present` would put it behind a keystroke with nothing said.
     @Test("a dataless local file needs bytes and an identical present one does not")
     func placeholderNeedsBytes() {
-        let path = VFSPath.local("/Users/oleg/photo.raw")
+        let path = VFSPath.local("/Users/jane/photo.raw")
         let evicted = plan([entry(path, size: 40_000_000, isDataless: true)])
         let here = plan([entry(path, size: 40_000_000)])
 
@@ -99,7 +99,7 @@ struct MaterializationPlanTests {
         _ = MaterializationPlan.plan(
             for: [
                 local("here.txt"),
-                entry(.local("/Users/oleg/evicted.raw"), isDataless: true),
+                entry(.local("/Users/jane/evicted.raw"), isDataless: true),
                 entry(member),
                 remote("far.bin")
             ]
@@ -188,7 +188,7 @@ struct MaterializationPlanTests {
     /// rule would read "a set containing a folder always confirms", which is every ordinary ⌥F5.
     @Test("a local directory leaves the totals exact")
     func localDirectoryIsExact() {
-        let folder = entry(.local("/Users/oleg/docs"), kind: .directory, size: 4096)
+        let folder = entry(.local("/Users/jane/docs"), kind: .directory, size: 4096)
         let result = plan([folder, local("a.txt")])
 
         #expect(result.totalsAreExact)
@@ -209,7 +209,7 @@ struct MaterializationPlanTests {
     /// already on this disk and that nothing here is going to fetch.
     @Test("dropping a source takes it out of every total a decision reads")
     func excludingASourceTakesItOutOfTheTotals() {
-        let placeholder = entry(.local("/Users/oleg/evicted.raw"), size: 2048, isDataless: true)
+        let placeholder = entry(.local("/Users/jane/evicted.raw"), size: 2048, isDataless: true)
         let full = plan([placeholder, remote("far.bin", size: 512)])
         let handOff = full.excluding(.cloudPlaceholder)
 
@@ -223,7 +223,7 @@ struct MaterializationPlanTests {
     /// which is what keeps a hand-off over a folder of evicted files from asking anything at all.
     @Test("a set of nothing but dropped rows needs nothing")
     func excludingCanLeaveNothingPending() {
-        let placeholder = entry(.local("/Users/oleg/evicted.raw"), isDataless: true)
+        let placeholder = entry(.local("/Users/jane/evicted.raw"), isDataless: true)
         let result = plan([placeholder, local("here.txt")]).excluding(.cloudPlaceholder)
 
         #expect(result.needsNothing)
@@ -243,7 +243,7 @@ struct MaterializationPlanTests {
             VFSPath(backend: .archive(forArchiveAt: "/tmp/pkg.zip"), path: "/docs"),
             kind: .directory
         )
-        let localFolder = entry(.local("/Users/oleg/docs"), kind: .directory, size: 4096)
+        let localFolder = entry(.local("/Users/jane/docs"), kind: .directory, size: 4096)
         let result = plan([localFolder, remoteFolder, memberFolder, remote("far.bin")])
 
         #expect(result.pendingDirectories.map(\.path) == [remoteFolder.path, memberFolder.path])
@@ -253,7 +253,7 @@ struct MaterializationPlanTests {
     /// a rule written on this from firing on every local gesture.
     @Test("a set that is already here names no folder to refuse")
     func pendingDirectoriesIsEmptyForALocalSet() {
-        let localFolder = entry(.local("/Users/oleg/docs"), kind: .directory, size: 4096)
+        let localFolder = entry(.local("/Users/jane/docs"), kind: .directory, size: 4096)
 
         #expect(plan([localFolder, local("a.txt")]).pendingDirectories.isEmpty)
     }
@@ -266,7 +266,7 @@ struct MaterializationPlanTests {
         // it would take Open With, a checksum and a pack away from a folder on somebody's Drive
         // that all three handle. `ArchiveSourceEnumerator` already makes exactly this carve-out.
         let folder = entry(
-            .local("/Users/oleg/Library/CloudStorage/GoogleDrive-x/My Drive"),
+            .local("/Users/jane/Library/CloudStorage/GoogleDrive-x/My Drive"),
             kind: .directory,
             size: 4096,
             isDataless: true
@@ -284,7 +284,7 @@ struct MaterializationPlanTests {
     @Test("a placeholder *file* is still weighed and still fetched")
     func aDatalessLocalFileIsUnchanged() {
         // The narrowness control: the carve-out above is about a directory, and nothing else moved.
-        let file = entry(.local("/Users/oleg/Drive/photo.raw"), size: 40_000_000, isDataless: true)
+        let file = entry(.local("/Users/jane/Drive/photo.raw"), size: 40_000_000, isDataless: true)
         let result = plan([file])
 
         #expect(result.cloudMaterializations.map(\.path) == [file.path])

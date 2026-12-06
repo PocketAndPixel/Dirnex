@@ -51,7 +51,7 @@ public struct FileEntry: Sendable, Hashable, Identifiable {
     /// The owning user exactly as the **source** spelled it, or `nil` where it reported none.
     ///
     /// A string rather than an id, and deliberately never resolved. `sftp`'s `ls -la` and FTP's Unix
-    /// `LIST` print a *name* (`oleg     staff`); `bsdtar -tvf` prints a name for a tar and a bare
+    /// `LIST` print a *name* (`jane     staff`); `bsdtar -tvf` prints a name for a tar and a bare
     /// number for a zip, which stores no owner names — so even one tool's answer changes shape with
     /// the format, with nothing in the column saying which it is. What they share is that the text
     /// means something on *that* machine and nothing on this one.

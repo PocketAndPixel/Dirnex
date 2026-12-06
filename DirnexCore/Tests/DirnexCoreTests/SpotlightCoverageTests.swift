@@ -15,8 +15,8 @@ struct SpotlightCoverageTests {
     @Test("a folder is looked up by its exact name in its parent")
     func arguments() {
         #expect(
-            SpotlightCoverage.mdfindArguments(forFolder: "/Users/oleg/Dev")
-                == ["-0", "-onlyin", "/Users/oleg", #"kMDItemFSName == "Dev""#]
+            SpotlightCoverage.mdfindArguments(forFolder: "/Users/jane/Dev")
+                == ["-0", "-onlyin", "/Users/jane", #"kMDItemFSName == "Dev""#]
         )
         // A slash typed at the end is not part of the name.
         #expect(
@@ -44,19 +44,19 @@ struct SpotlightCoverageTests {
     }
 
     /// `-onlyin` covers the parent's whole subtree, so folders of the same name deeper down come back
-    /// too — six of them for `/Users/oleg` when probed.
+    /// too — six of them for `/Users/jane` when probed.
     @Test("the folder itself must be among the hits, not merely one of its name")
     func folderItselfMustMatch() {
         let hits = output([
-            "/Users/oleg/swtest/oleg",
-            "/Users/oleg",
-            "/Users/oleg/Dev/RadiantFall/Content/Developers/oleg"
+            "/Users/jane/swtest/jane",
+            "/Users/jane",
+            "/Users/jane/Dev/RadiantFall/Content/Developers/jane"
         ])
-        #expect(SpotlightCoverage.output(hits, namesFolder: "/Users/oleg"))
-        #expect(SpotlightCoverage.output(hits, namesFolder: "/Users/oleg/"))
+        #expect(SpotlightCoverage.output(hits, namesFolder: "/Users/jane"))
+        #expect(SpotlightCoverage.output(hits, namesFolder: "/Users/jane/"))
 
-        let elsewhere = output(["/Users/oleg/swtest/oleg"])
-        #expect(!SpotlightCoverage.output(elsewhere, namesFolder: "/Users/oleg"))
+        let elsewhere = output(["/Users/jane/swtest/jane"])
+        #expect(!SpotlightCoverage.output(elsewhere, namesFolder: "/Users/jane"))
     }
 
     @Test("nothing printed is not covered")
@@ -67,8 +67,8 @@ struct SpotlightCoverageTests {
     /// `mdfind` prints every path decomposed, and a name on disk is usually composed.
     @Test("a decomposed hit names a composed folder")
     func normalization() {
-        let composed = "/Users/oleg/build/\u{FC}n\u{EF} c\u{F6}d\u{E9}"
-        let decomposed = "/Users/oleg/build/u\u{308}ni\u{308} co\u{308}de\u{301}"
+        let composed = "/Users/jane/build/\u{FC}n\u{EF} c\u{F6}d\u{E9}"
+        let decomposed = "/Users/jane/build/u\u{308}ni\u{308} co\u{308}de\u{301}"
         #expect(Array(composed.utf8) != Array(decomposed.utf8))
         #expect(SpotlightCoverage.output(output([decomposed]), namesFolder: composed))
     }
@@ -89,7 +89,7 @@ struct SpotlightCoverageTests {
             mdutilOutput: "/System/Volumes/Data/Volumes/media:\n\tIndexing disabled.\n"
         ))
         #expect(!SpotlightCoverage.volumeIsIndexed(
-            mdutilOutput: "/System/Volumes/Data/Users/oleg:\n\tError: unknown indexing state.\n"
+            mdutilOutput: "/System/Volumes/Data/Users/jane:\n\tError: unknown indexing state.\n"
         ))
         #expect(
             !SpotlightCoverage.volumeIsIndexed(

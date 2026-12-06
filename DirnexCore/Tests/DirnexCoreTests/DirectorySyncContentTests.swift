@@ -9,7 +9,7 @@ import Testing
 struct DirectorySyncContentTests {
     private let backend = LocalBackend()
     private let base = Date(timeIntervalSince1970: 1_700_000_000)
-    private let sftp = VFSBackendID.sftp(SFTPLocation(host: "example.test", username: "oleg"))
+    private let sftp = VFSBackendID.sftp(SFTPLocation(host: "example.test", username: "jane"))
 
     private func twoRoots() throws -> TempTree {
         let tree = try TempTree()

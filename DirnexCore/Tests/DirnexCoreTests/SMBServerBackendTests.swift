@@ -139,7 +139,7 @@ struct SMBServerBackendTests {
     func refusesAnotherServer() {
         let enumerator = FakeSMBShareEnumerator(shares: [SMBShare(name: "media")])
         let backend = SMBServerBackend(server: Self.server, enumerator: enumerator)
-        let other = Self.root(SMBLocation(host: "nas", username: "oleg"))
+        let other = Self.root(SMBLocation(host: "nas", username: "jane"))
 
         #expect(throws: VFSError.self) { try backend.listDirectory(at: other) }
         #expect(enumerator.calls == 0)
@@ -207,12 +207,12 @@ struct SMBServerBackendTests {
 struct SMBServerIdentityTests {
     @Test("a server drops the share and keeps host, port and account")
     func serverDropsShare() {
-        let share = SMBLocation(host: "nas", share: "media", username: "oleg", port: 4450)
-        #expect(share.server == SMBLocation(host: "nas", username: "oleg", port: 4450))
+        let share = SMBLocation(host: "nas", share: "media", username: "jane", port: 4450)
+        #expect(share.server == SMBLocation(host: "nas", username: "jane", port: 4450))
         #expect(share.server.share(named: "home") == SMBLocation(
             host: "nas",
             share: "home",
-            username: "oleg",
+            username: "jane",
             port: 4450
         ))
     }
@@ -222,7 +222,7 @@ struct SMBServerIdentityTests {
         let servers = [
             SMBLocation(host: "nas"),
             SMBLocation(host: "nas", username: "dirnex-test"),
-            SMBLocation(host: "192.168.1.7", username: "oleg", port: 4450),
+            SMBLocation(host: "192.168.1.7", username: "jane", port: 4450),
             SMBLocation(host: "pc.local", username: "someone@outlook.com")
         ]
         for server in servers {
@@ -269,7 +269,7 @@ struct SMBServerIdentityTests {
         #expect(TabRestorePolicy.requirement(for: path, endpoint: .smb(server))
             == .connection(.smb(server)))
         // Another account's endpoint, or a share's, is not this tab's.
-        let other = SMBLocation(host: "nas", username: "oleg")
+        let other = SMBLocation(host: "nas", username: "jane")
         #expect(TabRestorePolicy.requirement(for: path, endpoint: .smb(other)) == nil)
         #expect(TabRestorePolicy.requirement(
             for: path,
@@ -336,7 +336,7 @@ struct SMBShareMountsTests {
     func wholeComponentsOnly() {
         #expect(Self.mounts.serverRelativePath(ofLocal: "/Volumes/media-1/x") == "media-old/x")
         #expect(Self.mounts.serverRelativePath(ofLocal: "/Volumes/mediaX/x") == nil)
-        #expect(Self.mounts.serverRelativePath(ofLocal: "/Users/oleg") == nil)
+        #expect(Self.mounts.serverRelativePath(ofLocal: "/Users/jane") == nil)
     }
 
     @Test("a stored path resolves to its share row, its mount, or waits for the mount")

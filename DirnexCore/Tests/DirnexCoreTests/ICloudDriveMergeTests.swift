@@ -123,7 +123,7 @@ struct ICloudDriveMergeTests {
 
     @Test("the folders the merged listing stands in front of are recognized as its roots")
     func mergedRoots() {
-        let home = "/Users/oleg"
+        let home = "/Users/jane"
         let containers = ICloudDrive.mobileDocuments(home: home)
 
         // The two shapes a merged row points at: the loose-files container, and any app
@@ -136,7 +136,7 @@ struct ICloudDriveMergeTests {
 
     @Test("neither the containers folder itself nor anything deeper is a merged root")
     func nonMergedRoots() {
-        let home = "/Users/oleg"
+        let home = "/Users/jane"
         let containers = ICloudDrive.mobileDocuments(home: home)
 
         // `~/Library/Mobile Documents` is the machinery *under* the listing, not a row in it.
@@ -154,7 +154,7 @@ struct ICloudDriveMergeTests {
 
     @Test("a loose folder walks up to the merge, a folder inside an app library does not")
     func walkingUpOutOfTheMerge() {
-        let home = "/Users/oleg"
+        let home = "/Users/jane"
         let containers = ICloudDrive.mobileDocuments(home: home)
         let documents = containers.appending("com~apple~Pages").appending("Documents")
 

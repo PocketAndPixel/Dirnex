@@ -19,14 +19,14 @@ struct ArchiveTOCTests {
 
     /// The same tree as a tar: every path is prefixed with `./` and a `./` root line leads.
     private let tarListing = """
-    drwxr-xr-x  0 oleg   staff       0 Jul 10 16:19 ./
-    -rw-r--r--  0 oleg   staff      11 Jul 10 16:19 ./alpha.txt
-    drwxr-xr-x  0 oleg   staff       0 Jul 10 16:19 ./folder/
-    lrwxr-xr-x  0 oleg   staff       0 Jul 10 16:19 ./link.txt -> alpha.txt
-    -rw-r--r--  0 oleg   staff      16 Jul 10 16:19 ./a file with spaces.txt
-    -rw-r--r--  0 oleg   staff      17 Jul 10 16:19 ./folder/beta.txt
-    drwxr-xr-x  0 oleg   staff       0 Jul 10 16:19 ./folder/nested/
-    -rw-r--r--  0 oleg   staff       4 Jul 10 16:19 ./folder/nested/deep.txt
+    drwxr-xr-x  0 jane   staff       0 Jul 10 16:19 ./
+    -rw-r--r--  0 jane   staff      11 Jul 10 16:19 ./alpha.txt
+    drwxr-xr-x  0 jane   staff       0 Jul 10 16:19 ./folder/
+    lrwxr-xr-x  0 jane   staff       0 Jul 10 16:19 ./link.txt -> alpha.txt
+    -rw-r--r--  0 jane   staff      16 Jul 10 16:19 ./a file with spaces.txt
+    -rw-r--r--  0 jane   staff      17 Jul 10 16:19 ./folder/beta.txt
+    drwxr-xr-x  0 jane   staff       0 Jul 10 16:19 ./folder/nested/
+    -rw-r--r--  0 jane   staff       4 Jul 10 16:19 ./folder/nested/deep.txt
     """
 
     private func names(_ entries: [ArchiveTOC.Entry]) -> Set<String> {

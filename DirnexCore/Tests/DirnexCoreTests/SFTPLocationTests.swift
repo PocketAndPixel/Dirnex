@@ -7,8 +7,8 @@ import Testing
 struct SFTPLocationTests {
     @Test("descriptor encodes user, host, and port")
     func descriptorFormat() {
-        let location = SFTPLocation(host: "example.com", port: 2222, username: "oleg")
-        #expect(location.descriptor == "sftp://oleg@example.com:2222")
+        let location = SFTPLocation(host: "example.com", port: 2222, username: "jane")
+        #expect(location.descriptor == "sftp://jane@example.com:2222")
     }
 
     @Test("default port is 22 and still appears in the descriptor")
@@ -73,8 +73,8 @@ struct SFTPLocationTests {
 
     @Test("keychain account is the scheme-less user@host:port, stable per account")
     func keychainAccount() {
-        let location = SFTPLocation(host: "example.com", port: 2222, username: "oleg")
-        #expect(location.keychainAccount == "oleg@example.com:2222")
+        let location = SFTPLocation(host: "example.com", port: 2222, username: "jane")
+        #expect(location.keychainAccount == "jane@example.com:2222")
         // The default port is spelled out too, so two accounts differing only by port don't collide.
         #expect(SFTPLocation(host: "h", username: "u").keychainAccount == "u@h:22")
         #expect(SFTPLocation.keychainService == "app.dirnex.sftp")

@@ -13,8 +13,8 @@ import Testing
 @Suite("Save-back seam")
 struct WriteBackSeamTests {
     private let remote = VFSPath(
-        backend: .sftp(SFTPLocation(host: "srv", username: "oleg")),
-        path: "/home/oleg/notes.txt"
+        backend: .sftp(SFTPLocation(host: "srv", username: "jane")),
+        path: "/home/jane/notes.txt"
     )
 
     @Test("the default writes an unconditional save-back through copyFile")

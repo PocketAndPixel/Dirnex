@@ -92,7 +92,7 @@ struct TrashPutBackTests {
     @Test("a volume trash resolves against its own volume, a home trash against the boot volume")
     func volumeRoots() {
         #expect(TrashPutBack.volumeRoot(ofTrashAt: trash).path == "/Volumes/DirnexProbe")
-        #expect(TrashPutBack.volumeRoot(ofTrashAt: .local("/Users/oleg/.Trash")).path == "/")
+        #expect(TrashPutBack.volumeRoot(ofTrashAt: .local("/Users/jane/.Trash")).path == "/")
     }
 
     /// Both spellings the system writes, probed on one machine on one day: the volume trash records
@@ -102,10 +102,10 @@ struct TrashPutBackTests {
     func normalizesRecordedForms() {
         let boot = VFSPath.local("/")
         #expect(
-            TrashPutBack.directory(recordedAs: "Users/oleg/", onVolumeAt: boot).path == "/Users/oleg"
+            TrashPutBack.directory(recordedAs: "Users/jane/", onVolumeAt: boot).path == "/Users/jane"
         )
         #expect(
-            TrashPutBack.directory(recordedAs: "/Users/oleg/", onVolumeAt: boot).path == "/Users/oleg"
+            TrashPutBack.directory(recordedAs: "/Users/jane/", onVolumeAt: boot).path == "/Users/jane"
         )
         #expect(
             TrashPutBack.directory(
@@ -141,10 +141,10 @@ struct TrashPutBackTests {
     /// (probed 2026-08-31).
     @Test("a home trash records without the leading slash, a volume trash with it")
     func writesBothPathForms() {
-        let home = VFSPath.local("/Users/oleg/.Trash")
+        let home = VFSPath.local("/Users/jane/.Trash")
         #expect(
-            TrashPutBack.location(of: .local("/Users/oleg/Downloads"), forTrashAt: home)
-                == "Users/oleg/Downloads/"
+            TrashPutBack.location(of: .local("/Users/jane/Downloads"), forTrashAt: home)
+                == "Users/jane/Downloads/"
         )
         #expect(
             TrashPutBack.location(of: .local("/Volumes/DirnexProbe/deep"), forTrashAt: trash) == "/deep/"
@@ -156,7 +156,7 @@ struct TrashPutBackTests {
     /// path is relative to the volume, so there is nothing to write and nothing to guess.
     @Test("a folder on another volume is refused rather than recorded wrongly")
     func refusesAnOffVolumeFolder() {
-        #expect(TrashPutBack.location(of: .local("/Users/oleg/Downloads"), forTrashAt: trash) == nil)
+        #expect(TrashPutBack.location(of: .local("/Users/jane/Downloads"), forTrashAt: trash) == nil)
     }
 
     @Test("what is written is what the reader reads back")

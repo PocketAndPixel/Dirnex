@@ -17,7 +17,7 @@ import Testing
 struct RemoteAttributesLayoutTests {
     private func entry(on backend: VFSBackendID, kind: FileEntry.Kind = .file) -> FileEntry {
         FileEntry(
-            path: VFSPath(backend: backend, path: "/home/oleg/report.txt"),
+            path: VFSPath(backend: backend, path: "/home/jane/report.txt"),
             name: "report.txt",
             kind: kind,
             byteSize: 10,
@@ -25,7 +25,7 @@ struct RemoteAttributesLayoutTests {
             creationDate: Date(timeIntervalSince1970: 1_000_000),
             isHidden: false,
             permissions: 0o644,
-            ownerName: "oleg",
+            ownerName: "jane",
             groupName: "wheel",
             inode: 0,
             symlinkDestination: kind == .symlink ? "/etc/hosts" : nil
@@ -66,7 +66,7 @@ struct RemoteAttributesLayoutTests {
         ]
     )
     func bodyShowsItsContent(label: String, editable: Bool) throws {
-        let sftp = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+        let sftp = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
         let measured = try measure(
             entry(on: sftp),
             editability: editable ? RemoteAttributeEditability(editable: [.permissions]) : .readOnly
@@ -77,8 +77,8 @@ struct RemoteAttributesLayoutTests {
 
     @Test("an FTP panel with both fields editable, and a symlink's, show all of their rows too")
     func tallerShapesShowTheirContent() throws {
-        let ftp = VFSBackendID.ftp(FTPLocation(host: "srv", username: "oleg"))
-        let sftp = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+        let ftp = VFSBackendID.ftp(FTPLocation(host: "srv", username: "jane"))
+        let sftp = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
         let shapes: [(FileEntry, RemoteAttributeEditability)] = [
             (entry(on: ftp), RemoteAttributeEditability(editable: [.permissions, .modificationTime])),
             (entry(on: sftp, kind: .symlink), .readOnly)
@@ -92,7 +92,7 @@ struct RemoteAttributesLayoutTests {
 
     @Test("each special bit sits under its own column")
     func specialBitsLineUpWithTheColumns() throws {
-        let sftp = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+        let sftp = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
         let controller = RemoteAttributesController(
             entry: entry(on: sftp),
             backend: LocalBackend(),
@@ -120,12 +120,12 @@ struct RemoteAttributesLayoutTests {
 
     @Test("owner and group controls leave the body as tall as its content")
     func ownershipControlsFit() throws {
-        let sftp = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+        let sftp = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
         let editable = RemoteAttributeEditability(editable: [.permissions, .owner, .group])
         let row = entry(on: sftp)
         let identities = [
             RemoteAccountIdentity.parse("uid=0(root) gid=0(root) groups=0(root)"),
-            RemoteAccountIdentity.parse("uid=501(oleg) gid=20(staff) groups=20(staff),80(admin)")
+            RemoteAccountIdentity.parse("uid=501(jane) gid=20(staff) groups=20(staff),80(admin)")
         ]
         for identity in identities {
             let controller = RemoteAttributesController(
@@ -151,7 +151,7 @@ struct RemoteAttributesLayoutTests {
     /// a long language does to the notes.
     @Test("content taller than the local Get Info scrolls instead of growing the panel")
     func tallContentScrolls() throws {
-        let sftp = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+        let sftp = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
         let controller = RemoteAttributesController(
             entry: entry(on: sftp),
             backend: LocalBackend(),

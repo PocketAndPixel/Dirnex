@@ -16,12 +16,12 @@ struct ConnectServerFTPTimeZoneTests {
         let fields = ConnectServerFTPFields()
         _ = fields.buildRows(in: NSGridView(views: [[NSGridCell.emptyContentView]]))
         fields.host.stringValue = "ftp.example.fr"
-        fields.user.stringValue = "oleg"
+        fields.user.stringValue = "jane"
         fields.password.stringValue = "hunter2"
         return fields
     }
 
-    private let location = FTPLocation(host: "ftp.example.fr", port: 21, username: "oleg")
+    private let location = FTPLocation(host: "ftp.example.fr", port: 21, username: "jane")
 
     private func zone(of form: ConnectServerPrompt.Form?) -> String?? {
         guard case let .ftp(_, _, _, zone)? = form?.endpoint else { return .none }

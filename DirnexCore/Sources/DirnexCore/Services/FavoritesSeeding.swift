@@ -12,8 +12,8 @@ public extension FavoriteEntry {
     ///
     /// Not cosmetic, and the reason this exists instead of the conversion being inlined at the
     /// call site: `FavoriteEntry(path:)` derives the label from the path's last component, which
-    /// for `/Users/oleg` is the account name. Seeding through the generic initializer would put a
-    /// row called "oleg" at the top of every sidebar.
+    /// for `/Users/jane` is the account name. Seeding through the generic initializer would put a
+    /// row called "jane" at the top of every sidebar.
     init(place: FavoritePlace) {
         self.init(name: place.name, path: place.path)
     }

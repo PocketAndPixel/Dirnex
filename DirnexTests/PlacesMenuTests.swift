@@ -26,7 +26,7 @@ struct PlacesMenuTests {
         availableCapacity: nil
     )
     private let vault = VaultLocation(
-        imagePath: "/Users/oleg/SecDocs.sparsebundle",
+        imagePath: "/Users/jane/SecDocs.sparsebundle",
         volumeName: "SecDocs"
     )
 

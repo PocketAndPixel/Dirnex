@@ -63,6 +63,7 @@ final class QuickViewMediaView: NSView {
 
     init() {
         super.init(frame: .zero)
+        player.isMuted = AppSound.isMuted
         playerView.player = player
         playerView.controlsStyle = .inline
         playerView.videoGravity = .resizeAspect

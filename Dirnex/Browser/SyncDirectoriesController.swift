@@ -258,7 +258,7 @@ final class SyncDirectoriesController: NSViewController {
     /// What to call a side in the header, which since M25 Slice 5c may be on another machine.
     ///
     /// A tilde abbreviation is a fact about *this* home directory, so applying it to a server path
-    /// would silently rewrite `/Users/oleg/backup` on a NAS into `~/backup` — a plausible-looking
+    /// would silently rewrite `/Users/jane/backup` on a NAS into `~/backup` — a plausible-looking
     /// path naming the wrong place. A remote side is named the way the path bar names it, root
     /// title first.
     func abbreviate(_ path: VFSPath) -> String {

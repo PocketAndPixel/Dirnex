@@ -8,10 +8,10 @@ import Testing
 /// and that a trail which cannot be read costs only itself, never the tab it is stored in.
 @Suite("NavigationHistory storage")
 struct NavigationHistoryStorageTests {
-    private static let sftpLocation = SFTPLocation(host: "example.com", username: "oleg")
+    private static let sftpLocation = SFTPLocation(host: "example.com", username: "jane")
     private static let sftpEndpoint = ServerEndpoint.sftp(
         location: sftpLocation,
-        authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+        authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
     )
     private static let server = VFSBackendID.sftp(sftpLocation)
 

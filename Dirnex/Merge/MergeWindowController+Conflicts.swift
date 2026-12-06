@@ -26,7 +26,7 @@ extension MergeWindowController {
         } else {
             shown.conflictRows.firstIndex { $0.lowerBound >= topRow }
         }
-        guard let next else { return NSSound.beep() }
+        guard let next else { return AppSound.beep() }
         goToConflict(next)
     }
 
@@ -37,7 +37,7 @@ extension MergeWindowController {
         } else {
             shown.conflictRows.lastIndex { $0.lowerBound < topRow }
         }
-        guard let previous else { return NSSound.beep() }
+        guard let previous else { return AppSound.beep() }
         goToConflict(previous)
     }
 
@@ -59,7 +59,7 @@ extension MergeWindowController {
     /// does not offer beeps.
     func take(_ choice: TextMerge.Choice) {
         guard let currentConflict, let merge, merge.offers(choice, forConflict: currentConflict) else {
-            return NSSound.beep()
+            return AppSound.beep()
         }
         apply(
             TextMerge.Step(conflict: currentConflict, choice: choice),

@@ -13,7 +13,7 @@ import Testing
 /// `RemoteMetadataCarryLiveTests` asks it.
 @Suite("SFTP server-side copy")
 struct SFTPServerSideCopyTests {
-    private let location = SFTPLocation(host: "example.com", port: 22, username: "oleg")
+    private let location = SFTPLocation(host: "example.com", port: 22, username: "jane")
 
     private func backend(_ transport: FakeSFTPTransport) -> SFTPBackend {
         SFTPBackend(location: location, transport: transport)
@@ -34,14 +34,14 @@ struct SFTPServerSideCopyTests {
     func copiesServerSide() throws {
         let transport = transport()
         try backend(transport).copyFile(
-            at: path("/home/oleg/a.txt"),
-            to: path("/home/oleg/b.txt"),
+            at: path("/home/jane/a.txt"),
+            to: path("/home/jane/b.txt"),
             progress: { _ in },
             isCancelled: { false }
         )
         #expect(transport.serverSideCopies.count == 1)
-        #expect(transport.serverSideCopies.first?.source == "/home/oleg/a.txt")
-        #expect(transport.serverSideCopies.first?.destination == "/home/oleg/b.txt")
+        #expect(transport.serverSideCopies.first?.source == "/home/jane/a.txt")
+        #expect(transport.serverSideCopies.first?.destination == "/home/jane/b.txt")
         // The whole point of the route: no bytes crossed this machine.
         #expect(transport.downloads.isEmpty && transport.uploads.isEmpty)
     }
@@ -51,8 +51,8 @@ struct SFTPServerSideCopyTests {
         let transport = transport()
         let sut = backend(transport)
         try sut.copyFile(
-            at: path("/home/oleg/a.txt"),
-            to: path("/home/oleg/b.txt"),
+            at: path("/home/jane/a.txt"),
+            to: path("/home/jane/b.txt"),
             hint: CopySourceHint(
                 expectedSize: 12,
                 metadata: RemoteSourceMetadata(
@@ -79,8 +79,8 @@ struct SFTPServerSideCopyTests {
     func carriesSpecialModeBits() throws {
         let transport = transport()
         try backend(transport).copyFile(
-            at: path("/home/oleg/setuid.bin"),
-            to: path("/home/oleg/copy.bin"),
+            at: path("/home/jane/setuid.bin"),
+            to: path("/home/jane/copy.bin"),
             hint: CopySourceHint(
                 expectedSize: 13,
                 metadata: RemoteSourceMetadata(permissions: 0o4755, modificationTime: nil)
@@ -100,8 +100,8 @@ struct SFTPServerSideCopyTests {
         let transport = transport()
         let sut = backend(transport)
         try sut.copyFile(
-            at: path("/home/oleg/a.txt"),
-            to: path("/home/oleg/b.txt"),
+            at: path("/home/jane/a.txt"),
+            to: path("/home/jane/b.txt"),
             progress: { _ in },
             isCancelled: { false }
         )
@@ -114,8 +114,8 @@ struct SFTPServerSideCopyTests {
         let transport = transport()
         var reported: Int64 = 0
         try backend(transport).copyFile(
-            at: path("/home/oleg/a.txt"),
-            to: path("/home/oleg/b.txt"),
+            at: path("/home/jane/a.txt"),
+            to: path("/home/jane/b.txt"),
             expectedSize: 4096,
             progress: { reported += $0 },
             isCancelled: { false }
@@ -159,10 +159,10 @@ struct SFTPServerSideCopyTests {
         let transport = transport()
         transport.error = .notFound
         let sut = backend(transport)
-        #expect(throws: VFSError.notFound(path("/home/oleg/b.txt"))) {
+        #expect(throws: VFSError.notFound(path("/home/jane/b.txt"))) {
             try sut.copyFile(
-                at: path("/home/oleg/a.txt"),
-                to: path("/home/oleg/b.txt"),
+                at: path("/home/jane/a.txt"),
+                to: path("/home/jane/b.txt"),
                 progress: { _ in },
                 isCancelled: { false }
             )
@@ -176,12 +176,12 @@ struct SFTPServerSideCopyTests {
     func recordsARefusedFollowUp() throws {
         let transport = transport()
         transport.metadataRefusals = [
-            .itemRefused("remote setstat \"/home/oleg/b.txt\": Permission denied")
+            .itemRefused("remote setstat \"/home/jane/b.txt\": Permission denied")
         ]
         let sut = backend(transport)
         try sut.copyFile(
-            at: path("/home/oleg/a.txt"),
-            to: path("/home/oleg/b.txt"),
+            at: path("/home/jane/a.txt"),
+            to: path("/home/jane/b.txt"),
             hint: CopySourceHint(
                 expectedSize: 12,
                 metadata: RemoteSourceMetadata(permissions: 0o644, modificationTime: nil)
@@ -201,8 +201,8 @@ struct SFTPServerSideCopyTests {
         let transport = transport()
         #expect(throws: CancellationError.self) {
             try backend(transport).copyFile(
-                at: path("/home/oleg/a.txt"),
-                to: path("/home/oleg/b.txt"),
+                at: path("/home/jane/a.txt"),
+                to: path("/home/jane/b.txt"),
                 progress: { _ in },
                 isCancelled: { true }
             )
@@ -213,7 +213,7 @@ struct SFTPServerSideCopyTests {
     @Test("only a pair of ends on this account is offered to the server")
     func offersOnlyItsOwnPairs() {
         let sut = backend(transport())
-        let other = SFTPLocation(host: "elsewhere.com", port: 22, username: "oleg")
+        let other = SFTPLocation(host: "elsewhere.com", port: 22, username: "jane")
         #expect(sut.mayAttemptInternalCopy(from: path("/a"), to: path("/b")))
         #expect(!sut.mayAttemptInternalCopy(from: path("/a"), to: .local("/tmp/b")))
         #expect(!sut.mayAttemptInternalCopy(from: .local("/tmp/a"), to: path("/b")))

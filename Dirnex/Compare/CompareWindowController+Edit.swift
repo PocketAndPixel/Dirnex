@@ -30,7 +30,7 @@ extension CompareWindowController {
 
     /// Edit Left, Edit Right or F4: open the file on `side` in the editor.
     func editFile(on side: ComparisonPaneText.Side) {
-        guard canEdit(side), !isSaving else { return NSSound.beep() }
+        guard canEdit(side), !isSaving else { return AppSound.beep() }
         let id = source(on: side).id
         Task { await editFile(id) }
     }

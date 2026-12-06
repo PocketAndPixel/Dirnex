@@ -69,7 +69,7 @@ struct RemoteFetchSetPolicyTests {
     /// preview I did not ask for" must not turn Open With on this disk into a question.
     @Test("a set already on this disk starts without asking, at every limit and purpose")
     func localSetNeverAsks() {
-        let local = (0..<500).map { entry(.local("/Users/oleg/f\($0)"), size: 900_000_000) }
+        let local = (0..<500).map { entry(.local("/Users/jane/f\($0)"), size: 900_000_000) }
         let result = plan(local)
 
         for limit in Self.limits {

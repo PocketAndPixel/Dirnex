@@ -241,7 +241,7 @@ final class CompareWindowController: NSWindowController, NSWindowDelegate {
     /// and the line at the top stays at the top, now in the left pane. Each file takes its copies
     /// with it, and so does its undo, which finds the file by its `id`.
     func swapSides() {
-        guard reading == nil else { return NSSound.beep() }
+        guard reading == nil else { return AppSound.beep() }
         let keptLine = topLine(on: .right)
         (left, right) = (right, left)
         sidesRevision += 1

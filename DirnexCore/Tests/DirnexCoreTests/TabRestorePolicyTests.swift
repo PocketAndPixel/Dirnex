@@ -13,10 +13,10 @@ import Testing
 /// back pointing somewhere it should not.
 @Suite("Tab restore requirements")
 struct TabRestorePolicyTests {
-    private static let sftpLocation = SFTPLocation(host: "example.com", username: "oleg")
+    private static let sftpLocation = SFTPLocation(host: "example.com", username: "jane")
     private static let sftpEndpoint = ServerEndpoint.sftp(
         location: sftpLocation,
-        authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+        authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
     )
     private static let bucket = S3Location(
         host: "s3.eu-central-1.amazonaws.com",
@@ -30,7 +30,7 @@ struct TabRestorePolicyTests {
     @Test("a local tab needs its directory and nothing else")
     func localNeedsTheDirectory() {
         let requirement = TabRestorePolicy.requirement(
-            for: .local("/Users/oleg/Documents"),
+            for: .local("/Users/jane/Documents"),
             endpoint: nil
         )
         #expect(requirement == .directoryOnDisk)
@@ -40,7 +40,7 @@ struct TabRestorePolicyTests {
     /// that is not there until the share is mounted again (`PinnedShare`).
     @Test("a tab inside a share needs that share")
     func shareTabNeedsItsShare() {
-        let share = SMBLocation(host: "nas", share: "media", username: "oleg")
+        let share = SMBLocation(host: "nas", share: "media", username: "jane")
         #expect(
             TabRestorePolicy.requirement(for: .local("/Volumes/media/TV"), endpoint: .smb(share))
                 == .shareMount(share)
@@ -51,9 +51,9 @@ struct TabRestorePolicyTests {
     /// and a server with no share names nothing to mount.
     @Test("a share's endpoint means nothing for a folder outside /Volumes, nor a server's for any")
     func shareEndpointNeedsAVolumePath() {
-        let share = SMBLocation(host: "nas", share: "media", username: "oleg")
+        let share = SMBLocation(host: "nas", share: "media", username: "jane")
         #expect(
-            TabRestorePolicy.requirement(for: .local("/Users/oleg/TV"), endpoint: .smb(share))
+            TabRestorePolicy.requirement(for: .local("/Users/jane/TV"), endpoint: .smb(share))
                 == .directoryOnDisk
         )
         #expect(
@@ -72,12 +72,12 @@ struct TabRestorePolicyTests {
     @Test("an archive tab names the file to check, not the location inside it")
     func archiveNamesTheFile() {
         let inside = VFSPath(
-            backend: .archive(forArchiveAt: "/Users/oleg/pkg.zip"),
+            backend: .archive(forArchiveAt: "/Users/jane/pkg.zip"),
             path: "/docs/api"
         )
         #expect(
             TabRestorePolicy.requirement(for: inside, endpoint: nil)
-                == .archiveOnDisk(path: "/Users/oleg/pkg.zip")
+                == .archiveOnDisk(path: "/Users/jane/pkg.zip")
         )
     }
 
@@ -95,7 +95,7 @@ struct TabRestorePolicyTests {
     /// property's own doc comment says so.
     @Test("every remote backend is restorable through its own endpoint")
     func everyRemoteBackend() {
-        let ftpLocation = FTPLocation(host: "ftp.example.com", username: "oleg")
+        let ftpLocation = FTPLocation(host: "ftp.example.com", username: "jane")
         let account = S3Account(
             host: "s3.eu-central-1.amazonaws.com",
             region: "eu-central-1",
@@ -128,7 +128,7 @@ struct TabRestorePolicyTests {
     @Test("an endpoint that is not this path's backend restores nothing")
     func mismatchedEndpointIsRefused() {
         let elsewhere = VFSPath(
-            backend: .sftp(SFTPLocation(host: "other.example.com", username: "oleg")),
+            backend: .sftp(SFTPLocation(host: "other.example.com", username: "jane")),
             path: "/var/log"
         )
         #expect(TabRestorePolicy.requirement(for: elsewhere, endpoint: Self.sftpEndpoint) == nil)

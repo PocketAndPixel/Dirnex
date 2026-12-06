@@ -16,8 +16,8 @@ struct ServerConnectionS3Tests {
         ServerConnection(
             name: name,
             endpoint: .sftp(
-                location: SFTPLocation(host: "example.com", username: "oleg"),
-                authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+                location: SFTPLocation(host: "example.com", username: "jane"),
+                authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
             )
         )
     }
@@ -25,7 +25,7 @@ struct ServerConnectionS3Tests {
     private func smb(_ name: String) -> ServerConnection {
         ServerConnection(
             name: name,
-            endpoint: .smb(SMBLocation(host: "nas.local", share: "media", username: "oleg"))
+            endpoint: .smb(SMBLocation(host: "nas.local", share: "media", username: "jane"))
         )
     }
 

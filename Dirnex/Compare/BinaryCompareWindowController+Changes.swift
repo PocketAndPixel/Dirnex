@@ -32,15 +32,15 @@ extension BinaryCompareWindowController {
     }
 
     func goToNextChange() {
-        guard let comparison else { return NSSound.beep() }
+        guard let comparison else { return AppSound.beep() }
         // With no current change, one starting exactly at the position counts as the next.
         let after = currentChangeOffset ?? (positionOffset - 1)
-        guard let next = comparison.change(after: after) else { return NSSound.beep() }
+        guard let next = comparison.change(after: after) else { return AppSound.beep() }
         goToChange(at: next.lowerBound)
     }
 
     func goToPreviousChange() {
-        guard let previous = comparison?.change(before: positionOffset) else { return NSSound.beep() }
+        guard let previous = comparison?.change(before: positionOffset) else { return AppSound.beep() }
         goToChange(at: previous.lowerBound)
     }
 

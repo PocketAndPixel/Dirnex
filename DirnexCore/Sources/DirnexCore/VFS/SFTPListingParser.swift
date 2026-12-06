@@ -4,9 +4,9 @@ import Foundation
 /// a cousin of `ArchiveTOCParser` — same "fixed columns, then a name" shape — but tuned to `sftp`'s
 /// dialect, which differs from GNU `ls -l` in ways that matter (verified against a live server):
 ///
-///     drwxr-xr-x    ? oleg     staff         192 Jul 13 00:09 /home/oleg/docs/.
-///     -rw-r--r--    ? oleg     staff          11 Jul 13 00:09 /home/oleg/docs/notes.txt
-///     lrwxr-xr-x    ? oleg     staff           9 Jul 13 00:09 /home/oleg/docs/latest
+///     drwxr-xr-x    ? jane     staff         192 Jul 13 00:09 /home/jane/docs/.
+///     -rw-r--r--    ? jane     staff          11 Jul 13 00:09 /home/jane/docs/notes.txt
+///     lrwxr-xr-x    ? jane     staff           9 Jul 13 00:09 /home/jane/docs/latest
 ///
 /// - The link-count column is `?` (`sftp` doesn't report it) — harmless, it isn't used.
 /// - Names are printed as **full paths** (because `ls -la <abs>` echoes the argument), so every
@@ -72,8 +72,8 @@ enum SFTPListingParser {
         )
     }
 
-    /// The last path component of a possibly-full path (`/home/oleg/notes.txt` → `notes.txt`,
-    /// `notes.txt` → `notes.txt`, `/home/oleg/.` → `.`). Falls back to the input when it is all
+    /// The last path component of a possibly-full path (`/home/jane/notes.txt` → `notes.txt`,
+    /// `notes.txt` → `notes.txt`, `/home/jane/.` → `.`). Falls back to the input when it is all
     /// slashes (can't arise from a real listing).
     private static func lastComponent(of path: String) -> String {
         path.split(separator: "/", omittingEmptySubsequences: true).last.map(String.init) ?? path

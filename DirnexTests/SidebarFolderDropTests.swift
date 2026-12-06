@@ -18,10 +18,10 @@ import Testing
 @Suite("A folder dragged into the sidebar")
 @MainActor
 struct SidebarFolderDropTests {
-    private static let location = SFTPLocation(host: "example.com", username: "oleg")
+    private static let location = SFTPLocation(host: "example.com", username: "jane")
     private static let endpoint = ServerEndpoint.sftp(
         location: location,
-        authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+        authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
     )
     private static var serverFolder: VFSPath {
         VFSPath(backend: .sftp(location), path: "/var/log")
@@ -194,8 +194,8 @@ struct SidebarFolderDropTests {
     @Test("a sidebar row dragged within its section is still a reorder")
     func reorderIsNotAPin() {
         let pinned = [
-            FavoriteEntry(path: .local("/Users/oleg/One")),
-            FavoriteEntry(path: .local("/Users/oleg/Two"))
+            FavoriteEntry(path: .local("/Users/jane/One")),
+            FavoriteEntry(path: .local("/Users/jane/Two"))
         ]
         let sidebar = makeSidebar(pins: pinned)
         withBoard(named: "reorder") { board in

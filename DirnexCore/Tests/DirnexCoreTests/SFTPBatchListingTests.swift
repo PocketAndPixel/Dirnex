@@ -16,15 +16,15 @@ struct SFTPBatchListingTests {
 
     private func rows(_ folder: String, _ names: [String]) -> [String] {
         [
-            "drwxr-xr-x    ? oleg     wheel         128 Oct 19 17:02 \(folder)/.",
-            "drwxr-xr-x    ? oleg     wheel         192 Oct 19 17:02 \(folder)/.."
+            "drwxr-xr-x    ? jane     wheel         128 Oct 19 17:02 \(folder)/.",
+            "drwxr-xr-x    ? jane     wheel         192 Oct 19 17:02 \(folder)/.."
         ]
-            + names.map { "-rw-r--r--    ? oleg     wheel           3 Oct 19 17:02 \(folder)/\($0)" }
+            + names.map { "-rw-r--r--    ? jane     wheel           3 Oct 19 17:02 \(folder)/\($0)" }
     }
 
     private func echo(_ folder: String) -> String { "sftp> -ls -la \"\(folder)\"" }
 
-    private let end = ["sftp> pwd", "Remote working directory: /Users/oleg"]
+    private let end = ["sftp> pwd", "Remote working directory: /Users/jane"]
 
     /// The measured run: a listed folder, a refused one and a missing one in the middle, and a
     /// listed one last.
@@ -123,7 +123,7 @@ struct SFTPBatchListingTests {
 
     @Test("a session that never got in answers nil for every folder")
     func refusedSessionAnswersNothing() {
-        let transcript = "oleg@127.0.0.1: Permission denied (publickey).\r\nConnection closed\r\n"
+        let transcript = "jane@127.0.0.1: Permission denied (publickey).\r\nConnection closed\r\n"
         #expect(SFTPBatchListing.answers(in: transcript, for: folders) == [nil, nil, nil, nil])
     }
 

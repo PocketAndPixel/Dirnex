@@ -125,7 +125,7 @@ struct SFTPLinkTargetTests {
 
     // MARK: - The backend
 
-    private let location = SFTPLocation(host: "example.com", port: 22, username: "oleg")
+    private let location = SFTPLocation(host: "example.com", port: 22, username: "jane")
 
     private func path(_ remote: String) -> VFSPath {
         VFSPath(backend: .sftp(location), path: remote)

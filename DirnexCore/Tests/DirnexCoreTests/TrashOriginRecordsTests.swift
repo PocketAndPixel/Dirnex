@@ -13,8 +13,8 @@ import Testing
 /// inverting.
 @Suite("Trash origin records")
 struct TrashOriginRecordsTests {
-    private static let home = VFSPath.local("/Users/oleg")
-    private static let mount = VFSPath.local("/Users/oleg/Library/CloudStorage/Box-Box")
+    private static let home = VFSPath.local("/Users/jane")
+    private static let mount = VFSPath.local("/Users/jane/Library/CloudStorage/Box-Box")
     private static let providerTrash = mount.appending(".Trash")
     private static let homeTrash = home.appending(".Trash")
 
@@ -62,9 +62,9 @@ struct TrashOriginRecordsTests {
     func finderRecordWins() {
         let landed = Self.homeTrash.appending("report.pdf")
         let records = Self.recorded([
-            DeletePass.Restoration(original: .local("/Users/oleg/Wrong/report.pdf"), trashed: landed)
+            DeletePass.Restoration(original: .local("/Users/jane/Wrong/report.pdf"), trashed: landed)
         ])
-        let finder = TrashOrigin(directory: .local("/Users/oleg/Documents"), name: "report.pdf")
+        let finder = TrashOrigin(directory: .local("/Users/jane/Documents"), name: "report.pdf")
 
         #expect(records.origin(of: landed, finderRecord: finder) == finder)
     }
@@ -75,7 +75,7 @@ struct TrashOriginRecordsTests {
     func keyedOnTheLandingPathNotTheName() {
         let records = Self.recorded([
             Self.trashed(Self.mount.appending("a.txt"), in: Self.providerTrash),
-            Self.trashed(.local("/Users/oleg/Desktop/a.txt"), in: Self.homeTrash)
+            Self.trashed(.local("/Users/jane/Desktop/a.txt"), in: Self.homeTrash)
         ])
 
         #expect(
@@ -84,7 +84,7 @@ struct TrashOriginRecordsTests {
         )
         #expect(
             records.origin(of: Self.homeTrash.appending("a.txt"), finderRecord: nil)?.directory
-                == .local("/Users/oleg/Desktop")
+                == .local("/Users/jane/Desktop")
         )
     }
 
@@ -108,13 +108,13 @@ struct TrashOriginRecordsTests {
     func newerRecordReplacesTheOlder() {
         let landed = Self.homeTrash.appending("a.txt")
         let records = Self.recorded([
-            DeletePass.Restoration(original: .local("/Users/oleg/First/a.txt"), trashed: landed),
-            DeletePass.Restoration(original: .local("/Users/oleg/Second/a.txt"), trashed: landed)
+            DeletePass.Restoration(original: .local("/Users/jane/First/a.txt"), trashed: landed),
+            DeletePass.Restoration(original: .local("/Users/jane/Second/a.txt"), trashed: landed)
         ])
 
         #expect(records.records.count == 1)
         #expect(
-            records.origin(of: landed, finderRecord: nil)?.directory == .local("/Users/oleg/Second")
+            records.origin(of: landed, finderRecord: nil)?.directory == .local("/Users/jane/Second")
         )
     }
 
@@ -129,7 +129,7 @@ struct TrashOriginRecordsTests {
         let changed = records.record(
             [
                 Self.trashed(vault.appending("taxes.pdf"), in: vault.appending(".Trashes/501")),
-                Self.trashed(.local("/Users/oleg/Desktop/ok.txt"), in: Self.homeTrash)
+                Self.trashed(.local("/Users/jane/Desktop/ok.txt"), in: Self.homeTrash)
             ],
             unless: { VaultPrivacy.isInside($0, mountPoints: [vault.path]) }
         )
@@ -146,7 +146,7 @@ struct TrashOriginRecordsTests {
         var records = TrashOriginRecords()
         records.record(
             [DeletePass.Restoration(
-                original: .local("/Users/oleg/Desktop/a.txt"),
+                original: .local("/Users/jane/Desktop/a.txt"),
                 trashed: vault.appending(".Trashes/501/a.txt")
             )],
             unless: { VaultPrivacy.isInside($0, mountPoints: [vault.path]) }
@@ -163,10 +163,10 @@ struct TrashOriginRecordsTests {
         var records = Self.recorded([
             Self.trashed(.local("/Volumes/Vault/taxes.pdf"), in: Self.homeTrash),
             DeletePass.Restoration(
-                original: .local("/Users/oleg/Desktop/a.txt"),
+                original: .local("/Users/jane/Desktop/a.txt"),
                 trashed: .local("/Volumes/Vault/.Trashes/501/a.txt")
             ),
-            Self.trashed(.local("/Users/oleg/Desktop/keep.txt"), in: Self.homeTrash)
+            Self.trashed(.local("/Users/jane/Desktop/keep.txt"), in: Self.homeTrash)
         ])
 
         let forgot = records.forget { VaultPrivacy.isInside($0, mountPoints: [vault]) }
@@ -199,7 +199,7 @@ struct TrashOriginRecordsTests {
     func prunesOnlyWhatItActuallyRead() {
         var records = Self.recorded([
             Self.trashed(Self.mount.appending("a.txt"), in: Self.providerTrash),
-            Self.trashed(.local("/Users/oleg/Desktop/b.txt"), in: Self.homeTrash)
+            Self.trashed(.local("/Users/jane/Desktop/b.txt"), in: Self.homeTrash)
         ])
 
         let prunedNothing = records.prune(stillTrashed: [], inTrashesRead: [])
@@ -218,7 +218,7 @@ struct TrashOriginRecordsTests {
         var records = TrashOriginRecords(limit: 2)
         for index in 0..<4 {
             records.record(
-                [Self.trashed(.local("/Users/oleg/Desktop/\(index).txt"), in: Self.homeTrash)],
+                [Self.trashed(.local("/Users/jane/Desktop/\(index).txt"), in: Self.homeTrash)],
                 unless: { _ in false }
             )
         }

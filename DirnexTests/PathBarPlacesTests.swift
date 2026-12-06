@@ -28,18 +28,18 @@ struct PathBarPlacesTests {
     }
 
     private var archivePath: VFSPath {
-        VFSPath(backend: .archive(forArchiveAt: "/Users/oleg/Downloads/pkg.zip"), path: "/inner")
+        VFSPath(backend: .archive(forArchiveAt: "/Users/jane/Downloads/pkg.zip"), path: "/inner")
     }
 
     private var sftpPath: VFSPath {
         VFSPath(
-            backend: .sftp(SFTPLocation(host: "mac", username: "oleg")),
-            path: "/Users/oleg/Dev"
+            backend: .sftp(SFTPLocation(host: "mac", username: "jane")),
+            path: "/Users/jane/Dev"
         )
     }
 
     private var ftpPath: VFSPath {
-        VFSPath(backend: FTPLocation(host: "nas", username: "oleg").backendID, path: "/share")
+        VFSPath(backend: FTPLocation(host: "nas", username: "jane").backendID, path: "/share")
     }
 
     private var searchPath: VFSPath { VFSPath(backend: .search, path: "/report") }
@@ -59,7 +59,7 @@ struct PathBarPlacesTests {
         // listing — are the point: `installVirtualLabel` replaces the whole crumb row for those, so
         // a control on the root crumb would have been missing exactly there.
         let locations: [(String, VFSPath)] = [
-            ("local", .local("/Users/oleg")),
+            ("local", .local("/Users/jane")),
             ("archive", archivePath),
             ("sftp", sftpPath),
             ("ftp", ftpPath),
@@ -87,7 +87,7 @@ struct PathBarPlacesTests {
         // the reason `showPlaces` makes its pane active first — a click on the *inactive* pane's
         // glyph never moves first responder).
         let spy = Spy()
-        let bar = bar(.local("/Users/oleg"))
+        let bar = bar(.local("/Users/jane"))
         bar.delegate = spy
         leadingGlyph(bar)?.performClick(nil)
         #expect(spy.requests == 1)
@@ -191,7 +191,7 @@ struct PathBarPlacesTests {
             totalCapacity: nil,
             availableCapacity: nil
         )
-        #expect(PathBarView.rootSymbolName(for: .local("/Users/oleg")) == bootVolume.symbolName)
+        #expect(PathBarView.rootSymbolName(for: .local("/Users/jane")) == bootVolume.symbolName)
     }
 
     // MARK: - The keyboard face

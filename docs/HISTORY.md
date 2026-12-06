@@ -243,7 +243,7 @@ files swiftformat/swiftlint-strict clean. Verified live via computer-use (keyboa
 Cmd+T reveals the bar with a second tab of the same dir, each tab holds its own directory,
 Cmd+Shift+[ / ] switch both ways preserving per-tab state, Cmd+W closes and re-hides the bar,
 the active chip accents only in the focused pane, and a relaunch restored both panes (left
-`[oleg, Downloads]` active-index 1, right `[oleg]`) with per-tab sort. GOTCHA (unchanged): the
+`[jane, Downloads]` active-index 1, right `[jane]`) with per-tab sort. GOTCHA (unchanged): the
 LanguageTool-for-Desktop overlay still gates every mouse click on the Dirnex window onto
 itself, so chip click-select, the `+`/✕ buttons, and drag-reorder are unverified-live — but
 they route through the same `selectTab`/`addTab`/`closeTab`/`moveTab` exercised via keyboard.
@@ -1007,10 +1007,10 @@ off the same command registry as pass 1.
   not this pass's).
 - **Verified live via computer-use** (no overlay this session — mouse + keyboard worked;
   drove the Go menu since it's the registry surface): the Go menu shows "Favorites…
-  ⌃D" + "Add to Favorites"; Add pinned `/Users/oleg` then `/Users/oleg/Downloads`; the ⌃D
+  ⌃D" + "Add to Favorites"; Add pinned `/Users/jane` then `/Users/jane/Downloads`; the ⌃D
   popup dropped under the path bar showing both with folder icons + 1/2 accelerators and the
-  toggle correctly reading "Remove Current Folder" (current dir pinned); picking **oleg**
-  jumped the active pane there; the organizer inline-renamed `oleg`→"Home Folder" (persisted,
+  toggle correctly reading "Remove Current Folder" (current dir pinned); picking **jane**
+  jumped the active pane there; the organizer inline-renamed `jane`→"Home Folder" (persisted,
   confirmed in UserDefaults), drag-reordered Downloads above Home Folder (persisted), and the
   `−` button removed the selected entry; the list survived an app relaunch. GOTCHA (caught +
   fixed live): the first organizer drag no-op'd and left a collapsed row — `.gap` feedback
@@ -1056,13 +1056,13 @@ the visited-directory list; all three hang off the same command registry as pass
 - **Verified live via computer-use** (no overlay this session — mouse + keyboard both worked;
   navigated the real tree through a `~/history-verify/alpha/x` fixture): the Go menu showed
   Back ⌘[ / Forward ⌘] **grayed at a fresh single-entry history** and Directory History… ⌥↓
-  enabled; navigating oleg→history-verify→alpha→x then **⌘[** stepped x→alpha→history-verify
+  enabled; navigating jane→history-verify→alpha→x then **⌘[** stepped x→alpha→history-verify
   and **⌘]** returned →alpha (keyboard equivalents fire through the responder chain); **⌥↓**
-  dropped the popup listing x / ✓alpha / history-verify / oleg (newest-first, current
-  check-marked, home-folder icon on oleg); clicking **oleg** jumped straight there and left
+  dropped the popup listing x / ✓alpha / history-verify / jane (newest-first, current
+  check-marked, home-folder icon on jane); clicking **jane** jumped straight there and left
   **Back disabled / Forward enabled** — proving the jump preserved the full trail; then a fresh
   navigate to Downloads **truncated the forward entries** (the popup collapsed to ✓Downloads /
-  oleg). Deferred to later M3: frecency jump, workspaces, Settings, rebindable shortcuts.
+  jane). Deferred to later M3: frecency jump, workspaces, Settings, rebindable shortcuts.
 
 Progress (2026-07-08, M3 pass 4): **frecency jump** landed — the fourth M3 item, TC has no
 equivalent; it's the zoxide-style "type a fragment, land in the right folder" the path bar
@@ -1108,14 +1108,14 @@ Cmd+L path bar the earlier passes built.
   explicit path never silently leaps elsewhere. New `DirectoryLoader.stat` bridges the off-main
   existence check. App builds clean (no warnings); whole repo swiftformat/swiftlint-strict clean.
 - **Verified live via computer-use** (no overlay this session — mouse worked; drove the Go menu
-  since Cmd delivery is unreliable): seeded the index by navigating the active pane oleg →
+  since Cmd delivery is unreliable): seeded the index by navigating the active pane jane →
   Downloads → Documents via the sidebar; Go ▸ Go to Location… prefilled+selected the current
   path, typing **`dl`** replaced it, and **Return jumped the pane straight to ~/Downloads**
   (breadcrump Downloads, 31 items — from Documents' 27) purely through the fuzzy index. The
-  persisted `Dirnex.frecency` then read `/Users/oleg` rank 4 / Downloads rank 2 / Documents
+  persisted `Dirnex.frecency` then read `/Users/jane` rank 4 / Downloads rank 2 / Documents
   rank 2 — proving visit recording from the sidebar, rank accumulation on revisit, and
   **persistence across relaunch** (the home rank carried over from earlier launches). (Also
-  confirmed earlier-in-session by decoding the blob the app-test run left: `/Users/oleg` rank 2,
+  confirmed earlier-in-session by decoding the blob the app-test run left: `/Users/jane` rank 2,
   both panes' launch-into-home recorded through the same hook.) Test frecency default deleted
   after so no test state remains in the user's app. NEXT M3: workspaces, Settings (SwiftUI),
   rebindable shortcuts (the registry's `CommandShortcut` is the data those edit).
@@ -1165,8 +1165,8 @@ JSON store, and wiring into the command registry.
   repo swiftformat/swiftlint-strict clean (**110 files**, 0 violations).
 - **Verified live via computer-use** (mouse-driven; no overlay): the Workspace menu shows
   "Workspaces…"/"Save Workspace…"; Save prompted, typed **"Work"**, saved with left=Downloads /
-  right=~/oleg; changed both panes (left→Documents, right→Movies); Workspaces… ▸ **Work** restored
-  *both* panes at once (Downloads 31 / oleg 18). The persisted `Dirnex.workspaces` blob decoded
+  right=~/jane; changed both panes (left→Documents, right→Movies); Workspaces… ▸ **Work** restored
+  *both* panes at once (Downloads 31 / jane 18). The persisted `Dirnex.workspaces` blob decoded
   to exactly that layout incl. the now-`Codable` `FileSort`. Saved a 2nd ("Browsing"), opened the
   organizer: **drag-reorder landed first try** (the favorites drag fix carried over), inline-rename
   Work→"Projects" persisted, `−` deleted it leaving one; every edit survived a **quit+relaunch**
@@ -1447,7 +1447,7 @@ typed, then blue); Find opened a new left-pane tab **"network-usage-2026-05"** w
 **🔍 Results for "network-usage-2026-05"**, the **3** matching JSONs (byte-exact against the 3 in
 the right Downloads pane), **3 items** status, and **no `..` row**; the File menu showed **Copy/Move
 to Other Panel enabled** while **Rename/Multi-Rename/New Folder/Trash/Delete were all grayed**; and
-closing the results tab (its ✕) restored the browsing `oleg` tab (breadcrumbs + `..` + 18 items, tab
+closing the results tab (its ✕) restored the browsing `jane` tab (breadcrumbs + `..` + 18 items, tab
 bar re-hidden). Left the app on Home. GOTCHA (design): a virtual panel is the cleanest place the VFS
 `.search` backend id + a per-site `isSearchResults` guard pays off — the alternative (a per-tab
 `backend`) would have been a much larger refactor. NEXT M4: ArchiveBackend (libarchive — the
@@ -1863,7 +1863,7 @@ a saved search is just that query + a name + a scope, persisted.
   don't collide). Because `validateMenuItem` already gates it on `canSaveCurrentSearch`, AppKit
   only fires the key equivalent when a search-results tab carrying a query is active — on any
   other pane ⌘S is an inert no-op, not a mis-save. Verified live: the Go menu reads **Save
-  Search… ⌘S**; ⌘S on the `*jmeter*` results tab opened the Save sheet; ⌘S on the normal `oleg`
+  Search… ⌘S**; ⌘S on the `*jmeter*` results tab opened the Save sheet; ⌘S on the normal `jane`
   tab did nothing. `coversSaveSearch` updated to assert the shortcut + conflict-freedom (still
   **341 core tests**).
 - **Bugfix (same day): New Tab (`+` / Cmd+T) on a search-results tab no longer errors.** `addTab`
@@ -1876,7 +1876,7 @@ a saved search is just that query + a name + a scope, persisted.
   marked `hasLoaded = true`, carrying `searchQuery`/`searchScope`) instead of navigating the
   un-listable path; the normal-directory and archive cases are unchanged (both are browsable).
   Verified live: `+` and Cmd+T on a `*jmeter*` results tab each opened another results view with
-  **no dialog**, and Cmd+T on the normal `oleg` tab still opened a fresh same-directory tab.
+  **no dialog**, and Cmd+T on the normal `jane` tab still opened a fresh same-directory tab.
 - **Enhancement (same day): a saved search names its tab.** `PanelTab` gained a `customTitle`
   (session-only, like `searchQuery`); `title` returns it when set, else the path-derived label. On
   **Save Search…** the current results tab is relabeled with the given name (`refreshTabBar`), and
@@ -2211,9 +2211,9 @@ credentials to verify against — which I can't provision here, so it awaits tha
 polish still open: Settings picker for the preferred diff tool.
 
 Progress (2026-07-13, M5 pass 7): the **live SFTP transport + app wiring + Connect-to-Server UI** —
-**SFTP browse now works end-to-end and is VERIFIED LIVE** against a real server (`oleg@mac`, local
+**SFTP browse now works end-to-end and is VERIFIED LIVE** against a real server (`jane@mac`, local
 Remote Login), so the `SFTPBackend` box goes `[ ]`→`[~]` (browse done; byte transfer + password/
-Keychain auth remain). The user enabled `ssh oleg@mac`; key auth was set up (a throwaway ed25519 key
+Keychain auth remain). The user enabled `ssh jane@mac`; key auth was set up (a throwaway ed25519 key
 authorized for the session, all test artifacts cleaned up after). CRITICAL: driving the real `sftp`
 CLI first showed its batch `ls -la` **differs from GNU `ls -l`** (captured live), so **pass 6's core
 was reworked to match reality** (pass 6 was still uncommitted): (1) the link-count column is `?`;
@@ -2232,8 +2232,8 @@ gained an `sftpConnections` registry + `connectSFTP` + `isSFTP` routing (`connec
 clear "Not connected" otherwise); `go.connectServer` command → `PanelViewController+SFTP.connectToServer`
 (probes home off-main = a fail-fast connection test, then registers + navigates) + `SFTPConnectPrompt`
 (NSAlert grid: host/port/user/key-file, rejects leading-`-` args). Two LIVE-found bugs fixed: (a) the
-path bar rendered SFTP as **"🔍 Results for oleg"** (the search-results dead-end label) → added an
-`isSFTP` branch giving **clickable breadcrumbs rooted at the account** (`oleg@mac › Users › oleg`),
+path bar rendered SFTP as **"🔍 Results for jane"** (the search-results dead-end label) → added an
+`isSFTP` branch giving **clickable breadcrumbs rooted at the account** (`jane@mac › Users › jane`),
 since an SFTP path is re-listable; also `PanelViewController.navigate` no longer treats SFTP as
 "wasVirtual" (it keeps a normal back/forward trail) and `FrecencyStore.recordVisit` now only records
 `.local` paths (a remote path can't be fuzzy-jumped). (b) recent `ls` dates showed **year 2000** —
@@ -2247,7 +2247,7 @@ year date +CompositeBackend sftp routing/read-only + a **gated live integration 
 *fails* them, not skips). GOTCHA (recurring): the connectServer command tipped `CommandCatalog` over
 `type_body_length` 250 → moved the whole `navigation` array into the bottom extension. VERIFIED LIVE
 end-to-end via the GUI: Go ▸ Connect to Server → filled host/user/key → the left pane browsed the
-remote home (21 items, `oleg@mac › Users › oleg` breadcrumb, correct 2026 dates), then **double-clicked
+remote home (21 items, `jane@mac › Users › jane` breadcrumb, correct 2026 dates), then **double-clicked
 into `dirnex_sftp_fixture`** — breadcrumb extended, listed `emptydir`/`photos`/`latest` (symlink)/`my
 report.txt` (space preserved)/`notes.txt`, `.`/`..` dropped. App `xcodebuild` + `swift test` green,
 swiftformat/swiftlint-strict clean. SPOTTED FOLLOW-UP (out of scope, pre-existing): `ArchiveTOCParser`
@@ -2262,7 +2262,7 @@ the sidebar; Settings picker for the preferred diff tool.
 Progress (2026-07-13, M5 pass 8): the **SFTP write pass** — remote mutation + byte transfer, so the
 operation queue drives copies, moves, and deletes onto a remote exactly as on disk. **`SFTPBackend`
 box stays `[~]`** (byte transfer now DONE; only keychain **password auth** + mid-file **resume**
-remain). **VERIFIED LIVE** against `oleg@mac` (a throwaway key the user authorized for the session,
+remain). **VERIFIED LIVE** against `jane@mac` (a throwaway key the user authorized for the session,
 all artifacts cleaned up after — including the remote scratch dir, which the recursive-delete proved
 it removes): the gated live suite's new **write round-trip** (mkdir → `put` upload → list-and-check-
 size → `get` download → byte-compare → recursive remove) passed through the real `sftp` CLI, plus the
@@ -3191,7 +3191,7 @@ cyclomatic limit (Go's items moved to `validateNavigationItem`) and `BrowserWind
 250-line body (Quick View moved to `+QuickView`, mirroring the pane's own split).
 **VERIFIED LIVE**, the built app driven end to end: the drawer opened at `~` with **no `cd` typed**;
 `cd /usr/local` in the shell walked the pane there **without stealing the keyboard**; clicking the
-other pane typed exactly ` cd -- '/Users/oleg/Dev/Common'` (leading space, `--`, POSIX quotes); a
+other pane typed exactly ` cd -- '/Users/jane/Dev/Common'` (leading space, `--`, POSIX quotes); a
 directory named ``it's a "test" $(touch /tmp/PWNED) `touch /tmp/PWNED2` ;rm -rf boom; & |x`` was
 typed **verbatim with neither canary created**; the **ping-pong guard held against the real `/tmp`
 symlink** (pane stayed on `/tmp`, one `cd`, no second); `isAtPrompt` **typed nothing at all while
@@ -3524,8 +3524,8 @@ aimed at a stale row (same reason the crumb menu is built per-crumb, carrying `c
 One trap avoided: decide entry-vs-`..` from `isParentRow(row)`, **not** the post-retarget
 `cursorOnParentRow` — right-clicking a *marked* row leaves that flag untouched and would misread the
 row as `..`. **VERIFIED LIVE** in the built app driven end to end: `old-code` row →
-`/Users/oleg/jMeter/old-code`; `..` → `/Users/oleg` (parent, not the pane dir); empty space →
-`/Users/oleg/jMeter`; the "Users" crumb → `/Users`; and a 2-mark selection → "Copy Paths" copying
+`/Users/jane/jMeter/old-code`; `..` → `/Users/jane` (parent, not the pane dir); empty space →
+`/Users/jane/jMeter`; the "Users" crumb → `/Users`; and a 2-mark selection → "Copy Paths" copying
 `…/old-code\n…/results`. 698 core+app tests green, swiftformat + swiftlint clean.
 
 Progress (2026-07-16, M6 pass 12 — the user-scripts automation core): the pure, tested half of the
@@ -4856,8 +4856,8 @@ anyway, since the core it links changed).
   re-initializing yields the decided semantic (seed wins, at the seeded position, under the seeded
   name) out of the rule that already existed. It returns whether the list actually changed, so the
   app can skip a needless write. `FavoriteEntry(place:)` exists because the generic
-  `FavoriteEntry(path:)` derives its label from the path's last component — which for `/Users/oleg`
-  is the account name, so seeding through it would put a row called "oleg" atop every sidebar.
+  `FavoriteEntry(path:)` derives its label from the path's last component — which for `/Users/jane`
+  is the account name, so seeding through it would put a row called "jane" atop every sidebar.
 - **`VFS/Places.swift`** — `SidebarLocations.standardKind(for:home:)`, the icon lookup. Once
   Favorites is a pin list its rows arrive as bare paths rather than pre-tagged `FavoritePlace`s, and
   without this every row would silently degrade from its own SF Symbol to the generic folder icon.
@@ -5200,7 +5200,7 @@ the results tab's clothes.
 - **The path bar says `🗑 Trash`**, not "🔍 Results for Trash": the Trash is not a search someone
   ran, and it does not behave like one (it re-lists after a delete, where a snapshot does not).
 
-Verified live on the real binary: Recents → Home and Trash → Home both relabel the chip to `oleg`;
+Verified live on the real binary: Recents → Home and Trash → Home both relabel the chip to `jane`;
 both Trash menus render as designed with every item live; Empty Trash… from the pane's background
 opens the counted confirmation; New Folder is grayed in the File menu inside the Trash.
 
@@ -5399,7 +5399,7 @@ bottom of this entry.
         opens at the root; Dropbox-style providers have many and stay put.
       - **The path bar roots its trail at the mount**, behind the same `cloud` glyph the sidebar row
         carries: `☁ Google Drive › My Drive › Job`, not six crumbs of
-        `Macintosh HD › Users › oleg › Library › CloudStorage › GoogleDrive-…`. Every crumb is a
+        `Macintosh HD › Users › jane › Library › CloudStorage › GoogleDrive-…`. Every crumb is a
         real directory, so the trail stays fully clickable. The glyph is the one
         `installVirtualLabel` already put in front of the Trash, factored out so both spellings of
         "what kind of place is this" share it.
@@ -6525,7 +6525,7 @@ demo on the machine of the person most likely to try one.
 Verified live: the menu drops under **+** with all six items; *Convert Images to JPEG* seeded with
 its body, its keywords and **Run once per selected file** already selected; typing `clipboard` in the
 palette found the seeded *Copy Paths* through its translated-and-additive keywords; running it put
-`/Users/oleg/swtest/DSC_0697-Панорама.jpg` on the pasteboard — a non-ASCII name arriving intact
+`/Users/jane/swtest/DSC_0697-Панорама.jpg` on the pasteboard — a non-ASCII name arriving intact
 through argv, which is the security boundary `UserScript` documents.
 
 ### Selectable text in Quick View (2026-07-27, VERIFIED LIVE)
@@ -6700,7 +6700,7 @@ Two gotchas found in the same run, both destined for NOTES.md:
   normal answer, not an error.
 - The canonical text is `!#acl 1\nuser:<UUID>:<name>:<uid>:allow:read,write,delete`.
   `acl_to_text` resolves the name for you, and `acl_from_text` round-trips its own output.
-- **But `acl_from_text` rejects the friendly form `chmod +a` accepts** (`user:oleg allow read` →
+- **But `acl_from_text` rejects the friendly form `chmod +a` accepts** (`user:jane allow read` →
   EINVAL), because the canonical form embeds the GUID. Adding an entry for a user picked in the UI
   therefore needs `mbr_uid_to_uuid`, which is **present in libSystem** but declared in
   `membership.h`, outside the Darwin module map — so it needs a small module map or a `dlsym`
@@ -7003,7 +7003,7 @@ catalog keys across all 14 languages.
   the editor grows from, as this slice required from the start.
 - **The OS was the independent judge on a fixture built to exercise every row at once** (setuid +
   a group-denied ACL + an allow ACL + quarantine + `UF_HIDDEN`, a directory with inheritance flags,
-  and a symlink). Against `ls -le@` and `stat -f`: owner `oleg (501)`, group `wheel (0)`, mode
+  and a symlink). Against `ls -le@` and `stat -f`: owner `jane (501)`, group `wheel (0)`, mode
   `rwsr-x--- (4750)` — the panel shows the setuid digit `stat -f %Lp` truncates — `set-user-ID`,
   Hidden checked, quarantine 30 bytes exactly.
 - **The ACL exit criterion is met in the order that matters.** `ls -le`'s `0: group:staff deny
@@ -7112,8 +7112,8 @@ languages. 1449 core tests and 161 app tests green, both linters clean.
   and `acl_set` leaves mode and times untouched — so this needed sequencing and, unlike the ownership
   and mtime side effects, no repair step. Proven live: an ACL written to a locked file in one
   gesture, unprivileged, still `uchg` afterwards.
-- **The exit criterion is met in both directions, live.** An ACL authored in Dirnex (`oleg deny
-  delete` then `oleg allow read`) reads back under `ls -le` as `0: deny` / `1: allow` — the order
+- **The exit criterion is met in both directions, live.** An ACL authored in Dirnex (`jane deny
+  delete` then `jane allow read`) reads back under `ls -le` as `0: deny` / `1: allow` — the order
   shown — with the mode untouched at 644; moving the allow above the deny and saving flips the OS's
   order to match. ⌘Z restores the previous list whole (order included) and a second ⌘Z removes the
   ACL entirely, since the file had none — the empty list is a state to restore, not a missing value,
@@ -11791,7 +11791,7 @@ Core first, app untouched until (2), as usual. Each lands runnable.
    be about.** Probed before any Swift: the listings carry mode and date, and **owner and group were
    read and thrown away** — `ColumnarListing.unixRow` reads columns 0 and 4–7 and skipped 2 and 3, so
    every remote `FileEntry` carried `ownerID == 0` while the answer had been arriving in the same line
-   as the mode since M5. And they are **names**, not ids (`oleg     staff`), which is why they could
+   as the mode since M5. And they are **names**, not ids (`jane     staff`), which is why they could
    never have gone into `ownerID`: `AttributesSnapshot` resolves an id through this Mac's `getpwuid`,
    so a server's `501` would have drawn the local account of whoever is reading the panel over a file
    belonging to a stranger.
@@ -11838,7 +11838,7 @@ Core first, app untouched until (2), as usual. Each lands runnable.
    approximating reader flattened to 0755 and 0777, which is the control that makes the agreement
    evidence rather than a coincidence. Then the whole gesture in the built app, restored onto that
    server: `targets=1` on a remote row (the old filter would have made it 0), the panel opened, and
-   it drew `mode=4755 owner=oleg group=wheel` — the server's own words, end to end.
+   it drew `mode=4755 owner=jane group=wheel` — the server's own words, end to end.
    One thing about the instrument is worth keeping: `TabPersistence` reads `data(forKey:)`, so a tab
    seeded with `defaults write -string` is silently **not restored** and the pane falls back to Home.
    It cost two runs, and the tell was a false one — the server's log showed sessions that were the
@@ -12568,7 +12568,7 @@ codebase keeps paying for.
     green ones evidence. Making the restore index ignore the store fails *only* the wiring test and
     leaves the seven narrowness tests green; inverting the merge fails *only* «Finder's record wins»,
     and its message is the plan's own sentence — an ordinary local item resolving to
-    `/Users/oleg/Wrong` instead of `/Users/oleg/Documents`; deleting the `record` call in
+    `/Users/jane/Wrong` instead of `/Users/jane/Documents`; deleting the `record` call in
     ``noteTrashed`` fails *only* the write-side test; and neutering the vault predicate fails *only*
     the vault test.
   - **The vault control found a defect in the tests rather than in the code, which is the half worth
@@ -13907,8 +13907,8 @@ Info's Sharing and Attributes tabs.
   sequence, drew even stripes.
 
 **2026-10-14: F5 copies a tree's marks flat, and ⇧F5 keeps their folders.** Asked for with a
-screenshot: in a tree, one file marked inside an expanded `oleg` folder and one at the top level,
-and F5 made an `oleg` folder in the other pane to hold the first. That was M15's branch-view rule
+screenshot: in a tree, one file marked inside an expanded `jane` folder and one at the top level,
+and F5 made an `jane` folder in the other pane to hold the first. That was M15's branch-view rule
 (`TreeSelection.transferGroups`). F5 and F6 now put every mark side by side in the other pane's
 folder, as drag-and-drop and ⌘V always did. The old behaviour moved to two new commands: Copy to
 Other Panel, Keeping Folders on ⇧F5, and Move to Other Panel, Keeping Folders with no key, since ⇧F6
@@ -15825,7 +15825,7 @@ up first.
 - **Two bugs found and fixed:**
   - **A server file's header named no server.** Copy Path writes a server file's bare path, so a
     server file and a local one read as two local paths. The header now puts the path bar's name for
-    the server in front, `oleg@127.0.0.1:/private/tmp/…/Compare-new.swift` (`compareDetail(for:)`).
+    the server in front, `jane@127.0.0.1:/private/tmp/…/Compare-new.swift` (`compareDetail(for:)`).
   - **The change counter vanished at the window's minimum width in German**, and truncated in
     English. It gave way first (compression resistance 250 against the option controls' 750). The
     toolbar now reserves the width of the comparison's longest counter text at priority 740, which
@@ -19095,7 +19095,7 @@ package (`CreateSessionRef` → `CreateURL` → `OpenSession` → `EnumerateShar
   directory of dirnex-test"*. As a guest, `OpenSession` answered **-5999**
   (`ENETFSACCOUNTRESTRICTED`; the NAS has guest off although `GetServerInfo` says `SupportsGuest =
   1`), and `EnumerateShares` on the same session then answered 0 anyway, with `home` reading *"Home
-  directory of olegasd"*: an identity nobody asked for. With no `OpenSession` at all it did the same.
+  directory of nasuser"*: an identity nobody asked for. With no `OpenSession` at all it did the same.
   So **a listing is asked for only after `OpenSession` answered 0**, on that session.
 - **`CreateURL` with `UserName` and `Password` escapes the password**: a password with an `@` came
   back as `%40`, the host parsed as `nas`, and the password round-tripped. The URL is a `CFURL` in
@@ -19152,7 +19152,7 @@ Decided before Slice 1:
 - **Slice 2 landed 2026-11-04.** `SMBShareEnumerator` drives the plugin, and was
   first run from a scratch package against the NAS: `dirnex-test` listed `home`, `media` and
   `share` three times in one process, and a guest threw -5999 where the probe had listed as
-  `olegasd`. A blank Share connects the server (`PanelViewController+SMBServer`), Return and
+  `nasuser`. A blank Share connects the server (`PanelViewController+SMBServer`), Return and
   ⌘Return mount a share row, `..` at the share's mount point goes back, → in a tree mounts, a
   restored tab reconnects, and `SMBMounter` never lets NetFS's UI through. An `ENOENT` asks the
   list once more and says which reading it is; -5999 has a sentence of its own. Five new sentences
@@ -20460,7 +20460,7 @@ answer shows it.
 servers and the system Photos library:
 
 - **`sftp`'s `ls -ln` prints names on a current server.** Against OpenSSH's own `sftp-server` it gave
-  `oleg staff`, because the client resolves ids through the server's `users-groups-by-id` request. With
+  `jane staff`, because the client resolves ids through the server's `users-groups-by-id` request. With
   that one request withheld (`sftp-server -P users-groups-by-id`) the same command gave `501 20`. So
   no listing supplies a number on any current server.
 - **The exec channel needs no number at all.** `chown -h -- :admin '<path>' 2>&1 && echo <token>`
@@ -20807,7 +20807,7 @@ live against `statvfs` on this Mac; and 10 negative controls were each caught.
 
 Run live in a copy built under its own bundle id, with three saved key rows, so nothing read the Keychain,
 and a temporary env-gated probe, now gone, logging each row's tooltip. On a macOS server logging its
-requests, opening the row sent `pwd`, the listing, then one `statvfs "/Users/oleg"` in its own session, and
+requests, opening the row sent `pwd`, the listing, then one `statvfs "/Users/jane"` in its own session, and
 the tooltip read "545,24 GB available of 2 TB", as `df -k` does here. Polls and a navigation within five
 minutes asked nothing. The chrooted row read "67,1 MB available of 67,1 MB", the 64 MiB `tmpfs`. With
 10 MiB written into it, the first poll past five minutes changed it in place to "56,6 MB available of
@@ -20918,7 +20918,7 @@ env-gated probes, both now gone and the copy rebuilt without them, pressed Merge
 cloud rows out of the sidebar. The box showed on the server pair. Ticked, Synchronize uploaded `notes.txt` and kept
 one version, with the server's row (31 bytes, a minute-aligned date) beside it. With the first line edited here
 and the last on the server, the next Synchronize opened the merge window: Yours the local file, Theirs named
-`oleg@127.0.0.1:` and the server path, both edits merged with no conflict. Save wrote the local file and the copy,
+`jane@127.0.0.1:` and the server path, both edits merged with no conflict. Save wrote the local file and the copy,
 uploaded the result, replaced the version with the merge beside the server's new 32-byte row, and the window then
 read "The folders are already in sync". The defaults domain was compared unchanged, and `known_hosts` was put back.
 
@@ -21903,7 +21903,7 @@ memory pressure, since `memory_pressure -S` sets the level for every app on the 
 
 **2026-11-17: a pin inside a locked vault unlocks the vault** (Oleg's report, with a screenshot: picking the
 Docs pin in Favorites while his Documents vault was locked raised "Couldn't connect to “nas”. “nas” doesn't
-offer a shared folder named “Documents” to “olegasd”."). A vault's pin is a local path under
+offer a shared folder named “Documents” to “nasuser”."). A vault's pin is a local path under
 `/Volumes/<volume>` and records nothing, so with the vault locked `jumpToFavorite` found the folder missing and
 took the share route: a pin with no recorded share asks every saved SMB server for a share named after the
 volume. The pin's own mark, drawn the same morning, already said vault: `LocationSource.ofPin` puts a pin on an
@@ -22067,9 +22067,9 @@ The section as the plan carried it through the milestone:
   goes into a URL (`LicenseKey`), so a list of refunded ids can ship in the open repository without
   naming anyone.
 - **SMB.** `SMBShare.comment` is parsed and nothing shows it. A Finder mount names its server and
-  account: `volumeURLForRemountingKey` answered `smb://olegasd@nas/media` for `/Volumes/media`, and
-  `statfs` gave `//olegasd@nas/media`, whose share-less form is a `VFSBackendID.smbServer`. Listing
-  that server's shares needs a session as `olegasd`, whose password is in Finder's Keychain item,
+  account: `volumeURLForRemountingKey` answered `smb://nasuser@nas/media` for `/Volumes/media`, and
+  `statfs` gave `//nasuser@nas/media`, whose share-less form is a `VFSBackendID.smbServer`. Listing
+  that server's shares needs a session as `nasuser`, whose password is in Finder's Keychain item,
   not Dirnex's. M35 measured that the plugin lists with no `OpenSession` at all, as the mounted
   identity, and decided not to rely on it.
 
@@ -22230,7 +22230,7 @@ translations drawn.
 **2026-11-18: Slice 3 landed and was run live** (Find Files where Spotlight
 does not index). `SpotlightCoverage` asks first: `mdutil -s` for a volume's root, otherwise
 `mdfind -0 -onlyin <parent> 'kMDItemFSName == "<name>"'` and whether the folder itself is among the hits
-(the probe found `/Users/oleg` among six `oleg` folders, and could not see `/System/Volumes/Data` as an
+(the probe found `/Users/jane` among six `jane` folders, and could not see `/System/Volumes/Data` as an
 item at all). A local "This Folder" scope it does not cover is walked (`performSearch` asks at run time,
 so saved searches and edits follow), and `SearchPredicate.walking` gives the walk a `LocalSearchInspector`
 reading tags (`FinderTagStorage`) and text (`TextContentSearch`: UTF-8 or UTF-16 by mark or by where
@@ -22404,7 +22404,7 @@ with the release build running Launch Services could have handed to it; a produc
 other 12 translations drawn.
 
 **2026-11-19: Slice 8 landed, core and app** (SMB: the Comment column and the way up). **Probed
-first:** the mount table held `smbfs` and `//olegasd@nas/media` for the share Finder had mounted, and how
+first:** the mount table held `smbfs` and `//nasuser@nas/media` for the share Finder had mounted, and how
 that source is written for anything harder was read from Apple's SMB client rather than guessed
 (`CreateSMBFromName`, apple-oss-distributions/SMBClient): a URL without its scheme, every part
 percent-escaped, a literal `:` only for an empty password, and a guest written as `GUEST:@`, the account
@@ -22437,11 +22437,11 @@ unchanged by content. **Run live on the NAS** the same day, at Oleg's word after
 Slice 9, in `build/debug-dd` (the one build that reaches the LAN) with the release quit, both tabs seeded
 at `/Volumes/media` and `/Volumes`, and two temporary env-gated probes: no cloud rows, and a marker file
 that, while it existed, made `..` treat the server as not connected with no saved password. From the root
-of the share Finder had mounted, `..` read Dirnex's `olegasd@nas` item (Oleg answered the Keychain
-prompt) and landed on `olegasd@nas` showing Name and Comment alone, "Home directory of olegasd" beside
+of the share Finder had mounted, `..` read Dirnex's `nasuser@nas` item (Oleg answered the Keychain
+prompt) and landed on `nasuser@nas` showing Name and Comment alone, "Home directory of nasuser" beside
 `home`, the cursor on `media`. Return on `media` went back into `/Volumes/media` with the mount table still
 holding the one Finder mount, no `media-1` and no alert, which is the rewritten reuse finding it. With the
-marker, `..` opened the Connect sheet on SMB, `smb://olegasd@nas`, host `nas`, user `olegasd`, an empty
+marker, `..` opened the Connect sheet on SMB, `smb://nasuser@nas`, host `nas`, user `nasuser`, an empty
 Share and no name to save under, and Connect landed on the list with the cursor on `media`. View ▸ Tree
 View on the list drew Name, Comment, Size, Date. After the quit Finder's share was still mounted. No File
 Provider request; listing the share at launch raised macOS's network-volume prompt for the ad-hoc build,
@@ -22476,8 +22476,8 @@ finding the comment's run, the unlisted tab not drawn, drawn on its own folder t
 an unlisted tab). Final runs: both CI-pinned linters clean, the full app suite green (2750 tests),
 `check_localization_keys.py` clean (1396 keys), and all 73 saved preference keys unchanged by content.
 **Seen by Oleg** in the rebuilt `build/debug-dd` the same day: the server opened from the sidebar into a
-new tab showed `olegasd@nas` with an empty list until the shares arrived, and in a tree `home` read "Home
-directory of olegasd" after its name, with Size and Date filled for the folders inside it.
+new tab showed `nasuser@nas` with an empty list until the shares arrived, and in a tree `home` read "Home
+directory of nasuser" after its name, with Size and Date filled for the folders inside it.
 
 **2026-11-19: Slice 9, the live run, and M40 closed.** What Slice 5 left for it, a root-owned item put
 back by a real ⌘Z through macOS's password dialog, ran in `build/live-copy` launched in German, with Oleg
@@ -22488,7 +22488,7 @@ dieser Änderung erfordert einen Administrator" for 1 item. Cancel at macOS's di
 the step on the undo stack and nothing on screen. A second ⌘Z, with the password, put all three back to
 0644, root's still root's, and moved the step to redo. ⇧⌘Z asked under "Das Wiederholen…" and, with the
 password, put back 0600 and the step on the undo stack. `authd`'s log was the witness for each dialog: one
-`authenticated as user oleg` for the Save, the undo and the redo each, and `Evaluate cancelled or failed
+`authenticated as user jane` for the Save, the undo and the redo each, and `Evaluate cancelled or failed
 -60006` for the Cancel. The same launch drew German for the first time where the slices had not: Get Info's
 note that some items belong to someone else; ⌘K's placeholder "Befehl ausführen oder Ort öffnen …", with
 the pin under "Gehe zu" and found by "favoriten", its section's German name, below the commands whose
@@ -23967,7 +23967,7 @@ of the app, not only from iCloud.
 
 **2026-09-16 (after the XML previews) — the Cloud rows can be renamed. VERIFIED LIVE.** Asked for as
 "let's make it possible to rename Cloud items", over a screenshot of the section showing two Google
-Drive rows cut to `oleg.verhog…` and `oleg.email.a…`. Nothing there can be renamed for real — a
+Drive rows cut to `jane.verhog…` and `jane.email.a…`. Nothing there can be renamed for real — a
 mount's folder belongs to its sync client, and iCloud Drive and the Photos library have no name a file
 manager may change — so what is renamed is the label Dirnex already made up for each place. It is
 shown **wherever Dirnex names that place**: the sidebar row, Go ▸ Places, the path bar's root crumb and

@@ -34,7 +34,7 @@ struct RemoteFileRevisionTests {
     }
 
     private var ftpBackend: VFSBackendID {
-        .ftp(FTPLocation(host: "files.example.com", username: "oleg"))
+        .ftp(FTPLocation(host: "files.example.com", username: "jane"))
     }
 
     private var s3Backend: VFSBackendID {

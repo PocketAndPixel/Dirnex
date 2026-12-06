@@ -7,8 +7,8 @@ import Testing
 /// comparison does once chosen (PLAN.md §M25 Slice 5c).
 @Suite("SyncComparison — what a pair of sides may be offered")
 struct SyncComparisonAvailabilityTests {
-    private let sftp = VFSBackendID.sftp(SFTPLocation(host: "example.test", username: "oleg"))
-    private let ftp = VFSBackendID.ftp(FTPLocation(host: "example.test", username: "oleg"))
+    private let sftp = VFSBackendID.sftp(SFTPLocation(host: "example.test", username: "jane"))
+    private let ftp = VFSBackendID.ftp(FTPLocation(host: "example.test", username: "jane"))
     private let s3 = VFSBackendID.s3(
         S3Location(
             host: "s3.eu-north-1.amazonaws.com",

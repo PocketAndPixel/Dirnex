@@ -73,7 +73,7 @@ struct FullDiskAccessButtonTests {
     @Test("other sentences, including the item-permissions and locked ones, get no button")
     func otherTextIsLeftAlone() {
         let remote = VFSPath(
-            backend: VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg")), path: "/home/x"
+            backend: VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane")), path: "/home/x"
         )
         let errors: [VFSError] = [
             .permissionDenied(Self.local, refusedBy: .itemPermissions),

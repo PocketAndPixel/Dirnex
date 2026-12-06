@@ -20,10 +20,10 @@ struct CloudStorageMountsTests {
     func splitsProviderFromAccount() {
         // The real name probed on this Mac 2026-07-21.
         let (provider, account) = CloudStorageMounts.split(
-            directoryName: "GoogleDrive-oleg.verhoglyad@gmail.com"
+            directoryName: "GoogleDrive-jane.d@gmail.com"
         )
         #expect(provider == "GoogleDrive")
-        #expect(account == "oleg.verhoglyad@gmail.com")
+        #expect(account == "jane.d@gmail.com")
     }
 
     @Test("an account whose email contains a hyphen keeps all of it")
@@ -149,12 +149,12 @@ struct CloudStorageMountsTests {
         // rather than just on inequality.
         let first = CloudStorageMounts.displayName(
             providerID: "GoogleDrive",
-            accountLabel: "oleg.email.address@gmail.com",
+            accountLabel: "jane.email.address@gmail.com",
             isAmbiguous: true
         )
         let second = CloudStorageMounts.displayName(
             providerID: "GoogleDrive",
-            accountLabel: "oleg.verhoglyad@gmail.com",
+            accountLabel: "jane.d@gmail.com",
             isAmbiguous: true
         )
         #expect(first.prefix(12) != second.prefix(12))
@@ -311,7 +311,7 @@ struct CloudStorageMountsTests {
         // Built through the type's own constructor rather than hand-spelled, so it is an id the
         // app really produces (docs/NOTES.md ▸ a fixture identifier that merely looks real).
         let path = VFSPath(
-            backend: VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg")),
+            backend: VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane")),
             path: "/Users/test/Library/CloudStorage/Box-Box/a.txt"
         )
         #expect(!CloudStorageMounts.isInsideCloudStorage(path, home: "/Users/test"))

@@ -9,13 +9,13 @@ struct SFTPListingParserTests {
     /// printed as full paths, `.`/`..` rows kept, a symlink with no ` -> target`, a name with a
     /// space, and an old (year-stamped) entry.
     private let sampleListing = """
-    drwxr-xr-x    ? oleg     staff         192 Jul 13 00:09 /home/oleg/docs/.
-    drwxr-xr-x    ? oleg     staff        3072 Jul  9 10:00 /home/oleg/docs/..
-    lrwxr-xr-x    ? oleg     staff           9 Jul 13 00:09 /home/oleg/docs/latest
-    -rw-r--r--    ? oleg     staff          11 Jul 13 00:09 /home/oleg/docs/my report.txt
-    -rw-r--r--    ? oleg     staff           5 Jul 13 00:09 /home/oleg/docs/notes.txt
-    drwxr-xr-x    ? oleg     staff          64 Jul 13 00:09 /home/oleg/docs/photos
-    -rw-r--r--    ? oleg     staff         512 Jan  3  2021 /home/oleg/docs/archive.log
+    drwxr-xr-x    ? jane     staff         192 Jul 13 00:09 /home/jane/docs/.
+    drwxr-xr-x    ? jane     staff        3072 Jul  9 10:00 /home/jane/docs/..
+    lrwxr-xr-x    ? jane     staff           9 Jul 13 00:09 /home/jane/docs/latest
+    -rw-r--r--    ? jane     staff          11 Jul 13 00:09 /home/jane/docs/my report.txt
+    -rw-r--r--    ? jane     staff           5 Jul 13 00:09 /home/jane/docs/notes.txt
+    drwxr-xr-x    ? jane     staff          64 Jul 13 00:09 /home/jane/docs/photos
+    -rw-r--r--    ? jane     staff         512 Jan  3  2021 /home/jane/docs/archive.log
     """
 
     private func byName(_ text: String) -> [String: SFTPListingParser.Entry] {
@@ -82,7 +82,7 @@ struct SFTPListingParserTests {
         let currentYear = calendar.component(.year, from: Date())
         // A recent entry prints as "MMM d HH:mm" with no year; it must resolve to (about) now,
         // never the formatter's 2000 reference.
-        let listing = "-rw-r--r--    ? oleg staff 5 Jul 13 00:09 /home/oleg/notes.txt"
+        let listing = "-rw-r--r--    ? jane staff 5 Jul 13 00:09 /home/jane/notes.txt"
         let date = try? #require(SFTPListingParser.parse(listing).first?.modificationDate)
         if let date {
             let year = calendar.component(.year, from: date)
@@ -101,8 +101,8 @@ struct SFTPListingParserTests {
     @Test("classifies non-regular entries as other")
     func otherKinds() {
         let listing = """
-        srwxr-xr-x    ? oleg staff 0 Jul 10 16:19 /run/daemon.sock
-        prw-r--r--    ? oleg staff 0 Jul 10 16:19 /run/pipe
+        srwxr-xr-x    ? jane staff 0 Jul 10 16:19 /run/daemon.sock
+        prw-r--r--    ? jane staff 0 Jul 10 16:19 /run/pipe
         """
         let entries = byName(listing)
         #expect(entries["daemon.sock"]?.kind == .other)
@@ -112,8 +112,8 @@ struct SFTPListingParserTests {
     @Test("tolerates an ACL '+' or xattr '@' mode suffix")
     func modeSuffix() {
         let listing = """
-        -rw-r--r--@   ? oleg staff 10 Jul 10 16:19 /home/oleg/tagged.txt
-        drwxr-xr-x+   ? oleg staff  4 Jul 10 16:19 /home/oleg/acldir
+        -rw-r--r--@   ? jane staff 10 Jul 10 16:19 /home/jane/tagged.txt
+        drwxr-xr-x+   ? jane staff  4 Jul 10 16:19 /home/jane/acldir
         """
         let entries = byName(listing)
         #expect(entries["tagged.txt"]?.kind == .file)
@@ -130,7 +130,7 @@ struct SFTPListingParserTests {
     func arrowInANameIsNotASeparator() {
         // A real row for a link named `a -> b` pointing at `c`: the size column is its target's
         // length (1), which is exactly the trailing `b` — so nothing in the row can rescue a split.
-        let listing = "lrwxr-xr-x    ? oleg     staff           1 Jul 10 16:19 /home/oleg/a -> b"
+        let listing = "lrwxr-xr-x    ? jane     staff           1 Jul 10 16:19 /home/jane/a -> b"
         let link = byName(listing)["a -> b"]
         #expect(link?.kind == .symlink)
         #expect(link?.symlinkDestination == nil)
@@ -140,7 +140,7 @@ struct SFTPListingParserTests {
 
     @Test("an ordinary link carries no target either, and keeps its whole name")
     func ordinaryLinkCarriesNoTarget() {
-        let listing = "lrwxr-xr-x    ? oleg     staff           9 Jul 10 16:19 /home/oleg/latest"
+        let listing = "lrwxr-xr-x    ? jane     staff           9 Jul 10 16:19 /home/jane/latest"
         let link = byName(listing)["latest"]
         #expect(link?.kind == .symlink)
         #expect(link?.symlinkDestination == nil)
@@ -149,9 +149,9 @@ struct SFTPListingParserTests {
     @Test("ignores the sftp prompt echo, blank lines, and error text")
     func ignoresJunk() {
         #expect(SFTPListingParser.parse("").isEmpty)
-        #expect(SFTPListingParser.parse("sftp> ls -la /home/oleg").isEmpty)
+        #expect(SFTPListingParser.parse("sftp> ls -la /home/jane").isEmpty)
         #expect(SFTPListingParser.parse("Can't ls: \"/x\" not found").isEmpty)
-        #expect(SFTPListingParser.parse("Remote working directory: /home/oleg").isEmpty)
+        #expect(SFTPListingParser.parse("Remote working directory: /home/jane").isEmpty)
     }
 
     /// The shape a remote write-back rests on: a listing and the pre-upload `stat` are two separate

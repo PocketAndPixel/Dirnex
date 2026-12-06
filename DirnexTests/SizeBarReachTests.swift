@@ -27,7 +27,7 @@ import Testing
 struct SizeBarReachTests {
     private enum Remote {
         static let sftp = VFSBackendID.sftp(
-            SFTPLocation(host: "example.com", port: 22, username: "oleg")
+            SFTPLocation(host: "example.com", port: 22, username: "jane")
         )
         static let s3 = VFSBackendID.s3(
             S3Location(host: "s3.example.com", bucket: "b", region: "eu-north-1", accessKeyID: "k")
@@ -115,7 +115,7 @@ struct SizeBarReachTests {
     /// refusing, for every connected backend rather than a list of cases.
     @Test("a connected server can carry them now")
     func remoteCanShowBars() {
-        #expect(Self.pane(at: VFSPath(backend: Remote.sftp, path: "/home/oleg")).canShowSizeBars)
+        #expect(Self.pane(at: VFSPath(backend: Remote.sftp, path: "/home/jane")).canShowSizeBars)
         #expect(Self.pane(at: VFSPath(backend: Remote.s3, path: "/data")).canShowSizeBars)
         // And what makes that affordable rather than merely allowed: one keystroke's whole spend is
         // bounded, where before this slice each of N rows was entitled to the full budget.
@@ -153,7 +153,7 @@ struct SizeBarReachTests {
         let paths: [VFSPath] = [
             .local(NSHomeDirectory()),
             archive.root,
-            VFSPath(backend: Remote.sftp, path: "/home/oleg"),
+            VFSPath(backend: Remote.sftp, path: "/home/jane"),
             VFSPath(backend: Remote.s3, path: "/data"),
             VFSPath(backend: .trash, path: "/"),
             VFSPath(backend: .search, path: "/")
@@ -323,11 +323,11 @@ struct SizeBarReachTests {
     /// its own line is exactly what the ping proves and a sibling's total must survive.
     @Test("a local wake still invalidates only its own line")
     func localInvalidationIsUnchanged() {
-        let watched = VFSPath.local("/Users/oleg/Dev")
+        let watched = VFSPath.local("/Users/jane/Dev")
 
         let root = PanelViewController.sizeInvalidationRoot(for: watched)
 
         #expect(root == watched)
-        #expect(!VFSPath.local("/Users/oleg/Movies").isSelfOrDescendant(of: root))
+        #expect(!VFSPath.local("/Users/jane/Movies").isSelfOrDescendant(of: root))
     }
 }

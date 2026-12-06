@@ -20,10 +20,10 @@ import Testing
 @Suite("Pane reconnect")
 @MainActor
 struct PaneReconnectTests {
-    private static let location = SFTPLocation(host: "example.com", username: "oleg")
+    private static let location = SFTPLocation(host: "example.com", username: "jane")
     private static let endpoint = ServerEndpoint.sftp(
         location: location,
-        authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+        authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
     )
     private static var remotePath: VFSPath { VFSPath(backend: .sftp(location), path: "/var/log") }
 
@@ -148,7 +148,7 @@ struct PaneReconnectTests {
     @Test("a password endpoint with no stored secret stands down instead of connecting")
     func missingSecretStandsDown() throws {
         let host = "reconnect-test-\(UUID().uuidString).invalid"
-        let location = SFTPLocation(host: host, username: "oleg")
+        let location = SFTPLocation(host: host, username: "jane")
         let path = VFSPath(backend: .sftp(location), path: "/var/log")
         let vc = Self.pane(
             at: path,

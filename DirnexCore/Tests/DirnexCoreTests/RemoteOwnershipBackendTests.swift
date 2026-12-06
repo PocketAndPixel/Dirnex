@@ -10,7 +10,7 @@ struct RemoteOwnershipBackendTests {
     private static let macOS = RemoteOwnershipFixture.macOS
 
     private func backend(_ transport: FakeSFTPTransport) -> SFTPBackend {
-        SFTPBackend(location: SFTPLocation(host: "srv", username: "oleg"), transport: transport)
+        SFTPBackend(location: SFTPLocation(host: "srv", username: "jane"), transport: transport)
     }
 
     private var path: VFSPath { VFSPath(backend: backendID, path: "/srv/report.txt") }
@@ -22,7 +22,7 @@ struct RemoteOwnershipBackendTests {
         let backend = backend(transport)
         _ = try backend.accountIdentity(at: path, isCancelled: { false })
         let identity = try backend.accountIdentity(at: path, isCancelled: { false })
-        #expect(identity?.user.name == "oleg")
+        #expect(identity?.user.name == "jane")
         #expect(transport.commands == [SSHOwnershipCommand.identity])
     }
 

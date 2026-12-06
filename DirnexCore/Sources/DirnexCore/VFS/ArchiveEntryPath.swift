@@ -3,7 +3,7 @@ import Foundation
 /// Decides where — if anywhere — an archive entry is allowed to land on disk.
 ///
 /// **An archive is untrusted input, and its entry names are the attack.** A name like
-/// `../../../../Users/oleg/.ssh/authorized_keys` is a perfectly legal zip entry, and an extractor
+/// `../../../../Users/jane/.ssh/authorized_keys` is a perfectly legal zip entry, and an extractor
 /// that joins it onto the destination directory writes exactly there. The bug has a name — Zip Slip
 /// — and it has been shipped by archivers on every platform, repeatedly, because the vulnerable
 /// version is the one you write without thinking about it.

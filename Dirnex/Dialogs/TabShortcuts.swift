@@ -23,8 +23,8 @@ enum TabShortcuts {
     /// How long ⌘ has to be held before the numbers appear.
     static let revealDelay: TimeInterval = 0.4
 
-    /// What a number past the last tab does. A seam so the test host stays quiet.
-    static var refuse: () -> Void = { NSSound.beep() }
+    /// What a number past the last tab does. A seam so a test can count the refusals.
+    static var refuse: () -> Void = { AppSound.beep() }
 
     private static var monitors: [Any] = []
     private static var revealTimer: Timer?

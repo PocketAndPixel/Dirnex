@@ -9,10 +9,10 @@ import Testing
 /// list is evaluated.
 private enum RemoteFixture {
     static let sftp = VFSBackendID.sftp(
-        SFTPLocation(host: "example.com", port: 2222, username: "oleg")
+        SFTPLocation(host: "example.com", port: 2222, username: "jane")
     )
     static let ftp = VFSBackendID.ftp(
-        FTPLocation(host: "example.com", username: "oleg")
+        FTPLocation(host: "example.com", username: "jane")
     )
     static let s3 = VFSBackendID.s3(
         S3Location(

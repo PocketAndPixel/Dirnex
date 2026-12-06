@@ -23,9 +23,9 @@ struct ReportedMetadataTests {
     /// Captured from a live `sshd` (2026-08-27), which is where the owner and group columns are
     /// *names* rather than ids.
     private let sftpListing = """
-    drwxr-xr-x    ? oleg     wheel         160 Aug 27 23:37 /home/oleg/tree/.
-    -rw-r--r--    ? oleg     wheel           6 Aug 27 23:37 /home/oleg/tree/mine.txt
-    -rwsr-xr-x    ? root     admin      100000 Aug 27 23:37 /home/oleg/tree/setuid.bin
+    drwxr-xr-x    ? jane     wheel         160 Aug 27 23:37 /home/jane/tree/.
+    -rw-r--r--    ? jane     wheel           6 Aug 27 23:37 /home/jane/tree/mine.txt
+    -rwsr-xr-x    ? root     admin      100000 Aug 27 23:37 /home/jane/tree/setuid.bin
     """
 
     private let ftpUnixListing = """
@@ -44,7 +44,7 @@ struct ReportedMetadataTests {
         let byName = Dictionary(
             uniqueKeysWithValues: SFTPListingParser.parse(sftpListing).map { ($0.name, $0) }
         )
-        #expect(byName["mine.txt"]?.ownerName == "oleg")
+        #expect(byName["mine.txt"]?.ownerName == "jane")
         #expect(byName["mine.txt"]?.groupName == "wheel")
         // A different owner on a neighbouring row, so the test cannot pass by reading one constant.
         #expect(byName["setuid.bin"]?.ownerName == "root")
@@ -128,10 +128,10 @@ struct ReportedMetadataTests {
     @Test("a tar's owner arrives as the names it stores, for the identical tree")
     func tarCarriesOwnerNames() {
         let toc = ArchiveTOC(verboseListing: """
-        -rw-r--r--  0 oleg   wheel       3 Aug 27 23:39 ./a.txt
+        -rw-r--r--  0 jane   wheel       3 Aug 27 23:39 ./a.txt
         """)
         let entry = toc.children(inDirectory: "/").first { $0.name == "a.txt" }
-        #expect(entry?.ownerName == "oleg")
+        #expect(entry?.ownerName == "jane")
         #expect(entry?.groupName == "wheel")
     }
 

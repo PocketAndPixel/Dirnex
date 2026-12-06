@@ -13,10 +13,10 @@ import Testing
 /// that merely succeeded would prove the runner calls something.
 @Suite("WriteBackRunner")
 struct WriteBackRunnerTests {
-    private let remote = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+    private let remote = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
 
     private func destination(_ name: String) -> VFSPath {
-        VFSPath(backend: remote, path: "/home/oleg/\(name)")
+        VFSPath(backend: remote, path: "/home/jane/\(name)")
     }
 
     private func item(
@@ -37,7 +37,7 @@ struct WriteBackRunnerTests {
         FileOperation(
             kind: .writeBack(WriteBackJob(items: items)),
             sources: [],
-            destinationDirectory: VFSPath(backend: remote, path: "/home/oleg")
+            destinationDirectory: VFSPath(backend: remote, path: "/home/jane")
         )
     }
 

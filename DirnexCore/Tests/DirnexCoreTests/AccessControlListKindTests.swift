@@ -71,8 +71,8 @@ struct AccessControlListKindTests {
     func emptiedEntryIsDropped() throws {
         let text = """
         !#acl 1
-        user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:oleg:501:allow:delete_child
-        user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:oleg:501:allow:read
+        user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:jane:501:allow:delete_child
+        user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:jane:501:allow:read
         """
         let adjusted = try parsed(text).adjusted(for: .file)
 
@@ -86,7 +86,7 @@ struct AccessControlListKindTests {
     func unknownRightsKeepAnEntryAlive() throws {
         let text = """
         !#acl 1
-        user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:oleg:501:allow:delete_child,future_right
+        user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:jane:501:allow:delete_child,future_right
         """
         let adjusted = try parsed(text).adjusted(for: .file)
 

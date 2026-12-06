@@ -39,7 +39,7 @@ public struct TrashOrigin: Sendable, Equatable, Codable {
 ///
 /// - from a non-boot volume's `.Trashes/<uid>`, with a leading slash — `/deep/`, or `/` for the
 ///   volume root;
-/// - from `~/.Trash`, with **no** leading slash — `Users/oleg/` — and, when Finder rather than
+/// - from `~/.Trash`, with **no** leading slash — `Users/jane/` — and, when Finder rather than
 ///   `FileManager` did the trashing, behind the boot volume's data firmlink:
 ///   `System/Volumes/Data/private/tmp/…` for what is really `/private/tmp/…`.
 ///

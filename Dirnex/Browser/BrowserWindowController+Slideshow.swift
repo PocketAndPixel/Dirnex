@@ -19,7 +19,7 @@ extension BrowserWindowController {
         } else if canStartQuickViewSlideshow {
             startQuickViewSlideshow()
         } else {
-            NSSound.beep()
+            AppSound.beep()
         }
     }
 

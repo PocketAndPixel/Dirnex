@@ -9,8 +9,8 @@ struct ServerConnectionTests {
         ServerConnection(
             name: name,
             endpoint: .sftp(
-                location: SFTPLocation(host: host, username: "oleg"),
-                authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+                location: SFTPLocation(host: host, username: "jane"),
+                authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
             )
         )
     }
@@ -18,7 +18,7 @@ struct ServerConnectionTests {
     private func smb(_ name: String, host: String = "nas.local") -> ServerConnection {
         ServerConnection(
             name: name,
-            endpoint: .smb(SMBLocation(host: host, share: "media", username: "oleg"))
+            endpoint: .smb(SMBLocation(host: host, share: "media", username: "jane"))
         )
     }
 
@@ -37,8 +37,8 @@ struct ServerConnectionTests {
 
     @Test("address renders the SFTP descriptor and the SMB URL")
     func addressRendering() {
-        #expect(sftp("s", host: "h").address == "sftp://oleg@h:22")
-        #expect(smb("s", host: "nas").address == "smb://oleg@nas/media")
+        #expect(sftp("s", host: "h").address == "sftp://jane@h:22")
+        #expect(smb("s", host: "nas").address == "smb://jane@nas/media")
     }
 
     @Test("an SFTP connection round-trips through Codable with its location and auth method")
@@ -67,7 +67,7 @@ struct ServerConnectionTests {
     func smbCodableRoundTrip() throws {
         let original = ServerConnection(
             name: "NAS",
-            endpoint: .smb(SMBLocation(host: "nas.local", share: "backup", username: "oleg"))
+            endpoint: .smb(SMBLocation(host: "nas.local", share: "backup", username: "jane"))
         )
         let decoded = try JSONDecoder().decode(
             ServerConnection.self,
@@ -76,7 +76,7 @@ struct ServerConnectionTests {
         #expect(decoded == original)
         if case let .smb(location) = decoded.endpoint {
             #expect(location.share == "backup")
-            #expect(location.username == "oleg")
+            #expect(location.username == "jane")
         } else {
             Issue.record("expected an SMB endpoint")
         }
@@ -132,7 +132,7 @@ struct ServerConnectionTests {
         ])
         #expect(list.connections.map(\.name) == ["Dup", "Other"])
         #expect(list.connection(named: "Dup")?.kind == .sftp)
-        #expect(list.connection(named: "Dup")?.address == "sftp://oleg@first:22")
+        #expect(list.connection(named: "Dup")?.address == "sftp://jane@first:22")
     }
 
     @Test("lookup by name")
@@ -165,7 +165,7 @@ struct ServerConnectionTests {
         ServerConnection(
             name: name,
             endpoint: .ftp(
-                location: FTPLocation(host: "nas.local", username: "oleg"),
+                location: FTPLocation(host: "nas.local", username: "jane"),
                 authentication: .password,
                 trustedPublicKey: pin
             )

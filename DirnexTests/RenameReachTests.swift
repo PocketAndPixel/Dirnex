@@ -46,8 +46,8 @@ import Testing
 /// At file scope so the parameterized `arguments:` can read them: the suite is `@MainActor`, and a
 /// static on it is main-actor-isolated where the argument list is evaluated.
 private enum Remote {
-    static let sftp = SFTPLocation(host: "example.com", port: 22, username: "oleg")
-    static let ftp = FTPLocation(host: "example.com", username: "oleg")
+    static let sftp = SFTPLocation(host: "example.com", port: 22, username: "jane")
+    static let ftp = FTPLocation(host: "example.com", username: "jane")
     static let bucket = S3Location(
         host: "s3.eu-central-1.amazonaws.com",
         bucket: "photos",
@@ -200,7 +200,7 @@ struct RenameReachTests {
         ),
         Case(
             "a connected SFTP account",
-            VFSPath(backend: .sftp(Remote.sftp), path: "/home/oleg/dir"),
+            VFSPath(backend: .sftp(Remote.sftp), path: "/home/jane/dir"),
             canRename: true,
             connect: {
                 $0.connectSFTP(location: Remote.sftp, authentication: .key(identityFile: "/tmp/k"))

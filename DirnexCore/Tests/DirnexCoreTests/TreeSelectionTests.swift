@@ -106,10 +106,10 @@ struct TreeSelectionTests {
     @Test("A root at / needs no special casing")
     func rootOfBackendGroupsCorrectly() {
         let groups = TreeSelection.transferGroups(
-            [entry("/Users/oleg/x.txt")],
+            [entry("/Users/jane/x.txt")],
             relativeTo: .local("/")
         )
-        #expect(groups[0].relativeComponents == ["Users", "oleg"])
+        #expect(groups[0].relativeComponents == ["Users", "jane"])
     }
 
     @Test("An item outside the root lands at the top level rather than being dropped")

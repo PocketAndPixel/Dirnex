@@ -60,7 +60,7 @@ extension CompareWindowController {
 
     /// Copy the current change across to `side`, then go on to the next change.
     func copyCurrentChange(to side: ComparisonPaneText.Side) {
-        guard canCopy(to: side), let comparison, let currentChange else { return NSSound.beep() }
+        guard canCopy(to: side), let comparison, let currentChange else { return AppSound.beep() }
         let edit = LineEdit.copying(
             comparison.diff.changes[currentChange],
             to: side,

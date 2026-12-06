@@ -34,7 +34,7 @@ struct MaterializedPathsTests {
     func placeholdersAreLocal() {
         let paths = MaterializedPaths([remotePath("/o.bin"): "/tmp/copy/o.bin"])
         #expect(
-            paths.localPath(for: .local("/Users/oleg/photo.raw")) == .local("/Users/oleg/photo.raw")
+            paths.localPath(for: .local("/Users/jane/photo.raw")) == .local("/Users/jane/photo.raw")
         )
     }
 

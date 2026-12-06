@@ -276,7 +276,7 @@ struct RemoteArchiveBrowseTests {
         // comes from parsing that id (`backendRootTitle`) and a string that merely *looks* like one
         // answers `nil` — which is how the first version of this test read "Macintosh HD" and could
         // not tell that from the bug it was written for.
-        let server = SFTPLocation(host: "example.com", username: "oleg")
+        let server = SFTPLocation(host: "example.com", username: "jane")
         let origin = VFSPath(backend: .sftp(server), path: "/srv/backup.zip")
         let mount = VFSPath(
             backend: .archive(forArchiveAt: "/tmp/DirnexRemote/aaa/backup.zip"),
@@ -292,7 +292,7 @@ struct RemoteArchiveBrowseTests {
         // the folder open inside it. The **count** is what catches the remote origin being walked as
         // though it were an enclosing archive, which draws its own components a second time
         // (`… › srv › backup.zip › srv › backup.zip › docs`) and reads as a plausible trail.
-        #expect(titles == ["oleg@example.com", "srv", "backup.zip", "docs"])
+        #expect(titles == ["jane@example.com", "srv", "backup.zip", "docs"])
     }
 
     @Test("a nested archive inside one on a server keeps both frames, once each")
@@ -300,7 +300,7 @@ struct RemoteArchiveBrowseTests {
         // The narrowness control for "the origin is a container, not a frame": everything *after*
         // the remote origin still is one, so an inner archive gets its own name crumb and its own
         // inner directories — the chain a local nested archive draws, rooted at a server.
-        let server = SFTPLocation(host: "example.com", username: "oleg")
+        let server = SFTPLocation(host: "example.com", username: "jane")
         let outer = VFSPath(backend: .sftp(server), path: "/srv/backup.zip")
         let inner = VFSPath(
             backend: .archive(forArchiveAt: "/tmp/DirnexRemote/aaa/backup.zip"),
@@ -312,6 +312,6 @@ struct RemoteArchiveBrowseTests {
         )
         let titles = PathBarView.archiveCrumbs(for: mount, ancestry: [outer, inner]).map(\.title)
 
-        #expect(titles == ["oleg@example.com", "srv", "backup.zip", "docs", "inner.zip", "notes"])
+        #expect(titles == ["jane@example.com", "srv", "backup.zip", "docs", "inner.zip", "notes"])
     }
 }

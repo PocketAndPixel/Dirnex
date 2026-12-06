@@ -139,7 +139,7 @@ struct WebDAVBackendTests {
     @Test("a path from another connection never reaches the wire")
     func otherConnection() {
         let transport = FakeWebDAVTransport()
-        let other = WebDAVLocation(host: "nas", port: 5006, username: "oleg")
+        let other = WebDAVLocation(host: "nas", port: 5006, username: "jane")
         #expect(throws: VFSError.self) {
             try backend(transport).listDirectory(at: path("/home", in: other))
         }

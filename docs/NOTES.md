@@ -635,6 +635,23 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   and the baseline read 260. In a full run the listing landed first, and the test compared 260
   against 0. Lay the window out before reading a frame to compare against. With the strip's old
   required clipping put back, the fixed test still failed on the width.
+- **The app test suite plays nothing aloud, and the system log says when it does.** Measured
+  2026-12-06: `systemsoundserverd` logs one `Incoming Request … inClientPID <pid>(Dirnex)` line per
+  alert sound, so `log stream --predicate 'process == "systemsoundserverd"'` around a run counts
+  them by process, with no debugger (attaching one asks for Oleg's password while Developer Mode is
+  off). Merge window and Compare window edits alone beeped five times. The fixes:
+  - **Every beep in the app goes through `AppSound.beep()`**, which does nothing in the test host,
+    and SwiftLint's `beep_through_app_sound` refuses a bare `NSSound.beep()`. The alert volume
+    cannot be lowered for one process: the client reads `com.apple.sound.beep.volume` straight from
+    the global preferences file.
+  - **Both media players start muted in the test host** (`AppSound.isMuted`): the Quick View tests
+    play 440 Hz tones through `AVPlayer` and the core's `AVSampleBufferAudioRenderer`. Muted, the
+    renderer still renders, so `audioError` and the clock tests are unchanged.
+  - **A key that no one takes beeps in AppKit itself**, in `noResponder(for:)` at the end of the
+    responder chain, which `AppSound` cannot reach. With it in place the last four beeps were tests
+    proving a key is *not* taken (`OpenInOtherPaneTests`, `ShortcutRecorderFocusTests`). A test that
+    sends such a key builds its window as `QuietWindow`, as `windowedPane` does. After that a full
+    run logged none.
 
 ### Waits, run loops and timing
 
@@ -1102,7 +1119,7 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     failures in 8 full runs, always the two tree tests. Same probe as before (an `NSLog` in
     `renderRefresh` with its call stack, plus one on the cache's eviction), and it named the cause on
     the first run: the pane's own fixture directory **evicted from the shared `DirectoryScanCache`**
-    — for `/Users/oleg`, for `/iCloud Drive`, for another suite's tree fixture, and once for a
+    — for `/Users/jane`, for `/iCloud Drive`, for another suite's tree fixture, and once for a
     sibling pane in this very suite — after which the tail's `updateSyncStatus` read the miss and
     applied it, blanking the pane's badges through `applySyncSnapshot(nil)` and repainting inside the
     measurement window.
@@ -4233,7 +4250,7 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   times a second — and reacting to each with a `reloadData` is visible to the user, because AppKit's
   expansion tooltip dies with the cell view a reload discards.** `DirectoryWatcher` also discards the
   event's paths, so a ping proves only "something under here changed". Measured 2026-08-21 with a
-  pane sitting on `/Users/oleg` and nothing touched: **62 FSEvents callbacks in 30 s** at the stream
+  pane sitting on `/Users/jane` and nothing touched: **62 FSEvents callbacks in 30 s** at the stream
   (every one from Chrome's cache, Spotlight's index, a sync client's metrics — not one about the
   directory itself), and **152 full `reloadData` calls in 31 idle seconds** over 27 rows that never
   changed. A truncated name floats its full value through `allowsExpansionToolTips`, which needs an
@@ -6139,7 +6156,7 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
   - **Any other folder is looked up by name in its parent**: `mdfind -0 -onlyin <parent>
     'kMDItemFSName == "<name>"'`. It finds an indexed folder in about 0.1 s and nothing for an
     unindexed one. `-onlyin` covers the parent's whole subtree, so other folders of that name come back
-    too (six `oleg` folders for `/Users/oleg`), and only an exact path match counts. The comparison is
+    too (six `jane` folders for `/Users/jane`), and only an exact path match counts. The comparison is
     case-sensitive. A composed query and a decomposed one both find a folder whose name has an accent,
     and an escaped `"` in the name works.
   - **`mdfind` prints real paths, so resolve the folder with `realpath(3)` before comparing.** A folder
@@ -6152,7 +6169,7 @@ The same four parsers that share the date reader share these columns, and all th
 less trustworthy than they look. Measured 2026-08-27/28 against a live `sshd` and libarchive 3.7.4.
 
 - **Owner and group are opaque text whose *type* changes with the format, not with the tool.**
-  `sftp`'s `ls -la` and FTP's Unix `LIST` print **names** (`oleg     staff`); the SSH `find` walk runs
+  `sftp`'s `ls -la` and FTP's Unix `LIST` print **names** (`jane     staff`); the SSH `find` walk runs
   `ls -ldn` and prints **numbers**; and `bsdtar -tvf` prints names for a **tar** and bare numbers for a
   **zip**, because a zip stores no owner names — same tool, same file, two shapes, with nothing in the
   row saying which. So the only honest model is a `String` (``FileEntry/ownerName``), and it must
@@ -6415,7 +6432,7 @@ do not share a resolver, and neither half of that is obvious from either call si
     somebody else.** Measured 2026-11-04 against the NAS, which has guest access off. A guest
     `OpenSession` answered **-5999** (`ENETFSACCOUNTRESTRICTED`, although `GetServerInfo` had said
     `SupportsGuest = 1`), and `EnumerateShares` on the same session then answered **0** with the
-    `home` share's comment reading *"Home directory of olegasd"*: an account nobody had named, most
+    `home` share's comment reading *"Home directory of nasuser"*: an account nobody had named, most
     likely one macOS had saved for that server. With no `OpenSession` at all it did the same. As
     `dirnex-test` the session answered `MountedByUser = dirnex-test` and the comment named
     `dirnex-test`. So `SMBShareEnumerator` throws on any `OpenSession` status but 0 and never asks
@@ -6442,8 +6459,8 @@ do not share a resolver, and neither half of that is obvious from either call si
 
 - **The mount table names every share and its account, Finder's included, and the source is a
   percent-escaped URL without its scheme.** Measured 2026-11-19 for M40 Slice 8 with the NAS's `media`
-  share Finder had mounted: `getmntinfo` gave `smbfs` and `//olegasd@nas/media` for `/Volumes/media`, and
-  `volumeURLForRemountingKey` gave `smb://olegasd@nas/media`. That is no coincidence: the SMB plugin builds
+  share Finder had mounted: `getmntinfo` gave `smbfs` and `//nasuser@nas/media` for `/Volumes/media`, and
+  `volumeURLForRemountingKey` gave `smb://nasuser@nas/media`. That is no coincidence: the SMB plugin builds
   the remount URL as `smb://` plus the source with its leading slashes stripped (`netfs.c` in
   apple-oss-distributions/SMBClient). How the source is written was read from `CreateSMBFromName` and
   `smb_dictionary_to_urlstring` (`lib/smb/parse_url.c`), since no share on the NAS needs escaping:
@@ -7015,7 +7032,7 @@ do not share a resolver, and neither half of that is obvious from either call si
     `applyMetadata` for FTP. Then neither a minute nor a second can tell them apart, and the run
     does not depend on where the minute boundary falls (`RemoteWriteBackContentLiveTests`).
 - **`sftp`'s `ls -ln` prints names on a current server, so no listing supplies a number.** Measured
-  2026-11-09 with OpenSSH 10.3 at both ends: `ls -ln` printed `oleg staff`, because the client asks the
+  2026-11-09 with OpenSSH 10.3 at both ends: `ls -ln` printed `jane staff`, because the client asks the
   server to resolve the ids through its `users-groups-by-id` request. With that one request withheld
   (`sftp-server -P users-groups-by-id`, spelled as `-Q requests` lists it, and not with `@openssh.com`)
   the same command printed `501 20`. `sftp`'s own `chown` and `chgrp` take only a number, so on an
@@ -7377,7 +7394,7 @@ works, which makes this whole family probeable on any Mac).
     on GNU and busybox. `chown` then `chmod 6755` kept both bits, and `chmod` then `chown` lost them. So
     Save re-sends a set-id item's mode after the group, and the undo does too, since putting the group
     back clears them again.
-  - **`id` is the one question worth asking.** `uid=501(oleg) gid=20(staff) groups=20(staff),12(…)` on
+  - **`id` is the one question worth asking.** `uid=501(jane) gid=20(staff) groups=20(staff),12(…)` on
     all three, one line, with the number alone for an id with no name. `getent` does not exist on
     macOS. `LC_ALL=C` because GNU translates the labels.
   - **`chflags uchg` on a fixture makes a real `chown` refuse, and everything sent beside it.** Seen
@@ -7469,7 +7486,7 @@ behind `ForceCommand internal-sftp`, and an Alpine container (OpenSSH 10.3p1) wi
   "shows" that withholding the extension changes nothing.
 - **`ForceCommand internal-sftp` keeps it.** It is the same `sftp-server` code, in-process, so an
   account confined to the subsystem, with no exec channel for the search shortcut, still answers `df`.
-- **`df` with no path asks the login directory** (`pwd` read `/Users/oleg` and `/root`, and `/probe` for
+- **`df` with no path asks the login directory** (`pwd` read `/Users/jane` and `/root`, and `/probe` for
   the chrooted account). That is where a saved SFTP row opens, since its endpoint has no root of its
   own, so the app asks with no path (`SFTPBatchCommand.diskFree`). A folder on another volume, a NAS
   share say, would answer differently, which is why the tooltip belongs to the row and not the pane.
@@ -9159,7 +9176,7 @@ whoever drives `curl` over HTTP next. Most of them apply to the S3 backend as mu
   - **`FileManager.trashItem` writes the records too**, so items Dirnex trashed are restorable, not
     just Finder's.
   - **The recorded folder is relative to the trash's own volume, and is spelled two ways.** A volume
-    trash writes a leading slash (`/deep/`); `~/.Trash` writes none (`Users/oleg/`), and when *Finder*
+    trash writes a leading slash (`/deep/`); `~/.Trash` writes none (`Users/jane/`), and when *Finder*
     did the trashing it goes through the boot volume's data firmlink
     (`System/Volumes/Data/private/tmp/…` for `/private/tmp/…`).
   - **`ptbN` is not the name in the trash.** A collision renames the newcomer — `alpha.txt` landed as
@@ -9228,7 +9245,7 @@ whoever drives `curl` over HTTP next. Most of them apply to the S3 backend as mu
     `com.apple.fileprovider.trash` (plus a `com.apple.fileprovider.unsynced-trash` no other provider
     here has), and the domain's own dump shows a reconciled `.trash` node with `cap:rwdpfTe--`. A
     real delete answers `~/.Trash` anyway, and so does **Finder's**, which names that destination
-    itself (`item .Trash of folder oleg`). The control is what makes it a fact about Dropbox rather
+    itself (`item .Trash of folder jane`). The control is what makes it a fact about Dropbox rather
     than about macOS 26 or about the caller: the same binary in the same run trashed a file inside a
     **streaming** Google Drive mount and got `<mount>/.Trash`, and Finder did too. So existence is
     necessary and not sufficient, `SidebarLocations.trashDirectories` contributes a Dropbox row that
@@ -10695,7 +10712,7 @@ written. Several results changed the model, not just confirmed it.
   12, a directory 13 rights + 4 inheritance flags = 17 checkboxes, with the four data bits
   *relabeled* per kind at the display layer.
 - **The canonical entry form `acl_from_text` accepts needs GUID + name + numeric id, all three.**
-  Probed: `user:GUID:oleg:501:allow:read` round-trips, but `user:GUID::allow:read` (empty name) and
+  Probed: `user:GUID:jane:501:allow:read` round-trips, but `user:GUID::allow:read` (empty name) and
   `user:GUID:allow:read` (no id) are both `EINVAL`. So the serializer must carry the resolved name
   and id, not just the GUID.
   - **What that needs is the *field*, not the value — and reading, the OS writes two shapes a strict
@@ -10850,7 +10867,7 @@ written. Several results changed the model, not just confirmed it.
   existence check.** Probed: uid 31337 — no such user — answers
   `FFFFEEEE-DDDD-CCCC-BBBB-AAAA00007A69`, the well-known prefix with the id in the tail (groups take
   `ABCDEFAB-CDEF-ABCD-EFAB-CDEF` + gid the same way; that is where `everyone`'s
-  `…CDEF0000000C` comes from). A real Open Directory record gets a random GUID instead — `oleg`(501)
+  `…CDEF0000000C` comes from). A real Open Directory record gets a random GUID instead — `jane`(501)
   does, `root`(0) does not — so *which* form comes back says nothing usable either. A subject picker
   validating its input has to ask `getpwuid`/`getgrgid`, which return `nil` for the ghost. Nothing
   fails loudly here: the ACL would be written with a GUID naming nobody.
@@ -10960,7 +10977,7 @@ probed live (2026-08-01/02) before any Swift; several results decided the shape.
   each asked again: `authd` found no shared credential younger than its 300 s. So a batch goes to one
   process. Its log is also the witness for whether a dialog was authenticated or cancelled, which a
   capture of the app's own window cannot show: three runs meant as cancels read in it as
-  `authenticated as user oleg`, because the password had been typed.
+  `authenticated as user jane`, because the password had been typed.
 - **A root-owned fixture for a live run costs one `sudo chown` and no cleanup password.** Done
   2026-11-19 (M40 Slice 9): Oleg ran `sudo chown root:wheel` on one file in a git-ignored folder of his
   own under `build/`, typed into a Terminal-panel tab so the password stayed with him, and a plain
@@ -11468,7 +11485,7 @@ the same cases (`Fixtures/bug-report-vectors.json`, from the private repo's
   text (a regex), rather than parsing and rewriting the JSON, which could round a 64-bit register
   value through `Double`.
 - **A user name can also appear outside its home path.** The real report held
-  `/private/tmp/claude-501/-Users-oleg-…`, a path that spells the home with dashes, which no home
+  `/private/tmp/claude-501/-Users-jane-…`, a path that spells the home with dashes, which no home
   redaction catches. *Show What Will Be Sent* is the backstop for what redaction can't know.
 - **A `Regex` isn't `Sendable`,** so it can't be a `static let` under Swift 6. Build it inside the
   function.

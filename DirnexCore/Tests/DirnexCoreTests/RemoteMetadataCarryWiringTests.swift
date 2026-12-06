@@ -12,7 +12,7 @@ import Testing
 /// and what it *recorded as lost*, which no assertion about the resulting file can make.
 @Suite("Remote metadata carry ▸ wiring")
 struct RemoteMetadataCarryWiringTests {
-    private let sftp = SFTPLocation(host: "example.com", port: 22, username: "oleg")
+    private let sftp = SFTPLocation(host: "example.com", port: 22, username: "jane")
     private let ftp = FTPLocation(host: "nas.local", port: 21, username: "sa", security: .explicit)
 
     private func remote(_ path: String) -> VFSPath { VFSPath(backend: .sftp(sftp), path: path) }

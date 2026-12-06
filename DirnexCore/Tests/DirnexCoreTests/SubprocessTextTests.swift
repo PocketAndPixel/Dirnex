@@ -13,7 +13,7 @@ import Testing
 struct SubprocessTextTests {
     @Test("ordinary UTF-8 comes back exactly, so nothing about a healthy listing changes")
     func validUTF8IsUnchanged() {
-        let listing = "-rw-r--r-- 1 oleg staff 10 Sep 9 00:00 Панорама.jpg\n"
+        let listing = "-rw-r--r-- 1 jane staff 10 Sep 9 00:00 Панорама.jpg\n"
         #expect(SubprocessText.lossyUTF8(Data(listing.utf8)) == listing)
     }
 

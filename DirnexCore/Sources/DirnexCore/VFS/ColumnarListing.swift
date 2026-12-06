@@ -194,7 +194,7 @@ enum ColumnarListing {
         /// Columns 2 and 3 — the owner and group **as the source spelled them**, verbatim.
         ///
         /// Read as text and never as an id, because that is what the column is: `sftp` and FTP's
-        /// Unix dialect print a name (`oleg     staff`), while `bsdtar -tvf` prints a name for a tar
+        /// Unix dialect print a name (`jane     staff`), while `bsdtar -tvf` prints a name for a tar
         /// and a bare number for a zip, which stores no owner names. Nothing in the row distinguishes
         /// the two, and neither spelling means anything on this Mac — see ``FileEntry/ownerName``.
         ///

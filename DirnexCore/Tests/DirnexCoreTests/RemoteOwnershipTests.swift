@@ -6,14 +6,14 @@ import Testing
 /// Real `id` output, captured 2026-11-09 from a Mac, GNU coreutils and busybox.
 enum RemoteOwnershipFixture {
     static let macOS = """
-    uid=501(oleg) gid=20(staff) groups=20(staff),12(everyone),61(localaccounts),80(admin)
+    uid=501(jane) gid=20(staff) groups=20(staff),12(everyone),61(localaccounts),80(admin)
     """
     static let gnu = "uid=33(www-data) gid=33(www-data) groups=33(www-data)"
     static let busyboxRoot = """
     uid=0(root) gid=0(root) groups=0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel)
     """
     static let unnamed = "uid=1234 gid=5678 groups=5678"
-    static let backendID = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+    static let backendID = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
 
     static func identity(_ line: String = macOS) throws -> RemoteAccountIdentity {
         try #require(RemoteAccountIdentity.parse(line))
@@ -21,7 +21,7 @@ enum RemoteOwnershipFixture {
 
     static func entry(
         permissions: UInt16? = 0o644,
-        owner: String? = "oleg",
+        owner: String? = "jane",
         group: String? = "staff"
     ) -> FileEntry {
         FileEntry(
@@ -56,7 +56,7 @@ struct RemoteOwnershipTests {
     @Test("a Mac's id line gives the user and every group, primary first")
     func readsMacOutput() throws {
         let identity = try identity()
-        #expect(identity.user == RemotePrincipal(name: "oleg", id: 501))
+        #expect(identity.user == RemotePrincipal(name: "jane", id: 501))
         #expect(identity.groups.map(\.name) == ["staff", "everyone", "localaccounts", "admin"])
         #expect(identity.groups.first?.id == 20)
         #expect(!identity.isSuperuser)
@@ -92,7 +92,7 @@ struct RemoteOwnershipTests {
             "Permission denied, please try again.\n",
             "",
             "uid=abc gid=20\n",
-            "uid=501(oleg)\n"
+            "uid=501(jane)\n"
         ]
     )
     func refusesProse(_ output: String) {
@@ -142,10 +142,10 @@ struct RemoteOwnershipTests {
 
     @Test("an owner and a group go together, and an owner alone stands alone")
     func changesOwner() throws {
-        let both = try #require(SSHOwnershipCommand.change(owner: "oleg", group: "admin", of: "/a"))
-        #expect(both.contains("-- 'oleg:admin' '/a'"))
-        let owner = try #require(SSHOwnershipCommand.change(owner: "oleg", group: nil, of: "/a"))
-        #expect(owner.contains("-- 'oleg' '/a'"))
+        let both = try #require(SSHOwnershipCommand.change(owner: "jane", group: "admin", of: "/a"))
+        #expect(both.contains("-- 'jane:admin' '/a'"))
+        let owner = try #require(SSHOwnershipCommand.change(owner: "jane", group: nil, of: "/a"))
+        #expect(owner.contains("-- 'jane' '/a'"))
     }
 
     @Test("a name from a stranger's listing cannot reach the shell")

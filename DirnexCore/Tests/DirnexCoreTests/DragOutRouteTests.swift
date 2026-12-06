@@ -12,7 +12,7 @@ import Testing
 @Suite("Drag-out route")
 struct DragOutRouteTests {
     private let sftp = VFSBackendID("sftp://user@host")
-    private let zip = VFSBackendID.archive(forArchiveAt: "/Users/oleg/pkg.zip")
+    private let zip = VFSBackendID.archive(forArchiveAt: "/Users/jane/pkg.zip")
 
     private func entry(_ path: VFSPath, kind: FileEntry.Kind = .file) -> FileEntry {
         FileEntry(
@@ -48,10 +48,10 @@ struct DragOutRouteTests {
     @Test("a file in a locked archive stays a drag inside Dirnex")
     func lockedMemberStaysInside() {
         let member = entry(VFSPath(backend: zip, path: "/docs/x.md"))
-        #expect(route(member, locked: ["/Users/oleg/pkg.zip"]) == .insideDirnexOnly(.lockedArchive))
-        #expect(!route(member, locked: ["/Users/oleg/pkg.zip"]).isPromised)
+        #expect(route(member, locked: ["/Users/jane/pkg.zip"]) == .insideDirnexOnly(.lockedArchive))
+        #expect(!route(member, locked: ["/Users/jane/pkg.zip"]).isPromised)
         // Narrow: another archive being locked says nothing about this one.
-        #expect(route(member, locked: ["/Users/oleg/other.zip"]) == .extract)
+        #expect(route(member, locked: ["/Users/jane/other.zip"]) == .extract)
     }
 
     @Test("a folder or a link inside an archive is not promised, whether or not it is locked")
@@ -83,7 +83,7 @@ struct DragOutRouteTests {
             for: entry(VFSPath(backend: zip, path: "/x.md")),
             archiveIsLocked: ask
         )
-        #expect(asked == ["/Users/oleg/pkg.zip"])
+        #expect(asked == ["/Users/jane/pkg.zip"])
     }
 
     // MARK: - What the app answered before, unchanged

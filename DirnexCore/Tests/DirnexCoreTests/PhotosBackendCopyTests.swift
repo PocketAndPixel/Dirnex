@@ -162,7 +162,7 @@ struct PhotosBackendCopyTests {
         #expect(throws: VFSError.unsupported(.remoteToRemoteCopy)) {
             try backend(library).copyFile(
                 at: path("/2023/2023-04/IMG_0089.HEIC"),
-                to: VFSPath(backend: VFSBackendID("sftp://oleg@nas:22"), path: "/IMG_0089.HEIC"),
+                to: VFSPath(backend: VFSBackendID("sftp://jane@nas:22"), path: "/IMG_0089.HEIC"),
                 progress: { _ in },
                 isCancelled: { false }
             )

@@ -164,7 +164,7 @@ private final class LosingTransport: SFTPTransport, @unchecked Sendable {
 @Suite("CompositeBackend ▸ metadata tally routing")
 @MainActor
 struct MetadataTallyRoutingTests {
-    private let location = SFTPLocation(host: "srv.example", username: "oleg")
+    private let location = SFTPLocation(host: "srv.example", username: "jane")
 
     /// A composite holding one connection that cannot carry metadata, and a file to send through it.
     ///
@@ -194,7 +194,7 @@ struct MetadataTallyRoutingTests {
         try Data("bytes".utf8).write(to: file)
         return Fixture(
             composite: composite,
-            remote: VFSPath(backend: .sftp(location), path: "/home/oleg"),
+            remote: VFSPath(backend: .sftp(location), path: "/home/jane"),
             source: try composite.stat(at: .local(file.path)),
             root: root
         )

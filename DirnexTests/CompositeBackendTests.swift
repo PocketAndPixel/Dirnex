@@ -296,12 +296,12 @@ struct CompositeBackendTests {
 /// a descriptor, and the network does not happen until a listing. So this needs no server.
 @Suite("CompositeBackend ▸ remote attribute writing")
 struct CompositeBackendMetadataRoutingTests {
-    private let location = SFTPLocation(host: "srv.example", username: "oleg")
+    private let location = SFTPLocation(host: "srv.example", username: "jane")
 
     private func connected() -> (CompositeBackend, VFSPath) {
         let composite = CompositeBackend(local: LocalBackend())
         composite.connectSFTP(location: location, authentication: .key(identityFile: "/dev/null"))
-        return (composite, VFSPath(backend: .sftp(location), path: "/home/oleg/a.txt"))
+        return (composite, VFSPath(backend: .sftp(location), path: "/home/jane/a.txt"))
     }
 
     @Test("a connected SFTP row's editable fields come from its own connection")
@@ -330,14 +330,14 @@ struct CompositeBackendMetadataRoutingTests {
         // An unreachable connection is a reason to show the read-only panel, not to refuse to
         // describe the row — Get Info's read half must keep working when its write half cannot.
         let composite = CompositeBackend(local: LocalBackend())
-        let path = VFSPath(backend: .sftp(location), path: "/home/oleg/a.txt")
+        let path = VFSPath(backend: .sftp(location), path: "/home/jane/a.txt")
         #expect(composite.editableMetadata(at: path).isEmpty)
     }
 
     @Test("a write on no connection is refused rather than silently doing nothing")
     func unconnectedWriteThrows() {
         let composite = CompositeBackend(local: LocalBackend())
-        let path = VFSPath(backend: .sftp(location), path: "/home/oleg/a.txt")
+        let path = VFSPath(backend: .sftp(location), path: "/home/jane/a.txt")
         #expect(throws: (any Error).self) {
             try composite.applyMetadata([.setMode(POSIXPermissions(rawValue: 0o644))], at: path)
         }

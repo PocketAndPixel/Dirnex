@@ -20,7 +20,7 @@ private let syncScanBudget = Duration.seconds(30)
 
 /// Outside the suite, which is `@MainActor`: the fixture builds its entries in a `nonisolated`
 /// initializer and the backend reads them off the `BlockingWork` thread.
-private let syncTestServer = SFTPLocation(host: "example.test", username: "oleg")
+private let syncTestServer = SFTPLocation(host: "example.test", username: "jane")
 
 @Suite("Sync sheet: comparing by contents")
 @MainActor

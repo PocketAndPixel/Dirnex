@@ -61,7 +61,7 @@ enum ACLSubjectPicker {
         popup.selectedItem?.representedObject as? ACLSubject
     }
 
-    /// How a subject reads in the menu: `oleg (501)` for an account, and the bare GUID for one that
+    /// How a subject reads in the menu: `jane (501)` for an account, and the bare GUID for one that
     /// answers to nobody — which is what `ls -le` shows for the same entry.
     static func subjectTitle(_ subject: ACLSubject) -> String {
         guard let numericID = subject.numericID, !subject.name.isEmpty else {

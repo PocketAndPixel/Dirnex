@@ -281,7 +281,7 @@ struct VaultTests {
         // Only the three firmlink prefixes fold; nothing else is rewritten.
         #expect(VaultLocation.normalizedPath("/private/other/x") == "/private/other/x")
         #expect(
-            VaultLocation.normalizedPath("/Users/oleg/v.sparsebundle") == "/Users/oleg/v.sparsebundle"
+            VaultLocation.normalizedPath("/Users/jane/v.sparsebundle") == "/Users/jane/v.sparsebundle"
         )
     }
 

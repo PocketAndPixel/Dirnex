@@ -35,16 +35,16 @@ struct RemoteAttributesTests {
     private func remote(
         _ name: String,
         permissions: UInt16? = 0o644,
-        owner: String? = "oleg",
+        owner: String? = "jane",
         group: String? = "wheel",
         kind: FileEntry.Kind = .file,
         modified: Date? = nil,
         entityTag: String? = nil,
         symlinkDestination: String? = nil
     ) -> FileEntry {
-        let backend = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+        let backend = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
         return FileEntry(
-            path: VFSPath(backend: backend, path: "/home/oleg/\(name)"),
+            path: VFSPath(backend: backend, path: "/home/jane/\(name)"),
             name: name,
             kind: kind,
             byteSize: 10,

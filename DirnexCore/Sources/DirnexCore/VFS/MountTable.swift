@@ -14,7 +14,7 @@ public struct MountTableEntry: Sendable, Hashable {
     /// The file system's type, as `mount` prints it: `apfs`, `smbfs`, `nullfs`.
     public let fileSystemType: String
     /// What was mounted (`f_mntfromname`): a device such as `/dev/disk3s1` for a disk, and for a
-    /// share the URL it was mounted from without its scheme, `//olegasd@nas/media` (``SMBMountSource``).
+    /// share the URL it was mounted from without its scheme, `//nasuser@nas/media` (``SMBMountSource``).
     /// Empty when the kernel's spelling is not UTF-8.
     public let source: String
 

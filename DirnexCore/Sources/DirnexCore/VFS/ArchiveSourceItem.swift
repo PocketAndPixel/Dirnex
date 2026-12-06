@@ -4,7 +4,7 @@ import Foundation
 ///
 /// The two paths are separate on purpose. `onDiskPath` is absolute and is what gets opened;
 /// `archivePath` is relative, `/`-separated, and is what the recipient sees — so packing
-/// `/Users/oleg/docs` yields `docs/…` and never leaks the packer's home directory into the archive.
+/// `/Users/jane/docs` yields `docs/…` and never leaks the packer's home directory into the archive.
 /// The same split is why `ArchivePacking` passes `bsdtar` a `-C`.
 public struct ArchiveSourceItem: Sendable, Hashable {
     /// What the entry is. Only these three go into an archive: a fifo, socket or device node has no
