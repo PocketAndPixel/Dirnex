@@ -58,7 +58,7 @@ extension CompareWindowController {
 
     /// ⌘S: save every edited side, or beep when there is nothing to save.
     func saveFromKey() {
-        guard !isSaving, !unsavedSides.isEmpty else { return NSSound.beep() }
+        guard !isSaving, !unsavedSides.isEmpty else { return AppSound.beep() }
         Task { await saveEditedSides() }
     }
 

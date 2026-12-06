@@ -175,7 +175,7 @@ struct ChecksumEngineTests {
 
     @Test("a non-local path is refused before any I/O")
     func remotePathRefused() {
-        let remote = VFSPath(backend: VFSBackendID("sftp"), path: "/home/oleg/disk.iso")
+        let remote = VFSPath(backend: VFSBackendID("sftp"), path: "/home/jane/disk.iso")
         #expect(throws: ChecksumError.needsLocalFile) {
             try ChecksumEngine.digests(of: remote)
         }

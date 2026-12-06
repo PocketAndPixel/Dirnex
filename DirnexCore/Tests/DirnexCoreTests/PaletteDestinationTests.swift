@@ -8,19 +8,19 @@ struct PaletteDestinationTests {
     // MARK: - Fixtures
 
     private let search = SavedSearch(name: "All PDFs", query: FileQuery(nameContains: "pdf"))
-    private let favorite = FavoriteEntry(path: .local("/Users/oleg/Dev"))
+    private let favorite = FavoriteEntry(path: .local("/Users/jane/Dev"))
     private let iCloud = SidebarPlace.iCloudDrive(
-        .local("/Users/oleg/Library/Mobile Documents/com~apple~CloudDocs")
+        .local("/Users/jane/Library/Mobile Documents/com~apple~CloudDocs")
     )
     private let cloud = CloudStorageMount(
         directoryName: "GoogleDrive-someone@gmail.com",
         providerID: "GoogleDrive",
         accountLabel: "someone@gmail.com",
         name: "Google Drive",
-        path: .local("/Users/oleg/Library/CloudStorage/GoogleDrive-someone@gmail.com")
+        path: .local("/Users/jane/Library/CloudStorage/GoogleDrive-someone@gmail.com")
     )
     private let vault = VaultLocation(
-        imagePath: "/Users/oleg/SecDocs.sparsebundle",
+        imagePath: "/Users/jane/SecDocs.sparsebundle",
         volumeName: "SecDocs"
     )
     private let server = ServerConnection(
@@ -49,7 +49,7 @@ struct PaletteDestinationTests {
     private func workspace(_ name: String) -> Workspace {
         Workspace(
             name: name,
-            left: WorkspacePane(tabs: [WorkspaceTab(path: .local("/Users/oleg"))], activeTabIndex: 0),
+            left: WorkspacePane(tabs: [WorkspaceTab(path: .local("/Users/jane"))], activeTabIndex: 0),
             right: WorkspacePane(tabs: [WorkspaceTab(path: .local("/tmp"))], activeTabIndex: 0)
         )
     }
@@ -90,14 +90,14 @@ struct PaletteDestinationTests {
         #expect(PaletteDestination.commandID(for: .trash) == "place.trash")
         #expect(PaletteDestination.commandID(for: .savedSearch(search)) == "place.search:All PDFs")
         #expect(
-            PaletteDestination.commandID(for: .favorite(favorite)) == "place.favorite:local:/Users/oleg/Dev"
+            PaletteDestination.commandID(for: .favorite(favorite)) == "place.favorite:local:/Users/jane/Dev"
         )
         #expect(
             PaletteDestination.commandID(for: .cloudMount(cloud)) == "place.cloud:GoogleDrive-someone@gmail.com"
         )
         #expect(PaletteDestination.commandID(for: .server(server)) == "place.server:NAS")
         #expect(
-            PaletteDestination.commandID(for: .vault(vault)) == "place.vault:/Users/oleg/SecDocs.sparsebundle"
+            PaletteDestination.commandID(for: .vault(vault)) == "place.vault:/Users/jane/SecDocs.sparsebundle"
         )
     }
 
@@ -174,7 +174,7 @@ struct PaletteDestinationTests {
             title: "Dev",
             keywords: ["Favorites"]
         )
-        #expect(place.id == "place.favorite:local:/Users/oleg/Dev")
+        #expect(place.id == "place.favorite:local:/Users/jane/Dev")
         #expect(place.title == "Dev")
         #expect(place.keywords == ["Favorites"])
         #expect(place.category == .navigation)

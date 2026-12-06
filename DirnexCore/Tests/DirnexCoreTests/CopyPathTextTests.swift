@@ -9,14 +9,14 @@ struct CopyPathTextTests {
 
     @Test("a local path is copied as it is")
     func localPath() {
-        #expect(CopyPathText.text(for: .local("/Users/oleg/Downloads")) == "/Users/oleg/Downloads")
+        #expect(CopyPathText.text(for: .local("/Users/jane/Downloads")) == "/Users/jane/Downloads")
         #expect(CopyPathText.text(for: .local("/")) == "/")
     }
 
     /// The reported case: right-clicking the archive's own crumb copied `/`.
     @Test("an archive's root is the archive file itself")
     func archiveRoot() {
-        let zip = "/Users/oleg/Downloads/mvpn/openvpn-install.exe.zip"
+        let zip = "/Users/jane/Downloads/mvpn/openvpn-install.exe.zip"
         let root = VFSPath(backend: archive(zip), path: "/")
 
         #expect(CopyPathText.text(for: root) == zip)
@@ -24,15 +24,15 @@ struct CopyPathTextTests {
 
     @Test("a member is the archive file followed by its path inside it")
     func archiveMember() {
-        let zip = "/Users/oleg/Downloads/pkg.zip"
+        let zip = "/Users/jane/Downloads/pkg.zip"
 
         #expect(
             CopyPathText.text(for: VFSPath(backend: archive(zip), path: "/setup.exe"))
-                == "/Users/oleg/Downloads/pkg.zip/setup.exe"
+                == "/Users/jane/Downloads/pkg.zip/setup.exe"
         )
         #expect(
             CopyPathText.text(for: VFSPath(backend: archive(zip), path: "/docs/readme.txt"))
-                == "/Users/oleg/Downloads/pkg.zip/docs/readme.txt"
+                == "/Users/jane/Downloads/pkg.zip/docs/readme.txt"
         )
     }
 
@@ -40,19 +40,19 @@ struct CopyPathTextTests {
     /// walked rather than name the extraction.
     @Test("a nested archive is written through its enclosing member, never its temp copy")
     func nestedArchive() {
-        let outer = "/Users/oleg/Downloads/outer.zip"
+        let outer = "/Users/jane/Downloads/outer.zip"
         let mount = "/private/tmp/DirnexExtract/A/inner.zip"
         let ancestry = [VFSPath(backend: archive(outer), path: "/sub/inner.zip")]
 
         let member = VFSPath(backend: archive(mount), path: "/notes/a.txt")
         #expect(
             CopyPathText.text(for: member, archiveAncestry: ancestry)
-                == "/Users/oleg/Downloads/outer.zip/sub/inner.zip/notes/a.txt"
+                == "/Users/jane/Downloads/outer.zip/sub/inner.zip/notes/a.txt"
         )
         let innerRoot = VFSPath(backend: archive(mount), path: "/")
         #expect(
             CopyPathText.text(for: innerRoot, archiveAncestry: ancestry)
-                == "/Users/oleg/Downloads/outer.zip/sub/inner.zip"
+                == "/Users/jane/Downloads/outer.zip/sub/inner.zip"
         )
     }
 
@@ -96,7 +96,7 @@ struct CopyPathTextTests {
     @Test("an archive fetched from a server is rooted at its server path")
     func remoteArchive() {
         let origin = VFSPath(
-            backend: .sftp(SFTPLocation(host: "example.com", username: "oleg")),
+            backend: .sftp(SFTPLocation(host: "example.com", username: "jane")),
             path: "/srv/backup.zip"
         )
         let mount = "/tmp/DirnexRemote/aaa/backup.zip"

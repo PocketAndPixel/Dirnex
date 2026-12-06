@@ -82,7 +82,7 @@ struct DSStoreWriterTests {
             DSStoreEntry.string(
                 filename: String(format: "item-%05d.txt", $0),
                 key: "ptbL",
-                value: "Users/oleg/Documents/some/reasonably/long/folder/name/\($0)/"
+                value: "Users/jane/Documents/some/reasonably/long/folder/name/\($0)/"
             )
         }
 
@@ -131,9 +131,9 @@ struct DSStoreWriterTests {
 
     @Test("a string value round-trips through its own encoding, non-ASCII included")
     func encodesStrings() {
-        let entry = DSStoreEntry.string(filename: "n", key: "ptbL", value: "Users/oleg/Документы/")
+        let entry = DSStoreEntry.string(filename: "n", key: "ptbL", value: "Users/jane/Документы/")
 
-        #expect(entry.stringValue == "Users/oleg/Документы/")
+        #expect(entry.stringValue == "Users/jane/Документы/")
         #expect(entry.type == "ustr")
     }
 

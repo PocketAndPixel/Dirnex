@@ -91,7 +91,7 @@ final class DirectoryScanCache<Input: Sendable, Snapshot: Sendable> {
     ///
     /// Not hypothetical, and not only a test's problem: eight is two panes of four tabs, so a fifth
     /// tab anywhere evicts a directory that is still on screen. Measured 2026-08-27 in the test host,
-    /// where a pane's own fixture was evicted for another suite's — by `/Users/oleg`, by
+    /// where a pane's own fixture was evicted for another suite's — by `/Users/jane`, by
     /// `/iCloud Drive`, and once by a sibling pane in the same suite — and the miss that followed
     /// repainted a pane inside `PanelPassiveRefreshTests`' measurement window, failing it about one
     /// full run in six.

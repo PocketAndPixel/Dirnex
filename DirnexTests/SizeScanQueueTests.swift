@@ -16,7 +16,7 @@ import Testing
 @Suite("Size scan queue", .serialized)
 struct SizeScanQueueTests {
     fileprivate static let account = VFSBackendID.sftp(
-        SFTPLocation(host: "queue.example", port: 22, username: "oleg")
+        SFTPLocation(host: "queue.example", port: 22, username: "jane")
     )
 
     /// A tree of `root/child/grandchild/file.bin`, whose **first** listing blocks until the test
@@ -30,7 +30,7 @@ struct SizeScanQueueTests {
         /// A copy rather than a reference to the suite's, because the backend is used off the main
         /// actor where the suite's own `@MainActor` static is unreachable.
         static let account = VFSBackendID.sftp(
-            SFTPLocation(host: "queue.example", port: 22, username: "oleg")
+            SFTPLocation(host: "queue.example", port: 22, username: "jane")
         )
 
         /// A root unique to each test, because `DirectorySizeProvider` is a **singleton** whose

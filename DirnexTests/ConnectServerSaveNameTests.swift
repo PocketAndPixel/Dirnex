@@ -28,8 +28,8 @@ struct ConnectServerSaveNameTests {
         ServerConnection(
             name: name,
             endpoint: .sftp(
-                location: SFTPLocation(host: "example.com", port: 2222, username: "oleg"),
-                authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+                location: SFTPLocation(host: "example.com", port: 2222, username: "jane"),
+                authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
             )
         )
     }

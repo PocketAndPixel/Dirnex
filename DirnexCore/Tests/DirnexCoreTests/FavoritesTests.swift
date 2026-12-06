@@ -130,10 +130,10 @@ struct FavoritesTests {
 
     // MARK: - Pinning a folder that is not on this disk
 
-    private static let sftpLocation = SFTPLocation(host: "example.com", username: "oleg")
+    private static let sftpLocation = SFTPLocation(host: "example.com", username: "jane")
     private static let sftpEndpoint = ServerEndpoint.sftp(
         location: sftpLocation,
-        authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+        authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
     )
     private static var remotePath: VFSPath {
         VFSPath(backend: .sftp(sftpLocation), path: "/var/log")
@@ -187,7 +187,7 @@ struct FavoritesTests {
     func unreadableEndpointKeepsTheRest() throws {
         let stored = Data("""
         {"entries":[
-          {"name":"Logs","path":{"backend":"sftp://oleg@example.com","path":"/var/log"},
+          {"name":"Logs","path":{"backend":"sftp://jane@example.com","path":"/var/log"},
            "endpoint":{"quic":{"_0":{"host":"example.com"}}}},
           {"name":"Projects","path":{"backend":"local","path":"/Users/me/Projects"}}
         ]}

@@ -57,9 +57,9 @@ struct SSHFindCommandTests {
 
     @Test("the root is normalized to what find will echo back")
     func normalizesRoot() {
-        #expect(SSHFindCommand.normalizedRoot("/home/oleg/docs/") == "/home/oleg/docs")
-        #expect(SSHFindCommand.normalizedRoot("/home/oleg/docs///") == "/home/oleg/docs")
-        #expect(SSHFindCommand.normalizedRoot("/home/oleg/docs") == "/home/oleg/docs")
+        #expect(SSHFindCommand.normalizedRoot("/home/jane/docs/") == "/home/jane/docs")
+        #expect(SSHFindCommand.normalizedRoot("/home/jane/docs///") == "/home/jane/docs")
+        #expect(SSHFindCommand.normalizedRoot("/home/jane/docs") == "/home/jane/docs")
         // `/` has nothing else to be, and a bare "" can only mean it.
         #expect(SSHFindCommand.normalizedRoot("/") == "/")
         #expect(SSHFindCommand.normalizedRoot("") == "/")
@@ -117,7 +117,7 @@ struct SSHFindListingParserTests {
         """
         let row = try #require(SSHFindListingParser.parse(output, under: "/srv")?.rows.first)
         let pane = try #require(SFTPListingParser.parse(
-            "-rw-r--r--    ? oleg     wheel           3 Jun 14  2024 /srv/old.txt"
+            "-rw-r--r--    ? jane     wheel           3 Jun 14  2024 /srv/old.txt"
         ).first)
         #expect(row.modificationDate == pane.modificationDate)
     }
@@ -209,7 +209,7 @@ struct SSHFindListingParserTests {
 
 @Suite("SFTPBackend subtree shortcut")
 struct SFTPSubtreeListingTests {
-    private let location = SFTPLocation(host: "example.com", port: 22, username: "oleg")
+    private let location = SFTPLocation(host: "example.com", port: 22, username: "jane")
 
     private func backend(_ transport: FakeSFTPTransport) -> SFTPBackend {
         SFTPBackend(location: location, transport: transport)
@@ -370,7 +370,7 @@ struct SFTPSubtreeListingTests {
 
 @Suite("SFTPProcessArguments exec")
 struct SFTPProcessArgumentsExecTests {
-    private let location = SFTPLocation(host: "example.com", port: 2222, username: "oleg")
+    private let location = SFTPLocation(host: "example.com", port: 2222, username: "jane")
 
     /// `ssh` spells the port `-p` and `sftp` spells it `-P`. Swapping them is a *usage* error that
     /// exits 1 having printed help — which times like a very fast success and reads like one, and
@@ -404,7 +404,7 @@ struct SFTPProcessArgumentsExecTests {
 
         #expect(!arguments.contains("-b"))
         #expect(arguments.last == "find / -name x")
-        #expect(arguments[arguments.count - 2] == "oleg@example.com")
+        #expect(arguments[arguments.count - 2] == "jane@example.com")
     }
 
     /// The exec channel must not become a second security posture: it is the same connection to the

@@ -17,10 +17,10 @@ struct SMBMountSourceTests {
 
     @Test("Finder's mount of the NAS share names its server, account and share")
     func measuredSource() throws {
-        let source = try #require(SMBMountSource(source: "//olegasd@nas/media"))
-        #expect(source.share == SMBLocation(host: "nas", share: "media", username: "olegasd"))
+        let source = try #require(SMBMountSource(source: "//nasuser@nas/media"))
+        #expect(source.share == SMBLocation(host: "nas", share: "media", username: "nasuser"))
         #expect(source.isWholeShare)
-        #expect(source.share.server.url == "smb://olegasd@nas")
+        #expect(source.share.server.url == "smb://nasuser@nas")
     }
 
     @Test("a guest mount, or an account spelled guest in any case, is a guest")
@@ -32,21 +32,21 @@ struct SMBMountSourceTests {
 
     @Test("an account with an empty password keeps its name, without the colon")
     func emptyPassword() {
-        #expect(Self.share("//oleg:@nas/media")?.username == "oleg")
+        #expect(Self.share("//jane:@nas/media")?.username == "jane")
     }
 
     @Test("escaped parts read as their names")
     func escapes() {
-        #expect(Self.share("//oleg@nas/My%20Share")?.share == "My Share")
-        #expect(Self.share("//oleg@nas/Open%2FSpace")?.share == "Open/Space")
-        #expect(Self.share("//oleg@nas/%D0%9F%D0%B0%D0%BD%D0%BE%D1%80%D0%B0%D0%BC%D0%B0")?.share
+        #expect(Self.share("//jane@nas/My%20Share")?.share == "My Share")
+        #expect(Self.share("//jane@nas/Open%2FSpace")?.share == "Open/Space")
+        #expect(Self.share("//jane@nas/%D0%9F%D0%B0%D0%BD%D0%BE%D1%80%D0%B0%D0%BC%D0%B0")?.share
             == "Панорама")
         #expect(Self.share("//first.last%40example.com@server/share")?.username
             == "first.last@example.com")
-        #expect(Self.share("//oleg@Oleg%27s%20NAS._smb._tcp.local/media")?.host
-            == "Oleg's NAS._smb._tcp.local")
+        #expect(Self.share("//jane@Jane%27s%20NAS._smb._tcp.local/media")?.host
+            == "Jane's NAS._smb._tcp.local")
         // An escape that does not decode is read as written rather than dropped.
-        #expect(Self.share("//oleg@nas/100%zz")?.share == "100%zz")
+        #expect(Self.share("//jane@nas/100%zz")?.share == "100%zz")
     }
 
     @Test("a domain account is spelled as the Connect sheet's own parse spells it")
@@ -58,16 +58,16 @@ struct SMBMountSourceTests {
 
     @Test("a port is read, and the default port stays out of the URL")
     func ports() {
-        #expect(Self.share("//oleg@nas:1445/media")?.port == 1445)
-        #expect(Self.share("//oleg@nas:1445/media")?.server.url == "smb://oleg@nas:1445")
-        #expect(Self.share("//oleg@nas/media")?.port == SMBLocation.defaultPort)
-        #expect(Self.share("//oleg@[fe80::1]/media")?.host == "[fe80::1]")
-        #expect(Self.share("//oleg@[fe80::1]:1445/media")?.port == 1445)
+        #expect(Self.share("//jane@nas:1445/media")?.port == 1445)
+        #expect(Self.share("//jane@nas:1445/media")?.server.url == "smb://jane@nas:1445")
+        #expect(Self.share("//jane@nas/media")?.port == SMBLocation.defaultPort)
+        #expect(Self.share("//jane@[fe80::1]/media")?.host == "[fe80::1]")
+        #expect(Self.share("//jane@[fe80::1]:1445/media")?.port == 1445)
     }
 
     @Test("a mount of a folder inside a share names the share and the folder")
     func folderInsideAShare() throws {
-        let source = try #require(SMBMountSource(source: "//oleg@nas/media/Movies/Old%20Films"))
+        let source = try #require(SMBMountSource(source: "//jane@nas/media/Movies/Old%20Films"))
         #expect(source.share.share == "media")
         #expect(source.folder == ["Movies", "Old Films"])
         #expect(!source.isWholeShare)
@@ -79,8 +79,8 @@ struct SMBMountSourceTests {
         #expect(SMBMountSource(source: "") == nil)
         #expect(SMBMountSource(source: "//nas") == nil)
         #expect(SMBMountSource(source: "//nas/") == nil)
-        #expect(SMBMountSource(source: "//oleg@/media") == nil)
-        #expect(SMBMountSource(source: "//oleg@nas:smb/media") == nil)
+        #expect(SMBMountSource(source: "//jane@/media") == nil)
+        #expect(SMBMountSource(source: "//jane@nas:smb/media") == nil)
     }
 
     @Test("only a network smbfs entry is read")
@@ -89,21 +89,21 @@ struct SMBMountSourceTests {
             mountPoint: "/Volumes/media",
             isLocal: false,
             fileSystemType: "smbfs",
-            source: "//olegasd@nas/media"
+            source: "//nasuser@nas/media"
         )
         #expect(SMBMountSource(entry: share)?.share.share == "media")
         let disk = MountTableEntry(
             mountPoint: "/Volumes/media",
             isLocal: true,
             fileSystemType: "apfs",
-            source: "//olegasd@nas/media"
+            source: "//nasuser@nas/media"
         )
         #expect(SMBMountSource(entry: disk) == nil)
         let webdav = MountTableEntry(
             mountPoint: "/Volumes/media",
             isLocal: false,
             fileSystemType: "webdav",
-            source: "//olegasd@nas/media"
+            source: "//nasuser@nas/media"
         )
         #expect(SMBMountSource(entry: webdav) == nil)
     }
@@ -119,7 +119,7 @@ struct SMBMountSourceTests {
 
     @Test("a mount is reused for its share whoever mounted it, in any case")
     func reuse() throws {
-        let source = try #require(SMBMountSource(source: "//olegasd@nas/media"))
+        let source = try #require(SMBMountSource(source: "//nasuser@nas/media"))
         #expect(source.mounts(SMBLocation(host: "nas", share: "media", username: "dirnex-test")))
         #expect(source.mounts(SMBLocation(host: "NAS", share: "Media")))
         #expect(!source.mounts(SMBLocation(host: "nas", share: "home")))
@@ -129,20 +129,20 @@ struct SMBMountSourceTests {
 
     @Test("a share whose name the source escapes is still the mount's share")
     func reuseEscapedShare() throws {
-        let source = try #require(SMBMountSource(source: "//oleg@nas/My%20Share"))
+        let source = try #require(SMBMountSource(source: "//jane@nas/My%20Share"))
         #expect(source.mounts(SMBLocation(host: "nas", share: "My Share")))
     }
 
     @Test("a mount of a folder inside a share is not a share of the folder's name")
     func folderMountIsNotAShare() throws {
-        let source = try #require(SMBMountSource(source: "//oleg@nas/media/Movies"))
+        let source = try #require(SMBMountSource(source: "//jane@nas/media/Movies"))
         #expect(!source.mounts(SMBLocation(host: "nas", share: "Movies")))
         #expect(!source.mounts(SMBLocation(host: "nas", share: "media")))
     }
 
     @Test("a server typed as its NetBIOS name reuses Finder's Bonjour mount of it")
     func bonjourHost() throws {
-        let source = try #require(SMBMountSource(source: "//oleg@nas._smb._tcp.local/media"))
+        let source = try #require(SMBMountSource(source: "//jane@nas._smb._tcp.local/media"))
         #expect(source.mounts(SMBLocation(host: "nas", share: "media")))
     }
 }

@@ -58,11 +58,11 @@ final class WritingBackend: VFSBackend, @unchecked Sendable {
 @MainActor
 struct RemoteAttributesWriteTests {
     private let epoch = Date(timeIntervalSince1970: 1_000_000)
-    private let backendID = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+    private let backendID = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
 
     private func entry(_ name: String = "report.txt", permissions: UInt16? = 0o644) -> FileEntry {
         FileEntry(
-            path: VFSPath(backend: backendID, path: "/home/oleg/\(name)"),
+            path: VFSPath(backend: backendID, path: "/home/jane/\(name)"),
             name: name,
             kind: .file,
             byteSize: 10,
@@ -70,7 +70,7 @@ struct RemoteAttributesWriteTests {
             creationDate: FileEntry.unknownDate,
             isHidden: false,
             permissions: permissions,
-            ownerName: "oleg",
+            ownerName: "jane",
             groupName: "staff",
             inode: 1
         )
@@ -239,7 +239,7 @@ struct RemoteAttributesWriteTests {
         // the network does not happen until a listing. The view is never loaded, so the pane lists
         // nothing.
         let composite = CompositeBackend(local: LocalBackend())
-        let location = SFTPLocation(host: "srv", username: "oleg")
+        let location = SFTPLocation(host: "srv", username: "jane")
         composite.connectSFTP(location: location, authentication: .key(identityFile: "/dev/null"))
         let row = entry()
         let pane = PanelViewController(
@@ -253,8 +253,8 @@ struct RemoteAttributesWriteTests {
         // The narrowness half, on the same pane: a row on no connection is read-only rather than
         // taking the connected account's answer.
         let elsewhere = VFSPath(
-            backend: .sftp(SFTPLocation(host: "other", username: "oleg")),
-            path: "/home/oleg/a.txt"
+            backend: .sftp(SFTPLocation(host: "other", username: "jane")),
+            path: "/home/jane/a.txt"
         )
         #expect(pane.remoteEditability(for: entry(at: elsewhere)).isReadOnly)
     }

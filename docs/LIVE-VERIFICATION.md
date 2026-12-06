@@ -807,7 +807,7 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     (they hold the NAS accounts), then rebuild without the probe, `defaults import` the export and
     relaunch it. That run moved `Dirnex.frecency`, `Dirnex.tabs.left` and `SULastCheckTime`.
   - **A share Finder already mounted is not the LAN to the app, and the copy reads it.** Seen
-    2026-11-18: `build/live-copy` listed `/Volumes/media` (`//olegasd@nas/media`, smbfs), walked a
+    2026-11-18: `build/live-copy` listed `/Volumes/media` (`//nasuser@nas/media`, smbfs), walked a
     folder on it and read its files' tags and bytes, with no TCC request in its log beyond the
     AppleEvent checks (above) and no prompt. Presumably the kernel's SMB client, which holds the
     connection, is why Local Network privacy never comes into it. A check that only reads a mounted share can use the copy, and

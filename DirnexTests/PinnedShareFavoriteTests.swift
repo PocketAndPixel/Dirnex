@@ -98,7 +98,7 @@ struct PinnedShareFavoriteTests {
 
     @Test("a folder on a server is not asked about mounts")
     func serverFolderIsNotOnAShare() {
-        let location = SFTPLocation(host: "example.com", username: "oleg")
+        let location = SFTPLocation(host: "example.com", username: "jane")
         let path = VFSPath(backend: .sftp(location), path: "/Volumes/media/TV")
         #expect(SMBMounter.shared.shareEndpoint(containing: path) == nil)
     }
@@ -108,7 +108,7 @@ struct PinnedShareFavoriteTests {
     @Test("a pin on a volume that is not there has shares to try")
     func unmountedVolumeHasShares() {
         let entry = FavoriteEntry(path: .local("/Volumes/pinned-share-test-volume/TV"))
-        let server = SMBLocation(host: "nas", username: "oleg")
+        let server = SMBLocation(host: "nas", username: "jane")
         let saved = [ServerConnection(name: "SMB", endpoint: .smb(server))]
         #expect(PanelViewController.sharesToMount(for: entry, saved: saved) == [
             server.share(named: "pinned-share-test-volume")
@@ -117,9 +117,9 @@ struct PinnedShareFavoriteTests {
 
     @Test("a folder deleted from this Mac has none, and still offers to unpin")
     func localFolderHasNoShares() {
-        let server = SMBLocation(host: "nas", username: "oleg")
+        let server = SMBLocation(host: "nas", username: "jane")
         let saved = [ServerConnection(name: "SMB", endpoint: .smb(server))]
-        let entry = FavoriteEntry(path: .local("/Users/oleg/pinned-share-test-gone"))
+        let entry = FavoriteEntry(path: .local("/Users/jane/pinned-share-test-gone"))
         #expect(PanelViewController.sharesToMount(for: entry, saved: saved).isEmpty)
     }
 

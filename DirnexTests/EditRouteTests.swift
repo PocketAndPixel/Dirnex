@@ -25,9 +25,9 @@ import Testing
 /// static on it is main-actor-isolated where the argument list is evaluated.
 private enum Remote {
     static let sftp = VFSBackendID.sftp(
-        SFTPLocation(host: "example.com", port: 22, username: "oleg")
+        SFTPLocation(host: "example.com", port: 22, username: "jane")
     )
-    static let ftp = VFSBackendID.ftp(FTPLocation(host: "example.com", username: "oleg"))
+    static let ftp = VFSBackendID.ftp(FTPLocation(host: "example.com", username: "jane"))
     static let s3 = VFSBackendID.s3(
         S3Location(
             host: "127.0.0.1",

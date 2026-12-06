@@ -90,6 +90,7 @@ struct QuickViewMatroskaTests {
             #expect(metrics.numberOfCorruptedFrames == 0, "every picture decoded")
         }
         #expect(player.audioError == nil, "the AAC was taken")
+        #expect(player.isAudioMuted, "the test host plays its tone silently (AppSound)")
     }
 
     /// The file's stated length and the end of its data differ by a packet: the Steam clip states

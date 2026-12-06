@@ -59,7 +59,7 @@ extension PanelViewController {
     }
 
     /// Where a file lives, as a pane's header says it: Copy Path's text, with the server's name in
-    /// front for a file on a server (`oleg@nas:/srv/notes.txt`, the way `scp` writes it).
+    /// front for a file on a server (`jane@nas:/srv/notes.txt`, the way `scp` writes it).
     ///
     /// Copy Path writes a server file's bare path, which is right for pasting into a shell on that
     /// server and wrong here: seen live in PLAN.md §M31 Slice 5, a server file and a local one read

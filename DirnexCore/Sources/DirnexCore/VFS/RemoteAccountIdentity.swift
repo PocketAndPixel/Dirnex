@@ -79,7 +79,7 @@ public struct RemoteAccountIdentity: Sendable, Equatable {
         return nil
     }
 
-    /// `uid=501(oleg) gid=20(staff) groups=20(staff),12(everyone)`, and what can follow or be left
+    /// `uid=501(jane) gid=20(staff) groups=20(staff),12(everyone)`, and what can follow or be left
     /// out: GNU appends ` context=…` under SELinux, `euid=` and `egid=` sit between the two parts of
     /// a set-id process, and POSIX allows `groups=` to be absent for an account with none.
     private static func identity(fromLine line: Substring) -> RemoteAccountIdentity? {
@@ -115,7 +115,7 @@ private struct IDOutputReader {
         return true
     }
 
-    /// `501`, or `501(oleg)`.
+    /// `501`, or `501(jane)`.
     mutating func principal() -> RemotePrincipal? {
         let digits = rest.prefix { $0.isASCII && $0.isNumber }
         guard let number = UInt32(digits) else { return nil }

@@ -10,7 +10,7 @@ struct RemoteOwnershipUndoTests {
 
     private func entry(
         permissions: UInt16? = 0o644,
-        owner: String? = "oleg",
+        owner: String? = "jane",
         group: String? = "staff"
     ) -> FileEntry {
         RemoteOwnershipFixture.entry(permissions: permissions, owner: owner, group: group)

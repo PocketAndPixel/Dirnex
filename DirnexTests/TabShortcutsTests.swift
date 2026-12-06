@@ -165,9 +165,9 @@ struct TabShortcutsTests {
 
     @Test("the remote Get Info claims the numbers")
     func remotePanelClaims() {
-        let sftp = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+        let sftp = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
         let entry = FileEntry(
-            path: VFSPath(backend: sftp, path: "/home/oleg/a.txt"),
+            path: VFSPath(backend: sftp, path: "/home/jane/a.txt"),
             name: "a.txt",
             kind: .file,
             byteSize: 1,

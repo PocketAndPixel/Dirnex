@@ -129,7 +129,7 @@ struct ShareRecycleBinTests {
     @Test("an ordinary path is untouched")
     func ordinaryPathHasNoOrigin() {
         #expect(ShareRecycleBin.origin(of: VFSPath.local("\(share)/DSCF8566.JPG")) == nil)
-        #expect(ShareRecycleBin.holds(VFSPath.local("/Users/oleg/Documents/a.txt")) == false)
+        #expect(ShareRecycleBin.holds(VFSPath.local("/Users/jane/Documents/a.txt")) == false)
     }
 
     /// A name that merely *contains* the bin's name is a different folder, and a prefix test would

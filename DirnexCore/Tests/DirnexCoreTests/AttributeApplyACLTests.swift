@@ -11,7 +11,7 @@ import Testing
 /// rides in the *same* undo record as the mode change so one ⌘Z puts both halves back.
 @Suite("AttributeApplyRunner ACL")
 struct AttributeApplyACLTests {
-    /// `oleg allow read,delete_child` with both inheritance controls — a list only a directory can
+    /// `jane allow read,delete_child` with both inheritance controls — a list only a directory can
     /// carry whole, which is what makes the adjustment observable.
     private func directoryList() throws -> AccessControlList {
         let subject = try #require(AttributeApplyFixture.currentUserSubject())

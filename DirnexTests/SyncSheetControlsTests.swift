@@ -14,7 +14,7 @@ import Testing
 @Suite("Sync sheet: the choices it offers")
 @MainActor
 struct SyncSheetControlsTests {
-    private static let sftp = SFTPLocation(host: "example.test", username: "oleg")
+    private static let sftp = SFTPLocation(host: "example.test", username: "jane")
 
     private static func sheet(
         left: VFSPath,

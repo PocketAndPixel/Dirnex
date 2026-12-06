@@ -114,7 +114,7 @@ struct PhotosLibraryAppTests {
         let photos = VFSErrorText.sentence(for: VFSError.permissionDenied(path("/")))
         let server = VFSErrorText.sentence(
             for: VFSError.permissionDenied(
-                VFSPath(backend: .sftp(SFTPLocation(host: "srv", username: "oleg")), path: "/")
+                VFSPath(backend: .sftp(SFTPLocation(host: "srv", username: "jane")), path: "/")
             )
         )
         let local = VFSErrorText.sentence(

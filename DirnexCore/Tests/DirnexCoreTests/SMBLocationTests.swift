@@ -9,15 +9,15 @@ struct SMBLocationTests {
 
     @Test("a full location renders user, host, and share")
     func urlFormatFull() {
-        let location = SMBLocation(host: "nas.local", share: "media", username: "oleg")
-        #expect(location.url == "smb://oleg@nas.local/media")
+        let location = SMBLocation(host: "nas.local", share: "media", username: "jane")
+        #expect(location.url == "smb://jane@nas.local/media")
     }
 
     @Test("a guest mount omits the user, a share-less location stops at the host")
     func urlFormatGuestAndShareless() {
         #expect(SMBLocation(host: "nas.local", share: "media").url == "smb://nas.local/media")
         #expect(SMBLocation(host: "nas.local").url == "smb://nas.local")
-        #expect(SMBLocation(host: "nas.local", username: "oleg").url == "smb://oleg@nas.local")
+        #expect(SMBLocation(host: "nas.local", username: "jane").url == "smb://jane@nas.local")
     }
 
     @Test("the default port is elided, a non-default port is rendered")
@@ -39,10 +39,10 @@ struct SMBLocationTests {
 
     @Test("parse a full smb://user@host/share URL")
     func parseFull() {
-        let location = SMBLocation(url: "smb://oleg@nas.local/media")
+        let location = SMBLocation(url: "smb://jane@nas.local/media")
         #expect(location?.host == "nas.local")
         #expect(location?.share == "media")
-        #expect(location?.username == "oleg")
+        #expect(location?.username == "jane")
         #expect(location?.port == SMBLocation.defaultPort)
     }
 
@@ -90,13 +90,13 @@ struct SMBLocationTests {
 
     @Test("an email username keeps its own @; only host[:port] follows the last @")
     func parseEmailUsername() {
-        let location = SMBLocation(url: "smb://oleg.verhoglyad@gmail.com@192.168.1.60/MediaShare")
-        #expect(location?.username == "oleg.verhoglyad@gmail.com")
+        let location = SMBLocation(url: "smb://jane.d@gmail.com@192.168.1.60/MediaShare")
+        #expect(location?.username == "jane.d@gmail.com")
         #expect(location?.host == "192.168.1.60")
         #expect(location?.share == "MediaShare")
         #expect(location?.port == SMBLocation.defaultPort)
         // And it survives the round-trip, so editing the address field can't corrupt the host.
-        #expect(location?.url == "smb://oleg.verhoglyad@gmail.com@192.168.1.60/MediaShare")
+        #expect(location?.url == "smb://jane.d@gmail.com@192.168.1.60/MediaShare")
     }
 
     @Test("an email username splits correctly even with a port")
@@ -121,10 +121,10 @@ struct SMBLocationTests {
     @Test("every canonical form round-trips URL → parse → URL")
     func urlRoundTrip() {
         for url in [
-            "smb://oleg@nas.local/media",
+            "smb://jane@nas.local/media",
             "smb://nas.local/media",
             "smb://nas.local",
-            "smb://oleg@nas.local",
+            "smb://jane@nas.local",
             "smb://user@10.0.0.5:4450/backup"
         ] {
             #expect(SMBLocation(url: url)?.url == url)
@@ -133,7 +133,7 @@ struct SMBLocationTests {
 
     @Test("a location survives JSON Codable round-tripping")
     func codableRoundTrip() throws {
-        let original = SMBLocation(host: "nas.local", share: "media", username: "oleg", port: 4450)
+        let original = SMBLocation(host: "nas.local", share: "media", username: "jane", port: 4450)
         let decoded = try JSONDecoder().decode(
             SMBLocation.self,
             from: try JSONEncoder().encode(original)
@@ -145,11 +145,11 @@ struct SMBLocationTests {
 
     @Test("keychain account is the scheme-less URL, service is the SMB service")
     func keychainAccount() {
-        let location = SMBLocation(host: "nas.local", share: "media", username: "oleg")
-        #expect(location.keychainAccount == "oleg@nas.local/media")
+        let location = SMBLocation(host: "nas.local", share: "media", username: "jane")
+        #expect(location.keychainAccount == "jane@nas.local/media")
         #expect(SMBLocation.keychainService == "app.dirnex.smb")
         // Two shares on the same host under the same user don't collide.
-        let other = SMBLocation(host: "nas.local", share: "backup", username: "oleg")
+        let other = SMBLocation(host: "nas.local", share: "backup", username: "jane")
         #expect(location.keychainAccount != other.keychainAccount)
     }
 

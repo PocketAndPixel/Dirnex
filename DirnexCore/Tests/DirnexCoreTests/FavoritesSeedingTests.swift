@@ -16,12 +16,12 @@ struct FavoritesSeedingTests {
     @Test("a place is pinned under its place name, not its folder name")
     func entryFromPlaceKeepsPlaceName() {
         // The case that matters: Home's last path component is the account name, so the generic
-        // FavoriteEntry(path:) would label this row "oleg".
-        let home = FavoriteEntry(place: place("Home", "/Users/oleg", .home))
+        // FavoriteEntry(path:) would label this row "jane".
+        let home = FavoriteEntry(place: place("Home", "/Users/jane", .home))
         #expect(home.name == "Home")
-        #expect(home.path == path("/Users/oleg"))
+        #expect(home.path == path("/Users/jane"))
 
-        let downloads = FavoriteEntry(place: place("Downloads", "/Users/oleg/Downloads", .downloads))
+        let downloads = FavoriteEntry(place: place("Downloads", "/Users/jane/Downloads", .downloads))
         #expect(downloads.name == "Downloads")
     }
 

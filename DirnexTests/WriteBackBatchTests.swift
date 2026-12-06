@@ -13,10 +13,10 @@ import Testing
 @Suite("Save-back batch")
 @MainActor
 struct WriteBackBatchTests {
-    private let backendID = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+    private let backendID = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
 
     private func checked(_ name: String, concern: String? = nil) -> CheckedWriteBack {
-        let path = VFSPath(backend: backendID, path: "/home/oleg/\(name)")
+        let path = VFSPath(backend: backendID, path: "/home/jane/\(name)")
         return CheckedWriteBack(
             edit: EditedFile(
                 destination: .remoteFile(path),

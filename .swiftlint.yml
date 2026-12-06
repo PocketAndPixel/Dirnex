@@ -77,4 +77,19 @@ custom_rules:
     message: "Text shown to the user goes through String(localized:), or carries an inline disable saying why not."
     severity: error
 
+  # The alert sound goes through AppSound, which keeps the app test host quiet. Before it, the suite
+  # beeped on every key a test made the app refuse.
+  beep_through_app_sound:
+    name: "Beep through AppSound"
+    regex: '\b(?:NSSound\.beep|NSBeep)\('
+    excluded: '/Dirnex/AppSound\.swift$'
+    excluded_match_kinds:
+      - comment
+      - comment.mark
+      - comment.url
+      - doccomment
+      - doccomment.field
+    message: "Call AppSound.beep(), which stays quiet in the test host."
+    severity: error
+
 reporter: "xcode"

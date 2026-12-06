@@ -12,7 +12,7 @@ struct VFSPathDisplayNameTests {
 
     @Test("an archive's root is named by the archive file, not by “/”")
     func archiveRoot() {
-        let path = VFSPath(backend: archive("/Users/oleg/Downloads/broken.zip"), path: "/")
+        let path = VFSPath(backend: archive("/Users/jane/Downloads/broken.zip"), path: "/")
 
         #expect(path.displayName == "broken.zip")
     }
@@ -27,17 +27,17 @@ struct VFSPathDisplayNameTests {
 
     @Test("inside an archive the entry's own name is already right")
     func insideArchive() {
-        let path = VFSPath(backend: archive("/Users/oleg/pkg.zip"), path: "/folder/sub")
+        let path = VFSPath(backend: archive("/Users/jane/pkg.zip"), path: "/folder/sub")
 
         #expect(path.displayName == "sub")
     }
 
     @Test("an SFTP root is named by the account, matching the path bar's root crumb")
     func sftpRoot() {
-        let location = SFTPLocation(host: "example.com", port: 2222, username: "oleg")
+        let location = SFTPLocation(host: "example.com", port: 2222, username: "jane")
         let path = VFSPath(backend: .sftp(location), path: "/")
 
-        #expect(path.displayName == "oleg@example.com")
+        #expect(path.displayName == "jane@example.com")
     }
 
     /// The case that was missing, and the one live run showed it twice over: a bucket root drew a
@@ -122,7 +122,7 @@ struct VFSPathDisplayNameTests {
 
     @Test("a local path keeps its last component, and has no root title of its own")
     func localPath() {
-        #expect(VFSPath.local("/Users/oleg/Dev").displayName == "Dev")
+        #expect(VFSPath.local("/Users/jane/Dev").displayName == "Dev")
         #expect(VFSPath.local("/").backendRootTitle == nil)
     }
 

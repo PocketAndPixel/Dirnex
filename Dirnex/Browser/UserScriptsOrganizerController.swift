@@ -275,7 +275,7 @@ final class UserScriptsOrganizerController: NSViewController {
         } else {
             // Rejected (empty or a clash): restore the field to the real name, keep the script.
             nameField.stringValue = old
-            NSSound.beep()
+            AppSound.beep()
         }
     }
 

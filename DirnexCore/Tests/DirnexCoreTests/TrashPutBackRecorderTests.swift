@@ -45,7 +45,7 @@ struct TrashPutBackRecorderTests {
     func createsAStore() throws {
         let trash = try Self.temporaryTrash()
         defer { try? FileManager.default.removeItem(at: trash.deletingLastPathComponent()) }
-        let origin = TrashOrigin(directory: .local("/Users/oleg/Documents"), name: "report.pdf")
+        let origin = TrashOrigin(directory: .local("/Users/jane/Documents"), name: "report.pdf")
 
         #expect(
             TrashPutBackRecorder.record(
@@ -55,7 +55,7 @@ struct TrashPutBackRecorderTests {
         )
 
         let recorded = try Self.origins(in: trash)["report.pdf"]
-        #expect(recorded?.directory == .local("/Users/oleg/Documents"))
+        #expect(recorded?.directory == .local("/Users/jane/Documents"))
         #expect(recorded?.name == "report.pdf")
     }
 
@@ -66,7 +66,7 @@ struct TrashPutBackRecorderTests {
     func recordsTheOriginalName() throws {
         let trash = try Self.temporaryTrash()
         defer { try? FileManager.default.removeItem(at: trash.deletingLastPathComponent()) }
-        let origin = TrashOrigin(directory: .local("/Users/oleg/Documents"), name: "report.pdf")
+        let origin = TrashOrigin(directory: .local("/Users/jane/Documents"), name: "report.pdf")
 
         TrashPutBackRecorder.record(
             origin,
@@ -75,27 +75,27 @@ struct TrashPutBackRecorderTests {
 
         let recorded = try Self.origins(in: trash)["report.pdf 01-14-42-179.pdf"]
         #expect(recorded?.name == "report.pdf")
-        #expect(recorded?.destination == .local("/Users/oleg/Documents/report.pdf"))
+        #expect(recorded?.destination == .local("/Users/jane/Documents/report.pdf"))
     }
 
     @Test("a second item is added beside the first, not instead of it")
     func keepsEarlierRecords() throws {
         let trash = try Self.temporaryTrash()
         defer { try? FileManager.default.removeItem(at: trash.deletingLastPathComponent()) }
-        let documents = VFSPath.local("/Users/oleg/Documents")
+        let documents = VFSPath.local("/Users/jane/Documents")
 
         TrashPutBackRecorder.record(
             TrashOrigin(directory: documents, name: "first.txt"),
             forItemAt: trash.appendingPathComponent("first.txt")
         )
         TrashPutBackRecorder.record(
-            TrashOrigin(directory: .local("/Users/oleg/Downloads"), name: "second.txt"),
+            TrashOrigin(directory: .local("/Users/jane/Downloads"), name: "second.txt"),
             forItemAt: trash.appendingPathComponent("second.txt")
         )
 
         let recorded = try Self.origins(in: trash)
         #expect(recorded["first.txt"]?.directory == documents)
-        #expect(recorded["second.txt"]?.directory == .local("/Users/oleg/Downloads"))
+        #expect(recorded["second.txt"]?.directory == .local("/Users/jane/Downloads"))
     }
 
     /// The file being rewritten is **Finder's**, holding the put-back records for everything Finder
@@ -110,7 +110,7 @@ struct TrashPutBackRecorderTests {
         let before = try DSStoreReader.entries(in: Data(contentsOf: store))
 
         TrashPutBackRecorder.record(
-            TrashOrigin(directory: .local("/Users/oleg/Documents"), name: "new.txt"),
+            TrashOrigin(directory: .local("/Users/jane/Documents"), name: "new.txt"),
             forItemAt: trash.appendingPathComponent("new.txt")
         )
 
@@ -128,11 +128,11 @@ struct TrashPutBackRecorderTests {
         let landed = trash.appendingPathComponent("notes.txt")
 
         TrashPutBackRecorder.record(
-            TrashOrigin(directory: .local("/Users/oleg/Documents"), name: "notes.txt"),
+            TrashOrigin(directory: .local("/Users/jane/Documents"), name: "notes.txt"),
             forItemAt: landed
         )
         TrashPutBackRecorder.record(
-            TrashOrigin(directory: .local("/Users/oleg/Desktop"), name: "notes.txt"),
+            TrashOrigin(directory: .local("/Users/jane/Desktop"), name: "notes.txt"),
             forItemAt: landed
         )
 
@@ -140,7 +140,7 @@ struct TrashPutBackRecorderTests {
             in: Data(contentsOf: trash.appendingPathComponent(TrashPutBack.storeName))
         )
         #expect(entries.count == 2)
-        #expect(try Self.origins(in: trash)["notes.txt"]?.directory == .local("/Users/oleg/Desktop"))
+        #expect(try Self.origins(in: trash)["notes.txt"]?.directory == .local("/Users/jane/Desktop"))
     }
 
     // MARK: - Giving up
@@ -156,7 +156,7 @@ struct TrashPutBackRecorderTests {
         try garbage.write(to: store)
 
         let wrote = TrashPutBackRecorder.record(
-            TrashOrigin(directory: .local("/Users/oleg/Documents"), name: "x.txt"),
+            TrashOrigin(directory: .local("/Users/jane/Documents"), name: "x.txt"),
             forItemAt: trash.appendingPathComponent("x.txt")
         )
 
@@ -205,7 +205,7 @@ struct TrashPutBackRecorderTests {
         ) }
 
         let wrote = TrashPutBackRecorder.record(
-            TrashOrigin(directory: .local("/Users/oleg/Documents"), name: "x.txt"),
+            TrashOrigin(directory: .local("/Users/jane/Documents"), name: "x.txt"),
             forItemAt: trash.appendingPathComponent("x.txt")
         )
 

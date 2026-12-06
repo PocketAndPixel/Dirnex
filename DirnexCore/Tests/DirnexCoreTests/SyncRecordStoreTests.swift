@@ -6,7 +6,7 @@ import Testing
 /// Which pairs can have a record, and what makes one exist (PLAN.md §M37 Slice 7).
 @Suite("SyncRecordPair")
 struct SyncRecordPairTests {
-    private let sftp = VFSBackendID.sftp(SFTPLocation(host: "example.test", username: "oleg"))
+    private let sftp = VFSBackendID.sftp(SFTPLocation(host: "example.test", username: "jane"))
 
     private func pair(_ left: String, _ right: String, vaults: [String] = []) -> SyncRecordPair? {
         SyncRecordPair(left: .local(left), right: .local(right), vaultMountPoints: vaults)

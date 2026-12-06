@@ -36,6 +36,7 @@ final class SampleBufferFeed: @unchecked Sendable {
         self.preparation = preparation
         self.videoRenderer = preparation.video == nil ? nil : videoRenderer
         audioRenderer = preparation.audio == nil ? nil : AVSampleBufferAudioRenderer()
+        audioRenderer?.isMuted = AppSound.isMuted
         audioTrack = preparation.audio
         demuxer = preparation.demuxer
         if let renderer = self.videoRenderer { synchronizer.addRenderer(renderer) }
@@ -124,6 +125,9 @@ final class SampleBufferFeed: @unchecked Sendable {
     /// Whether the sound renderer refused what it was given, which is the one failure that shows
     /// nowhere else: the picture plays on in silence.
     var audioError: Error? { audioRenderer?.error }
+
+    /// Whether the sound renderer plays muted, which it does in the test host alone (``AppSound``).
+    var isAudioMuted: Bool { audioRenderer?.isMuted ?? false }
 
     // MARK: - On the queue
 
@@ -322,6 +326,9 @@ final class SampleBufferPlayer {
 
     /// Whether the sound renderer refused the sound it was given.
     var audioError: Error? { feed.audioError }
+
+    /// Whether the sound plays muted, as it does in the test host. Internal, for the tests.
+    var isAudioMuted: Bool { feed.isAudioMuted }
 
     /// The periodic report: pause at the end, as AVPlayer's `actionAtItemEnd = .pause` does, and tell
     /// the readout.

@@ -21,8 +21,8 @@ struct SFTPKnownHostsRemovalTests {
     The fingerprint for the ED25519 key sent by the remote host is
     SHA256:r7SfFljymcCOod2otuc0Y54h9+jlF49uoFgpCjv6lNo.
     Please contact your system administrator.
-    Add correct host key in /Users/oleg/.ssh/known_hosts to get rid of this message.
-    Offending ED25519 key in /Users/oleg/.ssh/known_hosts:73
+    Add correct host key in /Users/jane/.ssh/known_hosts to get rid of this message.
+    Offending ED25519 key in /Users/jane/.ssh/known_hosts:73
     Host key for nas.local has changed and you have requested strict checking.
     Host key verification failed.
     """

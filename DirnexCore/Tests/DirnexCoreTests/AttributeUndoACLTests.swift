@@ -179,7 +179,7 @@ struct AttributeUndoACLTests {
         let path = VFSPath.local("/tmp/f.txt")
         let list = AccessControlList(entries: [
             ACLEntry(
-                subject: ACLSubject(kind: .user, guid: "GUID", name: "oleg", numericID: 501),
+                subject: ACLSubject(kind: .user, guid: "GUID", name: "jane", numericID: 501),
                 disposition: .deny,
                 inheritance: [.fileInherit, .inherited],
                 rights: [.read, .delete],

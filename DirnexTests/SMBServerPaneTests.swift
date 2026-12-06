@@ -77,7 +77,7 @@ struct SMBServerPaneTests {
             smbServer: SMBServerBackend(server: Self.server, enumerator: StubShareEnumerator([])),
             password: nil
         )
-        let other = SMBLocation(host: "nas", username: "oleg")
+        let other = SMBLocation(host: "nas", username: "jane")
         #expect(throws: (any Error).self) {
             try composite.listDirectory(at: VFSPath(backend: .smbServer(other), path: "/"))
         }

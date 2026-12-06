@@ -216,13 +216,13 @@ extension EscalatedAttributeCommandTests {
     func explicitACL() {
         let list = AccessControlList(entries: [
             aclEntry(name: "everyone", rights: [.read, .write]),
-            aclEntry(kind: .user, name: "oleg", numericID: 501, disposition: .deny, rights: [.write])
+            aclEntry(kind: .user, name: "jane", numericID: 501, disposition: .deny, rights: [.write])
         ])
         let result = command(from: attributes(), to: attributes(), acl: list)
         #expect(result.scriptBody == [
             "/bin/chmod -N '/tmp/f.txt'",
             "/bin/chmod +a# 0 'group:everyone allow read,write' '/tmp/f.txt'",
-            "/bin/chmod +a# 1 'user:oleg deny write' '/tmp/f.txt'"
+            "/bin/chmod +a# 1 'user:jane deny write' '/tmp/f.txt'"
         ].joined(separator: " && "))
         #expect(result.omissions.isEmpty)
     }

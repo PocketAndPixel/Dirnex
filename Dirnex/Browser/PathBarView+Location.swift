@@ -13,7 +13,7 @@ extension PathBarView {
         if path.backend == .local {
             // A cloud provider's mount roots its own trail, so browsing Google Drive reads
             // `Google Drive › My Drive › Job` instead of burying it six crumbs deep under
-            // `Macintosh HD › Users › oleg › Library › CloudStorage › GoogleDrive-someone@gmail.com`
+            // `Macintosh HD › Users › jane › Library › CloudStorage › GoogleDrive-someone@gmail.com`
             // (PLAN.md §M10 Phase 1). The lookup costs nothing off a cloud path — see
             // `CloudStorageMounts.mount(containing:)`.
             if let mount = CloudStorageMounts.mount(containing: path) {
@@ -47,7 +47,7 @@ extension PathBarView {
             )
         } else if path.backend.isRemoteConnection, let rootTitle = path.backendRootTitle {
             // A connected account is re-listable, so it gets clickable breadcrumbs rooted at
-            // whatever names it (`oleg@mac › Users › oleg › Dev`), like a local path — not the
+            // whatever names it (`jane@mac › Users › jane › Dev`), like a local path — not the
             // dead-end "results" label a search snapshot gets. SFTP had this branch first and FTP
             // fell through to `rebuildVirtualLabel` for a while, drawing "Results for /" — the
             // search phrasing, on a remote server nobody searched (caught only by connecting). One
@@ -263,7 +263,7 @@ extension PathBarView {
     }
 
     /// Render a browsed archive as a full, clickable breadcrumb trail — styled exactly like a
-    /// local path (`Macintosh HD › Users › oleg › Downloads › pkg.zip › folder`). The trail
+    /// local path (`Macintosh HD › Users › jane › Downloads › pkg.zip › folder`). The trail
     /// carries the archive's real on-disk ancestors, then crosses into the archive at its own
     /// filename, then walks the inner tree. Every crumb navigates: a local ancestor exits the
     /// archive to that folder, the archive-name crumb re-enters its root, an inner crumb jumps

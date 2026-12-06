@@ -25,7 +25,7 @@ public struct ArchiveTOC: Sendable, Equatable {
         /// Owner and group as `bsdtar` printed them, or `nil` for a synthesized directory.
         ///
         /// Note these change *shape* with the archive format rather than with the tool: a tar stores
-        /// `uname`/`gname` and prints `oleg   wheel`, while a zip stores neither and falls back to
+        /// `uname`/`gname` and prints `jane   wheel`, while a zip stores neither and falls back to
         /// the bare numbers `501    0`. Text either way — see ``FileEntry/ownerName``.
         public let ownerName: String?
         public let groupName: String?

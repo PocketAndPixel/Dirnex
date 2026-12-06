@@ -23,7 +23,7 @@ extension CompareWindowController {
                 leftPane.textView.rowAtTop()?.row ?? 0
             ) }
         }
-        guard let next else { return NSSound.beep() }
+        guard let next else { return AppSound.beep() }
         goToChange(next)
     }
 
@@ -36,7 +36,7 @@ extension CompareWindowController {
                 leftPane.textView.rowAtTop()?.row ?? 0
             ) }
         }
-        guard let previous else { return NSSound.beep() }
+        guard let previous else { return AppSound.beep() }
         goToChange(previous)
     }
 

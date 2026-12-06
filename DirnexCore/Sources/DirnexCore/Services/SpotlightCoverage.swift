@@ -17,7 +17,7 @@ import Foundation
 ///   'kMDItemFSName == "<name>"'` finds an indexed folder itself (`~/Dev`, 0.1 s) and nothing for one
 ///   Spotlight leaves out: a hidden folder, `/private/tmp`, a folder on a volume with indexing off,
 ///   or one on Spotlight's Privacy list. `-onlyin` covers the parent's whole subtree, so other folders
-///   of the same name come back too (six `oleg` folders for `/Users/oleg`); what answers is whether
+///   of the same name come back too (six `jane` folders for `/Users/jane`); what answers is whether
 ///   **this** path is among them.
 ///
 /// Answering "not covered" when the folder is covered costs a walk, which is slower and still right.

@@ -234,9 +234,9 @@ struct ColumnarListingTests {
     /// returns a name rather than an entry.
     @Test("a full-path name is not reduced here")
     func leavesFullPathNameAlone() throws {
-        let line: Substring = "-rw-r--r-- ? oleg staff 11 Jul 13 00:09 /home/oleg/docs/notes.txt"
+        let line: Substring = "-rw-r--r-- ? jane staff 11 Jul 13 00:09 /home/jane/docs/notes.txt"
         let row = try #require(ColumnarListing.unixRow(line, formatters: Self.unixFormatters))
-        #expect(row.name == "/home/oleg/docs/notes.txt")
+        #expect(row.name == "/home/jane/docs/notes.txt")
     }
 
     /// The difference that keeps `ArchiveTOCParser` on its own scan: it reads an unrecognized mode
@@ -258,7 +258,7 @@ struct ColumnarListingTests {
         let formatters = Self.unixFormatters
         #expect(ColumnarListing.unixRow("", formatters: formatters) == nil)
         #expect(ColumnarListing.unixRow("total 8", formatters: formatters) == nil)
-        #expect(ColumnarListing.unixRow("sftp> ls -la /home/oleg", formatters: formatters) == nil)
+        #expect(ColumnarListing.unixRow("sftp> ls -la /home/jane", formatters: formatters) == nil)
         #expect(ColumnarListing.unixRow("Can't ls: \"/x\" not found", formatters: formatters) == nil)
         // Nine columns but no mode field: the shape `ArchiveTOCParser` accepts and this rejects.
         #expect(

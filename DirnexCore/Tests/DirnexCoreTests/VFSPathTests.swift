@@ -9,8 +9,8 @@ struct VFSPathTests {
 
     @Test("normalizes duplicate and trailing slashes")
     func normalizes() {
-        #expect(VFSPath.local("/Users//oleg/").path == "/Users/oleg")
-        #expect(VFSPath.local("Users/oleg").path == "/Users/oleg")
+        #expect(VFSPath.local("/Users//jane/").path == "/Users/jane")
+        #expect(VFSPath.local("Users/jane").path == "/Users/jane")
         #expect(VFSPath.local("/").path == "/")
         #expect(VFSPath.local("").path == "/")
     }
@@ -19,13 +19,13 @@ struct VFSPathTests {
     func rootAndLast() {
         #expect(VFSPath.local("/").isRoot)
         #expect(VFSPath.local("/").lastComponent == "/")
-        #expect(!VFSPath.local("/Users/oleg").isRoot)
-        #expect(VFSPath.local("/Users/oleg").lastComponent == "oleg")
+        #expect(!VFSPath.local("/Users/jane").isRoot)
+        #expect(VFSPath.local("/Users/jane").lastComponent == "jane")
     }
 
     @Test("parent walks up to the root then stops")
     func parent() {
-        #expect(VFSPath.local("/Users/oleg").parent == .local("/Users"))
+        #expect(VFSPath.local("/Users/jane").parent == .local("/Users"))
         #expect(VFSPath.local("/Users").parent == .local("/"))
         #expect(VFSPath.local("/").parent == nil)
     }
@@ -34,11 +34,11 @@ struct VFSPathTests {
 
     @Test("ancestorsFromRoot lists every crumb from root to self")
     func ancestorsFromRoot() {
-        #expect(VFSPath.local("/Users/oleg/Dev").ancestorsFromRoot == [
+        #expect(VFSPath.local("/Users/jane/Dev").ancestorsFromRoot == [
             .local("/"),
             .local("/Users"),
-            .local("/Users/oleg"),
-            .local("/Users/oleg/Dev")
+            .local("/Users/jane"),
+            .local("/Users/jane/Dev")
         ])
     }
 
@@ -51,16 +51,16 @@ struct VFSPathTests {
 
     @Test("child(towards:) steps one level down toward a descendant")
     func childTowardsDescendant() {
-        let deep = VFSPath.local("/Users/oleg/Dev")
-        #expect(VFSPath.local("/Users").child(towards: deep) == .local("/Users/oleg"))
+        let deep = VFSPath.local("/Users/jane/Dev")
+        #expect(VFSPath.local("/Users").child(towards: deep) == .local("/Users/jane"))
         #expect(VFSPath.local("/").child(towards: deep) == .local("/Users"))
         // The immediate parent's child toward the descendant is the descendant itself.
-        #expect(VFSPath.local("/Users/oleg").child(towards: deep) == deep)
+        #expect(VFSPath.local("/Users/jane").child(towards: deep) == deep)
     }
 
     @Test("child(towards:) returns nil when not an ancestor")
     func childTowardsUnrelated() {
-        let deep = VFSPath.local("/Users/oleg/Dev")
+        let deep = VFSPath.local("/Users/jane/Dev")
         // Self is the descendant: no step remains.
         #expect(deep.child(towards: deep) == nil)
         // A sibling branch is not on the way.
@@ -89,7 +89,7 @@ struct VFSPathTests {
         // A sibling volume whose name merely shares a prefix must not match.
         #expect(!VFSPath.local("/Volumes/Temp2").isSelfOrDescendant(of: mount))
         // An unrelated branch, and a different backend, never match.
-        #expect(!VFSPath.local("/Users/oleg").isSelfOrDescendant(of: mount))
+        #expect(!VFSPath.local("/Users/jane").isSelfOrDescendant(of: mount))
         #expect(!VFSPath(backend: VFSBackendID("zip"), path: "/Volumes/Temp/x")
             .isSelfOrDescendant(of: mount))
     }
@@ -100,8 +100,8 @@ struct VFSPathTests {
     /// connected FTP server's path bar came to read "Results for /" (docs/NOTES.md ▸ AppKit).
     @Test("every connected remote account answers isRemoteConnection")
     func remoteConnectionCoversEveryRemote() {
-        let sftp = SFTPLocation(host: "example.com", username: "oleg").backendID
-        let ftp = FTPLocation(host: "nas.local", username: "oleg", security: .explicit).backendID
+        let sftp = SFTPLocation(host: "example.com", username: "jane").backendID
+        let ftp = FTPLocation(host: "nas.local", username: "jane", security: .explicit).backendID
         let s3 = S3Location(
             host: "s3.eu-central-1.amazonaws.com",
             bucket: "photos",
@@ -119,7 +119,7 @@ struct VFSPathTests {
     @Test("nothing local or virtual answers isRemoteConnection")
     func remoteConnectionExcludesLocalAndVirtual() {
         let virtual: [VFSBackendID] = [
-            .local, .search, .trash, .icloud, .archive(forArchiveAt: "/Users/oleg/pkg.zip")
+            .local, .search, .trash, .icloud, .archive(forArchiveAt: "/Users/jane/pkg.zip")
         ]
         for id in virtual {
             #expect(!id.isRemoteConnection)
@@ -144,7 +144,7 @@ struct VFSPathTests {
         ).backendID
         #expect(s3.isRemoteConnection)
         #expect(s3.acceptsUploads)
-        #expect(SFTPLocation(host: "example.com", username: "oleg").backendID.acceptsUploads)
+        #expect(SFTPLocation(host: "example.com", username: "jane").backendID.acceptsUploads)
         #expect(FTPLocation(host: "nas.local", username: "o", security: .explicit)
             .backendID.acceptsUploads)
     }
@@ -159,7 +159,7 @@ struct VFSPathTests {
     @Test("a file can land on this disk and on any account that takes uploads")
     func receivesFilesWhereBytesCanLand() {
         #expect(VFSBackendID.local.receivesFiles)
-        #expect(SFTPLocation(host: "example.com", username: "oleg").backendID.receivesFiles)
+        #expect(SFTPLocation(host: "example.com", username: "jane").backendID.receivesFiles)
         #expect(FTPLocation(host: "nas.local", username: "o", security: .explicit)
             .backendID.receivesFiles)
         let bucket = S3Location(
@@ -176,7 +176,7 @@ struct VFSPathTests {
     @Test("nothing virtual receives files — a results listing has no directory of its own")
     func virtualListingsReceiveNothing() {
         let virtual: [VFSBackendID] = [
-            .search, .trash, .icloud, .archive(forArchiveAt: "/Users/oleg/pkg.zip")
+            .search, .trash, .icloud, .archive(forArchiveAt: "/Users/jane/pkg.zip")
         ]
         for id in virtual {
             #expect(!id.receivesFiles, "\(id) must not be a transfer destination")

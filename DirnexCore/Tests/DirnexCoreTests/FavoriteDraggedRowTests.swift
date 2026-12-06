@@ -9,12 +9,12 @@ import Testing
 /// fine and then fail when it is clicked, possibly only after a relaunch.
 @Suite("A pin from a dragged row")
 struct FavoriteDraggedRowTests {
-    private static let sftpLocation = SFTPLocation(host: "example.com", username: "oleg")
+    private static let sftpLocation = SFTPLocation(host: "example.com", username: "jane")
     private static let sftpEndpoint = ServerEndpoint.sftp(
         location: sftpLocation,
-        authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+        authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
     )
-    private static let ftpLocation = FTPLocation(host: "ftp.example.org", username: "oleg")
+    private static let ftpLocation = FTPLocation(host: "ftp.example.org", username: "jane")
     private static let ftpEndpoint = ServerEndpoint.ftp(
         location: ftpLocation,
         authentication: .anonymous
@@ -60,7 +60,7 @@ struct FavoriteDraggedRowTests {
     /// A local pin writes no endpoint at all, which is what keeps it byte-identical to earlier builds.
     @Test("a local folder pins with no endpoint")
     func localFolderCarriesNothing() throws {
-        let local = VFSPath.local("/Users/oleg/Documents")
+        let local = VFSPath.local("/Users/jane/Documents")
         let pin = try #require(FavoriteEntry(draggedRow: row(local), endpoint: nil))
         #expect(pin.endpoint == nil)
         #expect(pin == FavoriteEntry(path: local))
@@ -101,13 +101,13 @@ struct FavoriteDraggedRowTests {
 
     @Test("a local symlink makes no pin, as a drag from Finder never has")
     func localSymlinkNoPin() {
-        let link = row(.local("/Users/oleg/link"), kind: .symlink)
+        let link = row(.local("/Users/jane/link"), kind: .symlink)
         #expect(FavoriteEntry(draggedRow: link, endpoint: nil) == nil)
     }
 
     @Test("a folder inside an archive makes no pin")
     func archiveFolderNoPin() {
-        let inside = VFSPath(backend: .archive(forArchiveAt: "/Users/oleg/a.zip"), path: "/docs")
+        let inside = VFSPath(backend: .archive(forArchiveAt: "/Users/jane/a.zip"), path: "/docs")
         #expect(FavoriteEntry(draggedRow: row(inside), endpoint: nil) == nil)
     }
 
@@ -128,7 +128,7 @@ struct FavoriteDraggedRowTests {
     /// As with a bucket: listing `/share` on a server backend answers `notFound`.
     @Test("a share in a server pane makes no pin")
     func shareRowNoPin() {
-        let server = SMBLocation(host: "nas.local", username: "oleg")
+        let server = SMBLocation(host: "nas.local", username: "jane")
         let share = VFSPath(backend: .smbServer(server), path: "/media")
         #expect(FavoriteEntry(draggedRow: row(share), endpoint: .smb(server)) == nil)
     }

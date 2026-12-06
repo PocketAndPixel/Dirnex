@@ -19,10 +19,10 @@ import Testing
 @Suite("Remote tab persistence")
 @MainActor
 struct RemoteTabPersistenceTests {
-    private static let location = SFTPLocation(host: "example.com", username: "oleg")
+    private static let location = SFTPLocation(host: "example.com", username: "jane")
     private static let endpoint = ServerEndpoint.sftp(
         location: location,
-        authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+        authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
     )
     private static var remotePath: VFSPath { VFSPath(backend: .sftp(location), path: "/var/log") }
 
@@ -47,7 +47,7 @@ struct RemoteTabPersistenceTests {
     ///
     /// `restore(workspacePane:)` ends in `activateTab()`, which lists the active tab for real in the
     /// test host — and pointing that at the home directory is the one thing docs/NOTES.md says not to
-    /// do: `/Users/oleg` wakes a recursive FSEvents stream every few hundred milliseconds and drags
+    /// do: `/Users/jane` wakes a recursive FSEvents stream every few hundred milliseconds and drags
     /// IconServices through the table layout of every pane the host is keeping alive, which is what
     /// starves the neighbouring suites' bounded waits. An empty temp directory lists in microseconds
     /// and tells nobody anything.
@@ -70,7 +70,7 @@ struct RemoteTabPersistenceTests {
         let composite = try #require(vc.backend as? CompositeBackend)
         composite.connectSFTP(
             location: Self.location,
-            authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+            authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
         )
         vc.persistState()
 
@@ -113,7 +113,7 @@ struct RemoteTabPersistenceTests {
     /// is the whole point of widening the restore.
     @Test("a top-level archive tab is written down; a nested one is not")
     func nestedArchiveTabIsWithheld() throws {
-        let outer = "/Users/oleg/pkg.zip"
+        let outer = "/Users/jane/pkg.zip"
         let extracted = NSTemporaryDirectory() + "inner-\(UUID().uuidString).zip"
         let (vc, key) = Self.pane(at: VFSPath(backend: .archive(forArchiveAt: outer), path: "/docs"))
         let host = StubPanelHost()
@@ -141,7 +141,7 @@ struct RemoteTabPersistenceTests {
         let composite = try #require(vc.backend as? CompositeBackend)
         composite.connectSFTP(
             location: Self.location,
-            authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+            authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
         )
 
         let snapshot = vc.workspaceSnapshot()

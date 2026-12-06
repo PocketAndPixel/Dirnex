@@ -17,12 +17,12 @@ import Testing
 struct TabRestorationRemoteTests {
     // MARK: - Fixtures
 
-    private static let sftpLocation = SFTPLocation(host: "example.com", username: "oleg")
+    private static let sftpLocation = SFTPLocation(host: "example.com", username: "jane")
     /// Key-file auth on purpose: it is the endpoint that needs no secret, so the fixtures stay free
     /// of the Keychain everywhere the *secret* is not what is being tested.
     private static let sftpEndpoint = ServerEndpoint.sftp(
         location: sftpLocation,
-        authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+        authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
     )
     private static let bucket = S3Location(
         host: "s3.eu-central-1.amazonaws.com",
@@ -66,7 +66,7 @@ struct TabRestorationRemoteTests {
     /// repeated bug.
     @Test("every remote backend survives a relaunch")
     func everyRemoteBackendSurvives() {
-        let ftpLocation = FTPLocation(host: "ftp.example.com", username: "oleg")
+        let ftpLocation = FTPLocation(host: "ftp.example.com", username: "jane")
         let account = S3Account(
             host: "s3.eu-central-1.amazonaws.com",
             region: "eu-central-1",
@@ -119,7 +119,7 @@ struct TabRestorationRemoteTests {
         let restored = Self.restore([
             PersistedTab(
                 path: VFSPath(
-                    backend: .sftp(SFTPLocation(host: "other.example.com", username: "oleg")),
+                    backend: .sftp(SFTPLocation(host: "other.example.com", username: "jane")),
                     path: "/var/log"
                 ),
                 sort: .default,

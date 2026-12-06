@@ -160,7 +160,7 @@ extension PanelViewController {
         if deferRefreshIfRenaming() { return }
         // **Which of them actually moved.** The stream is recursive over every listed directory,
         // so on a tree rooted anywhere near a busy subtree the great majority of events describe
-        // something far below the deepest row: measured on a tree at `/Users/oleg` with nothing
+        // something far below the deepest row: measured on a tree at `/Users/jane` with nothing
         // touched, this ran ~5 times a second for half a minute and the 27 rows were identical
         // every time. Re-installing identical entries is not free — each pass ends in a
         // `renderRefresh`, whose `reloadData` the user *saw*, because it tore down AppKit's

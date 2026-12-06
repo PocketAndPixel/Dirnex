@@ -15,9 +15,9 @@ import Testing
 @Suite("Sync: what the delete confirmation says")
 @MainActor
 struct SyncDeleteWordingTests {
-    private static let local = VFSPath.local("/Users/oleg/docs/old.txt")
+    private static let local = VFSPath.local("/Users/jane/docs/old.txt")
     private static let remote = VFSPath(
-        backend: .sftp(SFTPLocation(host: "example.test", username: "oleg")),
+        backend: .sftp(SFTPLocation(host: "example.test", username: "jane")),
         path: "/srv/backup/old.txt"
     )
     private static let insideArchive = VFSPath(

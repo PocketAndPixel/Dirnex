@@ -73,7 +73,7 @@ struct SafeButtonFocusTests {
         let window = bareWindow()
         let answer = Task {
             await PanelViewController.confirmHostKeyChange(
-                location: SFTPLocation(host: "nas.local", username: "oleg"),
+                location: SFTPLocation(host: "nas.local", username: "jane"),
                 change: SFTPHostKeyChange(
                     host: "nas.local", keyType: "ED25519", fingerprint: "SHA256:probe",
                     knownHostsFile: "~/.ssh/known_hosts", line: 3

@@ -20,10 +20,10 @@ import Testing
 @Suite("Favorite reconnect")
 @MainActor
 struct FavoriteReconnectTests {
-    private static let location = SFTPLocation(host: "example.com", username: "oleg")
+    private static let location = SFTPLocation(host: "example.com", username: "jane")
     private static let endpoint = ServerEndpoint.sftp(
         location: location,
-        authentication: .key(identityFile: "/Users/oleg/.ssh/id_ed25519")
+        authentication: .key(identityFile: "/Users/jane/.ssh/id_ed25519")
     )
     private static var remotePath: VFSPath { VFSPath(backend: .sftp(location), path: "/var/log") }
 
@@ -82,7 +82,7 @@ struct FavoriteReconnectTests {
     func mismatchedEndpointIsRefused() {
         let vc = Self.pane(at: .local(NSTemporaryDirectory()))
         let elsewhere = ServerEndpoint.ftp(
-            location: FTPLocation(host: "ftp.example.org", username: "oleg"),
+            location: FTPLocation(host: "ftp.example.org", username: "jane"),
             authentication: .anonymous
         )
         let pin = FavoriteEntry(name: "Logs", path: Self.remotePath, endpoint: elsewhere)

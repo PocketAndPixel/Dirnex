@@ -22,7 +22,7 @@ final class QuickViewTreeOutlineView: StripedOutlineView, NSMenuItemValidation {
 
     @objc func copy(_ sender: Any?) {
         guard let text = copiedText?(), !text.isEmpty else {
-            NSSound.beep()
+            AppSound.beep()
             return
         }
         pasteboard.clearContents()

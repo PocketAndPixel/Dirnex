@@ -22,7 +22,7 @@ import Testing
 struct ArchiveWatchReachTests {
     private enum Remote {
         static let sftp = VFSBackendID.sftp(
-            SFTPLocation(host: "example.com", port: 22, username: "oleg")
+            SFTPLocation(host: "example.com", port: 22, username: "jane")
         )
     }
 
@@ -233,7 +233,7 @@ struct ArchiveWatchReachTests {
     /// path is a snapshot of a question rather than a place.
     @Test("a pane on a server still watches nothing")
     func remotePaneIsUnchanged() {
-        let remote = VFSPath(backend: Remote.sftp, path: "/home/oleg")
+        let remote = VFSPath(backend: Remote.sftp, path: "/home/jane")
         let pane = Self.pane(at: remote)
 
         pane.startWatching(remote)

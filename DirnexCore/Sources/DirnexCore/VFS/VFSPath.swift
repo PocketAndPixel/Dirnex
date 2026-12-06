@@ -223,7 +223,7 @@ public struct VFSPath: Sendable, Hashable, CustomStringConvertible {
 
     /// The chain of locations from the backend root down to and including this path,
     /// in order — the segments a breadcrumb bar renders left-to-right. The root `/` is
-    /// always first; for `/Users/oleg` the result is `[/, /Users, /Users/oleg]`.
+    /// always first; for `/Users/jane` the result is `[/, /Users, /Users/jane]`.
     public var ancestorsFromRoot: [VFSPath] {
         var chain: [VFSPath] = []
         var current: VFSPath? = self
@@ -238,8 +238,8 @@ public struct VFSPath: Sendable, Hashable, CustomStringConvertible {
     /// `descendant` is not strictly beneath this path (or lives in another backend).
     ///
     /// Used to land the cursor on the branch you came from when jumping several levels
-    /// up via a breadcrumb click: clicking `/Users` while inside `/Users/oleg/Dev`
-    /// returns `/Users/oleg`, so the cursor settles on `oleg`.
+    /// up via a breadcrumb click: clicking `/Users` while inside `/Users/jane/Dev`
+    /// returns `/Users/jane`, so the cursor settles on `jane`.
     public func child(towards descendant: VFSPath) -> VFSPath? {
         guard backend == descendant.backend else { return nil }
         let chain = descendant.ancestorsFromRoot

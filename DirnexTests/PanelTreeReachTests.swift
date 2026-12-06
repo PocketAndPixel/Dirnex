@@ -26,7 +26,7 @@ import Testing
 struct PanelTreeReachTests {
     private enum Remote {
         static let sftp = VFSBackendID.sftp(
-            SFTPLocation(host: "example.com", port: 22, username: "oleg")
+            SFTPLocation(host: "example.com", port: 22, username: "jane")
         )
     }
 
@@ -83,7 +83,7 @@ struct PanelTreeReachTests {
     @Test("so can a remote directory, an archive and a results snapshot")
     func everywhereElseCanToo() {
         let places: [(String, VFSPath)] = [
-            ("SFTP", VFSPath(backend: Remote.sftp, path: "/home/oleg")),
+            ("SFTP", VFSPath(backend: Remote.sftp, path: "/home/jane")),
             ("an archive", VFSPath(backend: .archive(forArchiveAt: "/tmp/pkg.zip"), path: "/")),
             ("search results", VFSPath(backend: .search, path: "/Results")),
             ("the merged Trash", VFSPath(backend: .trash, path: "/Trash"))
@@ -134,7 +134,7 @@ struct PanelTreeReachTests {
 
     @Test("a tree on a server watches nothing at all")
     func remoteTreeWatchesNothing() {
-        let pane = Self.treePane(at: VFSPath(backend: Remote.sftp, path: "/home/oleg"))
+        let pane = Self.treePane(at: VFSPath(backend: Remote.sftp, path: "/home/jane"))
 
         #expect(pane.treeWatchSources.isEmpty)
 

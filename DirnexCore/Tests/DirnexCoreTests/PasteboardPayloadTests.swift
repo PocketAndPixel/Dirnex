@@ -51,7 +51,7 @@ struct PasteboardPayloadTests {
     @Test("a location on every backend survives the round trip, backend included")
     func roundTripsEveryBackend() throws {
         let paths: [VFSPath] = [
-            .local("/Users/oleg/a.txt"),
+            .local("/Users/jane/a.txt"),
             VFSPath(backend: VFSBackendID("sftp://user@host"), path: "/srv/data/report.pdf"),
             VFSPath(backend: VFSBackendID("s3://bucket"), path: "/prefix/object.bin"),
             VFSPath(backend: .archive(forArchiveAt: "/tmp/pkg.zip"), path: "/docs/x.md"),

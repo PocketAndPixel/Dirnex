@@ -7,9 +7,9 @@ import Testing
 /// What both owner-and-group suites build their panels from.
 @MainActor
 enum RemoteOwnershipPanelFixture {
-    static let backendID = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+    static let backendID = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
     static let member = RemoteAccountIdentity(
-        user: RemotePrincipal(name: "oleg", id: 501),
+        user: RemotePrincipal(name: "jane", id: 501),
         groups: [RemotePrincipal(name: "staff", id: 20), RemotePrincipal(name: "admin", id: 80)]
     )
     static let root = RemoteAccountIdentity(
@@ -19,12 +19,12 @@ enum RemoteOwnershipPanelFixture {
 
     static func entry(
         permissions: UInt16 = 0o644,
-        owner: String? = "oleg",
+        owner: String? = "jane",
         group: String? = "staff",
         on backend: VFSBackendID? = nil
     ) -> FileEntry {
         FileEntry(
-            path: VFSPath(backend: backend ?? backendID, path: "/home/oleg/report.txt"),
+            path: VFSPath(backend: backend ?? backendID, path: "/home/jane/report.txt"),
             name: "report.txt",
             kind: .file,
             byteSize: 10,
@@ -87,7 +87,7 @@ struct RemoteAttributesOwnershipTests {
 
     private func entry(
         permissions: UInt16 = 0o644,
-        owner: String? = "oleg",
+        owner: String? = "jane",
         group: String? = "staff"
     ) -> FileEntry {
         Fixture.entry(permissions: permissions, owner: owner, group: group)
@@ -116,7 +116,7 @@ struct RemoteAttributesOwnershipTests {
         #expect(controller.groupField == nil)
         // The narrowness half: opening the panel is not a change.
         #expect(controller.pendingChange.isEmpty)
-        #expect(Fixture.texts(in: controller).contains("oleg"))
+        #expect(Fixture.texts(in: controller).contains("jane"))
     }
 
     @Test("an item in a group the account is not in still shows that group")
@@ -141,7 +141,7 @@ struct RemoteAttributesOwnershipTests {
     func sharedNameIsOfferedOnce() throws {
         // A directory service can give two numbers one name, and `chown` is handed the name.
         let identity = RemoteAccountIdentity(
-            user: RemotePrincipal(name: "oleg", id: 501),
+            user: RemotePrincipal(name: "jane", id: 501),
             groups: [
                 RemotePrincipal(name: "staff", id: 20),
                 RemotePrincipal(name: "team", id: 300),
@@ -159,7 +159,7 @@ struct RemoteAttributesOwnershipTests {
     @Test("root gets a field for each, starting on what the item has")
     func rootTypesNames() throws {
         let (controller, _) = panel(entry(), identity: root)
-        #expect(try #require(controller.ownerField).stringValue == "oleg")
+        #expect(try #require(controller.ownerField).stringValue == "jane")
         #expect(try #require(controller.groupField).stringValue == "staff")
         #expect(controller.groupPopup == nil)
         #expect(controller.pendingChange.isEmpty)
@@ -281,7 +281,7 @@ struct RemoteAttributesOwnershipReportingTests {
 
     private func entry(
         permissions: UInt16 = 0o644,
-        owner: String? = "oleg",
+        owner: String? = "jane",
         group: String? = "staff",
         on backend: VFSBackendID? = nil
     ) -> FileEntry {
@@ -360,7 +360,7 @@ struct RemoteAttributesOwnershipReportingTests {
 
     @Test("FTP, which has no commands to run, is not told it could not run one")
     func ftpHasNoNote() {
-        let ftp = VFSBackendID.ftp(FTPLocation(host: "srv", username: "oleg"))
+        let ftp = VFSBackendID.ftp(FTPLocation(host: "srv", username: "jane"))
         let (controller, _) = panel(entry(on: ftp), identity: nil)
         #expect(!notes(in: controller).contains(RemoteAttributesController.noCommandNote))
     }
@@ -386,7 +386,7 @@ struct RemoteAttributesOwnershipReportingTests {
     func paneWiresTheIdentity() {
         let composite = CompositeBackend(local: LocalBackend())
         composite.connectSFTP(
-            location: SFTPLocation(host: "srv", username: "oleg"),
+            location: SFTPLocation(host: "srv", username: "jane"),
             authentication: .key(identityFile: "/dev/null")
         )
         let pane = pane(over: composite)
@@ -401,7 +401,7 @@ struct RemoteAttributesOwnershipReportingTests {
     @Test("a path on no connection has nobody to ask, and no exception to raise")
     func unconnectedPathAnswersNil() throws {
         let composite = CompositeBackend(local: LocalBackend())
-        let path = VFSPath(backend: backendID, path: "/home/oleg/report.txt")
+        let path = VFSPath(backend: backendID, path: "/home/jane/report.txt")
         #expect(try composite.accountIdentity(at: path, isCancelled: { false }) == nil)
     }
 }

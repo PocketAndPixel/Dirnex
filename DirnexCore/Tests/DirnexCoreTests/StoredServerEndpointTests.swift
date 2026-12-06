@@ -12,7 +12,7 @@ import Testing
 @Suite("StoredServerEndpoint")
 struct StoredServerEndpointTests {
     private static let endpoint = ServerEndpoint.sftp(
-        location: SFTPLocation(host: "example.com", username: "oleg"),
+        location: SFTPLocation(host: "example.com", username: "jane"),
         authentication: .password
     )
 
@@ -70,7 +70,7 @@ struct StoredServerEndpointTests {
     /// the JSON — and so a `nil` read back can only mean "stored, and unreadable".
     @Test("a workspace tab with no endpoint writes no endpoint field")
     func localWorkspaceTabWritesNothing() throws {
-        let tab = WorkspaceTab(path: .local("/Users/oleg"))
+        let tab = WorkspaceTab(path: .local("/Users/jane"))
         let text = try #require(String(data: try JSONEncoder().encode(tab), encoding: .utf8))
         #expect(!text.contains("endpoint"))
         #expect(tab.serverEndpoint == nil)
@@ -80,7 +80,7 @@ struct StoredServerEndpointTests {
     func workspaceTabRoundTrip() throws {
         let tab = WorkspaceTab(
             path: VFSPath(
-                backend: .sftp(SFTPLocation(host: "example.com", username: "oleg")),
+                backend: .sftp(SFTPLocation(host: "example.com", username: "jane")),
                 path: "/var/log"
             ),
             endpoint: Self.endpoint
@@ -101,7 +101,7 @@ struct StoredServerEndpointTests {
     @Test("a workspace tab saved before endpoints existed still decodes")
     func legacyWorkspaceDecodes() throws {
         let path = VFSPath(
-            backend: .sftp(SFTPLocation(host: "example.com", username: "oleg")),
+            backend: .sftp(SFTPLocation(host: "example.com", username: "jane")),
             path: "/var/log"
         )
         let current = try JSONEncoder().encode(WorkspaceTab(path: path, endpoint: Self.endpoint))

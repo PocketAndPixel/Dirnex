@@ -16,10 +16,10 @@ struct IdentityDirectoryTests {
         let raw = [
             IdentityRecord(name: "root", numericID: 0),
             IdentityRecord(name: "root", numericID: 0),
-            IdentityRecord(name: "oleg", numericID: 501),
-            IdentityRecord(name: "oleg", numericID: 501)
+            IdentityRecord(name: "jane", numericID: 501),
+            IdentityRecord(name: "jane", numericID: 501)
         ]
-        #expect(IdentityRoster.deduplicated(raw).map(\.name) == ["root", "oleg"])
+        #expect(IdentityRoster.deduplicated(raw).map(\.name) == ["root", "jane"])
     }
 
     @Test("two accounts sharing a name but not an id both survive")

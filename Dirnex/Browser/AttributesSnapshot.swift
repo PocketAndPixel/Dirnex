@@ -51,7 +51,7 @@ struct AttributesSnapshot {
     /// That is an M14 exit criterion, not a nicety.
     var hasAccessControlList: Bool { !accessControlList.isEmpty }
 
-    /// `oleg (501)`, or just `501` when the id resolves to no account.
+    /// `jane (501)`, or just `501` when the id resolves to no account.
     var ownerDescription: String { Self.describe(ownerName, id: attributes.ownerID) }
 
     /// Shared with the group picker, so a popup row and the row above it spell an account the same

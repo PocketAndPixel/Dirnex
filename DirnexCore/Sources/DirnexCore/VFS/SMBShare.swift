@@ -23,7 +23,7 @@ public struct SMBShare: Sendable, Hashable {
 ///
 /// **A listing comes only from a session that opened.** Measured 2026-11-04 against the NAS: after a
 /// guest `OpenSession` answered `-5999`, `EnumerateShares` on the same session answered 0 and listed
-/// the shares as an account nobody had asked for (`home` read "Home directory of olegasd"), and it did
+/// the shares as an account nobody had asked for (`home` read "Home directory of nasuser"), and it did
 /// the same with no `OpenSession` at all. So an implementation throws when the session does not open,
 /// and never lists after that.
 public protocol SMBShareEnumerating: Sendable {

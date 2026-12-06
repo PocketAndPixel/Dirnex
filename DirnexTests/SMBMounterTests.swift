@@ -20,7 +20,7 @@ struct SMBMounterTests {
 
     @Test("the username is never embedded in the mount URL")
     func usernameStripped() {
-        let location = SMBLocation(host: "nas.local", share: "Media", username: "oleg")
+        let location = SMBLocation(host: "nas.local", share: "Media", username: "jane")
         // Passed separately to NetFS — so it stays out of the URL entirely.
         #expect(SMBMounter.mountURLString(for: location) == "smb://nas.local/Media")
     }
@@ -36,7 +36,7 @@ struct SMBMounterTests {
 
     @Test("a share-less location stops at the host")
     func shareless() {
-        let location = SMBLocation(host: "host", username: "oleg")
+        let location = SMBLocation(host: "host", username: "jane")
         #expect(SMBMounter.mountURLString(for: location) == "smb://host")
     }
 

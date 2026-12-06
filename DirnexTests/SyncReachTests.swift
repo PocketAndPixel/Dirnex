@@ -12,7 +12,7 @@ import Testing
 @Suite("Sync: which panes can take part")
 @MainActor
 struct SyncReachTests {
-    private static let sftp = SFTPLocation(host: "example.test", username: "oleg")
+    private static let sftp = SFTPLocation(host: "example.test", username: "jane")
     private static let bucket = S3Location(
         host: "s3.eu-north-1.amazonaws.com",
         bucket: "photos",
@@ -56,7 +56,7 @@ struct SyncReachTests {
 
     @Test("this disk is unchanged")
     func localStillSyncs() {
-        #expect(PanelViewController.canSync(Self.pane(at: .local("/Users/oleg/docs"))))
+        #expect(PanelViewController.canSync(Self.pane(at: .local("/Users/jane/docs"))))
     }
 
     // MARK: - What stays refused, and why each one is its own reason

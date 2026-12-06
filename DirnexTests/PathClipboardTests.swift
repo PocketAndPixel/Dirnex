@@ -13,14 +13,14 @@ struct PathClipboardTests {
     @Test("a single path is copied verbatim")
     func singlePath() {
         #expect(
-            PathClipboard.text(for: ["/Users/oleg/jMeter/old-code"]) == "/Users/oleg/jMeter/old-code"
+            PathClipboard.text(for: ["/Users/jane/jMeter/old-code"]) == "/Users/jane/jMeter/old-code"
         )
     }
 
     @Test("multiple paths are newline-joined in order")
     func multiplePaths() {
-        let paths = ["/Users/oleg/a", "/Users/oleg/b", "/Users/oleg/c"]
-        #expect(PathClipboard.text(for: paths) == "/Users/oleg/a\n/Users/oleg/b\n/Users/oleg/c")
+        let paths = ["/Users/jane/a", "/Users/jane/b", "/Users/jane/c"]
+        #expect(PathClipboard.text(for: paths) == "/Users/jane/a\n/Users/jane/b\n/Users/jane/c")
     }
 
     @Test("no paths yields an empty string rather than a crash")

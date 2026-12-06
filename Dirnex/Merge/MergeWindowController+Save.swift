@@ -32,13 +32,13 @@ extension MergeWindowController {
 
     /// ⌘S or Save. With a conflict open it beeps and goes to the first open one.
     func saveFromKey() {
-        guard let merge, !isSaving else { return NSSound.beep() }
+        guard let merge, !isSaving else { return AppSound.beep() }
         guard merge.isResolved else {
-            NSSound.beep()
+            AppSound.beep()
             if let open = merge.choices.firstIndex(where: { $0 == nil }) { goToConflict(open) }
             return
         }
-        guard hasUnsavedResult else { return NSSound.beep() }
+        guard hasUnsavedResult else { return AppSound.beep() }
         Task { await saveResult() }
     }
 

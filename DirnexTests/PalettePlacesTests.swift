@@ -13,7 +13,7 @@ import Testing
 @Suite("Palette places")
 @MainActor
 struct PalettePlacesTests {
-    private let favorite = FavoriteEntry(name: "Projects", path: .local("/Users/oleg/Dev"))
+    private let favorite = FavoriteEntry(name: "Projects", path: .local("/Users/jane/Dev"))
     private let tag = FinderTag(name: "Red", color: .red)
     private let volume = MountedVolume(
         name: "Macintosh HD",

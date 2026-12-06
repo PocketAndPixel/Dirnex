@@ -30,7 +30,7 @@ struct ConnectServerFTPTrustTests {
         host: String = "nas.local",
         security: FTPSecurity = .explicit
     ) -> FTPLocation {
-        FTPLocation(host: host, port: 21, username: "oleg", security: security)
+        FTPLocation(host: host, port: 21, username: "jane", security: security)
     }
 
     private func trust(of form: ConnectServerPrompt.Form?) -> String? {
@@ -74,9 +74,9 @@ struct ConnectServerFTPTrustTests {
     @Test(
         "re-pointing the record at another server drops the pin",
         arguments: [
-            FTPLocation(host: "other.local", port: 21, username: "oleg", security: .explicit),
-            FTPLocation(host: "nas.local", port: 990, username: "oleg", security: .explicit),
-            FTPLocation(host: "nas.local", port: 21, username: "oleg", security: .plain)
+            FTPLocation(host: "other.local", port: 21, username: "jane", security: .explicit),
+            FTPLocation(host: "nas.local", port: 990, username: "jane", security: .explicit),
+            FTPLocation(host: "nas.local", port: 21, username: "jane", security: .plain)
         ]
     )
     func changingTheServerDropsThePin(edited: FTPLocation) {

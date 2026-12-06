@@ -17,7 +17,7 @@ struct RemoteOwnershipChangeTests {
 
     private func entry(
         permissions: UInt16? = 0o644,
-        owner: String? = "oleg",
+        owner: String? = "jane",
         group: String? = "staff"
     ) -> FileEntry {
         RemoteOwnershipFixture.entry(permissions: permissions, owner: owner, group: group)
@@ -127,7 +127,7 @@ struct RemoteOwnershipChangeTests {
     func untouchedIsDropped() {
         let same = change(
             on: entry(),
-            owner: RemotePrincipal(name: "oleg", id: 501),
+            owner: RemotePrincipal(name: "jane", id: 501),
             group: RemotePrincipal(name: "staff", id: 20)
         )
         #expect(same.isEmpty)

@@ -64,7 +64,7 @@ extension PanelViewController {
     /// Resolve Conflict…: read the versions off the main thread and open the merge window on them,
     /// or say why not. A merge window already open on the file comes forward instead.
     @objc func resolveConflict(_ sender: Any?) {
-        guard let target = conflictTarget else { return NSSound.beep() }
+        guard let target = conflictTarget else { return AppSound.beep() }
         if let open = MergeWindowController.open.first(where: {
             $0.input.target.path == target.entry.path.path
         }) {

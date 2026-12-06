@@ -9,7 +9,7 @@ import Testing
 ///
 /// `DirectoryWatcher`'s stream is **recursive** and discards the event's paths, so a ping proves only
 /// "something under here changed" — and under a home directory that is almost never a row on screen.
-/// Measured 2026-08-21 with a pane sitting on `/Users/oleg` and nothing touched: ~5 events a second,
+/// Measured 2026-08-21 with a pane sitting on `/Users/jane` and nothing touched: ~5 events a second,
 /// every one of them from `~/Library` (Chrome's cache, Spotlight's index, a sync client's metrics),
 /// and **152 full `reloadData` calls in 31 idle seconds** over 27 rows that never changed.
 ///
@@ -57,7 +57,7 @@ import Testing
 /// `DirectoryScanCache` is an LRU of eight across every pane and tab, so a directory still on screen
 /// aged out whenever eight others were scanned, and the pull that followed read the miss as an
 /// answer and blanked the pane's badges. Same probe, 2026-08-27 — a fixture's own directory evicted
-/// mid-test for `/Users/oleg`, for `/iCloud Drive`, for another suite's tree fixture, and once for a
+/// mid-test for `/Users/jane`, for `/iCloud Drive`, for another suite's tree fixture, and once for a
 /// sibling pane in this very suite. It is answered in the product (a miss is not an answer) and
 /// pinned by `evictionFromTheSharedScanCacheDoesNotRepaint` below.
 @MainActor

@@ -5,7 +5,7 @@ import Foundation
 ///
 /// A share Finder mounted is unknown to Dirnex, which records only the mounts it made or reached
 /// itself, so `..` at its root used to go to `/Volumes`. The mount table names it anyway, and asks no
-/// server anything to do so: `//olegasd@nas/media` for `/Volumes/media` (measured 2026-11-19), the
+/// server anything to do so: `//nasuser@nas/media` for `/Volumes/media` (measured 2026-11-19), the
 /// same string `volumeURLForRemountingKey` answers with `smb:` in front.
 ///
 /// **The source is a URL without its scheme, every part percent-escaped**, read from Apple's own
@@ -45,7 +45,7 @@ public struct SMBMountSource: Sendable, Equatable {
         self.init(source: entry.source)
     }
 
-    /// Read an `smbfs` mount's source, `//olegasd@nas/media`, or `nil` when it names no share.
+    /// Read an `smbfs` mount's source, `//nasuser@nas/media`, or `nil` when it names no share.
     public init?(source: String) {
         guard source.hasPrefix("//") else { return nil }
         let body = source.drop { $0 == "/" }

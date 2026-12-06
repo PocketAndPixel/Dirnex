@@ -29,7 +29,7 @@ private final class CountingShareEnumerator: SMBShareEnumerating, @unchecked Sen
 @Suite("Up from a share Finder mounted", .serialized)
 @MainActor
 struct ShareExitTests {
-    private static let server = SMBLocation(host: "nas", username: "olegasd")
+    private static let server = SMBLocation(host: "nas", username: "nasuser")
 
     private static func entry(_ mountPoint: String, source: String, type: String = "smbfs") -> MountTableEntry {
         MountTableEntry(mountPoint: mountPoint, isLocal: false, fileSystemType: type, source: source)
@@ -51,10 +51,10 @@ struct ShareExitTests {
     func readsTheMountTable() async {
         let mounter = SMBMounter.shared
         await Self.withMountTable([
-            Self.entry("/Volumes/media", source: "//olegasd@nas/media"),
-            Self.entry("/Volumes/Movies", source: "//olegasd@nas/media/Movies"),
+            Self.entry("/Volumes/media", source: "//nasuser@nas/media"),
+            Self.entry("/Volumes/Movies", source: "//nasuser@nas/media/Movies"),
             Self.entry("/Volumes/Guest", source: "//GUEST:@nas/Public"),
-            Self.entry("/Volumes/dav", source: "//olegasd@nas/media", type: "webdav")
+            Self.entry("/Volumes/dav", source: "//nasuser@nas/media", type: "webdav")
         ]) {
             #expect(mounter.shareRoot(at: "/Volumes/media") == Self.server.share(named: "media"))
             #expect(
@@ -109,7 +109,7 @@ struct ShareExitTests {
         defer { pane.watcher = nil }
         try await settleUntil { pane.tabs[0].hasLoaded }
 
-        try await Self.withMountTable([Self.entry(mount.path, source: "//olegasd@nas/media")]) {
+        try await Self.withMountTable([Self.entry(mount.path, source: "//nasuser@nas/media")]) {
             #expect(pane.leavesShareForItsServer)
             pane.goToParent()
             try await settleUntil { pane.panel.path.backend.isSMBServer && pane.tabs[0].hasLoaded }

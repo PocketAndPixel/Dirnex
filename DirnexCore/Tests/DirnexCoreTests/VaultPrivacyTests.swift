@@ -104,7 +104,7 @@ struct VaultPrivacyTests {
     func emptyOrRootMountPointIsIgnored() {
         // `hdiutil` should never answer either, and if it ever did, treating "/" as a vault would
         // quietly disable frecency and session restore for the whole machine.
-        #expect(!VaultPrivacy.isInside("/Users/oleg/Documents", mountPoints: ["", "/"]))
+        #expect(!VaultPrivacy.isInside("/Users/jane/Documents", mountPoints: ["", "/"]))
     }
 
     @Test("a renamed volume carries the path inside it along")
@@ -131,10 +131,10 @@ struct VaultPrivacyTests {
         #expect(VaultPrivacy.rebase(
             "/Volumes/PersonalBackup/x", from: "/Volumes/Personal", to: "/Volumes/Work"
         ) == nil)
-        #expect(VaultPrivacy.rebase("/Users/oleg", from: "/Volumes/Personal", to: "/Volumes/Work")
+        #expect(VaultPrivacy.rebase("/Users/jane", from: "/Volumes/Personal", to: "/Volumes/Work")
             == nil)
-        #expect(VaultPrivacy.rebase("/Users/oleg", from: "/", to: "/Volumes/Work") == nil)
-        #expect(VaultPrivacy.rebase("/Users/oleg", from: "", to: "/Volumes/Work") == nil)
+        #expect(VaultPrivacy.rebase("/Users/jane", from: "/", to: "/Volumes/Work") == nil)
+        #expect(VaultPrivacy.rebase("/Users/jane", from: "", to: "/Volumes/Work") == nil)
         // Both spellings of one place, as everywhere else in this type.
         #expect(VaultPrivacy.rebase("/private/tmp/mnt/x", from: "/tmp/mnt", to: "/Volumes/Work")
             == "/Volumes/Work/x")
@@ -158,7 +158,7 @@ struct VaultPrivacyTests {
     @Test("locking forgets the vault's directories and leaves every other one alone")
     func frecencyForgetsOnlyWhatThePredicateClaims() {
         var frecency = Frecency()
-        frecency.visit(.local("/Users/oleg/Documents"))
+        frecency.visit(.local("/Users/jane/Documents"))
         frecency.visit(.local("/Volumes/Vault/taxes"))
         frecency.visit(.local("/Volumes/VaultBackup/notes"))
 
@@ -167,13 +167,13 @@ struct VaultPrivacyTests {
 
         #expect(removed)
         let paths = frecency.entries.map(\.path.path).sorted()
-        #expect(paths == ["/Users/oleg/Documents", "/Volumes/VaultBackup/notes"])
+        #expect(paths == ["/Users/jane/Documents", "/Volumes/VaultBackup/notes"])
     }
 
     @Test("forgetting nothing reports nothing, so a lock with no history skips the write")
     func forgetReportsWhetherAnythingWent() {
         var frecency = Frecency()
-        frecency.visit(.local("/Users/oleg/Documents"))
+        frecency.visit(.local("/Users/jane/Documents"))
         let removed = frecency.forget { VaultPrivacy.isInside($0, mountPoints: ["/Volumes/Vault"]) }
         #expect(!removed)
         #expect(frecency.entries.count == 1)

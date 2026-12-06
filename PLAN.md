@@ -152,7 +152,8 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 ### Next
 
-**M42 is open.** M36–M41 are archived in [docs/HISTORY.md](docs/HISTORY.md).
+**M42 is open.** M36–M41 are archived in [docs/HISTORY.md](docs/HISTORY.md), and so is the
+2026-11-24 pass over what the update to macOS 27.2 broke.
 
 #### M42 — Video and audio in Quick View (L)
 
@@ -594,9 +595,54 @@ clean. One flake is still unexplained (below). The keyboard checks then passed w
 turned up two older gaps, both fixed below: the color rules' buttons off the Tab loop, and two
 alerts whose Space pressed the action rather than the safe choice.
 
-**Left undone so far:** VP8, Theora, VC-1 and WMV, RealVideo, MS-MPEG-4 v3 and DTS, which macOS cannot
+**DTS. Asked and landed 2026-11-24 (Oleg):** "can we make it possible to play dts audio tracks too the
+quick view?" No Mac decodes DTS (`kAudioFormatProperty_DecodeFormatIDs` lists no `dtsc` on 27.2.1
+either), so the core does: a decoder for the core of DTS Coherent Acoustics (ETSI TS 102 114 §5), which
+every DTS stream carries, DTS-HD's included, its extensions passed over as the core is built for.
+**Decided with him:** a decoder of our own from the specification rather than a library; and the two
+vector code books of Annex D.10, which no edition prints ("Due to its extensive size, this table is not
+included here") and every frame of the film needs (97 % predict, the rest use high-frequency VQ), taken
+from FFmpeg's `libavcodec/dcadata.c` (n8.0, LGPL), and nothing else from it (NOTICE). Probed first: the
+film's four DTS tracks are plain core, 5.1 at 48 kHz, 1 509 kbit/s, 512 samples a frame. The other
+tables are generated from V1.2.1 and V1.6.1 of the specification, each checked against the other
+(`scripts/generate_dts_tables.py`; docs/NOTES.md ▸ Previews: Quick Look, PDF and images), the code books
+by `scripts/generate_dts_vector_tables.py`. Core: `DTSCoreHeader` (the four storage forms, and
+`DTSChannelLayout`, each order a Core Audio layout by its tag), `DTSCoreSyntax`, `DTSHuffman`,
+`DTSCoreDecoder` and its `+Subframe`, `DTSSynthesis` (the 32-band filter bank and the LFE's, in vDSP: a
+Debug core doing it in Swift ran the film at 1.6 times real time, and runs it at 14 now),
+`DTSDecodingDemuxer` (DTS packets out as float PCM, timed by their samples, `MediaSampleClock`),
+`MediaSampleFormat.Audio.channelLayoutTag`, `.dts` in `AudioFrameHeader` for an AVI, and
+`MatroskaFile.firstKeyframes(tracks:)`. App: `SampleBufferPreparation.decodingDTS` gives a DTS track the
+format it decodes to, read from its first frame, and wraps the demuxer; the bridge passes the layout's
+tag on. So DTS plays where the core's player plays, Matroska and AVI, and an English Dirnex now opens the
+film on its English DTS original (track 9) where it played the Russian AC-3 dub. Measured against
+FFmpeg's own decoder: the film at 95 to 110 dB SNR on all six channels over a loud passage, the error
+flat at −164 to −175 dB in every subband, the VQ ones included; FFmpeg's encoder's test tones back at
+their levels (0.25 → 0.25004). 16 core tests over two fixtures libavcodec's encoder wrote from tones
+(72 KB), 3 more that run only where the film is, and 3 app tests. Negative controls, each failing its
+tests: prediction off, the centre first, the gain doubled, 14-bit words unmasked, the VQ subbands silent,
+the app's format swap off, and the container's times in place of the samples'.
+
+Live in `build/live-copy`, over a hard link to the film in `build/`, with no permission request in the
+log: the film opened on track 9, the renderer `.rendering` with no error; two seeks (to 9:36 and 3:21)
+and a step through tracks 9 → 10 → 2 → 3 (DTS, AC-3, AC-3, DTS) all clean; an AVI holding DTS played.
+**Found live: clicks ("with artifacts", Oleg). Fixed the same day.** The decoded packets kept the times
+mkvmerge gave them, each block of eight 10.667 ms frames stamped in whole milliseconds: 252 of 1 999
+joins started 333 or 666 µs before or after the packet ahead ended, and PCM handed over that way clicks
+at each. The packets are now timed by their samples, every join exact over 2 000 packets; Oleg: "clean".
+The first live run was muted by a probe, which went unsaid until he heard nothing. **Not handled**: DTS in
+an MP4 or MOV, which AVFoundation's player plays silent as before; the extensions (XCh's sixth channel,
+X96, DTS-HD's lossless and LBR); DTS-HD in an AVI, whose substream defeats the splitter's check of the
+next header; a Matroska DTS track of frames other than 512 samples with no `DefaultDuration`, timed by
+the demuxer as 512 (its packets still join end to end); the stream's dynamic range and dialogue level,
+which a preview leaves alone. Matroska PCM (`A_PCM`) may click the same way, unchecked. **Not run
+live**: a translation, full window and full screen, and the perfect-reconstruction filter, which no
+stream on this Mac uses. The last full app run had two waits run out (`RowIconLoaderTests`,
+`ArchiveNameEncodingGestureTests`), both passing alone.
+
+**Left undone so far:** VP8, Theora, VC-1 and WMV, RealVideo and MS-MPEG-4 v3, which macOS cannot
 decode. Any codec library (ffmpeg, libVLC, libvpx), for the licence, the size, and §2's rule that bytes
-go through the core. Subtitles. Streaming a server's file without fetching it, since the remote
+go through the core; DTS took a decoder of the core's own instead. Subtitles. Streaming a server's file without fetching it, since the remote
 preview's size allowance still applies. Video in the slideshow.
 
 The app's share of selling Dirnex (the private companion repo `dirnex-home`, milestones C1–C15) was
@@ -606,115 +652,6 @@ stays open source, fully usable without paying, and it never asks a server wheth
 real. Before the store opens (the private repo's C12), the licensing switch goes on for stable, and
 two small changes are proposed: Help ▸ Release Notes opening the website's changelog, and a "Lost
 your key?" link in Settings ▸ License.
-
-#### macOS 27.2 — what the update broke
-
-Found 2026-11-24 running every suite after the update to macOS 27.2.1 (Xcode 27.2, Swift 6.4.2). The
-same commit passed CI on macOS 26.6.2 two days earlier, so each item is a change in macOS until shown
-otherwise. CI still runs 26.6.2 and sees none of them. The core suite (6177 tests) and both linters
-are clean. In the order to take them:
-
-- [x] **The divider tests' press is delayed, and it can hang the whole app suite.** The frame view's
-  new gesture recognizers hold a press sent through `window.sendEvent`, and one held that way hung a
-  full run for ten minutes. The press now goes straight to the split view the hit test names, and all
-  six drags pass. The real divider, dragged in `build/live-copy`, followed the pointer outside the
-  detent and snapped to the even split inside it (docs/NOTES.md ▸ Testing).
-- [x] **A double-click on the title bar's free space doesn't zoom.** A real regression in the app,
-  not the tests: on 27.2 the frame view's `mouseUp` does nothing, and AppKit's recognizers act on no
-  double-click under a transparent title bar. The release build did not zoom under a live
-  double-click. `BrowserContentView` now does what `AppleActionOnDoubleClick` asks
-  (`TitleBarDoubleClickAction`), from 27 only, and the copy zoomed to the visible frame, came back
-  exactly, and left the window alone for a chip. Fill zooms, since AppKit's own call for it is
-  private. The tests ran because AppKit registers `Maximize` for the key (docs/NOTES.md ▸ Windows).
-- [x] **A pointer click on a Quick View header style picks nothing.** A different cause: a button
-  tracks through an `NSControlGestureRecognizer` on 27.2 and ignores a `mouseDown` sent straight to
-  it once drawn. From 27 the test sends the click through the window (docs/NOTES.md ▸ Testing).
-- [x] **PDFKit's document view is now flipped.** The app was right: the scroll reads `isFlipped`, and
-  ⇧→, ⇧← and ⇧↓ on an eight-page PDF in `build/live-copy` went to the end, the top and on. The test
-  reads the axis off the view now (docs/NOTES.md ▸ Previews).
-- [x] **`MultiLineFieldTests.looksLikeAField` can no longer tell a field's states apart.** On 27.2 an
-  empty field draws the same bezel in all three states, and the box still matches a field in all six
-  cases, so `MultiLineField` needed nothing. The test checks the inert field's state directly and
-  pins the platform fact (docs/NOTES.md ▸ Text fields).
-- [x] **The merge window's close prompt, in a full run only.** Nothing was left behind: the test read
-  the alert's buttons in view-tree order, which NSAlert does not keep. It names each by title now and
-  checks Cancel takes Return and Don't Save ⌘D, and passed in the full run (docs/NOTES.md ▸ Testing).
-  Its Return check read Cancel's `keyEquivalent`, which the sheet's presentation clears, and a later
-  full run read `""`. It reads the sheet's `defaultButtonCell` now (below).
-- [x] **Flaky under load: three of the four explained, and two more found.** Three full app runs on
-  2026-11-24 with SFTP, FTP, Apache WebDAV and the NTLM stand-in up. The first failed 6 issues, and
-  the two after the fixes passed with none (2855 tests, 74–78 s). Core suite and both linters clean,
-  and all 74 defaults keys unchanged by content.
-  - `aStaleTagRefusesEveryRange` came back, with two other NTLM tests in the same second. The cause
-    was our proxy: `socketserver` listens with a backlog of 5, and macOS resets a burst of connects
-    past it. With a temporary message on the test, every range read `couldNotConnect`, curl's exit
-    7, and the proxy's log never saw the requests. `Tooling/fake-ntlm-proxy.py` listens at 128 now.
-    60 parallel sign-ins: 35 reset before, none in three rounds after (docs/NOTES.md ▸ Live suites).
-  - `arrivalFillsRows` passed in 63, 52 and 48 s through waits of 30 s, and
-    `renderedPageScrolls` in 17–20 s through waits of 10 s. Both suites' waits for something now
-    have 60 s. Their fixed holds are unchanged.
-  - New in the first run: the merge prompt's Return check (above), and
-    `TabStripOverflowTests.paneIsNotWidened`, which read its baseline width before the window's
-    first layout (0 against 260). It lays the window out first now, and still fails with the strip's
-    old required clipping put back. The merge test failed with `enableEscapeToCancel` taken out.
-  - The merge close test took 63, 54 and 51 s through four waits of 30 s, none run out. Watch it.
-    Ten more full runs the same evening: 50–53 s in the 74–77 s ones, and 61, 80 and 82 s in three
-    runs stretched to 86–113 s while Chrome played a video. None ran out.
-- [x] **`QuickViewPDFScanFindTests`' "Reading 0 of 1 scanned page": PDFKit's Live Text, as
-  suspected.** It came back in the sibling suite on the second of ten full runs the same evening:
-  `anUnreadablePageDoesNotStall` found 3 matches where 2 were expected and asked for `[2]` only, so
-  the page drawn as a picture of "delta beta" already had "beta" in its text layer. Only OCR can put
-  it there, and the suite reads through a fake. Logging each page's text at the end of every test
-  across three full runs showed page 1, which shows under page 0, filled in 27 of 33 tests, and 7
-  snapshots short a page. Alone, the two suites take 0.56 s and nothing was filled in five runs. The
-  fixture's scanned pages for the fake are now `.picture`, an even gray with no words, since the
-  fake's answers never came from the pixels. Three more full runs: no page filled, no short
-  snapshot. The real-recognizer test keeps its lettered page (docs/NOTES.md ▸ Vision).
-- [x] **Found on the way: back-to-back runs locked the SFTP suites out of the throwaway `sshd`.**
-  The sixth full run against one server failed 613 issues in fifteen suites over SFTP, with FTP and
-  WebDAV fine. OpenSSH 10.5's per-source penalties had added up over the runs' deliberate failed
-  sign-ins and dropped every login from 127.0.0.1. `scripts/live_test_servers.sh` turns them off
-  where `sshd` knows the keyword, and four more full runs logged no penalty (docs/NOTES.md ▸ Live
-  suites). Final run: 2857 tests passed in 77 s, core 6177, both linters clean, all 74 defaults keys
-  unchanged by content, `known_hosts` and the preview cache as they were.
-- [x] **With a real keyboard, since nothing above was checked this way:** Tab round the Compare and
-  Merge windows' toolbars; Tab and Space on Settings' Language, Compare files with and Edit files
-  with pop-ups and a color rule's; Space on the license reminder's buttons. Done 2026-11-24 in
-  `build/live-copy` with full-screen computer use, whose keys go through the window server to the
-  key window as a pressed key's do, and an env-gated log of the first responder after each key. All
-  passed, in the tests' own orders:
-  - **Compare:** left pane, right pane, changes, copy, swap, the whitespace pop-up, Ignore Case,
-    Ignore Line Endings, and round, with ⇧Tab the exact reverse. The accent on the pane name told
-    the two `notes.txt` panes apart.
-  - **Merge**, opened with the copy's own `--git-merge`: Result, Theirs, conflicts, take, Show Base,
-    Yours, with Save passed over while disabled. Space on the take control took Yours, after which
-    Save joined the loop, both ways. On the close prompts Return pressed the default (Save, then
-    Cancel with a conflict open), ⌘D was Don't Save, and the command exited 0 and 1 as it should.
-  - **Settings:** Tab reached Language, Compare files with, Edit files with and a new color rule's
-    pop-up. Space opened each with its choice ticked, and Return kept it.
-  - **License reminder:** shown with `-DirnexDebugLicenseDaysAhead 31`. Nothing had focus when it
-    opened, Tab went Buy, Enter License…, OK and round, and Space on OK closed it. Buy was not
-    pressed, since it opens the store page in the browser.
-- [x] **Found by that run, and fixed the same day (Oleg: "fix both").**
-  - The color rules' add, remove and move buttons were plain SwiftUI `Button`s, so Tab passed
-    them, as it passed every SwiftUI button on 26.7 (docs/NOTES.md ▸ Keyboard focus). They are
-    `SettingsIconButton`s now: `SettingsButton` with a symbol, its help text as tooltip and
-    VoiceOver label, all 32 pt wide. `SettingsButtonTests.colorRuleButtons` hosts the real section
-    and failed with add put back as a SwiftUI `Button`. With real keys in `build/live-copy`, Tab
-    reached +, Space added a rule, then − removed it, and ▲ moved the second of two rules up.
-  - The merge window's close prompt with a conflict open opened with the focus on **Don't Save**,
-    so Space dropped the choices. An alert opens focused on its last button, and this one adds
-    Cancel first. It now sets Cancel as `initialFirstResponder`, the line the September sweep gave
-    the trust alerts. The sweep had missed one more: the recursive attributes report, whose Space
-    pressed **Apply as Administrator…**. Its alert moved into
-    `BrowserWindowController.administratorOffer`, which starts on OK. Both tests failed with the
-    line removed. Live, the prompt opened on Cancel and Space kept the window. The report was not
-    seen live, since it needs items only root can change. Every other alert whose safe button is
-    not its last was checked: each has the line, `focusFirstButton()`, or a single button.
-- [x] **Tab and Space in a test window that is not key** (`KeyWindowStandIn`, docs/NOTES.md ▸
-  Testing): Compare and Merge Tab, the shortcut recorder and the license reminder pass again.
-- [x] **Settings' menu pickers on the Tab loop** (`SettingsPopUp`, docs/NOTES.md ▸ AppKit ▸ Keyboard
-  focus): a menu `Picker` has no `NSPopUpButton` behind it on 27.2.
 
 ### Still open
 

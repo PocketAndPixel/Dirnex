@@ -9,7 +9,7 @@ struct SFTPTransportTests {
 
     @Test("list wraps the path in quotes")
     func listQuotesPath() {
-        #expect(SFTPBatchCommand.list("/home/oleg/docs") == "ls -la \"/home/oleg/docs\"")
+        #expect(SFTPBatchCommand.list("/home/jane/docs") == "ls -la \"/home/jane/docs\"")
     }
 
     @Test("list escapes embedded quotes and backslashes so the batch parser can't be confused")
@@ -22,10 +22,10 @@ struct SFTPTransportTests {
     @Test("the write verbs quote each path argument")
     func writeVerbsQuotePaths() {
         #expect(
-            SFTPBatchCommand.makeDirectory("/home/oleg/new dir") == "mkdir \"/home/oleg/new dir\""
+            SFTPBatchCommand.makeDirectory("/home/jane/new dir") == "mkdir \"/home/jane/new dir\""
         )
-        #expect(SFTPBatchCommand.removeFile("/home/oleg/a.txt") == "rm \"/home/oleg/a.txt\"")
-        #expect(SFTPBatchCommand.removeDirectory("/home/oleg/sub") == "rmdir \"/home/oleg/sub\"")
+        #expect(SFTPBatchCommand.removeFile("/home/jane/a.txt") == "rm \"/home/jane/a.txt\"")
+        #expect(SFTPBatchCommand.removeDirectory("/home/jane/sub") == "rmdir \"/home/jane/sub\"")
     }
 
     @Test("the two-argument verbs quote both paths in order")
@@ -45,8 +45,8 @@ struct SFTPTransportTests {
     @Test("cp names both paths in order, quoted like every other two-argument verb")
     func copyQuotesBothPaths() {
         #expect(
-            SFTPBatchCommand.copy("/home/oleg/a b.txt", to: "/home/oleg/c.txt")
-                == "cp \"/home/oleg/a b.txt\" \"/home/oleg/c.txt\""
+            SFTPBatchCommand.copy("/home/jane/a b.txt", to: "/home/jane/c.txt")
+                == "cp \"/home/jane/a b.txt\" \"/home/jane/c.txt\""
         )
     }
 
@@ -86,7 +86,7 @@ struct SFTPTransportTests {
         // failure is the actionable one, so it must win over the stray "no such file".
         let stderr = """
         Warning: Identity file /tmp/bad_key not accessible: No such file or directory.
-        oleg@mac: Permission denied (publickey,password).
+        jane@mac: Permission denied (publickey,password).
         """
         #expect(SFTPTransportError.classify(stderr: stderr) == .permissionDenied)
     }
@@ -140,8 +140,8 @@ struct SFTPTransportTests {
     The fingerprint for the ED25519 key sent by the remote host is
     SHA256:HAuuHf4xDIbPUeNs69A107K3NlgjlZlfHQR7+haPNgY.
     Please contact your system administrator.
-    Add correct host key in /Users/oleg/.ssh/known_hosts to get rid of this message.
-    Offending ED25519 key in /Users/oleg/.ssh/known_hosts:7
+    Add correct host key in /Users/jane/.ssh/known_hosts to get rid of this message.
+    Offending ED25519 key in /Users/jane/.ssh/known_hosts:7
     Host key for 192.168.1.50 has changed and you have requested strict checking.
     Host key verification failed.
     Connection closed
@@ -155,7 +155,7 @@ struct SFTPTransportTests {
             host: "192.168.1.50",
             keyType: "ED25519",
             fingerprint: "SHA256:HAuuHf4xDIbPUeNs69A107K3NlgjlZlfHQR7+haPNgY",
-            knownHostsFile: "/Users/oleg/.ssh/known_hosts",
+            knownHostsFile: "/Users/jane/.ssh/known_hosts",
             line: 7
         )
         #expect(
@@ -185,7 +185,7 @@ struct SFTPTransportTests {
 
     // MARK: - SFTPProcessArguments
 
-    private let location = SFTPLocation(host: "mac", port: 2222, username: "oleg")
+    private let location = SFTPLocation(host: "mac", port: 2222, username: "jane")
 
     @Test("key auth passes the identity file and forces BatchMode=yes with -b -")
     func keyAuthArguments() {
@@ -202,7 +202,7 @@ struct SFTPTransportTests {
             "-o", "StrictHostKeyChecking=accept-new",
             "-P", "2222",
             "-b", "-",
-            "oleg@mac"
+            "jane@mac"
         ])
     }
 
@@ -223,7 +223,7 @@ struct SFTPTransportTests {
         #expect(arguments.contains("PubkeyAuthentication=no"))
         #expect(arguments.contains("NumberOfPasswordPrompts=1"))
         #expect(arguments.contains("ConnectTimeout=20"))
-        #expect(arguments.last == "oleg@mac")
+        #expect(arguments.last == "jane@mac")
     }
 
     // MARK: - SFTPTransportError.detect (interactive-mode command errors)

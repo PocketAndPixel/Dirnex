@@ -13,11 +13,11 @@ import Testing
 /// the transport refuses and a mode that lands as something other than what was asked.
 @Suite("Remote attribute undo")
 struct RemoteAttributeUndoTests {
-    private let backendID = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "oleg"))
+    private let backendID = VFSBackendID.sftp(SFTPLocation(host: "srv", username: "jane"))
     private let epoch = Date(timeIntervalSince1970: 1_700_000_000)
 
     private func path(_ name: String = "report.txt") -> VFSPath {
-        VFSPath(backend: backendID, path: "/home/oleg/\(name)")
+        VFSPath(backend: backendID, path: "/home/jane/\(name)")
     }
 
     private func entry(
@@ -33,7 +33,7 @@ struct RemoteAttributeUndoTests {
             creationDate: FileEntry.unknownDate,
             isHidden: false,
             permissions: permissions,
-            ownerName: "oleg",
+            ownerName: "jane",
             groupName: "staff",
             inode: 1
         )

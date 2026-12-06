@@ -39,7 +39,7 @@ struct SyncDirectionAvailabilityTests {
 struct SyncDeletePlanTests {
     private let local = VFSPath.local("/tmp/local.txt")
     private let remote = VFSPath(
-        backend: .sftp(SFTPLocation(host: "example.test", username: "oleg")),
+        backend: .sftp(SFTPLocation(host: "example.test", username: "jane")),
         path: "/srv/remote.txt"
     )
     private let readOnly = VFSPath(

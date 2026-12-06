@@ -55,13 +55,33 @@ The sections, and when each one matters:
 - **Lint ceilings and file splitting**: adding to a large controller.
 - **External CLI tools**: a backend or a tool, one `###` each: `bsdtar`, sftp/ssh, curl for FTP,
   for S3 and for WebDAV, SMB, the Trash, iCloud Drive, Google Drive, iCloud Photos, encryption, ACLs
-  and extended attributes, checksums, regex, `mdfind`, `qlmanage`, `gpr_tools`, `git`. The big ones
-  (sftp/ssh, S3, FTP, the Trash, Google Drive, encryption) split again into `####` topics.
+  and extended attributes, checksums, regex, `mdfind`, FFmpeg and VLC as reference decoders, `qlmanage`,
+  `gpr_tools`, `git`. The big ones (sftp/ssh, S3, FTP, the Trash, Google Drive, encryption) split again
+  into `####` topics.
 - **Release pipeline**: a release, the workflows, Sparkle.
 - **Distribution and licensing**: the license, `NOTICE`, license keys, bug reports.
 - **macOS system gates**: App Intents, Vision and OCR.
 - **Design lessons that generalize**: designing a gesture, an undo, a batch, a guard or a backend
   change, one `###` per topic.
+
+## Private data
+
+The repository is public, and so is anything published from it. None of the following goes into a
+commit, a commit message, a pull request, an issue, a release note, a bug report or a build:
+
+- **This Mac's filesystem and network.** Paths with a user name (`/Users/<name>/…`), user and
+  account names, machine, host, volume and share names, server addresses (the NAS and any SMB, SFTP,
+  FTP, WebDAV or S3 account), cloud-drive accounts, and the names or contents of personal files and
+  folders. Write `~/…`, `nas.example`, `user@example.com` and made-up file names instead.
+- **Client data.** Anything copied from a real file, server or account: company names, codes, IDs,
+  records, people. A fixture built from a real file has every value replaced before it is written.
+- **Secrets.** Passwords, tokens, keys, certificates and Keychain items, including ones a probe
+  logged.
+- **Screenshots and recordings** that show real folders, files, servers or accounts.
+
+Local files stay local: `.claude/settings.local.json`, the live-suite configs and every other
+git-ignored file. Before a commit or push, read the diff for any of the above, and ask when unsure.
+Never keep a list of the real names in the repository: the list would publish them.
 
 ## Architecture rules
 

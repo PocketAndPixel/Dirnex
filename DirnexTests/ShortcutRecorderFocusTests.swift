@@ -31,7 +31,7 @@ struct ShortcutRecorderFocusTests {
     }
 
     private func window(showing view: some View) -> NSWindow {
-        let window = NSWindow(
+        let window = QuietWindow(
             contentRect: NSRect(x: 0, y: 0, width: 520, height: 480),
             styleMask: [.titled],
             backing: .buffered,

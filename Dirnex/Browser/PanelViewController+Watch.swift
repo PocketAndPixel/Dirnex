@@ -190,7 +190,7 @@ extension PanelViewController {
         clearOfflineReasonAnsweredByListing()
         // **Only when the listing actually moved.** The stream is recursive, so the great
         // majority of events are about something far below this directory and change nothing the
-        // pane draws: measured on `/Users/oleg` with nothing touched, ~5 events a second, every
+        // pane draws: measured on `/Users/jane` with nothing touched, ~5 events a second, every
         // one of them from `~/Library` (Chrome's cache, Spotlight's index, a sync client's
         // metrics) and the 27 rows identical throughout. Re-installing them anyway costs a full
         // `reloadData` several times a second, which the user *saw* — it tore down AppKit's
