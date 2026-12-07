@@ -37,14 +37,71 @@ public struct MatroskaBlock: Equatable, Sendable {
     public let frames: [Range<UInt64>]
 }
 
+/// A cluster read in one go (`MatroskaFile.loadCluster(from:)`): its index, and its bytes, which its
+/// frames are then read from (`MatroskaFile.frame(_:of:in:)`).
+public struct MatroskaLoadedCluster: Sendable {
+    public let cluster: MatroskaCluster
+    /// Where `bytes` start in the file: the cluster's own offset.
+    let start: UInt64
+    /// The cluster's bytes, as far as the file holds them, or `nil` for a cluster indexed piece by
+    /// piece, whose frames are read from the file.
+    let bytes: [UInt8]?
+
+    /// Whether the cluster's frames come from memory.
+    public var isHeld: Bool { bytes != nil }
+}
+
 extension MatroskaFile {
     /// The first cluster at or after `offset`, which is the start of an element at the segment's top
     /// level, read into an index of its blocks; or `nil` when the segment has no more clusters.
     /// Elements between clusters (`Void`, `Cues`, `Tags`) are stepped over.
     ///
     /// Start at `firstClusterOffset`, a cue's `clusterOffset`, or the last cluster's `nextOffset`.
+    ///
+    /// The frames stay on disk, which suits a reader after the index alone: a walk to a time in a file
+    /// with no cues, or the search for a first key frame. A player reads each cluster whole instead
+    /// (`loadCluster(from:)`).
     public func cluster(from offset: UInt64) throws -> MatroskaCluster? {
         var reader = EBMLReader(source: source, windowSize: Self.clusterWindow)
+        guard let element = try clusterElement(from: offset, with: &reader) else { return nil }
+        return try MatroskaClusterReader(segmentEnd: segmentEnd).read(element, with: &reader)
+    }
+
+    /// The first cluster at or after `offset`, as `cluster(from:)` indexes it, read in one go when
+    /// its size is known and at most `limit` bytes, so that its frames come from memory
+    /// (`frame(_:of:in:)`). A cluster of unknown size, or a larger one, is indexed as `cluster(from:)`
+    /// does it, and its frames are read from the file unless the header's window happened to hold
+    /// them.
+    ///
+    /// This is how a player reads. Indexing a cluster and then reading its frames took about 80 reads
+    /// a second of a 10 Mbit/s episode and twice its bytes, since the index's windows cover the frames
+    /// too. Over an SMB share on Wi-Fi that held the player up for 60 to 145 ms a cluster, and the
+    /// sound ran dry behind it (PLAN.md §M42 ▸ Playback over a share). Read whole, a cluster is its
+    /// header's window and one read of the rest.
+    public func loadCluster(
+        from offset: UInt64,
+        limit: Int = Self.loadedClusterLimit
+    ) throws -> MatroskaLoadedCluster? {
+        var reader = EBMLReader(source: source, windowSize: Self.clusterWindow)
+        guard let element = try clusterElement(from: offset, with: &reader) else { return nil }
+        let end = element.end.map { min($0, segmentEnd) }
+        if let end, end - element.offset <= UInt64(limit) {
+            // A few bytes past the end, so the header of a child just short of it reads from the
+            // window too: `element(at:)` asks for twelve bytes wherever it starts.
+            try reader.hold(from: element.offset, count: Int(end - element.offset) + 16)
+        }
+        let cluster = try MatroskaClusterReader(segmentEnd: segmentEnd).read(element, with: &reader)
+        let held = end.flatMap { reader.held(element.offset..<min($0, reader.length)) }
+        return MatroskaLoadedCluster(
+            cluster: cluster,
+            start: element.offset,
+            bytes: held.map(Array.init)
+        )
+    }
+
+    /// The cluster element at or after `offset`, stepping over the elements between clusters, or
+    /// `nil` when the segment has none left there.
+    private func clusterElement(from offset: UInt64, with reader: inout EBMLReader) throws -> EBMLElement? {
         var offset = offset
         while offset < segmentEnd {
             let element: EBMLElement?
@@ -54,9 +111,7 @@ extension MatroskaFile {
                 return nil
             }
             guard let element else { return nil }
-            if element.id == MatroskaHead.cluster {
-                return try MatroskaClusterReader(segmentEnd: segmentEnd).read(element, with: &reader)
-            }
+            if element.id == MatroskaHead.cluster { return element }
             guard let end = element.end else { throw MatroskaError.malformed(offset: offset) }
             offset = end
         }
@@ -67,13 +122,33 @@ extension MatroskaFile {
     /// back in front.
     public func frame(_ index: Int, of block: MatroskaBlock) throws -> Data {
         let range = block.frames[index]
-        let encoding = track(number: block.track)?.frameEncoding ?? .none
-        guard encoding.isReadable else { throw MatroskaError.unreadableFrames(track: block.track) }
+        let encoding = try frameEncoding(of: block)
         let count = Int(clamping: range.upperBound - range.lowerBound)
         let stored = try source.read(at: range.lowerBound, count: count)
         guard stored.count == count else { throw MatroskaError.truncated }
         if case let .headerStripping(prefix) = encoding { return prefix + stored }
         return stored
+    }
+
+    /// Frame `index` of `block`, a block of `loaded`, from the cluster's bytes when they were read
+    /// whole, and else from the file as `frame(_:of:)` reads it.
+    public func frame(_ index: Int, of block: MatroskaBlock, in loaded: MatroskaLoadedCluster) throws -> Data {
+        let range = block.frames[index]
+        guard let bytes = loaded.bytes, range.lowerBound >= loaded.start,
+              range.upperBound - loaded.start <= UInt64(bytes.count)
+        else { return try frame(index, of: block) }
+        let encoding = try frameEncoding(of: block)
+        let lower = bytes.startIndex + Int(range.lowerBound - loaded.start)
+        let stored = Data(bytes[lower..<lower + Int(range.upperBound - range.lowerBound)])
+        if case let .headerStripping(prefix) = encoding { return prefix + stored }
+        return stored
+    }
+
+    /// How the frames of `block`'s track are stored, when this reader can undo it.
+    private func frameEncoding(of block: MatroskaBlock) throws -> MatroskaFrameEncoding {
+        let encoding = track(number: block.track)?.frameEncoding ?? .none
+        guard encoding.isReadable else { throw MatroskaError.unreadableFrames(track: block.track) }
+        return encoding
     }
 
     /// When frame `index` of `block` plays, in nanoseconds: the block's time for its first frame, and
@@ -93,6 +168,11 @@ extension MatroskaFile {
     /// How much of a cluster one read fetches. A film's clusters run about 1.5 MB, its audio blocks
     /// 12–16 KB apart and its video frames 76 KB on average, so a block's header is usually one read.
     static let clusterWindow = 64 * 1024
+
+    /// The largest cluster `loadCluster(from:)` reads in one go. mkvmerge closes a cluster after five
+    /// seconds, so this holds one of a 100 Mbit/s remux; the film's run 1.5 MB, and a 10 Mbit/s HEVC
+    /// episode's 1.3 MB.
+    public static let loadedClusterLimit = 64 * 1024 * 1024
 }
 
 /// Reads one cluster's children into blocks.

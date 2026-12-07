@@ -6,7 +6,8 @@ import DirnexCore
 /// for the header's menu and tooltip, with the formats of those that decode and a way to read the
 /// picture with another of them (▸ Sound tracks). Made off the main actor, since it reads the file: a
 /// Matroska file's head and, for VP9, its first cluster; an AVI's headers, its index and each stream's
-/// first chunk.
+/// first chunk. A Matroska demuxer reads each next cluster ahead, so a file on a share plays without
+/// waiting on the network (PLAN.md §M42 ▸ Playback over a share).
 ///
 /// `@unchecked Sendable` for its format descriptions, which Core Media never changes once made.
 struct SampleBufferPreparation: @unchecked Sendable {
@@ -62,14 +63,19 @@ struct SampleBufferPreparation: @unchecked Sendable {
             sounds: sounds(plan),
             statedDuration: file.info.durationSeconds,
             demuxer: decoding(
-                MatroskaDemuxer(file: file, tracks: [picture, plan.audio].compactMap(\.self)),
+                MatroskaDemuxer(
+                    file: file,
+                    tracks: [picture, plan.audio].compactMap(\.self),
+                    readingAhead: true
+                ),
                 decoded
             ),
             makeDemuxer: { number in
                 decoding(
                     MatroskaDemuxer(
                         file: file,
-                        tracks: [picture, file.track(number: number)].compactMap(\.self)
+                        tracks: [picture, file.track(number: number)].compactMap(\.self),
+                        readingAhead: true
                     ),
                     decoded
                 )

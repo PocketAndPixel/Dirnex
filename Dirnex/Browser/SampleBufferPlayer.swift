@@ -2,7 +2,7 @@ import AVFoundation
 import DirnexCore
 
 /// The half of the core's player that runs on its own queue (PLAN.md §M42 ▸ Slices 4 and 5): it reads
-/// packets from the demuxer as each renderer asks for more, and seeks.
+/// packets from the demuxer as each renderer asks for more, decodes the picture's itself, and seeks.
 ///
 /// Everything here is touched on `queue` alone, apart from the synchronizer's clock, which the player
 /// reads from the main actor and Core Media keeps safe to read from anywhere. That confinement is
@@ -18,6 +18,10 @@ final class SampleBufferFeed: @unchecked Sendable {
         qos: .userInitiated
     )
     private var demuxer: any MediaDemuxing
+    /// The picture decoded here, and its pictures put back in showing order (``SampleBufferPictures``);
+    /// `nil` for a sound alone, or when VideoToolbox opens no session and the layer decodes.
+    private let pictures: SampleBufferPictures?
+    private var order = DecodedPictureOrder<CVImageBuffer>()
     private var isStopped = false
     private let progress = NSLock()
     /// The tracks that have run out since the last seek, and where the last packet seen ended, in
@@ -39,6 +43,9 @@ final class SampleBufferFeed: @unchecked Sendable {
         audioRenderer?.isMuted = AppSound.isMuted
         audioTrack = preparation.audio
         demuxer = preparation.demuxer
+        pictures = self.videoRenderer == nil ? nil : preparation.video.flatMap {
+            SampleBufferPictures(description: $0.description)
+        }
         if let renderer = self.videoRenderer { synchronizer.addRenderer(renderer) }
         if let audioRenderer { synchronizer.addRenderer(audioRenderer) }
     }
@@ -144,6 +151,7 @@ final class SampleBufferFeed: @unchecked Sendable {
             finishedTracks = []
             lastEnd = seconds
         }
+        order.reset()
         videoRenderer?.flush()
         audioRenderer?.flush()
         synchronizer.setRate(rate, time: CMTime(value: target, timescale: 1_000_000_000))
@@ -161,12 +169,45 @@ final class SampleBufferFeed: @unchecked Sendable {
 
     private func feedVideo() {
         guard let renderer = videoRenderer, let track = preparation.video else { return }
-        feed(renderer, track: track)
+        guard let pictures else {
+            feed(renderer, track: track)
+            return
+        }
+        feed(renderer, track: track, decodingWith: pictures)
     }
 
     private func feedAudio() {
         guard let renderer = audioRenderer, let track = progress.withLock({ audioTrack }) else { return }
         feed(renderer, track: track)
+    }
+
+    /// Hand `renderer` the pictures of `track`, decoded by `pictures` and put in showing order, while it
+    /// has room, and tell it when the track has run out: show what is ready, else read a packet, else
+    /// decode one (PLAN.md §M42 ▸ Playback over a share).
+    private func feed(
+        _ renderer: AVSampleBufferVideoRenderer,
+        track: SampleBufferPreparation.Track,
+        decodingWith pictures: SampleBufferPictures
+    ) {
+        while !isStopped, renderer.isReadyForMoreMediaData {
+            if let shown = order.nextToShow() {
+                if let sample = pictures.sampleBuffer(shown) { renderer.enqueue(sample) }
+            } else if order.wantsPacket {
+                if let packet = try? demuxer.next(track: track.number) {
+                    let end = Double(packet.time + (packet.duration ?? 0)) / 1_000_000_000
+                    progress.withLock { lastEnd = max(lastEnd, end) }
+                    order.add(packet)
+                } else {
+                    order.endOfTrack()
+                }
+            } else if let next = order.nextToDecode() {
+                order.decoded(next.number, picture: pictures.decode(next.packet))
+            } else {
+                renderer.stopRequestingMediaData()
+                progress.withLock { _ = finishedTracks.insert(track.number) }
+                return
+            }
+        }
     }
 
     /// Hand `renderer` packets of `track` while it has room, and tell it when the track has run out.

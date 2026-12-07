@@ -447,6 +447,27 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   own windows without Screen Recording permission. Gate the probe on an environment variable,
   launch by path, and drive the app with the `.sdef` verbs. For the control, run the old code
   beside the new: `git stash push -- <file>` swaps out the one file.
+- **A video's smoothness is measured from the window's own pixels, in a window nothing covers.**
+  Learned 2026-12-07 on Matroska playback in Quick View (PLAN.md §M42 ▸ Playback over a share).
+  - **A covered window cannot be judged.** Three runs of `build/live-copy` sat behind Oleg's own
+    windows, a full-size player among them. Their display numbers could not be judged, and Oleg then
+    saw the lag himself.
+  - **`displayedPixelBuffer()` is not a count of pictures shown.** Sampled every 2 ms, its buffer
+    changed 30 to 39 times a second on a 24 fps episode.
+  - **The instrument that worked:** the process captures its own window
+    (`CGWindowListCreateImage` through `dlsym`, which needs no Screen Recording grant) about every
+    millisecond on a thread of its own, hashes every 13th byte, and logs each change. A gap over 60 ms
+    is a picture missed, and a hash seen again means one shown out of order.
+  - **Its control is AVPlayer** on the same stretch remuxed to MP4 (`ffmpeg -ss … -t … -c copy -tag:v
+    hvc1`), in the same window. That gave 2 gaps in 20 s, against 34 for the code under test.
+  - **A window to measure in, without taking the screen:** a scratch app with the `.accessory`
+    activation policy and a 320×180 borderless window. It sits at `.floating` level with
+    `ignoresMouseEvents`, joins every Space (`.canJoinAllSpaces`, `.fullScreenAuxiliary`), and comes
+    up with `orderFrontRegardless()`. It stayed visible (`occlusionState`), and Oleg's typing stayed
+    where it was. Tell him first: it is on his screen for the run.
+  - **`AVAssetReader`'s passthrough samples drew nothing through an `AVSampleBufferDisplayLayer`,** and
+    neither did our own packets given the MP4's format description. The renderer said it was
+    rendering, with no error. The cause was not found, so don't build a control on that path.
 - **SF Symbols carry ~1.25–1.5 pt of transparent margin inside their box**, so a symbol is
   never flush with its view's edge. Measure the ink, not the box.
   - **The corollary is that a gap constant copied from a symbol buys less space next to text.** The

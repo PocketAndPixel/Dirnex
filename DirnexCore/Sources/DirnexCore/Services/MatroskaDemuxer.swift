@@ -36,7 +36,8 @@ public struct MediaPacket: Equatable, Sendable {
 }
 
 /// Hands out the packets of the tracks being played, each track in its own order, reading the file a
-/// cluster at a time (PLAN.md §M42 ▸ Slice 4).
+/// cluster at a time (PLAN.md §M42 ▸ Slice 4), each cluster in one go (`MatroskaFile.loadCluster(from:)`),
+/// and the next one ahead on a queue of its own when asked to (`MatroskaClusterReadAhead`).
 ///
 /// A Matroska file interleaves its tracks in clusters, while a player feeds its picture and its sound
 /// to two renderers that each ask when they have room. So a cluster read for one track leaves the other
@@ -44,6 +45,8 @@ public struct MediaPacket: Equatable, Sendable {
 /// clusters in the film run five seconds at most), which is how much waits.
 public struct MatroskaDemuxer: Sendable {
     public let file: MatroskaFile
+    /// Reads the next cluster while this one is handed out, or `nil` to read each when it is needed.
+    private let readAhead: MatroskaClusterReadAhead?
     private var states: [UInt64: TrackState]
     private var nextCluster: UInt64?
     /// Where the last seek wants playback to start, in nanoseconds. Packets before it are preroll or
@@ -69,9 +72,11 @@ public struct MatroskaDemuxer: Sendable {
         var awaitsKeyframe = false
     }
 
-    /// A demuxer for `tracks` of `file`, at the first cluster.
-    public init(file: MatroskaFile, tracks: [MatroskaTrack]) {
+    /// A demuxer for `tracks` of `file`, at the first cluster, which reads each next cluster ahead
+    /// when `readingAhead` says so: a player does, so that the network is not in its way.
+    public init(file: MatroskaFile, tracks: [MatroskaTrack], readingAhead: Bool = false) {
         self.file = file
+        readAhead = readingAhead ? MatroskaClusterReadAhead(file: file) : nil
         nextCluster = file.firstClusterOffset
         var states: [UInt64: TrackState] = [:]
         for track in tracks {
@@ -93,12 +98,12 @@ public struct MatroskaDemuxer: Sendable {
     public mutating func next(track: UInt64) throws -> MediaPacket? {
         guard states[track] != nil else { return nil }
         while states[track]!.head == states[track]!.queue.count {
-            guard let offset = nextCluster, let cluster = try file.cluster(from: offset) else {
+            guard let offset = nextCluster, let loaded = try loadCluster(from: offset) else {
                 nextCluster = nil
                 return nil
             }
-            nextCluster = cluster.nextOffset
-            try take(cluster)
+            nextCluster = loaded.cluster.nextOffset
+            try take(loaded)
         }
         let packet = states[track]!.queue[states[track]!.head]
         states[track]!.head += 1
@@ -156,23 +161,33 @@ public struct MatroskaDemuxer: Sendable {
         return best
     }
 
-    /// Queue the frames of `cluster` that belong to the tracks being played.
-    private mutating func take(_ cluster: MatroskaCluster) throws {
-        for block in cluster.blocks {
+    private func loadCluster(from offset: UInt64) throws -> MatroskaLoadedCluster? {
+        if let readAhead { return try readAhead.cluster(from: offset) }
+        return try file.loadCluster(from: offset)
+    }
+
+    /// Queue the frames of `loaded` that belong to the tracks being played.
+    private mutating func take(_ loaded: MatroskaLoadedCluster) throws {
+        for block in loaded.cluster.blocks {
             guard var state = states[block.track] else { continue }
             if state.awaitsKeyframe {
                 guard block.isKeyframe else { continue }
                 state.awaitsKeyframe = false
             }
             for index in block.frames.indices {
-                guard let packet = try packet(index, of: block, state: &state) else { continue }
+                guard let packet = try packet(index, of: block, in: loaded, state: &state) else { continue }
                 state.queue.append(packet)
             }
             states[block.track] = state
         }
     }
 
-    private func packet(_ index: Int, of block: MatroskaBlock, state: inout TrackState) throws -> MediaPacket? {
+    private func packet(
+        _ index: Int,
+        of block: MatroskaBlock,
+        in loaded: MatroskaLoadedCluster,
+        state: inout TrackState
+    ) throws -> MediaPacket? {
         let start = file.nanoseconds(ticks: block.timestamp)
         let time: Int64
         if let stated = file.frameTime(index, of: block) {
@@ -182,7 +197,7 @@ public struct MatroskaDemuxer: Sendable {
         } else {
             return nil
         }
-        let data = try file.frame(index, of: block)
+        let data = try file.frame(index, of: block, in: loaded)
         var frameCount: Int?
         if let counter = state.counter, let counted = counter.frames(
             in: data,

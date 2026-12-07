@@ -640,6 +640,114 @@ live**: a translation, full window and full screen, and the perfect-reconstructi
 stream on this Mac uses. The last full app run had two waits run out (`RowIconLoaderTests`,
 `ArchiveNameEncodingGestureTests`), both passing alone.
 
+**Playback over a share. Asked 2026-12-07 (Oleg):** a Matroska episode on an SMB share played "a bit
+lagging" in Quick View. Probed first. The episode is HEVC Main 10 at 1080p and 10 Mbit/s, with five
+AC-3 tracks, a key frame every 10 s, and clusters of about a second and 1.3 MB. The share was mounted
+by Finder, over Wi-Fi. There, sequential `pread`s of 64 KiB ran at 57 MB/s and of 4 MiB at 66 MB/s, and
+nothing stayed cached once the file was closed.
+
+- **A Release scratch tool timed the core's demuxer over one minute of the episode:** 4 767 reads and
+  144 MB, twice what that minute holds. `cluster(from:)` walks a cluster in 64 KiB windows, which
+  cover the frames too, and `frame(_:of:)` then reads each frame again. The tool spent 5.5 s of the
+  minute waiting, 60 to 145 ms at each cluster.
+- **An env-gated probe in a Release `build/live-copy` logged the feed and both renderers** while the
+  episode played (taken out since).
+  - Every wait was in the picture's feed. It runs 1 to 2.6 s ahead, so it reaches each cluster first.
+  - The sound renderer keeps about a second. It fell to 0.15 s or less at a wait seven times in 80 s,
+    and once to nothing, while the picture's lead never went under 0.86 s.
+  - The main thread was never more than 4 ms late.
+
+So the waits were the lag: one queue feeds both renderers, and the sound ran dry behind the
+picture's reads.
+
+**Fixed the same day.**
+
+- **Core:**
+  - `MatroskaFile.loadCluster(from:)` reads a cluster of known size, up to 64 MiB, in one go: its
+    header's window, then one read of the rest (`EBMLReader.hold`). `frame(_:of:in:)` takes the
+    frames from those bytes (`MatroskaLoadedCluster`).
+  - `cluster(from:)` stays index-only, for the walk to a time in a file without cues and for the
+    first-key-frame search. Read whole, those would read every byte they step over.
+  - `MatroskaClusterReadAhead` reads the next cluster on a global queue while the demuxer hands out
+    the current one. If the next cluster is asked for before it is in, the demuxer waits for it; a
+    seek that asks for another cluster lets it go.
+  - `MatroskaDemuxer(file:tracks:readingAhead:)` takes the read-ahead.
+- **App:** the Matroska demuxers pass `readingAhead: true` (`SampleBufferPreparation`).
+
+The same minute now takes 102 reads and 73 MB, and 1.0 s of waiting.
+
+- **11 core tests** in `MatroskaLoadedClusterTests.swift`:
+  - read whole: the read count and bytes, every lacing, header stripping, a cluster of unknown size,
+    one past the limit, a small one the header's window already holds, a file cut inside one, and the
+    index unchanged;
+  - read ahead: the next cluster read before it is asked for, the same packets across seeks both
+    ways, a cluster let go on a seek, and a failure surfacing where the cluster fails.
+- **Negative controls**, each failing its tests: no `hold`; frames taken one byte along (a crash);
+  nothing read ahead; the cluster ahead taken whatever was asked for.
+- **Live in `build/live-copy`** (Release, muted), the same episode from its start: no call to the
+  demuxer took over 30 ms in 92 s. Before the fix, 86 calls took up to 145 ms in 80 s. So the sound
+  was never short.
+- **The full app run** had waits run out in `RowIconLoaderTests` and `CompareWatchTests`. Both passed
+  alone.
+
+**The picture still lagged, and the share was not why.** Oleg played the episode in a Debug build
+with the fix the same evening: the sound was fine, and the picture still lagged. In the three runs
+above the copy's window sat behind his own, so they never showed the picture.
+
+- **Measured in a scratch player, not in the app.** It plays 20 s of the episode through the same
+  display layer, sound renderer and synchronizer, with every packet read into memory first, so no
+  read could hold anything up. Its 320×180 window floats in a corner of the screen, takes no keyboard
+  focus, and reported itself visible throughout. It captures its own window every millisecond or two,
+  and counts a gap whenever the picture stays the same for over 60 ms (docs/LIVE-VERIFICATION.md).
+- **Apple's own player, as the control:** AVPlayer, on the same 20 s remuxed to MP4 with `ffmpeg -c
+  copy`, left 2 gaps over 60 ms, one of them a still shot 3 s long. The display layer decoding the
+  Matroska packets left 34, and counted 55 pictures dropped, about one in nine. Nothing else
+  changed that:
+  - decoding times on the packets;
+  - no lengths;
+  - times put on the exact frame grid rather than rounded to the millisecond;
+  - the sound renderer left out.
+- **VideoToolbox decoding the same packets** gave 1 gap, the still shot, with none dropped, once its
+  pictures were handed to the layer in the order they are shown. A second run gave 0 against 24. It
+  decodes the episode at about 2 200 pictures a second, and gives each one out as soon as it is
+  decoded, in the file's order: 254 of 715 came out after a picture shown later, with asynchronous
+  decoding and without. x265 decodes a picture up to fourteen places ahead of where it is shown.
+
+**Fixed the next day by decoding the pictures here.**
+
+- **Core:** `DecodedPictureOrder` reads packets 16 ahead of the decoder, and shows a decoded picture
+  only when no packet read and still unanswered shows before it. Pictures before a seek's target are
+  decoded and dropped. HEVC and H.264 hold at most 16 pictures for reordering.
+- **App:**
+  - `SampleBufferPictures` decodes each packet with VideoToolbox, synchronously, on the feed's queue,
+    and makes each picture a sample buffer the layer shows at its time.
+  - The feed's picture loop shows what is ready, else reads a packet, else decodes one.
+  - If VideoToolbox opens no session, the layer decodes the packets as before.
+- **Memory** was 78 MB in the scratch player against 70 MB with the layer decoding.
+- **Tests:**
+  - 9 in `DecodedPictureOrderTests`: the episode's own first 24 times, a lookahead too short to
+    catch a late picture, one that does, a short track, the lookahead before the first decode, a
+    picture waiting on the decoder, preroll, a packet that makes no picture, and a reset.
+  - 1 in `SampleBufferPicturesTests`: VideoToolbox's B-frame AVI fixture decoded out of order and
+    shown in time order, each picture a step brighter.
+  - The Matroska and AVI play tests now run through the new loop.
+- **Negative controls**, each failing its tests:
+  - in the order type: no wait for an unanswered packet, preroll shown, a picture shown before the
+    lookahead is full, a decode before it is full;
+  - in the app: the pictures never enqueued.
+- **The shipped loop, played from the share** in the scratch player with the app's
+  `SampleBufferPictures` and the core's `DecodedPictureOrder`, the read-ahead on: 1 gap over 60 ms in
+  20 s, the 3 s still shot, and 1 picture dropped. The layer decoding the same packets there: 32 gaps
+  and 70 dropped.
+- **Full runs:** core 6 216 tests and app 2 861 passed, the app's with its 1 known issue.
+
+**Verified in Quick View itself by Oleg, 2026-12-08:** the episode played from the share in a Debug
+build with the fix, and the picture was smooth.
+
+**Not handled:** memory, which is one cluster read ahead beside the one being handed out, up to
+64 MiB each for a 100 Mbit/s remux. **Not measured:** AVI over a share. Its demuxer reads a chunk at a
+time from its index, so it makes one small read per frame rather than a burst per cluster.
+
 **Left undone so far:** VP8, Theora, VC-1 and WMV, RealVideo and MS-MPEG-4 v3, which macOS cannot
 decode. Any codec library (ffmpeg, libVLC, libvpx), for the licence, the size, and §2's rule that bytes
 go through the core; DTS took a decoder of the core's own instead. Subtitles. Streaming a server's file without fetching it, since the remote

@@ -4636,6 +4636,33 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   the frame before: a fresh decoder's first frame came out at 2 to 5 dB SNR against one that had run from
   the start, the second near 20, the third at 40 to 84. The core's player seeks 100 ms ahead of where it
   plays from (`SampleBufferFeed.displayLead`), which covers it at nine frames.
+- **A wait on the queue that feeds both renderers starves the sound first.** Measured 2026-12-07 (PLAN.md
+  §M42 ▸ Playback over a share) on a 10 Mbit/s HEVC episode on an SMB share over Wi-Fi.
+  - `AVSampleBufferDisplayLayer` took the picture 1 to 2.6 s ahead of the clock, and
+    `AVSampleBufferAudioRenderer` took about a second of a 640 kbit/s AC-3 track. Of a 384 kbit/s
+    one it took 3 s, so its limit is not in seconds.
+  - So the picture's feed reached every cluster first, and its 60 to 145 ms reads came while the
+    sound had little left. The sound was down to 0.15 s or less seven times in 80 s, and once ran
+    out, while the picture never went under 0.86 s.
+  - Reading clusters whole and one ahead (`MatroskaClusterReadAhead`) took the reads off the feed's
+    queue.
+  - A probe that measures this has to log the leads (the last packet enqueued minus the
+    synchronizer's time) at each wait. The clock alone says nothing: it ran on, one second a second,
+    through every shortfall.
+- **`AVSampleBufferDisplayLayer` decoding x265 itself drops about one picture in nine, and AVPlayer
+  does not.** Measured 2026-12-07 (PLAN.md §M42 ▸ Playback over a share) on 20 s of a 1080p 10-bit
+  episode, every packet already in memory.
+  - The layer counted 55 pictures dropped, and its window's pixels stood still for over 60 ms 34
+    times. AVPlayer on the same 20 s did that twice.
+  - These changed nothing: decoding times, no lengths, times on the frame grid, no sound renderer.
+  - VideoToolbox decoding the packets, with the pictures handed to the layer in showing order,
+    dropped none.
+  - x265 decodes a picture up to fourteen places ahead of where it is shown.
+  - **VideoToolbox gives pictures out in decoding order,** synchronously or not, and with
+    `_EnableTemporalProcessing` too: 254 of 715 came out after one shown later. So whoever decodes
+    puts them in order (`DecodedPictureOrder`).
+  - It decoded this episode at about 2 200 pictures a second (`p420`, hardware), so decoding on the
+    feed's queue costs little.
 
 ### Previews: web views
 
@@ -6361,6 +6388,16 @@ do not share a resolver, and neither half of that is obvious from either call si
   hardware involved and nothing to lock anybody out of.
 
 ### SMB (`NetFSMountURLSync` and the share the account may not use)
+
+- **On a share, a reader that goes back over what it just read pays for every read again.**
+  Measured 2026-12-07 on a Finder-mounted SMB 3.1.1 share, signed and unencrypted, over Wi-Fi.
+  - Sequential `pread`s of 64 KiB ran at 57 MB/s, and of 4 MiB at 66 MB/s, so smbfs reads ahead for
+    a reader that only moves forward.
+  - The Matroska demuxer walked each cluster's headers in 64 KiB windows and then read each frame
+    again from the cluster's start. That came to 26 MB/s, at about 80 reads a second of playback.
+  - A range read a minute earlier, by a descriptor since closed, came back at the same 44 MB/s as
+    one never read. Nothing stayed cached for the next open.
+  - Read the bytes a parse needs once and keep them (`MatroskaFile.loadCluster(from:)`).
 
 - **The mount URL is parsed by `URL(string:)`, and on the deployment target that is the *strict*
   parser — so a share whose name contains a **space** cannot be mounted at all.** Found 2026-09-09
