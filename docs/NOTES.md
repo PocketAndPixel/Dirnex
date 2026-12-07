@@ -4663,6 +4663,30 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     puts them in order (`DecodedPictureOrder`).
   - It decoded this episode at about 2 200 pictures a second (`p420`, hardware), so decoding on the
     feed's queue costs little.
+- **VideoToolbox's MPEG decoders read only the picture from the stream, so the pixel shape and the
+  colours have to go on the format description.** Measured 2026-12-08 (PLAN.md §M42 ▸ MPEG-1, MPEG-2
+  and MPEG-4 Part 2 in Matroska) on a PAL MPEG-2 Matroska file from mkvmerge 15.
+  - Its 720 × 576 pictures, whose header says 4:3, came out with no pixel aspect ratio, and with BT.709
+    in place of the BT.470BG all three colour codes state (`ColorInfoGuessedBy=VideoToolbox`).
+  - **What the description carries comes out on every picture:** the pixel aspect ratio, primaries,
+    transfer and matrix, so a description made from the picture
+    (`CMVideoFormatDescriptionCreateForImageBuffer`) presents 768 × 576.
+  - **`AVSampleBufferDisplayLayer` draws by that ratio.** A 720 × 576 picture in an 800 × 600
+    `.resizeAspect` layer started 25 pt in without one and at 0 with 16:15. It ignored a field count:
+    nothing is deinterlaced.
+  - **A field count or field detail on the description changes the decoded pixels**, where the ratio
+    and colours left them byte for byte the same. The decoder's field modes are `BothFields` and
+    `SingleField`, with no `DeinterlaceFields`.
+  - **`mp2v` reads the sequence header in the frames, never an `esds`.** With the headers cut out of
+    the frames, the pictures changed, and an `esds` holding the private data did not change them back.
+  - **`mp4v` decodes the simple profile alone.** A Lavc stream with B-frames was refused at the
+    session (-8969), also with its profile byte rewritten as simple. Without an `esds`, every `mp4v`
+    session fails with -12909.
+  - **Core Video's `…GetStringForIntegerCodePoint` answers a placeholder for a code it has no constant
+    for**, such as `YCbCrMatrix#5` for BT.470BG and `TransferFunction#5` for its gamma. Map a code to
+    one it names (BT.470BG's matrix is BT.601's) before asking, and leave off anything with a `#`.
+  - **A probe of a decoded `mp2v` picture reads packed `2vuy`**, the luma in every second byte, so a
+    test that hashes a planar first plane hashes nothing.
 
 ### Previews: web views
 

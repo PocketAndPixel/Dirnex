@@ -57,6 +57,34 @@ public struct MatroskaTrack: Equatable, Sendable {
             self.displayHeight = displayHeight
             self.displayUnit = displayUnit
         }
+
+        /// How wide a pixel is shown against how tall, from the display size: in pixels by default,
+        /// or as the picture's own ratio (unit 3), which Lavf writes as 4 × 3 for an MPEG-1 track (seen
+        /// 2026-12-08), where mkvmerge wrote 768 × 576 in pixels for a PAL one. `nil` for a square
+        /// pixel, a size the file leaves out where it has no default, or the unknown unit (4).
+        /// `PixelCrop` is not read, so a cropped picture's ratio is taken over its whole size.
+        public var pixelAspectRatio: MediaSampleFormat.PixelAspectRatio? {
+            guard displayUnit <= 3, pixelWidth > 0, pixelHeight > 0 else { return nil }
+            // Only a size in pixels defaults to the picture's own.
+            let shownWidth = displayWidth ?? (displayUnit == 0 ? pixelWidth : 0)
+            let shownHeight = displayHeight ?? (displayUnit == 0 ? pixelHeight : 0)
+            let horizontal = shownWidth.multipliedReportingOverflow(by: pixelHeight)
+            let vertical = shownHeight.multipliedReportingOverflow(by: pixelWidth)
+            guard !horizontal.overflow, !vertical.overflow, horizontal.partialValue > 0,
+                  vertical.partialValue > 0, horizontal.partialValue != vertical.partialValue
+            else { return nil }
+            var (larger, smaller) = (
+                max(horizontal.partialValue, vertical.partialValue),
+                min(horizontal.partialValue, vertical.partialValue)
+            )
+            while smaller > 0 {
+                (larger, smaller) = (smaller, larger % smaller)
+            }
+            guard let across = Int32(exactly: horizontal.partialValue / larger),
+                  let down = Int32(exactly: vertical.partialValue / larger)
+            else { return nil }
+            return .init(horizontal: Int(across), vertical: Int(down))
+        }
     }
 
     /// The sound's shape.

@@ -21,6 +21,9 @@ enum MatroskaFixtures {
         let packets: [Packet]
         var width = 64
         var height = 64
+        /// The size to show the picture at, in pixels, written only when set.
+        var displayWidth: Int?
+        var displayHeight: Int?
         var sampleRate = 48000.0
         var channels = 2
         /// Written only when set; Matroska reads a track with none as English.
@@ -220,10 +223,10 @@ enum MatroskaFixtures {
             if !track.isDefault { body += uint(0x88, 0) }
             if let codecPrivate = track.codecPrivate { body += element(0x63A2, [UInt8](codecPrivate)) }
             if track.isVideo {
-                body += element(
-                    0xE0,
-                    uint(0xB0, UInt64(track.width)) + uint(0xBA, UInt64(track.height))
-                )
+                var video = uint(0xB0, UInt64(track.width)) + uint(0xBA, UInt64(track.height))
+                if let shown = track.displayWidth { video += uint(0x54B0, UInt64(shown)) }
+                if let shown = track.displayHeight { video += uint(0x54BA, UInt64(shown)) }
+                body += element(0xE0, video)
             } else {
                 body += element(
                     0xE1,

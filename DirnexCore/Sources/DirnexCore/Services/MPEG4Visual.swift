@@ -1,7 +1,8 @@
 import Foundation
 
 /// MPEG-4 Part 2 video (ISO/IEC 14496-2) as an AVI keeps it (PLAN.md §M42 ▸ Slice 5): what DivX and
-/// Xvid wrote, and the codec of most AVIs from the years AVI was the way films were passed around.
+/// Xvid wrote, and the codec of most AVIs from the years AVI was the way films were passed around. A
+/// Matroska track keeps the same headers as its private data (`layerConfiguration(_:)`).
 ///
 /// Core Media decodes it as `mp4v`, configured by the headers before the first picture (the visual
 /// object sequence, the visual object and the video object layer), which an MP4 carries in its `esds`
@@ -44,6 +45,37 @@ enum MPEG4Visual {
         }
         return nil
     }
+
+    /// The configuration in a Matroska track's private data, which holds the headers alone, with no
+    /// plane after them for `configuration(_:)` to stop at: the data whole when a video object layer is
+    /// among its headers.
+    static func layerConfiguration(_ data: Data?) -> Data? {
+        guard let data, !data.isEmpty else { return nil }
+        if let headers = configuration(data) { return headers }
+        let bytes = [UInt8](data.prefix(4096))
+        return startCodes(bytes).contains { (0x20...0x2F).contains(bytes[$0 + 3]) } ? data : nil
+    }
+
+    /// The colours the visual object's `video_signal_type` states (§6.2.2), as Core Video names them,
+    /// or `nil` when it states none, as Xvid and Lavc leave it.
+    static func statedColour(configuration: Data) -> MediaSampleFormat.VideoColour? {
+        let bytes = [UInt8](configuration.prefix(4096))
+        guard let start = startCodes(bytes).first(where: { bytes[$0 + 3] == visualObjectStartCode })
+        else { return nil }
+        var bits = ForwardBitReader(Array(bytes[(start + 4)...]))
+        if bits.read(1) == 1 { _ = bits.read(7) }
+        // A video object (1) or a still texture (2), with a signal type, with colour codes.
+        guard [1, 2].contains(bits.read(4)), bits.read(1) == 1 else { return nil }
+        _ = bits.read(4)
+        guard bits.read(1) == 1 else { return nil }
+        let primaries = bits.read(8)
+        let transfer = bits.read(8)
+        let matrix = bits.read(8)
+        guard !bits.isExhausted else { return nil }
+        return .init(statedPrimaries: primaries, transfer: transfer, matrix: matrix)
+    }
+
+    static let visualObjectStartCode: UInt8 = 0xB5
 
     /// How many bits each plane's `vop_time_increment` takes: enough for the layer's
     /// `vop_time_increment_resolution` less one, and at least one (§6.3.3). The header is read as far as

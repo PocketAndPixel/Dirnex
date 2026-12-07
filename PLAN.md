@@ -748,8 +748,64 @@ build with the fix, and the picture was smooth.
 64 MiB each for a 100 Mbit/s remux. **Not measured:** AVI over a share. Its demuxer reads a chunk at a
 time from its index, so it makes one small read per frame rather than a burst per cluster.
 
-**Left undone so far:** VP8, Theora, VC-1 and WMV, RealVideo and MS-MPEG-4 v3, which macOS cannot
-decode. Any codec library (ffmpeg, libVLC, libvpx), for the licence, the size, and §2's rule that bytes
+**MPEG-1, MPEG-2 and MPEG-4 Part 2 in Matroska. Asked and landed 2026-12-08 (Oleg):** a PAL MPEG-2
+Matroska file on a share got the card, "Matroska · 720×576 · MPEG-2 · MP2". Slice 4 gave formats to
+H.264, HEVC, AV1, VP9 and VP8 alone, though P0 had found MPEG-1, MPEG-2 and MPEG-4 Part 2 among this
+Mac's decoders, so `V_MPEG2` had no format and the plan refused the picture.
+
+- **Probed first, on the file** (docs/NOTES.md ▸ Previews: Quick Look, PDF and images):
+  - VideoToolbox decoded its first 25 packets as `mp2v` with no configuration, since every key frame
+    starts with the sequence header.
+  - It read neither the 16:15 pixel shape nor the BT.470BG colours the stream states: the pictures came
+    out 720 × 576, tagged BT.709 as a guess.
+  - Given both on the format description, VideoToolbox put them on every picture, and
+    `AVSampleBufferDisplayLayer` drew a 16:15 picture across a 4:3 layer, where it left 25 pt each
+    side without.
+  - MPEG-1 decoded too. MPEG-4 Part 2 decoded in the simple profile only.
+- **Core:**
+  - `V_MPEG1` and `V_MPEG2` map to `mp1v` and `mp2v`.
+  - `V_MPEG4/ISO/SP`, `ASP` and `AP` map to `mp4v`, with the headers from the private data
+    (`MPEG4Visual.layerConfiguration`) or the first key frame in an `esds`.
+  - `MatroskaTrack.Video.pixelAspectRatio`, for every codec, comes from the display size, given in
+    pixels or as a ratio (unit 3, which Lavf writes as 4 × 3).
+  - `VideoColour` holds the codes the stream states (MPEG-2's sequence display extension, MPEG-4's
+    visual object), kept to the ones Core Video names. When the stream states none, a
+    standard-definition picture gets BT.601, with PAL or NTSC primaries by its line count.
+  - `MatroskaTrack.formatReadsFirstFrame` replaced the app's own VP9 test.
+- **App:** `MediaSampleBridge+Picture` puts the pixel shape and colours on the format description, and
+  leaves off a code Core Video only has a placeholder for.
+- **Tests:**
+  - 8 core tests in `MPEGVideoFormatTests`.
+  - 3 app tests in `QuickViewMPEG2Tests`. Their Matroska file holds MPEG-2 pictures `MPEG2Fixtures`
+    writes to ISO/IEC 13818-2, since no encoder here writes MPEG-2: flat greys that FFmpeg and
+    VideoToolbox both decode back exactly.
+- **Negative controls**, each failing its tests:
+  - in the core: the ratio unit ignored, BT.470BG's matrix passed on unnamed, no guess, the container's
+    shape not applied, and a display extension read past the first picture;
+  - in the app: no shape, no colours, and placeholders passed on. Taking out the core's `V_MPEG2` case
+    brought the card back.
+- **Live in `build/live-copy`**, reading the file from the share, with an env-gated probe logging each
+  picture's description:
+  - The file played, as `mp2v` 720 × 576 shown at 768 × 576, with EBU 3213 primaries, the BT.709
+    curve and the BT.601 matrix.
+  - An SD episode in the same folder, which states no colours, played with the same description.
+  - A zoomed capture of its picture measured 1.334 wide to 1 high.
+  - The log held no permission request.
+- **Full runs:** core 6 224 tests and app 2 864 passed, the app's with its 1 known issue.
+  - The first app run, with the linters running beside it, failed three `CompareWatchTests` at
+    their 60 s first wait. That suite alone passed in 2.8 s, and the next full run passed.
+  - In that run 301 tests took over 60 s. The new "plays" test took 64.9 s against the 60 s wait
+    its Quick View siblings use; Matroska's took up to 91 s.
+
+**Not handled:**
+- Interlacing. The file is interlaced, and the decoder cannot deinterlace (its field modes are both
+  fields or one), so motion combs.
+- A Matroska MPEG-1 or MPEG-2 track whose frames leave the sequence header out.
+- `PixelCrop`, DivX's packed B-frames in a Matroska track, and Matroska's own `Colour` element.
+- Sound was not listened to. MP2 and AC-3 were already supported.
+
+**Left undone so far:** VP8, Theora, VC-1 and WMV, RealVideo, MS-MPEG-4 v3 and MPEG-4 Part 2 beyond
+the simple profile (Xvid and DivX with B-frames), which macOS cannot decode. Any codec library (ffmpeg, libVLC, libvpx), for the licence, the size, and §2's rule that bytes
 go through the core; DTS took a decoder of the core's own instead. Subtitles. Streaming a server's file without fetching it, since the remote
 preview's size allowance still applies. Video in the slideshow.
 

@@ -20,6 +20,10 @@ enum MediaSampleBridge {
     /// A video description with the codec's configuration as sample description atoms, as an MP4's
     /// `stsd` would give it. VP9 and AV1 need their decoders registered first: on macOS they are
     /// "supplemental", and VideoToolbox does not offer them until asked.
+    ///
+    /// The pixel shape and colours go on as the description's own extensions, which VideoToolbox puts
+    /// on every picture it decodes, so the picture's description, made from it
+    /// (`SampleBufferPictures`), tells the display layer how wide to draw it.
     static func videoDescription(_ video: MediaSampleFormat.Video) -> CMVideoFormatDescription? {
         if video.codec == kCMVideoCodecType_VP9 || video.codec == kCMVideoCodecType_AV1 {
             VTRegisterSupplementalVideoDecoderIfAvailable(video.codec)
@@ -28,6 +32,7 @@ enum MediaSampleBridge {
         if !video.atoms.isEmpty {
             extensions[kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms] = video.atoms
         }
+        extensions.merge(pictureExtensions(video)) { _, picture in picture }
         var description: CMVideoFormatDescription?
         let status = CMVideoFormatDescriptionCreate(
             allocator: nil,

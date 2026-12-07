@@ -39,7 +39,7 @@ struct SampleBufferPreparation: @unchecked Sendable {
         for track in file.tracks where track.isEnabled && (
             track.kind == .video || track.kind == .audio
         ) {
-            let key = track.codecID == "V_VP9" ? try? file.firstKeyframe(track: track.number) : nil
+            let key = track.formatReadsFirstFrame ? try? file.firstKeyframe(track: track.number) : nil
             formats[track.number] = track.sampleFormat(firstFrame: key)
         }
         let dtsTracks = Set(formats.compactMap { $0.value.isDTS ? $0.key : nil })
