@@ -4632,6 +4632,10 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   process showed generic metadata lookups at the top, `stride(from:to:by:)` inside the inner loop among
   them. The same arithmetic in vDSP, and flat buffers in place of nested arrays, made it 14 times, with
   the output equal to 129 dB.
+  - **A picture decoder pays for its style far more than its arithmetic.** Measured 2026-12-08 (PLAN.md
+    §M43) on a stand-in for one 704×528 MPEG-4 picture: Swift over arrays and closures made 1 a second at
+    `-Onone` and 333 at `-O`; the same work over raw pointers with no closures made 34 and 652. A 25 fps
+    film needs 25, so the Debug build is the one to budget for.
 - **A decoder started cold after a seek gets its first two frames wrong.** DTS predicts each subband from
   the frame before: a fresh decoder's first frame came out at 2 to 5 dB SNR against one that had run from
   the start, the second near 20, the third at 40 to 84. The core's player seeks 100 ms ahead of where it

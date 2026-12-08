@@ -4,7 +4,7 @@ A dual-pane, keyboard-first file manager for macOS in the spirit of Total Comman
 built native (Swift), with macOS-only superpowers TC never had: Quick Look, Spotlight
 search, APFS clones, Finder tags, a command palette, and universal undo.
 
-Status: **M0–M41 shipped, M42 open** (14 languages; M29's licensing is on in betas, off in stable until the
+Status: **M0–M41 shipped, M42 open, M43 scoped** (14 languages; M29's licensing is on in betas, off in stable until the
 store opens; M30's Report a Bug is in every release built while `DIRNEX_BUG_REPORT_URL` is set) ·
 Created: 2026-07-05 ·
 Log: [docs/HISTORY.md](docs/HISTORY.md) · What works where:
@@ -877,9 +877,125 @@ GPU, after FFmpeg's yadif, and a picture for every field: 50 a second for PAL, 6
 - MPEG-2 field pictures stored as two blocks rather than one.
 
 **Left undone so far:** VP8, Theora, VC-1 and WMV, RealVideo, MS-MPEG-4 v3 and MPEG-4 Part 2 beyond
-the simple profile (Xvid and DivX with B-frames), which macOS cannot decode. Any codec library (ffmpeg, libVLC, libvpx), for the licence, the size, and §2's rule that bytes
+the simple profile (Xvid and DivX with B-frames), which macOS cannot decode; the last is scoped as M43,
+below. Any codec library (ffmpeg, libVLC, libvpx), for the licence, the size, and §2's rule that bytes
 go through the core; DTS took a decoder of the core's own instead. Subtitles. Streaming a server's file without fetching it, since the remote
 preview's size allowance still applies. Video in the slideshow.
+
+#### M43 — MPEG-4 Part 2 past the simple profile (L)
+
+**Asked 2026-12-08 (Oleg):** why a DVD-rip AVI on the share gets the card, "AVI · 704×528 · MPEG-4 ·
+AC-3". Scoped the same day. Nothing is built yet.
+
+**Why it does not play.** AVFoundation refuses the file, so it reaches the core's player (§M42 ▸
+Slice 5), and everything there reads it: the OpenDML index (215 997 pictures, 0.4 s from the share),
+both AC-3 tracks, and each stream's first packets. Then VideoToolbox opens no session for the picture's
+`mp4v` format (-8969), so the plan refuses the picture, and with it the file. VideoToolbox decodes the
+simple profile alone (docs/NOTES.md ▸ Previews: Quick Look, PDF and images). On the file's first 10 s, a
+simple-profile re-encode opened a session, while a Lavc re-encode with B-frames and the file's own
+stream, copied out, both got -8969.
+
+**Probed 2026-12-08**, with a scratch tool over the core's AVI path and a Python reader of the video
+object layer (ISO/IEC 14496-2 §6.2.3):
+
+- **All eight AVIs on the share have this shape:** Xvid build 47, 704×528 at 25 fps, the advanced simple
+  profile (object type 17, `verid` 1), two AC-3 tracks, and OpenDML past 2 GB.
+- **The tools they use** are B-pictures (`low_delay` 0) and MPEG quantisation with both matrices
+  loaded. None uses quarter-pel (a `verid` 1 layer cannot), global motion compensation, interlacing,
+  resync markers or data partitioning.
+- **B-pictures are half the film.** Two minutes from 10:00 held 1 460 B, 1 521 P and 19 I pictures,
+  so a key picture comes about every 6 s. The I and P pictures alone would play it at 12 fps.
+- **The speed, on a stand-in for one 704×528 picture** with every block coded: MPEG dequantisation, an
+  8×8 inverse DCT, half-pel prediction from one picture or two averaged, the sum clamped, and 80 000
+  bits read.
+  - Swift over arrays and closures: 1 picture a second at `-Onone`, 333 at `-O`.
+  - The same work over raw pointers, with no closures: 34 at `-Onone`, 652 at `-O`.
+  - The film needs 25. The core is `-Onone` in the app's Debug build, which is where Oleg checks
+    playback (docs/NOTES.md ▸ Previews: Quick Look, PDF and images, the DTS filter bank).
+- **What a different inverse DCT costs.** The standard accepts any IDCT accurate to IEEE 1180, and
+  FFmpeg picks Xvid's own for an Xvid stream. Over the 10 s (250 pictures), its `simple`, `int` and
+  `faani` against `xvid` averaged 60.4 to 60.9 dB, and the worst picture was 56.4 dB.
+- **Fixtures:** Lavc's `mpeg4` encoder here writes B-pictures, MPEG quantisation, quarter-pel and
+  interlacing, each read back from the layer header. It cannot write global motion compensation, and
+  this FFmpeg has no libxvid.
+- **Sources:** Dirnex is Apache 2.0. Xvid is GPL, so nothing comes from its source. FFmpeg is LGPL;
+  DTS took tables alone from it (NOTICE). ISO sells 14496-2 (the 2004 edition, still current), where
+  DTS's ETSI specification was free.
+
+**Proposed:**
+
+- **A decoder of the core's own**, as DTS took (§M42 ▸ DTS), and no library (▸ Left undone so far,
+  above).
+- **It replaces VideoToolbox in one step and nothing else.** The containers already do their part:
+  - The AVI reader puts B-pictures in showing order and unpacks DivX's packed bitstream and its
+    placeholders (`MPEG4Visual`, `AVIVideoReader`).
+  - Matroska maps `V_MPEG4/ISO/ASP` to `mp4v`.
+  - `SampleBufferPictureStream` turns each packet into a picture through `SampleBufferPictures`, and
+    `DecodedPictureOrder` shows the pictures by time.
+
+  The core's decoder takes a packet and gives a 4:2:0 picture or none, in the file's order, and keeps
+  its reference pictures itself.
+- **VideoToolbox stays first.** The core decodes a track only when no session opens and the layer uses
+  no tool the core does not read (`MPEG4Decoder.supports(configuration:)`). `MediaSampleBridge.canDecode`
+  answers yes for either.
+- **The app copies the planes into a two-plane `420v` buffer from a pool.** `PictureDeinterlacer`
+  already reads that format, so the display layer and the deinterlacer take the pictures unchanged.
+- **The bar is FFmpeg's decoder**, which uses Xvid's IDCT for an Xvid stream: every picture at 55 dB or
+  better, which FFmpeg's own IDCTs clear against each other.
+
+**To settle with Oleg before Slice 2:** where the specification comes from. Buying 14496-2 is the
+recommendation. ITU-T H.263, which is free, covers only the baseline it shares with the simple profile
+and none of B-pictures or MPEG quantisation. The code tables come from the specification, checked
+against FFmpeg's as DTS's were, and nothing else is taken.
+
+#### M43 slices
+
+1. **P0: the Debug budget** (a probe, nothing shipped). Settle how the hot loops keep up at `-Onone`,
+   over the stand-in above with a real IDCT. The bar is the film at twice real time in a Debug build.
+   The candidates:
+   - pointer-only Swift, as measured;
+   - a package target of its own for the kernels, built `-O` in every configuration through
+     `unsafeFlags`, which a local package may use, if Xcode's Debug build honours it;
+   - vDSP, whose DCT has no length 8, as a matrix product.
+
+   **Recommended:** the separate target, if the flag holds. It leaves the rest of the core debuggable,
+   and the kernels can be written plainly.
+2. **Intra and predicted pictures** (core). This covers:
+   - the headers: visual object sequence, visual object, video object layer, group and plane;
+   - I- and P-pictures, with the code tables for MCBPC, CBPY, motion vectors and intra and inter
+     coefficients;
+   - DC and AC prediction, and H.263 and MPEG dequantisation;
+   - an IDCT to IEEE 1180;
+   - half-pel prediction with the rounding control, four vectors to a macroblock, and vectors past the
+     edge;
+   - skipped macroblocks and resync markers.
+
+   Two oracles exist here: FFmpeg, and VideoToolbox, which decodes this profile. Fixtures come from
+   Lavc in the simple profile.
+3. **B-pictures** (core): forward, backward, interpolated and direct prediction, the plane with nothing
+   coded, the reference pair across a key picture, and the matrices a layer loads. This slice decodes
+   the share's files. Fixtures come from Lavc with `-bf 2 -mpeg_quant 1` and matrices of its own. As
+   for DTS, tests that run only where the film is compare a minute of it against FFmpeg.
+4. **Played** (app): the bridge, the pool, `canDecode`, and the stream taking the core's decoder when
+   VideoToolbox opens no session. App tests check that an AVI fixture and a Matroska ASP fixture play,
+   each picture compared. Live in `build/live-copy`, reading the share through Finder's mount, which
+   the copy reads without the LAN (docs/LIVE-VERIFICATION.md):
+   - the film at real time, a seek, and both AC-3 tracks;
+   - smoothness measured from the window's own pixels, with the window uncovered.
+5. **Quarter-pel and interlacing** (core, then app): the other tools Xvid writes. None of the share's
+   files use them, and Lavc writes both. For interlacing, field DCT and field prediction, and
+   `PictureFieldReader` reading the plane's `top_field_first`, so the deinterlacer shows each picture
+   as two fields.
+
+**Left out:**
+- Global motion compensation (`sprite_enable` 2), which no encoder here writes, so nothing would test
+  it. A layer that uses it keeps the card. So does one with static sprites, a shape other than a
+  rectangle, scalability, NEWPRED or reduced resolution, none of which anything on this Mac writes.
+- Data partitioning and reversible codes, until a file needs them.
+- MS-MPEG-4 v3 (`DIV3`), which is a codec of its own (▸ Left undone so far).
+- An MP4 or MOV holding the advanced simple profile. AVFoundation answers for those, and the core
+  reads neither container. Whether AVPlayer refuses one was not measured.
+- DivX's packed B-pictures in a Matroska track (§M42 ▸ MPEG-1, MPEG-2 and MPEG-4 Part 2 in Matroska).
 
 The app's share of selling Dirnex (the private companion repo `dirnex-home`, milestones C1–C15) was
 two milestones, **M29** (a license, and the reminder it removes) and **M30** (Report a Bug), both
