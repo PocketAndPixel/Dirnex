@@ -6216,6 +6216,29 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
   - **To compare a filter, give FFmpeg the pictures the other side decoded** (`-f rawvideo -pix_fmt gray
     -s WxH -i`): fed the same three pictures, yadif and our kernel agreed on every luma byte away from
     the edges, where with each decoding for itself 0.4 % of the bytes differed by 3 or more.
+- **libavcodec's MPEG-4 encoder leaves tools out unless asked, so a fixture can miss what it is
+  named for.** Seen 2026-12-08 making the fixtures for PLAN.md §M43 Slice 2.
+  - **It writes no AC prediction without `-flags +aic`.** Six fixtures had none, and they passed with
+    the decoder's AC prediction switched off. Xvid uses it on nearly every intra macroblock.
+  - **It starts a video packet for each slice thread, so the stream depends on the core count.**
+    Pin `-threads`, and use `-ps <bytes>` when the packets themselves are under test.
+  - **Its `intra_dc_vlc_thr` is always 0, and it writes no header extension code.**
+  - **Adaptive quantisation (`-lumi_mask` and the like) does nothing at a fixed `-q:v`.** It needs rate
+    control (`-b:v`). In an all-intra stream the rate control sat at the lowest step until it was
+    given a low rate.
+  - **Read what a fixture holds with `-loglevel debug -threads 1 -debug mb_type+qp+pict`.** That
+    prints each picture's f_code and rounding type, and a grid of macroblock types and quantisers.
+    The grid prints a two-digit quantiser with no space before it.
+  - **With `-flags +bitexact` it writes no user data**, so FFmpeg's decoder sees no encoder and uses
+    its default IDCT.
+- **A raw MPEG-4 stream needs `-f m4v`.** An output named `.m4v` gets the MP4 muxer.
+- **To compare only I- and P-pictures, filter the B-pictures out with
+  `-vf "select='not(eq(pict_type\,PICT_TYPE_B))'"`.** In display order those pictures are in their
+  decoding order. 9.1 does not accept `nonref` for `-skip_frame`.
+- **On flat test patterns FFmpeg's own IDCTs part by 50 to 60 dB.** A block with only a DC that falls
+  exactly between two levels is rounded down by the default (simple) IDCT and up by an exact one,
+  and predicted pictures spread it. Measure the spread of `-idct int`, `xvid` and `faani` against the
+  default before setting a bar for another decoder (PLAN.md §M43 Slice 2).
 
 ### mdfind
 

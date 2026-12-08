@@ -22,13 +22,21 @@ let package = Package(
             name: "CArchiveShim",
             linkerSettings: [.linkedLibrary("archive")]
         ),
+        // The MPEG-4 Part 2 video decoder, built `-O` in every configuration: the app's Debug
+        // build compiles the core `-Onone`, which decodes a DVD-sized picture eight times slower
+        // (PLAN.md §M43 ▸ P0). A package with unsafe flags cannot be a remote dependency, and
+        // DirnexCore is only ever used by path.
+        .target(
+            name: "MPEG4Video",
+            swiftSettings: [.unsafeFlags(["-O"])]
+        ),
         .target(
             name: "DirnexCore",
-            dependencies: ["CArchiveShim"]
+            dependencies: ["CArchiveShim", "MPEG4Video"]
         ),
         .testTarget(
             name: "DirnexCoreTests",
-            dependencies: ["DirnexCore"],
+            dependencies: ["DirnexCore", "MPEG4Video"],
             // Real bytes, not a hand-built imitation: a `.DS_Store` written by the system itself
             // when files were trashed from a scratch volume. A fixture a test *constructs* would
             // only prove the reader agrees with the test's own idea of the format.

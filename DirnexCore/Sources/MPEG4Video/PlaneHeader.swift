@@ -1,0 +1,89 @@
+// Copyright (C) 1998-2009 PacketVideo
+//
+// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+// except in compliance with the License. You may obtain a copy of the License at
+// http://www.apache.org/licenses/LICENSE-2.0. Unless required by applicable law or agreed
+// to in writing, software distributed under the License is distributed on an "AS IS"
+// BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//
+// Ported to Swift from Android's MPEG-4 decoder, vop.cpp's DecodeVOPHeader (frameworks/av,
+// media/module/codecs/m4v_h263/dec, tag android-16.0.0_r1), and changed: it starts at the
+// plane's start code, since the caller finds it, and keeps no time base.
+
+/// A video object plane's header.
+struct PlaneHeader {
+    /// `vop_coding_type`.
+    enum Kind: Int {
+        case intra = 0, predicted, bidirectional, sprite
+    }
+
+    var kind = Kind.intra
+    /// `vop_coded`: false repeats the reference picture.
+    var coded = true
+    /// `vop_rounding_type`, which a predicted plane carries.
+    var roundingType = 0
+    var intraDCThreshold = 0
+    var quantiser = 0
+    /// `vop_fcode_forward`, or 0 for an intra plane.
+    var forwardCode = 0
+    var backwardCode = 0
+
+    /// Reads from the plane's start code. Nil when the header is malformed.
+    init?(_ reader: inout BitReader, layer: MPEG4Layer) {
+        reader.skip(32)
+        guard let kind = Kind(rawValue: reader.read(2)) else { return nil }
+        self.kind = kind
+        while reader.readBit() {
+            guard !reader.atEnd else { return nil }
+        }
+        guard reader.readBit() else { return nil }
+        reader.skip(layer.timeIncrementBits)
+        guard reader.readBit() else { return nil }
+        coded = reader.readBit()
+        guard coded else { return }
+        if kind == .predicted { roundingType = reader.read(1) }
+        if let complexity = layer.complexity {
+            Self.skipComplexity(&reader, complexity, kind: kind)
+        }
+        intraDCThreshold = reader.read(3)
+        quantiser = reader.read(layer.quantPrecision)
+        guard quantiser > 0 else { return nil }
+        if kind != .intra {
+            forwardCode = reader.read(3)
+            guard forwardCode > 0 else { return nil }
+        }
+        if kind == .bidirectional {
+            backwardCode = reader.read(3)
+            guard backwardCode > 0 else { return nil }
+        }
+    }
+
+    /// The estimates the layer said each plane carries, which the decoder does not use.
+    private static func skipComplexity(
+        _ reader: inout BitReader,
+        _ complexity: MPEG4Layer.ComplexityEstimation,
+        kind: Kind
+    ) {
+        func skip(_ fields: Int, _ bit: Int, _ width: Int = 8) {
+            if (fields >> bit) & 1 != 0 { reader.skip(width) }
+        }
+        skip(complexity.texture1, 3)
+        skip(complexity.texture1, 0)
+        skip(complexity.texture2, 3)
+        skip(complexity.texture2, 2)
+        skip(complexity.texture2, 1)
+        skip(complexity.texture2, 0, 4)
+        if kind != .intra {
+            skip(complexity.texture1, 2)
+            skip(complexity.texture1, 1)
+            skip(complexity.motion, 5)
+            skip(complexity.motion, 4)
+            skip(complexity.motion, 2)
+            skip(complexity.motion, 1)
+            skip(complexity.motion, 0)
+        }
+        if kind == .bidirectional {
+            skip(complexity.motion, 3)
+        }
+    }
+}
