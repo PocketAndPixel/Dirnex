@@ -9,9 +9,14 @@ import Testing
 @Suite("MPEG video formats")
 struct MPEGVideoFormatTests {
     /// A sequence header for `width` × `height`, 4:3 at 25 frames, a sequence extension (Main profile,
-    /// interlaced), and, when `colour` is given, a sequence display extension stating it: the headers
+    /// interlaced unless `progressive`), and, when `colour` is given, a sequence display extension stating it: the headers
     /// mkvmerge puts in an MPEG-2 track's private data and at the start of every key frame.
-    static func mpeg2Headers(width: Int = 720, height: Int = 576, colour: [Int]? = [5, 5, 5]) -> Data {
+    static func mpeg2Headers(
+        width: Int = 720,
+        height: Int = 576,
+        colour: [Int]? = [5, 5, 5],
+        progressive: Bool = false
+    ) -> Data {
         var header = GolombBitWriter()
         header.write(width, bits: 12)
         header.write(height, bits: 12)
@@ -24,7 +29,7 @@ struct MPEGVideoFormatTests {
         var sequence = GolombBitWriter()
         sequence.write(1, bits: 4)
         sequence.write(0x48, bits: 8)
-        sequence.write(0, bits: 1)
+        sequence.write(progressive ? 1 : 0, bits: 1)
         sequence.write(1, bits: 2)
         sequence.write(0, bits: 16)
         sequence.write(1, bits: 1)

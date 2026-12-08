@@ -12,26 +12,6 @@ enum MatroskaFixtures {
         var isKeyframe = true
     }
 
-    /// A track to write: its Matroska codec ID, its private data, and its packets.
-    struct Track {
-        let number: UInt64
-        let isVideo: Bool
-        let codecID: String
-        let codecPrivate: Data?
-        let packets: [Packet]
-        var width = 64
-        var height = 64
-        /// The size to show the picture at, in pixels, written only when set.
-        var displayWidth: Int?
-        var displayHeight: Int?
-        var sampleRate = 48000.0
-        var channels = 2
-        /// Written only when set; Matroska reads a track with none as English.
-        var language: String?
-        /// Written only when off, as mkvmerge leaves it out when on.
-        var isDefault = true
-    }
-
     /// An H.264 Matroska file `seconds` long with ten frames, and, when `sound` is set, a sound of
     /// AAC silence beside it, so a test that plays it is not heard.
     nonisolated static func writeMovie(to url: URL, seconds: Int = 1, sound: Bool = true) async throws {
@@ -222,8 +202,10 @@ enum MatroskaFixtures {
             if let language = track.language { body += element(0x22B59C, Array(language.utf8)) }
             if !track.isDefault { body += uint(0x88, 0) }
             if let codecPrivate = track.codecPrivate { body += element(0x63A2, [UInt8](codecPrivate)) }
+            if let length = track.defaultDuration { body += uint(0x23E383, length) }
             if track.isVideo {
                 var video = uint(0xB0, UInt64(track.width)) + uint(0xBA, UInt64(track.height))
+                if track.isInterlaced { video += uint(0x9A, 1) }
                 if let shown = track.displayWidth { video += uint(0x54B0, UInt64(shown)) }
                 if let shown = track.displayHeight { video += uint(0x54BA, UInt64(shown)) }
                 body += element(0xE0, video)
@@ -289,5 +271,30 @@ private extension Optional {
     nonisolated func orThrow() throws -> Wrapped {
         guard let self else { throw CocoaError(.fileReadUnknown) }
         return self
+    }
+}
+
+extension MatroskaFixtures {
+    /// A track to write: its Matroska codec ID, its private data, and its packets.
+    struct Track {
+        let number: UInt64
+        let isVideo: Bool
+        let codecID: String
+        let codecPrivate: Data?
+        let packets: [Packet]
+        var width = 64
+        var height = 64
+        /// The size to show the picture at, in pixels, written only when set.
+        var displayWidth: Int?
+        var displayHeight: Int?
+        /// The track's `DefaultDuration` in nanoseconds and its `FlagInterlaced`, written only when set.
+        var defaultDuration: UInt64?
+        var isInterlaced = false
+        var sampleRate = 48000.0
+        var channels = 2
+        /// Written only when set; Matroska reads a track with none as English.
+        var language: String?
+        /// Written only when off, as mkvmerge leaves it out when on.
+        var isDefault = true
     }
 }

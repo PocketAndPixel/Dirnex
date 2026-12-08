@@ -19,6 +19,13 @@ public struct H264PictureOrder: Sendable {
         public let isReference: Bool
         /// Whether its first slice is intra-coded, which a decoder can start from.
         public let isIntra: Bool
+        /// Whether its first slice codes one field, as a stream coding its fields apart (PAFF) does.
+        public let isField: Bool
+        /// Whether the top field is shown first, where its first slice says (PLAN.md §M42 ▸
+        /// Deinterlacing): a field slice by being the top field or the bottom, a frame by the bottom
+        /// field's count against the top's (§8.2.1). `nil` for a progressive sequence, or a frame whose
+        /// two fields are counted alike.
+        public let topFieldFirst: Bool?
     }
 
     private var sequences: [Int: H264SequenceParameters] = [:]
@@ -116,8 +123,26 @@ public struct H264PictureOrder: Sendable {
             order: order,
             isIDR: isIDR,
             isReference: isReference,
-            isIntra: header.type == 2 || header.type == 4
+            isIntra: header.type == 2 || header.type == 4,
+            isField: header.isField,
+            topFieldFirst: Self.topFieldFirst(header, sequence: sequence, picture: picture)
         )
+    }
+
+    /// Which field a picture shows first: a field slice is the first field of its picture.
+    private static func topFieldFirst(
+        _ header: SliceHeader,
+        sequence: H264SequenceParameters,
+        picture: H264PictureParameters
+    ) -> Bool? {
+        guard !sequence.frameMacroblocksOnly else { return nil }
+        if header.isField { return !header.isBottomField }
+        let bottomOffset = switch sequence.pictureOrderType {
+        case 0: picture.bottomFieldOrderPresent ? header.deltaBottom : 0
+        case 1: sequence.offsetTopToBottom + header.delta.1
+        default: 0
+        }
+        return bottomOffset == 0 ? nil : bottomOffset > 0
     }
 
     /// §8.2.1.1: the count's low bits are in the slice, and its high bits follow the last reference

@@ -22,14 +22,19 @@ final class SampleBufferPictures {
     private var pictureDescription: CMVideoFormatDescription?
 
     /// `nil` when VideoToolbox opens no session for `description`; the layer then decodes the packets
-    /// itself, as before.
-    init?(description: CMFormatDescription) {
+    /// itself, as before. With `forMetal`, the pictures come on IOSurfaces Metal can read in place
+    /// (``PictureDeinterlacer``), in the decoder's own pixel format still.
+    init?(description: CMFormatDescription, forMetal: Bool = false) {
+        let attributes: [CFString: Any]? = forMetal ? [
+            kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
+            kCVPixelBufferMetalCompatibilityKey: true
+        ] : nil
         var session: VTDecompressionSession?
         guard VTDecompressionSessionCreate(
             allocator: nil,
             formatDescription: description,
             decoderSpecification: nil,
-            imageBufferAttributes: nil,
+            imageBufferAttributes: attributes as CFDictionary?,
             outputCallback: nil,
             decompressionSessionOut: &session
         ) == noErr, let session else { return nil }
@@ -69,9 +74,8 @@ final class SampleBufferPictures {
         return picture
     }
 
-    /// `shown` as a sample buffer the display layer shows at its time.
-    func sampleBuffer(_ shown: DecodedPictureOrder<CVImageBuffer>.Shown) -> CMSampleBuffer? {
-        let image = shown.picture
+    /// `image` as a sample buffer the display layer shows at `time` for `duration`, in nanoseconds.
+    func sampleBuffer(_ image: CVImageBuffer, time: Int64, duration: Int64?) -> CMSampleBuffer? {
         if pictureDescription.map(
             { !CMVideoFormatDescriptionMatchesImageBuffer($0, imageBuffer: image) }
         ) ?? true {
@@ -84,8 +88,8 @@ final class SampleBufferPictures {
         }
         guard let pictureDescription else { return nil }
         var timing = CMSampleTimingInfo(
-            duration: shown.duration.map { CMTime(value: $0, timescale: 1_000_000_000) } ?? .invalid,
-            presentationTimeStamp: CMTime(value: shown.time, timescale: 1_000_000_000),
+            duration: duration.map { CMTime(value: $0, timescale: 1_000_000_000) } ?? .invalid,
+            presentationTimeStamp: CMTime(value: time, timescale: 1_000_000_000),
             decodeTimeStamp: .invalid
         )
         var sample: CMSampleBuffer?

@@ -798,11 +798,83 @@ Mac's decoders, so `V_MPEG2` had no format and the plan refused the picture.
     its Quick View siblings use; Matroska's took up to 91 s.
 
 **Not handled:**
-- Interlacing. The file is interlaced, and the decoder cannot deinterlace (its field modes are both
-  fields or one), so motion combs.
+- Interlacing, which landed the same day (▸ Deinterlacing, below).
 - A Matroska MPEG-1 or MPEG-2 track whose frames leave the sequence header out.
 - `PixelCrop`, DivX's packed B-frames in a Matroska track, and Matroska's own `Colour` element.
 - Sound was not listened to. MP2 and AC-3 were already supported.
+
+**Deinterlacing. Asked and landed 2026-12-08 (Oleg):** "add deinterlacing for interlaced video". The
+PAL MPEG-2 file above combed wherever it moved. **Decided with him:** a deinterlacer of our own on the
+GPU, after FFmpeg's yadif, and a picture for every field: 50 a second for PAL, 60 for NTSC.
+
+- **Probed first** (docs/NOTES.md ▸ Previews: Quick Look, PDF and images):
+  - VideoToolbox does not deinterlace usefully. Its MPEG-2 decoder blends both fields into one picture,
+    only when the description states two fields and the mode it does not list is set. Its H.264
+    decoder lists the mode and changes nothing.
+  - It decodes onto IOSurfaces when asked, in its own formats (`2vuy` for MPEG-2, `420v` for H.264),
+    which Metal reads in place.
+  - The kernel, given the three pictures VideoToolbox decoded, matched FFmpeg's `yadif=1` given the
+    same three on every luma byte away from the edges. Near them, 305 and 346 of 414 720 bytes
+    differed, where yadif reads past the edge its own way.
+  - It costs 0.7 ms a PAL field on an M4 Max, against 5.8 ms for a CPU loop of the same kind on one
+    core.
+  - The file's own flags say 1 461 pictures are top field first and 51 bottom field first. FFmpeg's
+    `idet` found 1 279 top first, 233 progressive and none bottom first. The 51 are the file's last
+    pictures, and `idet` calls them all progressive, so the order they state changes nothing seen.
+  - In an x264 stream made from the file, 36 of 100 picture timing messages said bottom field first,
+    where the order counts and `idet` said top first for all 100. FFmpeg takes the counts first, and so
+    does the reader.
+- **Core:**
+  - `MediaSampleFormat.Video.interlacing` marks a track that may hold fields: MPEG-2 not stated as a
+    progressive sequence, or H.264 whose sequence allows field coding. Matroska's `FlagInterlaced` 2
+    rules a track out, and its `FieldOrder` gives the order for a picture that states none.
+  - `PictureFieldReader` reads each packet, in the order the file stores them. For MPEG-2 it reads the
+    picture coding extension under the sequence extension. For H.264 it reads the slice's field flags,
+    the order counts, macroblock pairs, and the picture timing message read past the decoder's delays.
+  - `PictureFieldSchedule` shows an interlaced picture as its two fields, at its time and halfway to
+    the next picture, each with the pictures either side.
+- **App:**
+  - `PictureDeinterlacer` and its kernel read `2vuy`, `420v` and `420f` and write into a pool of the
+    same format. Any other format is shown whole.
+  - `SampleBufferPictureStream` holds the loop from packet to sample buffer, which the feed and the
+    tests now share.
+  - Only a track that may hold fields asks the decoder for Metal-ready pictures. Every other track
+    plays as before.
+- **Found live, fixed the same day:** mkvmerge states a field's length as the track's
+  `DefaultDuration`, 20 ms where the pictures are 40 ms apart. So the first live log showed both fields
+  in the first half of each picture, at 0 and 10 ms. A picture now lasts until the next one, and only
+  the last falls back to the length it states. The app's fixture now states its track as mkvmerge does.
+- **Tests:**
+  - 13 core tests in three suites: `PictureFieldTests` (MPEG-2), `H264PictureFieldTests` and
+    `PictureFieldScheduleTests`.
+  - 5 app tests in `PictureDeinterlacerTests`. `MPEG2Fixtures` writes interlaced pictures, each
+    field a grey of its own, which a woven picture shows as stripes and a misplaced field as the other
+    grey. Hand-made two-plane pictures cover a still picture with fine detail and a moving one.
+- **Negative controls**, each failing its tests:
+  - in the kernel: the spatial guess alone, and the other field's row as it was;
+  - in the stream: the wrong field kept;
+  - in the schedule: the stated length ahead of the gap, which failed the core test and the app's
+    fixture alike;
+  - in the reader: `progressive_frame` ignored, and the timing message read without skipping the
+    decoder's delays.
+- **Live in `build/live-copy`**, the file played to its end with an env-gated probe logging every
+  picture handed to the display layer, and its combing: how far each luma row strays from the
+  average of the rows either side.
+  - With deinterlacing, 3 024 fields, each 20 ms after the last: 1 461 pictures top field first and 51
+    bottom field first. Each field took 1.3 ms in the Debug build (2.2 ms at the 99th percentile).
+  - With it switched off by the probe, 1 512 whole pictures.
+  - Combing fell from a median of 4.4 (68 at most) to 1.5 (3.7 at most). On the 224 pictures that
+    combed most, it fell from 11.1 to 1.6.
+  - The log held no permission request.
+- **Full runs:** core 6 237 tests and app 2 869 passed, the app's with its 1 known issue.
+  - The first app run failed three `CompareWatchTests` and one `ArchiveNameEncodingGestureTests` at
+    their 60 s first waits. Those suites alone passed, and the next full run passed.
+
+**Not handled:**
+- Files AVPlayer plays itself (MP4, MOV): whether it deinterlaces was not measured.
+- 10-bit and 4:4:4 pictures, which the kernel does not read and which are shown whole.
+- HEVC's field coding, which states its fields in messages the reader does not read.
+- MPEG-2 field pictures stored as two blocks rather than one.
 
 **Left undone so far:** VP8, Theora, VC-1 and WMV, RealVideo, MS-MPEG-4 v3 and MPEG-4 Part 2 beyond
 the simple profile (Xvid and DivX with B-frames), which macOS cannot decode. Any codec library (ffmpeg, libVLC, libvpx), for the licence, the size, and §2's rule that bytes

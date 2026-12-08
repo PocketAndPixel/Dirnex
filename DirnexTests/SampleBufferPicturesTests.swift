@@ -36,7 +36,11 @@ struct SampleBufferPicturesTests {
         var shown: [(time: Int64, light: Int)] = []
         while true {
             if let picture = order.nextToShow() {
-                let sample = try #require(pictures.sampleBuffer(picture))
+                let sample = try #require(pictures.sampleBuffer(
+                    picture.picture,
+                    time: picture.time,
+                    duration: picture.duration
+                ))
                 #expect(CMSampleBufferGetPresentationTimeStamp(sample).value == picture.time)
                 #expect(CMSampleBufferGetImageBuffer(sample) != nil)
                 shown.append((picture.time, Self.light(of: picture.picture)))

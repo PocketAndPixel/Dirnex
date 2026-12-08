@@ -50,25 +50,8 @@ struct QuickViewMPEG2Tests {
         let file = try MatroskaFile(source: FileByteSource(url: try movie(in: tree)))
         let preparation = try #require(SampleBufferPreparation.prepare(file, language: nil))
         let video = try #require(preparation.video)
-        let pictures = try #require(SampleBufferPictures(description: video.description))
-        var demuxer = preparation.demuxer
-        var order = DecodedPictureOrder<CVImageBuffer>()
-        var shown: [CMSampleBuffer] = []
-        while true {
-            if let picture = order.nextToShow() {
-                try shown.append(#require(pictures.sampleBuffer(picture)))
-            } else if order.wantsPacket {
-                if let packet = try demuxer.next(track: video.number) {
-                    order.add(packet)
-                } else {
-                    order.endOfTrack()
-                }
-            } else if let next = order.nextToDecode() {
-                order.decoded(next.number, picture: pictures.decode(next.packet))
-            } else {
-                break
-            }
-        }
+        #expect(video.fields == nil, "a progressive sequence has no field to show")
+        let shown = try Self.samples(video, from: preparation.demuxer)
         try #require(shown.count == Self.lumas.count, "every picture decodes")
         for (sample, luma) in zip(shown, Self.lumas) {
             let image = try #require(CMSampleBufferGetImageBuffer(sample))
@@ -103,6 +86,21 @@ struct QuickViewMPEG2Tests {
         )
         #expect(placeholders.isEmpty)
         #expect(MediaSampleBridge.colourExtensions(nil).isEmpty)
+    }
+
+    /// Every sample buffer the feed's picture stream makes of `video`, read from `demuxer`, as the
+    /// feed hands them to the display layer.
+    nonisolated static func samples(
+        _ video: SampleBufferPreparation.Track,
+        from demuxer: any MediaDemuxing
+    ) throws -> [CMSampleBuffer] {
+        let stream = try #require(SampleBufferPictureStream(video))
+        var demuxer = demuxer
+        var samples: [CMSampleBuffer] = []
+        while let sample = stream.next(reading: { try? demuxer.next(track: video.number) }) {
+            samples.append(sample)
+        }
+        return samples
     }
 
     /// The picture's luma at its centre: the second byte of each pair in VideoToolbox's packed `2vuy`,

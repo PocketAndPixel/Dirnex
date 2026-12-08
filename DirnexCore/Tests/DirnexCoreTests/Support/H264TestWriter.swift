@@ -49,6 +49,12 @@ enum H264TestWriter {
         var log2MaxFrameNumber = 4
         var log2MaxOrderLSB = 4
         var frameMacroblocksOnly = true
+        /// MBAFF, for a sequence that may code fields.
+        var macroblockAdaptiveFields = false
+        /// Whether pictures carry a timing message saying how their fields are shown.
+        var pictureStructurePresent = false
+        /// The bits of the removal and output delays, for a sequence describing a reference decoder.
+        var timingDelayLengths: [Int]?
         var alwaysZero = false
         var offsetForNonReference = 0
         var offsetTopToBottom = 0
@@ -105,7 +111,7 @@ enum H264TestWriter {
         bits.unsignedGolomb(sequence.widthInMacroblocks - 1)
         bits.unsignedGolomb(sequence.heightInMapUnits - 1)
         bits.flag(sequence.frameMacroblocksOnly)
-        if !sequence.frameMacroblocksOnly { bits.flag(false) }
+        if !sequence.frameMacroblocksOnly { bits.flag(sequence.macroblockAdaptiveFields) }
         bits.flag(true)
         bits.flag(sequence.crop != nil)
         if let crop = sequence.crop {
@@ -113,18 +119,67 @@ enum H264TestWriter {
                 bits.unsignedGolomb(value)
             }
         }
+        let usability = sequence.reorderDepth != nil || sequence.pictureStructurePresent
+            || sequence.timingDelayLengths != nil
+        bits.flag(usability)
+        if usability { usabilityInformation(sequence, into: &bits) }
+        return unit(header: 0x67, bits.finish())
+    }
+
+    /// The video usability information (§E.1.1): no aspect, overscan, signal, chroma location or
+    /// timing; a reference decoder when `timingDelayLengths` is set; then `pic_struct_present_flag`
+    /// and the reorder depth.
+    private static func usabilityInformation(_ sequence: Sequence, into bits: inout GolombBitWriter) {
+        for _ in 0..<5 {
+            bits.flag(false)
+        }
+        bits.flag(sequence.timingDelayLengths != nil)
+        if let lengths = sequence.timingDelayLengths {
+            bits.unsignedGolomb(0)
+            bits.write(0, bits: 4)
+            bits.write(0, bits: 4)
+            bits.unsignedGolomb(1000)
+            bits.unsignedGolomb(1000)
+            bits.flag(false)
+            for value in [23, lengths[0] - 1, lengths[1] - 1, 24] {
+                bits.write(value, bits: 5)
+            }
+        }
+        bits.flag(false)
+        if sequence.timingDelayLengths != nil { bits.flag(false) }
+        bits.flag(sequence.pictureStructurePresent)
         bits.flag(sequence.reorderDepth != nil)
         if let depth = sequence.reorderDepth {
-            for _ in 0..<8 {
-                bits.flag(false)
-            }
-            bits.flag(true)
             bits.flag(true)
             for value in [0, 0, 16, 16, depth, depth + 1] {
                 bits.unsignedGolomb(value)
             }
         }
-        return unit(header: 0x67, bits.finish())
+    }
+
+    /// An SEI unit holding a picture timing message (§D.1.3): the delays when `delayLengths` gives
+    /// their bits, then `structure` and its clock timestamp flags. `unregisteredFirst` puts a user
+    /// data message of that many bytes before it, as x264 puts its settings.
+    static func pictureTiming(structure: Int, delayLengths: [Int]? = nil, unregisteredFirst: Int = 0) -> Data {
+        var message = GolombBitWriter()
+        if let delayLengths {
+            message.write(5, bits: delayLengths[0])
+            message.write(3, bits: delayLengths[1])
+        }
+        message.write(structure, bits: 4)
+        for _ in 0..<[1, 1, 1, 2, 2, 3, 3, 2, 3][structure] {
+            message.flag(false)
+        }
+        let timing = message.finish()
+        var payload: [UInt8] = []
+        if unregisteredFirst > 0 {
+            payload += [5, UInt8(unregisteredFirst)] + [UInt8](
+                repeating: 0x41,
+                count: unregisteredFirst
+            )
+        }
+        payload += [1, UInt8(timing.count)] + timing + [0x80]
+        return unit(header: 0x06, payload)
     }
 
     static func picture(bottomFieldOrderPresent: Bool = false) -> Data {

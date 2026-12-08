@@ -16,6 +16,9 @@ struct SampleBufferPreparation: @unchecked Sendable {
         let description: CMFormatDescription
         /// The sound's format, for its sample buffers; `nil` for the picture.
         let audio: MediaSampleFormat.Audio?
+        /// Reads which of the picture's frames are interlaced, for a picture that can have any (PLAN.md
+        /// §M42 ▸ Deinterlacing); `nil` for any other picture and for a sound.
+        var fields: PictureFieldReader?
     }
 
     let video: Track?
@@ -210,9 +213,16 @@ struct SampleBufferPreparation: @unchecked Sendable {
 
     private static func track(_ number: UInt64, _ format: MediaSampleFormat?) -> Track? {
         guard let format, let description = MediaSampleBridge.formatDescription(format) else { return nil }
-        if case let .audio(audio) = format {
+        switch format {
+        case let .audio(audio):
             return Track(number: number, description: description, audio: audio)
+        case let .video(video):
+            return Track(
+                number: number,
+                description: description,
+                audio: nil,
+                fields: PictureFieldReader(video)
+            )
         }
-        return Track(number: number, description: description, audio: nil)
     }
 }

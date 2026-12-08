@@ -90,6 +90,23 @@ enum MPEGVideoSequence {
         return MPEG4Visual.startCodes(bytes).contains { bytes[$0 + 3] == sequenceHeaderCode }
     }
 
+    /// Whether the sequence extension says every picture is progressive (`progressive_sequence`,
+    /// §6.3.5), or `nil` when there is none before the first picture. MPEG-1 has none.
+    static func progressiveSequence(_ data: Data?) -> Bool? {
+        guard let data else { return nil }
+        let bytes = [UInt8](data.prefix(4096))
+        for start in MPEG4Visual.startCodes(bytes) {
+            let code = bytes[start + 3]
+            if code == pictureCode { return nil }
+            // The extension's identifier, 1 for the sequence extension, then eight bits of profile
+            // and level and the flag.
+            guard code == extensionCode, start + 5 < bytes.count, bytes[start + 4] >> 4 == 1
+            else { continue }
+            return bytes[start + 5] >> 3 & 1 == 1
+        }
+        return nil
+    }
+
     /// The colours the sequence display extension states (§6.3.6), as Core Video names them, or `nil`
     /// when it describes none or there is none before the first picture. MPEG-1 has no extensions.
     static func statedColour(_ data: Data?) -> MediaSampleFormat.VideoColour? {

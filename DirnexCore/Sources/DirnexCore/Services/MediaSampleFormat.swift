@@ -24,6 +24,8 @@ public enum MediaSampleFormat: Equatable, Sendable {
         public var pixelAspectRatio: PixelAspectRatio?
         /// The picture's colours, where the decoder would otherwise guess them wrong.
         public var colour: VideoColour?
+        /// Set when the pictures may be interlaced, which each then says (``PictureFieldReader``).
+        public var interlacing: Interlacing?
 
         public init(
             codec: UInt32,
@@ -31,7 +33,8 @@ public enum MediaSampleFormat: Equatable, Sendable {
             height: Int,
             atoms: [String: Data] = [:],
             pixelAspectRatio: PixelAspectRatio? = nil,
-            colour: VideoColour? = nil
+            colour: VideoColour? = nil,
+            interlacing: Interlacing? = nil
         ) {
             self.codec = codec
             self.width = width
@@ -39,6 +42,7 @@ public enum MediaSampleFormat: Equatable, Sendable {
             self.atoms = atoms
             self.pixelAspectRatio = pixelAspectRatio
             self.colour = colour
+            self.interlacing = interlacing
         }
     }
 
@@ -166,7 +170,23 @@ extension MatroskaTrack {
     private func videoFormat(firstFrame: Data?) -> MediaSampleFormat.Video? {
         var format = codecFormat(firstFrame: firstFrame)
         format?.pixelAspectRatio = video?.pixelAspectRatio
+        format?.interlacing = interlacing(firstFrame: firstFrame)
         return format
+    }
+
+    /// Whether the pictures may be interlaced (PLAN.md §M42 ▸ Deinterlacing): an MPEG-2 sequence not
+    /// said to be progressive, or an H.264 one that may code fields, unless the file says the track is
+    /// progressive (`FlagInterlaced` 2), with the field order the file states.
+    private func interlacing(firstFrame: Data?) -> MediaSampleFormat.Interlacing? {
+        guard video?.flagInterlaced != 2 else { return nil }
+        let mayBe = switch codecID {
+        case "V_MPEG2":
+            (MPEGVideoSequence.progressiveSequence(codecPrivate)
+                ?? MPEGVideoSequence.progressiveSequence(firstFrame)) != true
+        case "V_MPEG4/ISO/AVC": H264Configuration.mayHoldFields(codecPrivate)
+        default: false
+        }
+        return mayBe ? .init(statedTopFieldFirst: video?.statedTopFieldFirst) : nil
     }
 
     private func codecFormat(firstFrame: Data?) -> MediaSampleFormat.Video? {

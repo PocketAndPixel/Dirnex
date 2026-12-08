@@ -18,10 +18,10 @@ final class SampleBufferFeed: @unchecked Sendable {
         qos: .userInitiated
     )
     private var demuxer: any MediaDemuxing
-    /// The picture decoded here, and its pictures put back in showing order (``SampleBufferPictures``);
-    /// `nil` for a sound alone, or when VideoToolbox opens no session and the layer decodes.
-    private let pictures: SampleBufferPictures?
-    private var order = DecodedPictureOrder<CVImageBuffer>()
+    /// The picture decoded here, put back in showing order and its interlaced frames shown a field at a
+    /// time (``SampleBufferPictureStream``); `nil` for a sound alone, or when VideoToolbox opens no
+    /// session and the layer decodes.
+    private let pictures: SampleBufferPictureStream?
     private var isStopped = false
     private let progress = NSLock()
     /// The tracks that have run out since the last seek, and where the last packet seen ended, in
@@ -43,9 +43,9 @@ final class SampleBufferFeed: @unchecked Sendable {
         audioRenderer?.isMuted = AppSound.isMuted
         audioTrack = preparation.audio
         demuxer = preparation.demuxer
-        pictures = self.videoRenderer == nil ? nil : preparation.video.flatMap {
-            SampleBufferPictures(description: $0.description)
-        }
+        pictures = self.videoRenderer == nil ? nil : preparation.video.flatMap(
+            SampleBufferPictureStream.init
+        )
         if let renderer = self.videoRenderer { synchronizer.addRenderer(renderer) }
         if let audioRenderer { synchronizer.addRenderer(audioRenderer) }
     }
@@ -151,7 +151,7 @@ final class SampleBufferFeed: @unchecked Sendable {
             finishedTracks = []
             lastEnd = seconds
         }
-        order.reset()
+        pictures?.reset()
         videoRenderer?.flush()
         audioRenderer?.flush()
         synchronizer.setRate(rate, time: CMTime(value: target, timescale: 1_000_000_000))
@@ -181,32 +181,26 @@ final class SampleBufferFeed: @unchecked Sendable {
         feed(renderer, track: track)
     }
 
-    /// Hand `renderer` the pictures of `track`, decoded by `pictures` and put in showing order, while it
-    /// has room, and tell it when the track has run out: show what is ready, else read a packet, else
-    /// decode one (PLAN.md §M42 ▸ Playback over a share).
+    /// Hand `renderer` the pictures of `track` from `pictures`, which decodes them, while it has room,
+    /// and tell it when the track has run out (PLAN.md §M42 ▸ Playback over a share).
     private func feed(
         _ renderer: AVSampleBufferVideoRenderer,
         track: SampleBufferPreparation.Track,
-        decodingWith pictures: SampleBufferPictures
+        decodingWith pictures: SampleBufferPictureStream
     ) {
         while !isStopped, renderer.isReadyForMoreMediaData {
-            if let shown = order.nextToShow() {
-                if let sample = pictures.sampleBuffer(shown) { renderer.enqueue(sample) }
-            } else if order.wantsPacket {
-                if let packet = try? demuxer.next(track: track.number) {
-                    let end = Double(packet.time + (packet.duration ?? 0)) / 1_000_000_000
-                    progress.withLock { lastEnd = max(lastEnd, end) }
-                    order.add(packet)
-                } else {
-                    order.endOfTrack()
-                }
-            } else if let next = order.nextToDecode() {
-                order.decoded(next.number, picture: pictures.decode(next.packet))
-            } else {
+            let sample = pictures.next { [self] in
+                guard let packet = try? demuxer.next(track: track.number) else { return nil }
+                let end = Double(packet.time + (packet.duration ?? 0)) / 1_000_000_000
+                progress.withLock { lastEnd = max(lastEnd, end) }
+                return packet
+            }
+            guard let sample else {
                 renderer.stopRequestingMediaData()
                 progress.withLock { _ = finishedTracks.insert(track.number) }
                 return
             }
+            renderer.enqueue(sample)
         }
     }
 

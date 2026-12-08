@@ -43,19 +43,38 @@ public struct MatroskaTrack: Equatable, Sendable {
         public var displayHeight: UInt64?
         /// 0 for pixels, 1 centimetres, 2 inches, 3 an aspect ratio, 4 unknown.
         public var displayUnit: UInt64 = 0
+        /// `FlagInterlaced`: 1 when the picture is interlaced, 2 when it is progressive, 0 when the file
+        /// does not say. mkvmerge wrote 1 for a PAL MPEG-2 track (seen 2026-12-08).
+        public var flagInterlaced: UInt64 = 0
+        /// `FieldOrder`: 1 top field first, 6 bottom first, 9 and 14 stored in one order and shown in
+        /// the other (bottom and top first), 0 progressive, 2 undetermined.
+        public var fieldOrder: UInt64?
 
         public init(
             pixelWidth: UInt64 = 0,
             pixelHeight: UInt64 = 0,
             displayWidth: UInt64? = nil,
             displayHeight: UInt64? = nil,
-            displayUnit: UInt64 = 0
+            displayUnit: UInt64 = 0,
+            flagInterlaced: UInt64 = 0,
+            fieldOrder: UInt64? = nil
         ) {
             self.pixelWidth = pixelWidth
             self.pixelHeight = pixelHeight
             self.displayWidth = displayWidth
             self.displayHeight = displayHeight
             self.displayUnit = displayUnit
+            self.flagInterlaced = flagInterlaced
+            self.fieldOrder = fieldOrder
+        }
+
+        /// Whether the top field is shown first, where the file says which.
+        public var statedTopFieldFirst: Bool? {
+            switch fieldOrder {
+            case 1, 14: true
+            case 6, 9: false
+            default: nil
+            }
         }
 
         /// How wide a pixel is shown against how tall, from the display size: in pixels by default,
@@ -230,6 +249,8 @@ extension MatroskaTrack {
             case 0x54B0: video.displayWidth = try reader.unsigned(child)
             case 0x54BA: video.displayHeight = try reader.unsigned(child)
             case 0x54B2: video.displayUnit = try reader.unsigned(child) ?? 0
+            case 0x9A: video.flagInterlaced = try reader.unsigned(child) ?? 0
+            case 0x9D: video.fieldOrder = try reader.unsigned(child)
             default: break
             }
         }

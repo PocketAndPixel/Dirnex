@@ -65,7 +65,12 @@ extension AVIStream {
         }
         switch videoCodec {
         case .h264:
-            return h264Record(firstFrame: firstFrame).map { format("avc1", ["avcC": $0]) }
+            return h264Record(firstFrame: firstFrame).map { record in
+                var avc = format("avc1", ["avcC": record])
+                // AVI says nothing of fields; the sequence says whether it may code them.
+                if H264Configuration.mayHoldFields(record) { avc.interlacing = .init() }
+                return avc
+            }
         case .mpeg4:
             let configuration = MPEG4Visual.configuration(extraData)
                 ?? firstFrame.flatMap(MPEG4Visual.configuration)

@@ -4687,6 +4687,27 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     one it names (BT.470BG's matrix is BT.601's) before asking, and leave off anything with a `#`.
   - **A probe of a decoded `mp2v` picture reads packed `2vuy`**, the luma in every second byte, so a
     test that hashes a planar first plane hashes nothing.
+- **VideoToolbox does not deinterlace usefully, and Metal can read its pictures in place.** Measured
+  2026-12-08 (PLAN.md §M42 ▸ Deinterlacing) on the same PAL file and on x264 streams made from it.
+  - **`mp2v` blends the fields only when told to twice:** `FieldMode` set to `DeinterlaceFields`, which
+    it does not list, and a description stating two fields. It gives one picture for both, so the motion
+    is halved and ghosted. `avc1` lists the mode and changes nothing. Neither has a `DeinterlaceMode`.
+  - **Asked for IOSurfaces and Metal compatibility with no pixel format, each decoder keeps its own:**
+    packed `2vuy` from `mp2v`, two-plane `420v` from `avc1`.
+  - **`CVMetalTextureCacheCreateTextureFromImage` with `.r8Uint` reads them as bytes, given widths in
+    bytes:** twice the picture's width for `2vuy`, and twice the chroma plane's for its Cb and Cr pairs.
+    A kernel then steps 2 between luma bytes of `2vuy`, 4 between its chroma bytes, and 2 in a chroma
+    plane.
+  - A yadif kernel over those textures took 0.7 ms a PAL field on an M4 Max, the wait for the GPU
+    included. A CPU loop of the same kind took 5.8 ms on one core.
+  - **mkvmerge states a field's length as an interlaced MPEG-2 track's `DefaultDuration`:** 20 ms in a
+    PAL file whose pictures are 40 ms apart, and every block takes it. `ffprobe` says 40 ms, by its own
+    count. So a picture lasts until the next one, and a schedule that halved the stated length showed
+    both fields in the first 20 ms, which only the live run's log caught.
+  - **x264's picture timing messages can name the wrong field first.** In one x264 stream, 36 of 100
+    messages said bottom field first, while the order counts and FFmpeg's `idet` said top first for
+    all 100. FFmpeg's H.264 decoder takes the counts first and the message only where they are alike,
+    and `PictureFieldReader` does the same.
 
 ### Previews: web views
 
@@ -6171,6 +6192,12 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
   VLC's plugin exports none of libavcodec's symbols: neither stands in for `ffmpeg`.
 - **FFmpeg's AVI muxer writes an empty chunk per tick of a DTS stream**, so a 0.25 s file came to 1.2 MB
   of chunk headers and index, which a sparse capture does not shrink.
+- **`-pix_fmt gray` stretches video-range luma to full range**, so a byte-for-byte comparison of luma
+  against VideoToolbox's read about 4 off on average (2026-12-08). Take the Y plane of `-pix_fmt yuv420p
+  -f rawvideo` instead: there the two decoders agreed within 2 on every byte of an MPEG-2 picture.
+  - **To compare a filter, give FFmpeg the pictures the other side decoded** (`-f rawvideo -pix_fmt gray
+    -s WxH -i`): fed the same three pictures, yadif and our kernel agreed on every luma byte away from
+    the edges, where with each decoding for itself 0.4 % of the bytes differed by 3 or more.
 
 ### mdfind
 

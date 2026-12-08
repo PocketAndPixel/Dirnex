@@ -10,11 +10,49 @@ enum MPEG2Fixtures {
     /// `lumas` every 40 ms.
     nonisolated static func writeMovie(to url: URL, lumas: [Int]) throws {
         let headers = headers(width: 720, height: 576)
-        let packets = lumas.enumerated().map { index, luma in
-            MatroskaFixtures.Packet(
-                data: headers + picture(width: 720, height: 576, luma: luma, number: index),
-                milliseconds: index * 40
-            )
+        try write(
+            lumas.enumerated().map { index, luma in
+                headers + picture(width: 720, height: 576, luma: luma, number: index)
+            },
+            headers: headers,
+            to: url
+        )
+    }
+
+    /// An interlaced PAL Matroska file, each picture's top field one grey and its bottom field another,
+    /// from `fields`, coded as frame pictures stated as `topFieldFirst` or not, every 40 ms. The track
+    /// is stated interlaced, each picture 20 ms long, as mkvmerge states a PAL MPEG-2 track: its
+    /// `DefaultDuration` is a field's.
+    nonisolated static func writeInterlacedMovie(
+        to url: URL,
+        fields: [(top: Int, bottom: Int)],
+        topFieldFirst: Bool
+    ) throws {
+        let headers = headers(width: 720, height: 576, progressive: false)
+        try write(
+            fields.enumerated().map { index, field in
+                headers + picture(
+                    width: 720,
+                    height: 576,
+                    fields: field,
+                    topFieldFirst: topFieldFirst,
+                    number: index
+                )
+            },
+            headers: headers,
+            interlaced: true,
+            to: url
+        )
+    }
+
+    nonisolated private static func write(
+        _ pictures: [Data],
+        headers: Data,
+        interlaced: Bool = false,
+        to url: URL
+    ) throws {
+        let packets = pictures.enumerated().map { index, data in
+            MatroskaFixtures.Packet(data: data, milliseconds: index * 40)
         }
         var track = MatroskaFixtures.Track(
             number: 1,
@@ -27,13 +65,18 @@ enum MPEG2Fixtures {
         track.height = 576
         track.displayWidth = 768
         track.displayHeight = 576
-        try MatroskaFixtures.write([track], duration: Double(lumas.count) * 0.04, to: url)
+        if interlaced {
+            track.isInterlaced = true
+            track.defaultDuration = 20_000_000
+        }
+        try MatroskaFixtures.write([track], duration: Double(pictures.count) * 0.04, to: url)
     }
 
     /// The sequence header (§6.2.2.1: 4:3, 25 frames, no quantiser matrices), its extension (Main
-    /// profile at Main level, progressive 4:2:0) and a sequence display extension stating PAL and
-    /// BT.470BG for all three colour codes, as the PAL file this was found on states them.
-    nonisolated static func headers(width: Int, height: Int) -> Data {
+    /// profile at Main level, 4:2:0, a progressive sequence unless not `progressive`) and a sequence
+    /// display extension stating PAL and BT.470BG for all three colour codes, as the PAL file this was
+    /// found on states them.
+    nonisolated static func headers(width: Int, height: Int, progressive: Bool = true) -> Data {
         var sequence = Bits()
         sequence.put(width, 12)
         sequence.put(height, 12)
@@ -46,7 +89,7 @@ enum MPEG2Fixtures {
         var sequenceExtension = Bits()
         sequenceExtension.put(1, 4)
         sequenceExtension.put(0x48, 8)
-        sequenceExtension.put(1, 1)
+        sequenceExtension.put(progressive ? 1 : 0, 1)
         sequenceExtension.put(1, 2)
         sequenceExtension.put(0, 16)
         sequenceExtension.put(1, 1)
@@ -69,30 +112,73 @@ enum MPEG2Fixtures {
     /// An intra frame picture of `luma` throughout, with grey chroma: its header, its coding
     /// extension, and a slice for each row of macroblocks.
     nonisolated static func picture(width: Int, height: Int, luma: Int, number: Int) -> Data {
+        // Coding extension: a frame picture predicted and transformed by frames, progressive 4:2:0.
+        picture(width: width, height: height, number: number, flags: "0100000110") { column in
+            // A slice resets the DC predictors to 128, so the first luma block carries the step to
+            // `luma` and every other block none.
+            [column == 0 ? luma - 128 : 0, 0, 0, 0]
+        }
+    }
+
+    /// An intra frame picture whose top field is one grey throughout and its bottom field another,
+    /// stated as interlaced and shown `topFieldFirst` or not. Each macroblock is transformed by fields
+    /// (§6.3.17.1, `dct_type` 1), so its first two luma blocks are the top field's rows and the last
+    /// two the bottom's.
+    nonisolated static func picture(
+        width: Int,
+        height: Int,
+        fields: (top: Int, bottom: Int),
+        topFieldFirst: Bool,
+        number: Int
+    ) -> Data {
+        // Coding extension: neither predicted nor transformed by frames alone, 4:2:0 as for an
+        // interlaced picture, not a progressive frame.
+        picture(
+            width: width,
+            height: height,
+            number: number,
+            flags: (topFieldFirst ? "1" : "0") + "000000000",
+            fieldTransform: true
+        ) { column in
+            // The predictor runs on across the slice, from the last macroblock's bottom field.
+            [fields.top - (column == 0 ? 128 : fields.bottom), 0, fields.bottom - fields.top, 0]
+        }
+    }
+
+    /// An intra frame picture: its header, its coding extension with every f_code 15, 8-bit DC, and
+    /// `flags` from `top_field_first` to `composite_display_flag`, and a slice for each row of
+    /// macroblocks, each block its DC coefficient alone, the luma ones' steps from `lumaSteps`.
+    nonisolated private static func picture(
+        width: Int,
+        height: Int,
+        number: Int,
+        flags: String,
+        fieldTransform: Bool = false,
+        lumaSteps: (_ column: Int) -> [Int]
+    ) -> Data {
         var header = Bits()
         header.put(number % 1024, 10)
         header.put(1, 3)
         header.put(0xFFFF, 16)
         header.put(0, 1)
-        // Coding extension: every f_code 15, 8-bit DC, a frame picture predicted and transformed by
-        // frames, the first VLC table, zigzag, progressive 4:2:0.
         var coding = Bits()
         coding.put(8, 4)
         coding.put(0xFFFF, 16)
         coding.put(0, 2)
         coding.put(3, 2)
-        coding.put("0100000110")
+        coding.put(flags)
         var data = unit(0x00, header) + unit(0xB5, coding)
         for row in 0..<(height + 15) / 16 {
             var slice = Bits()
             slice.put(8, 5)
             slice.put(0, 1)
             for column in 0..<(width + 15) / 16 {
-                // One macroblock on from the last, intra. A slice resets the DC predictors to 128,
-                // so the first luma block carries the step to `luma` and every other block none.
+                // One macroblock on from the last, intra, and where the picture is not transformed
+                // by frames alone, transformed by fields.
                 slice.put("11")
-                for block in 0..<4 {
-                    slice.lumaDC(column == 0 && block == 0 ? luma - 128 : 0)
+                if fieldTransform { slice.put("1") }
+                for step in lumaSteps(column) {
+                    slice.lumaDC(step)
                     slice.put(endOfBlock)
                 }
                 for _ in 0..<2 {
