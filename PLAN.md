@@ -4,7 +4,7 @@ A dual-pane, keyboard-first file manager for macOS in the spirit of Total Comman
 built native (Swift), with macOS-only superpowers TC never had: Quick Look, Spotlight
 search, APFS clones, Finder tags, a command palette, and universal undo.
 
-Status: **M0–M41 shipped, M42 open, M43 scoped** (14 languages; M29's licensing is on in betas, off in stable until the
+Status: **M0–M41 shipped, M42 open, M43 scoped and its P0 done** (14 languages; M29's licensing is on in betas, off in stable until the
 store opens; M30's Report a Bug is in every release built while `DIRNEX_BUG_REPORT_URL` is set) ·
 Created: 2026-07-05 ·
 Log: [docs/HISTORY.md](docs/HISTORY.md) · What works where:
@@ -885,7 +885,7 @@ preview's size allowance still applies. Video in the slideshow.
 #### M43 — MPEG-4 Part 2 past the simple profile (L)
 
 **Asked 2026-12-08 (Oleg):** why a DVD-rip AVI on the share gets the card, "AVI · 704×528 · MPEG-4 ·
-AC-3". Scoped the same day. Nothing is built yet.
+AC-3". Scoped the same day, and P0 run (below). Nothing is built yet.
 
 **Why it does not play.** AVFoundation refuses the file, so it reaches the core's player (§M42 ▸
 Slice 5), and everything there reads it: the OpenDML index (215 997 pictures, 0.4 s from the share),
@@ -909,7 +909,8 @@ object layer (ISO/IEC 14496-2 §6.2.3):
   8×8 inverse DCT, half-pel prediction from one picture or two averaged, the sum clamped, and 80 000
   bits read.
   - Swift over arrays and closures: 1 picture a second at `-Onone`, 333 at `-O`.
-  - The same work over raw pointers, with no closures: 34 at `-Onone`, 652 at `-O`.
+  - The same work over raw pointers, with no closures: 34 at `-Onone`, 652 at `-O`. That IDCT was a
+    matrix product; with a real one, P0 (below) made 128 and 1 080.
   - The film needs 25. The core is `-Onone` in the app's Debug build, which is where Oleg checks
     playback (docs/NOTES.md ▸ Previews: Quick Look, PDF and images, the DTS filter bank).
 - **What a different inverse DCT costs.** The standard accepts any IDCT accurate to IEEE 1180, and
@@ -950,16 +951,46 @@ against FFmpeg's as DTS's were, and nothing else is taken.
 
 #### M43 slices
 
-1. **P0: the Debug budget** (a probe, nothing shipped). Settle how the hot loops keep up at `-Onone`,
-   over the stand-in above with a real IDCT. The bar is the film at twice real time in a Debug build.
-   The candidates:
-   - pointer-only Swift, as measured;
-   - a package target of its own for the kernels, built `-O` in every configuration through
-     `unsafeFlags`, which a local package may use, if Xcode's Debug build honours it;
-   - vDSP, whose DCT has no length 8, as a matrix product.
+1. **P0: the Debug budget. Done 2026-12-08** (a probe, nothing shipped). The bar was the film at twice
+   real time in a Debug build, 50 pictures a second. The stand-in took a butterfly IDCT in integers,
+   which passes all six of IEEE 1180's runs. It codes every block, reads 103 414 bits a picture and
+   predicts every other picture from two. Pictures a second, with the same output in every build:
 
-   **Recommended:** the separate target, if the flag holds. It leaves the rest of the core debuggable,
-   and the kernels can be written plainly.
+   | The stand-in written as | Debug | Release |
+   |---|---|---|
+   | Swift over raw pointers, built with the core | 128 | 1 080 |
+   | the same file, in a target built `-O` | 1 030 | 1 077 |
+   | the first, with vDSP for the IDCT | 149 | 649 |
+   | the first, with `@_optimize(speed)` | 124 | 1 078 |
+   | arrays allocated once and `for` loops, in the `-O` target | 204 | 215 |
+   | arrays and closures made per block, in the `-O` target | 44 | 46 |
+
+   The first two Debug figures are the app's own Debug build, timed in its `Dirnex.debug.dylib`
+   (docs/NOTES.md ▸ Previews: Quick Look, PDF and images). The rest are xcodebuild's Debug build of a
+   scratch package.
+   - **The flag holds.** SwiftPM's debug build and Xcode's Debug build both pass a target's
+     `unsafeFlags(["-O"])` after the configuration's `-Onone`, and the later flag wins. A copy of the
+     app with such a target in DirnexCore built in Debug and in Release, with no warning. A package
+     with unsafe flags cannot be a remote dependency, and DirnexCore is only ever used by path.
+   - **Both clear the bar:** pointer Swift in the core at 5 times real time, the `-O` target at 41.
+   - **Nothing else helps.** `@_optimize(speed)` does nothing at `-Onone`. vDSP gains a fifth in Debug
+     and loses 40 % in release, and a float IDCT is not the integer one.
+   - **Style costs at `-O` too.** Arrays held by the decoder are 5 times slower than pointers, and
+     arrays made per block 23 times. So the hot loops are written over pointers wherever they are
+     built. The scope's "the kernels can be written plainly" was wrong.
+   - **A call into the target per block costs a tenth** (930 against 1 027 a second), so a picture's
+     loops stay inside it.
+
+   **Outcome, as recommended:** the decoder goes in a package target of its own, built `-O` in every
+   configuration. All of it goes there, not only the kernels, since everything that runs per
+   macroblock is hot. Pointer Swift in the core clears the bar too, but leaves little room for what the
+   stand-in leaves out: the headers, vector prediction, the edges and direct mode. It is also slower
+   wherever many pictures decode at once:
+   - A seek decodes from the key picture before it, up to 75 I- and P-pictures on these files: 0.6 s at
+     128 a second, 0.07 s at 1 030.
+   - The film-only tests decode a minute: 12 s against 1.5 s under `swift test`.
+
+   The cost: lldb shows little inside that target.
 2. **Intra and predicted pictures** (core). This covers:
    - the headers: visual object sequence, visual object, video object layer, group and plane;
    - I- and P-pictures, with the code tables for MCBPC, CBPY, motion vectors and intra and inter

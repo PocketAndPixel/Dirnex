@@ -4633,9 +4633,23 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   them. The same arithmetic in vDSP, and flat buffers in place of nested arrays, made it 14 times, with
   the output equal to 129 dB.
   - **A picture decoder pays for its style far more than its arithmetic.** Measured 2026-12-08 (PLAN.md
-    §M43) on a stand-in for one 704×528 MPEG-4 picture: Swift over arrays and closures made 1 a second at
-    `-Onone` and 333 at `-O`; the same work over raw pointers with no closures made 34 and 652. A 25 fps
-    film needs 25, so the Debug build is the one to budget for.
+    §M43 ▸ P0) on a stand-in for one 704×528 MPEG-4 picture with every block coded. Swift over raw
+    pointers made 128 a second in the app's Debug build and 1 080 in release. A 25 fps film needs 25.
+    - **At `-O` the style still costs.** Arrays held by the decoder and read in `for` loops made 204, and
+      arrays and closures made per block 44.
+    - **At `-Onone` the count of operations is the cost.** The first stand-in had the same pointer code
+      with its IDCT as a matrix product, 1 024 multiplies a block where the butterfly does 352, and made
+      34. With arrays and closures it made 1.
+  - **One target of a local package can be built `-O` in a Debug build.** `swiftSettings:
+    [.unsafeFlags(["-O"])]` reaches the compiler after the configuration's `-Onone`, in SwiftPM's debug
+    build and in Xcode's alike, and the later flag wins. In the app's own Debug build the stand-in made
+    1 030 a second from such a target and 128 from the same file compiled with DirnexCore. Xcode built
+    the app with it in Debug and Release with no warning. `@_optimize(speed)` does nothing at `-Onone`.
+    - **To time code inside the app's Debug build without launching the app**, `dlopen` its
+      `Dirnex.debug.dylib` from a few lines of C and call a `@_cdecl` function the probe adds. Set
+      `DYLD_FRAMEWORK_PATH` to the app's `Contents/Frameworks`, or Sparkle does not load. The app's
+      launch never runs, so the defaults domain, the `ArchiveUndo` store and `DirnexRemote` stay as
+      they were (docs/LIVE-VERIFICATION.md).
 - **A decoder started cold after a seek gets its first two frames wrong.** DTS predicts each subband from
   the frame before: a fresh decoder's first frame came out at 2 to 5 dB SNR against one that had run from
   the start, the second near 20, the third at 40 to 84. The core's player seeks 100 ms ahead of where it
