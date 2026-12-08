@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the MPEG-4 Part 2 decoder's test fixtures (PLAN.md §M43 ▸ Slice 2).
+"""Writes the MPEG-4 Part 2 decoder's test fixtures (PLAN.md §M43 ▸ Slices 2 and 3).
 
 Each fixture is a raw stream libavcodec's encoder wrote from one of FFmpeg's test patterns, and the
 pictures FFmpeg's decoder makes of it, as raw 4:2:0 compressed with DEFLATE (no zlib header), which
@@ -10,7 +10,8 @@ pictures FFmpeg's decoder makes of it, as raw 4:2:0 compressed with DEFLATE (no 
 The pictures depend on the FFmpeg that writes them: 9.1 wrote the checked-in ones. The encoder
 starts a video packet, with its resync marker, for each of its slice threads, so the thread count
 is fixed rather than left to the machine's cores. `+aic` turns on AC prediction, which the encoder
-otherwise never uses.
+otherwise never uses. A fixture writes no B-pictures unless its options say `-bf`; FFmpeg's decoder
+gives those streams' pictures in showing order.
 """
 
 import os
@@ -73,6 +74,34 @@ FIXTURES = {
         ],
         "",
     ),
+    # B-pictures over a turning pattern, so predicted macroblocks with four vectors and direct mode
+    # scaling each, in a size of no whole macroblocks. Groups of 12 are open, so the B-pictures before
+    # each key picture predict from the group before; 30 pictures cross a second.
+    "lavc-bframes-4mv": (
+        "testsrc2=s=640x480:r=25,rotate=a='t*0.6':ow=640:oh=480,crop=78:58:x=281:y=211",
+        30,
+        ["-bf", "2", "-g", "12", "-q:v", "6", "-mbd", "rd"],
+        "+mv4",
+    ),
+    # B-pictures with MPEG quantisation and matrices of their own, at 23.976 pictures a second, and
+    # rate control choosing each macroblock's step, so dbquant moves it within B-pictures.
+    "lavc-bframes-matrices": (
+        "mandelbrot=s=640x480:r=24000/1001,crop=96:64:x='240+n*5':y='200+n*3'",
+        30,
+        [
+            "-bf", "2", "-g", "12", "-b:v", "20k", "-mpv_flags", "+qp_rd", "-mbd", "rd",
+            "-lumi_mask", "0.3", "-mpeg_quant", "1", "-intra_matrix", INTRA, "-inter_matrix", INTER,
+        ],
+        "",
+    ),
+    # B-pictures in video packets of about 40 bytes over a still background, so packets that end
+    # before macroblocks the future reference skipped, at 10 pictures a second across three seconds.
+    "lavc-bframes-resync": (
+        "testsrc2=s=640x480:r=10,crop=96:64:x=400:y=60",
+        30,
+        ["-bf", "2", "-g", "12", "-q:v", "4", "-mpeg_quant", "1", "-ps", "40"],
+        "",
+    ),
     # Intra pictures only, under rate control with adaptive quantisation, so neighbouring intra
     # macroblocks differ in step and AC prediction has to rescale what it borrows.
     "lavc-intra-dquant": (
@@ -95,7 +124,8 @@ def main():
             stream = os.path.join(OUT, name + ".m4v")
             run([
                 "-f", "lavfi", "-i", graph, "-frames:v", str(count), "-pix_fmt", "yuv420p",
-                "-c:v", "mpeg4", "-bf", "0", "-threads", "2", *options,
+                "-c:v", "mpeg4", *([] if "-bf" in options else ["-bf", "0"]), "-threads", "2",
+                *options,
                 "-flags", "+bitexact+aic" + flags, "-fflags", "+bitexact", "-f", "m4v", stream,
             ])
             pictures = os.path.join(scratch, name + ".yuv")

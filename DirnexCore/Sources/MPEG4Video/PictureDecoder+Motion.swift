@@ -63,12 +63,12 @@ extension PictureDecoder {
 
     /// One vector's chroma vector: half the luma one, any fraction rounded to a half-pel.
     @inline(__always)
-    private static func chromaVector(_ vector: Int) -> Int {
+    static func chromaVector(_ vector: Int) -> Int {
         vector & 3 == 0 ? vector >> 1 : (vector >> 1) | 1
     }
 
     /// Four vectors' chroma vector, from their sum.
-    private static func chromaVector(sum: Int) -> Int {
+    static func chromaVector(sum: Int) -> Int {
         let magnitude = abs(sum)
         let rounded = Int(sixteenthRounding[magnitude & 15]) &+ ((magnitude >> 4) << 1)
         return sum < 0 ? -rounded : rounded

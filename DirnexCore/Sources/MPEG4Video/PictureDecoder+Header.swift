@@ -104,7 +104,7 @@ extension PictureDecoder {
     }
 
     /// One component's `motion_code` and `motion_residual`, as `PV_DeScaleMVD`'s difference.
-    private mutating func readVectorDifference(_ code: Int) -> Int? {
+    mutating func readVectorDifference(_ code: Int) -> Int? {
         guard let magnitude = readMotionCode() else { return nil }
         guard magnitude != 0, code > 1 else { return magnitude }
         let residual = reader.read(code &- 1)
@@ -113,7 +113,7 @@ extension PictureDecoder {
     }
 
     /// Adds the difference and wraps the vector into the range `f_code` allows.
-    private static func wrap(_ vector: Int, _ difference: Int, code: Int) -> Int {
+    static func wrap(_ vector: Int, _ difference: Int, code: Int) -> Int {
         let halfRange = 1 << (code &+ 4)
         let mask = (halfRange << 1) &- 1
         return ((vector &+ difference &+ halfRange) & mask) &- halfRange

@@ -63,4 +63,46 @@ struct MPEG4PictureRulesTests {
         #expect(quantisers.map { PictureDecoder.dcScaler($0, luma: true) } == luma)
         #expect(quantisers.map { PictureDecoder.dcScaler($0, luma: false) } == chroma)
     }
+
+    /// A direct-mode case: the future reference's vector C, the delta D, the distances TRB and TRD,
+    /// and the two vectors expected.
+    struct DirectCase: Sendable, CustomTestStringConvertible {
+        let colocated: Int, delta: Int, fromPast: Int, between: Int
+        let forward: Int, backward: Int
+
+        init(
+            _ colocated: Int,
+            _ delta: Int,
+            _ fromPast: Int,
+            _ between: Int,
+            _ forward: Int,
+            _ backward: Int
+        ) {
+            self.colocated = colocated
+            self.delta = delta
+            self.fromPast = fromPast
+            self.between = between
+            self.forward = forward
+            self.backward = backward
+        }
+
+        var testDescription: String { "C \(colocated), D \(delta), TRB \(fromPast), TRD \(between)" }
+    }
+
+    /// C × TRB / TRD + D forward; backward C × (TRB − TRD) / TRD with no delta, else forward − C. Each
+    /// division truncates toward zero, so a negative C scales to the same size as a positive one.
+    @Test(
+        "Direct mode scales the future reference's vector by the distances, truncating toward zero",
+        arguments: [
+            DirectCase(5, 0, 1, 3, 1, -3), DirectCase(-5, 0, 1, 3, -1, 3),
+            DirectCase(5, 0, 2, 3, 3, -1), DirectCase(-5, 0, 2, 3, -3, 1),
+            DirectCase(5, 2, 1, 3, 3, -2), DirectCase(-5, -2, 1, 3, -3, 2),
+            DirectCase(0, 3, 1, 3, 3, 3), DirectCase(7, 0, 1001, 3003, 2, -4)
+        ]
+    )
+    func directVector(_ test: DirectCase) {
+        let timing = DirectTiming(fromPast: test.fromPast, between: test.between)
+        let vector = PictureDecoder.directVector(test.colocated, delta: test.delta, timing: timing)
+        #expect(vector.forward == test.forward && vector.backward == test.backward)
+    }
 }

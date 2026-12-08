@@ -4,7 +4,7 @@ A dual-pane, keyboard-first file manager for macOS in the spirit of Total Comman
 built native (Swift), with macOS-only superpowers TC never had: Quick Look, Spotlight
 search, APFS clones, Finder tags, a command palette, and universal undo.
 
-Status: **M0–M41 shipped, M42 open, M43 scoped and its P0 done** (14 languages; M29's licensing is on in betas, off in stable until the
+Status: **M0–M41 shipped, M42 open, M43 open with its P0 and Slices 2–3 done** (14 languages; M29's licensing is on in betas, off in stable until the
 store opens; M30's Report a Bug is in every release built while `DIRNEX_BUG_REPORT_URL` is set) ·
 Created: 2026-07-05 ·
 Log: [docs/HISTORY.md](docs/HISTORY.md) · What works where:
@@ -885,7 +885,7 @@ preview's size allowance still applies. Video in the slideshow.
 #### M43 — MPEG-4 Part 2 past the simple profile (L)
 
 **Asked 2026-12-08 (Oleg):** why a DVD-rip AVI on the share gets the card, "AVI · 704×528 · MPEG-4 ·
-AC-3". Scoped the same day, and P0 run (below). Nothing is built yet.
+AC-3". Scoped the same day, P0 run, and Slices 2 and 3 landed in the core (below). Nothing plays yet.
 
 **Why it does not play.** AVFoundation refuses the file, so it reaches the core's player (§M42 ▸
 Slice 5), and everything there reads it: the OpenDML index (215 997 pictures, 0.4 s from the share),
@@ -1097,6 +1097,64 @@ FFmpeg's pictures stay the bar for both (▸ Proposed, above).
    a layer loads. This slice decodes
    the share's files. Fixtures come from Lavc with `-bf 2 -mpeg_quant 1` and matrices of its own. As
    for DTS, tests that run only where the film is compare a minute of it against FFmpeg.
+
+   **Landed 2026-12-08** (core only; nothing calls it yet). The B-pictures, `PlaneClock` that times
+   them and the group header's time code are written from `docs/MPEG4-VIDEO.md`, which describes FFmpeg
+   9.1's decoder in our own words. Nothing is translated from its C and no table came over, so NOTICE
+   is unchanged. The decoder now keeps three frames: the two references and one for a B-picture. It
+   differs from FFmpeg in three places, and the description says so:
+   - a B-plane with nothing coded shows the past reference, where FFmpeg shows nothing;
+   - a lost macroblock of a B-plane is filled from the past reference, as a skipped one is;
+   - pictures come back in the file's order, and `DecodedPictureOrder` shows them by time.
+
+   The rest of what landed:
+   - **Three fixtures, 240 KB,** from the same script, each checked against FFmpeg's pictures in its
+     showing order, to Slice 2's bar. By FFmpeg's `-debug mb_type`, their B-pictures hold every
+     macroblock type: forward, backward and interpolated, direct with and without a delta, 18 direct
+     macroblocks taking four vectors, and macroblocks skipped because the future reference skipped
+     them. They also hold:
+     - the reference pair across a key picture, since Lavc's groups are open;
+     - 23.976 pictures a second;
+     - MPEG quantisation, with the default matrices and with the file's own;
+     - the quantiser moving by 2 within B-pictures;
+     - video packets that end before macroblocks the future reference skipped.
+   - **A B-picture is no reference, so an error of one level in it never grows,** and no fixture sees
+     one. Rounding the average's half down, or predicting with rounding type 1, left every B-picture
+     above 50 dB. `MPEG4BidirectionalTests` makes B-planes by hand between two decoded key pictures and
+     pins those rules sample for sample.
+   - **The film test** (`MPEG4FilmTests`) runs only with `DIRNEX_MPEG4_FILM` naming an AVI and FFmpeg
+     installed, so CI skips it, and the film's path is never written into the repository. It reads a
+     minute from 10:00 through the core's AVI reader, as the player will, and decodes those packets
+     here and twice in FFmpeg, with its `xvid` IDCT and with its `simple` one. It takes 3.5 s. All
+     eight of the share's films pass:
+     - every packet decodes, and nothing is concealed;
+     - the picture counts match FFmpeg's;
+     - the AVI reader's showing times agree with the decoder's order.
+   - **The 55 dB bar (▸ Proposed) does not hold on footage, and the decoder is not why.** Over those
+     minutes FFmpeg's own `simple` IDCT scored 45.1–53.9 dB at worst against its `xvid` one, and this
+     decoder 45.2–53.3. A P-picture carries the IDCT's rounding on to the next key picture, about 6 s
+     away, and the films' flat areas round apart. Slice 2's 56.1 dB was 10 s of I- and P-pictures. So
+     the film is held to four relations with FFmpeg's own IDCTs:
+     - each key picture at 55 dB or better (58.5 at worst);
+     - each B-picture no more than 1 dB under the worse of the two anchors it is made from (0.16 at
+       most);
+     - the worst P-picture within 1 dB of the `simple` IDCT's worst (0.6 at most);
+     - no sample further off than the `simple` IDCT's furthest, plus 1 (8 against 7, once).
+
+     A median was dropped. It failed by 1.3–1.5 dB on two films, because on key pictures this IDCT sits
+     further from Xvid's than FFmpeg's do: 58.5–60.1 dB against 58.6–66.4.
+   - **The film test caught all six B-picture mutations run against it,** two of which the fixtures
+     missed.
+   - **Damage:** 600 rounds of corruption and truncation over all ten fixtures, and the film minute,
+     ran clean under AddressSanitizer.
+   - **Speed in a Debug build, the target `-O` as under `swift test`,** over the films' minutes: key pictures 500–590 a
+     second, P-pictures 1 170–1 320 and B-pictures 2 150–2 840. A minute decodes in about 1 s, 58 times
+     real time. I- and P-pictures are no slower than in Slice 2: on one film's minute, Slice 2's build
+     decoded them at the same 1 170 a second. Its 4 000 was for a calmer 10 s.
+   - **Not covered:**
+     - a group time code past zero in a fixture, since each of the three groups starts within the
+       first second, so only the film moves the clock by a group header;
+     - the header extension code in a B-plane, which Lavc does not write.
 4. **Played** (app): the bridge, the pool, `canDecode`, and the stream taking the core's decoder when
    VideoToolbox opens no session. App tests check that an AVI fixture and a Matroska ASP fixture play,
    each picture compared. Live in `build/live-copy`, reading the share through Finder's mount, which

@@ -1,10 +1,11 @@
+import Accelerate
 import Foundation
 import Testing
 
 @testable import MPEG4Video
 
-/// MPEG-4 Part 2's intra and predicted pictures (PLAN.md §M43 ▸ Slice 2) against FFmpeg's decoder of
-/// the same streams. libavcodec's encoder wrote them from FFmpeg's test patterns (FFmpeg 9.1,
+/// MPEG-4 Part 2's intra, predicted and B-pictures (PLAN.md §M43 ▸ Slices 2 and 3) against FFmpeg's
+/// decoder of the same streams, in its showing order. libavcodec's encoder wrote them from FFmpeg's test patterns (FFmpeg 9.1,
 /// `scripts/generate_mpeg4_fixtures.py`), and FFmpeg's decoder wrote the pictures beside them, as raw
 /// 4:2:0 compressed with DEFLATE. Every packet has to decode to its end with nothing concealed.
 ///
@@ -13,8 +14,8 @@ import Testing
 /// FFmpeg's default IDCT rounds down and an exact one rounds up, and the difference spreads through
 /// the predicted pictures. So FFmpeg's own IDCTs part by as much on these streams. Against its
 /// default, its `int` IDCT scored 50.8 to 60.3 dB at worst and its `xvid` one 52.0 to 61.3, up to 3
-/// apart, and this decoder 50.8 to 59.8, up to 2 apart (2026-12-08). The 55 dB of §M43 is for
-/// footage, where they clear it.
+/// apart, and this decoder 50.8 to 59.8, up to 2 apart (2026-12-08). Footage is held to relations
+/// with FFmpeg's own IDCTs instead (`MPEG4FilmTests`).
 ///
 /// What each stream holds, by FFmpeg's `-debug mb_type+qp+pict`:
 /// - `lavc-h263-odd`: 50 × 38, H.263 quantisation at 2, two key pictures, f_code 1 and 2.
@@ -26,6 +27,12 @@ import Testing
 ///   predicted pictures full of intra macroblocks.
 /// - `lavc-intra-dquant`: intra pictures alone, the quantiser moving between 2 and 14 within them,
 ///   so AC prediction rescales what it borrows from a neighbour.
+/// - `lavc-bframes-4mv`: 78 × 58, two B-pictures between anchors and every macroblock type in them,
+///   and four vectors in the P-pictures, so 18 direct macroblocks take four vectors, at 6.
+/// - `lavc-bframes-matrices`: 24000/1001 pictures a second, MPEG quantisation with matrices of its
+///   own, and the quantiser moving by 2 within B-pictures.
+/// - `lavc-bframes-resync`: video packets of about 40 bytes, so several in a B-picture, with skipped
+///   macroblocks at their ends, MPEG quantisation with the default matrices, at 4.
 ///
 /// Every stream uses AC prediction and has a video packet for each of the encoder's two slices.
 /// Every one with predicted pictures has both rounding types, and intra and skipped macroblocks in
@@ -34,7 +41,8 @@ import Testing
 struct MPEG4DecoderTests {
     static let fixtures = [
         "lavc-h263-odd", "lavc-4mv-fcode", "lavc-mpeg-quant", "lavc-mpeg-matrices", "lavc-resync",
-        "lavc-dquant-cut", "lavc-intra-dquant"
+        "lavc-dquant-cut", "lavc-intra-dquant", "lavc-bframes-4mv", "lavc-bframes-matrices",
+        "lavc-bframes-resync"
     ]
 
     /// A raw stream cut into what the decoder takes: everything before the first plane, then one
@@ -113,16 +121,33 @@ struct MPEG4DecoderTests {
 
         init(_ lhs: MPEG4Picture, _ rhs: MPEG4Picture) {
             for (left, right) in [(lhs.luma, rhs.luma), (lhs.cb, rhs.cb), (lhs.cr, rhs.cr)] {
-                var sum = 0
-                for index in left.indices {
-                    let difference = abs(Int(left[index]) - Int(right[index]))
-                    sum += difference * difference
-                    largest = max(largest, difference)
+                guard let (sum, peak) = Self.differences(left, right) else {
+                    (decibels, largest) = (0, 255)
+                    return
                 }
+                largest = max(largest, Int(peak))
                 if sum > 0 {
-                    decibels = min(decibels, 10 * log10(65025 * Double(left.count) / Double(sum)))
+                    decibels = min(decibels, 10 * log10(65025 * Double(left.count) / sum))
                 }
             }
+        }
+
+        /// The sum of the squared differences and the largest one, or `nil` for planes of different
+        /// sizes. By vDSP's C functions: a loop of Swift, or vDSP's generic wrappers, took 10 ms a
+        /// picture of the film in a Debug build.
+        static func differences(_ left: [UInt8], _ right: [UInt8]) -> (sum: Double, peak: Double)? {
+            guard left.count == right.count, !left.isEmpty else { return nil }
+            let length = vDSP_Length(left.count)
+            let scratch = UnsafeMutablePointer<Double>.allocate(capacity: 2 * left.count)
+            defer { scratch.deallocate() }
+            let other = scratch + left.count
+            left.withUnsafeBufferPointer { vDSP_vfltu8D($0.baseAddress!, 1, scratch, 1, length) }
+            right.withUnsafeBufferPointer { vDSP_vfltu8D($0.baseAddress!, 1, other, 1, length) }
+            vDSP_vsubD(other, 1, scratch, 1, scratch, 1, length)
+            var sum = 0.0, peak = 0.0
+            vDSP_svesqD(scratch, 1, &sum, length)
+            vDSP_maxmgvD(scratch, 1, &peak, length)
+            return (sum, peak)
         }
     }
 
@@ -131,11 +156,43 @@ struct MPEG4DecoderTests {
         let stream = try stream(name)
         let decoder = try #require(MPEG4Decoder(configuration: stream.configuration))
         let reference = try reference(name, width: decoder.layer.width, height: decoder.layer.height)
-        try #require(reference.count == stream.packets.count)
-        let distances = try zip(stream.packets, reference).map { packet, expected in
-            try Distance(#require(decoder.decode(packet)), expected)
+        let pictures = showingOrder(stream.packets, decoder)
+        try #require(
+            pictures.count == reference.count,
+            "\(pictures.count) against \(reference.count)"
+        )
+        return (zip(pictures, reference).map(Distance.init), decoder)
+    }
+
+    /// The pictures `decoder` makes of `packets`, in the order FFmpeg gives them: each I- or
+    /// P-picture held back until the next one is decoded, each B-picture at once.
+    static func showingOrder(_ packets: [[UInt8]], _ decoder: MPEG4Decoder) -> [MPEG4Picture] {
+        var shown: [MPEG4Picture] = []
+        var held: MPEG4Picture?
+        for packet in packets {
+            guard let picture = decoder.decode(packet) else { continue }
+            if codingType(packet) == 2 {
+                shown.append(picture)
+            } else {
+                if let held { shown.append(held) }
+                held = picture
+            }
         }
-        return (distances, decoder)
+        if let held { shown.append(held) }
+        return shown
+    }
+
+    /// The packet's `vop_coding_type`: 0 to 3 for I, P, B and S, or nil without a plane.
+    static func codingType(_ packet: [UInt8]) -> Int? {
+        var index = 0
+        while index + 4 < packet.count {
+            if packet[index] == 0, packet[index + 1] == 0, packet[index + 2] == 1,
+               packet[index + 3] == 0xB6 {
+                return Int(packet[index + 4] >> 6)
+            }
+            index += 1
+        }
+        return nil
     }
 
     @Test("Every picture matches FFmpeg's", arguments: fixtures)

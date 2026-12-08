@@ -11,9 +11,11 @@
 // conceal.cpp's ConcealPacket (frameworks/av, media/module/codecs/m4v_h263/dec, tag
 // android-16.0.0_r1), and changed: the picture's state is a value the decoder makes per picture,
 // H.263's short header and data partitioning are left out, and after a damaged packet the
-// concealment starts at the first macroblock not decoded rather than one before it.
+// concealment starts at the first macroblock not decoded rather than one before it. B-planes, which
+// Android's decoder does not decode, follow docs/MPEG4-VIDEO.md ▸ B-pictures ▸ Video packets.
 
-/// Decodes one intra or predicted plane into `current`, predicting from `reference`.
+/// Decodes one plane into `current`. An intra plane predicts from nothing, a predicted one from
+/// `reference`, and a B-plane from `reference` forward and `future` backward.
 ///
 /// It holds the decoder's buffers as pointers, so a picture's loops run with no reference
 /// counting and no exclusivity checks.
@@ -21,7 +23,9 @@ struct PictureDecoder {
     let buffers: DecoderBuffers
     let current: Frame
     let reference: Frame
+    let future: Frame
     let header: PlaneHeader
+    let timing: DirectTiming
     let mpegQuantisation: Bool
     let quantPrecision: Int
     let timeIncrementBits: Int
@@ -42,6 +46,9 @@ struct PictureDecoder {
     var dcScalerChroma = 8
     /// The quantiser a packet header last set (`currVop->quantizer`).
     var planeQuantiser: Int
+    /// A B-plane's last forward and backward vectors, which predict the next ones.
+    var lastForward = (x: 0, y: 0)
+    var lastBackward = (x: 0, y: 0)
     /// How many macroblocks were copied from the reference because their packet was damaged.
     private(set) var concealed = 0
 
@@ -49,14 +56,18 @@ struct PictureDecoder {
         buffers: DecoderBuffers,
         current: Frame,
         reference: Frame,
+        future: Frame,
         header: PlaneHeader,
         layer: MPEG4Layer,
-        reader: BitReader
+        reader: BitReader,
+        timing: DirectTiming
     ) {
         self.buffers = buffers
         self.current = current
         self.reference = reference
+        self.future = future
         self.header = header
+        self.timing = timing
         mpegQuantisation = layer.mpegQuantisation
         quantPrecision = layer.quantPrecision
         timeIncrementBits = layer.timeIncrementBits
@@ -70,11 +81,25 @@ struct PictureDecoder {
     }
 
     /// Decodes every macroblock, concealing any packet that fails.
+    ///
+    /// An intra or predicted plane leaves its macroblocks' modes and vectors in the buffers, where a
+    /// B-plane after it reads them, and a B-plane changes neither.
     mutating func decode() {
-        let intra = header.kind == .intra
-        let markerLength = intra ? 17 : 16 + header.forwardCode
-        let stuffingLength = intra ? 9 : 10
-        if !intra {
+        let bidirectional = header.kind == .bidirectional
+        let markerLength: Int
+        let stuffingLength: Int
+        switch header.kind {
+        case .intra:
+            markerLength = 17
+            stuffingLength = 9
+        case .bidirectional:
+            markerLength = 16 + max(header.forwardCode, header.backwardCode, 2)
+            stuffingLength = 0
+        case .predicted, .sprite:
+            markerLength = 16 + header.forwardCode
+            stuffingLength = 10
+        }
+        if !bidirectional {
             buffers.vectorsX.update(repeating: 0, count: 4 * total)
             buffers.vectorsY.update(repeating: 0, count: 4 * total)
         }
@@ -88,11 +113,14 @@ struct PictureDecoder {
                 markerLength: markerLength, stuffingLength: stuffingLength
             )
             if expected >= total { return }
-            if expected < 0 {
+            let failed = expected < 0
+            if failed {
                 expected = -expected - 1
                 reader.position = packetStart & ~7
             }
             next = nextPacket(markerLength: markerLength) ?? total
+            // A B-plane's packet can end before macroblocks that take no bits.
+            if bidirectional, !failed { expected = skipColocated(from: expected, to: next) }
             if next > expected { conceal(expected..<next, slice: slice) }
             quantiser = planeQuantiser
             slice &+= 1
@@ -111,16 +139,23 @@ struct PictureDecoder {
     ) -> Int {
         var number = start
         usePreviousQuantiser = false
+        lastForward = (0, 0)
+        lastBackward = (0, 0)
+        let bidirectional = header.kind == .bidirectional
         skipMacroblockStuffing(stuffingLength)
         while true {
             moveTo(number)
             buffers.slices[number] = slice
-            guard readMacroblockHeader(quantiser: &quantiser) else { return -(start + 1) }
-            buffers.quantisers[number] = Int16(quantiser)
-            if buffers.modes[number] != Mode.skipped {
-                guard decodeMacroblockData() else { return -(start + 1) }
+            if bidirectional {
+                guard decodeBidirectionalMacroblock(quantiser: &quantiser) else { return -(start + 1) }
             } else {
-                copySkippedMacroblock()
+                guard readMacroblockHeader(quantiser: &quantiser) else { return -(start + 1) }
+                buffers.quantisers[number] = Int16(quantiser)
+                if buffers.modes[number] != Mode.skipped {
+                    guard decodeMacroblockData() else { return -(start + 1) }
+                } else {
+                    copySkippedMacroblock()
+                }
             }
             number += 1
             skipMacroblockStuffing(stuffingLength)
@@ -142,8 +177,10 @@ struct PictureDecoder {
         column = number - row * columns
     }
 
-    /// Skips `0000 0000 1` (or `0000 0000 01` after a predicted plane's `not_coded` bit).
+    /// Skips `0000 0000 1` (or `0000 0000 01` after a predicted plane's `not_coded` bit). A
+    /// B-plane has none, and passes 0.
     private mutating func skipMacroblockStuffing(_ length: Int) {
+        guard length > 0 else { return }
         while reader.peek(length) == 1 {
             reader.skip(length)
         }
@@ -187,14 +224,16 @@ struct PictureDecoder {
         return first
     }
 
-    /// Copies the macroblocks from the reference picture and marks them skipped.
+    /// Copies the macroblocks from the reference picture and marks them skipped. A B-plane copies
+    /// from its past reference and leaves the future reference's modes alone.
     private mutating func conceal(_ range: Range<Int>, slice: Int32) {
         concealed += range.count
+        let bidirectional = header.kind == .bidirectional
         for number in range {
             moveTo(number)
             copySkippedMacroblock()
             buffers.slices[number] = slice
-            buffers.modes[number] = Mode.skipped
+            if !bidirectional { buffers.modes[number] = Mode.skipped }
         }
     }
 }

@@ -63,7 +63,7 @@ struct MPEG4DecoderStreamTests {
         #expect(decoder.decode(Self.plane(kind: 1, coded: false, layer: decoder.layer)) == second)
     }
 
-    @Test("A predicted plane before any key picture, and a B-plane, give nothing")
+    @Test("A predicted plane before any key picture, and a B-plane after only one, give nothing")
     func undecoded() throws {
         let stream = try Fixtures.stream("lavc-4mv-fcode")
         let decoder = try #require(MPEG4Decoder(configuration: stream.configuration))

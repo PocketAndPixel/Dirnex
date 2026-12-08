@@ -4645,6 +4645,17 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     build and in Xcode's alike, and the later flag wins. In the app's own Debug build the stand-in made
     1 030 a second from such a target and 128 from the same file compiled with DirnexCore. Xcode built
     the app with it in Debug and Release with no warning. `@_optimize(speed)` does nothing at `-Onone`.
+  - **The tests stay `-Onone`, and there vDSP's Swift overlay is slow, while its C functions are not.**
+    The overlay's calls are generic, so in a `-Onone` caller they run unspecialised. Measured
+    2026-12-08 on the PSNR of one 704×528 4:2:0 picture: the sum of squared differences and the
+    largest one.
+    - A Swift loop took 50 ms.
+    - `vDSP.integerToFloatingPoint`, `vDSP.subtract`, `vDSP.sumOfSquares` and
+      `vDSP.maximumMagnitude` took 9.8 ms.
+    - `vDSP_vfltu8D`, `vDSP_vsubD`, `vDSP_svesqD` and `vDSP_maxmgvD` took 0.43 ms.
+
+    At `-O`, the loop took 0.44 ms, the overlay 1.17 ms and the C functions 0.46 ms. Moving the film
+    test's comparison (PLAN.md §M43 Slice 3) to the C functions took that test from 32 s to 3.5 s.
     - **To time code inside the app's Debug build without launching the app**, `dlopen` its
       `Dirnex.debug.dylib` from a few lines of C and call a `@_cdecl` function the probe adds. Set
       `DYLD_FRAMEWORK_PATH` to the app's `Contents/Frameworks`, or Sparkle does not load. The app's
@@ -6231,6 +6242,35 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
     The grid prints a two-digit quantiser with no space before it.
   - **With `-flags +bitexact` it writes no user data**, so FFmpeg's decoder sees no encoder and uses
     its default IDCT.
+  - **It seldom moves the quantiser within a B-picture (`dbquant`) unless asked with `-mpv_flags
+    +qp_rd -mbd rd`.** Seen 2026-12-08 making PLAN.md §M43 Slice 3's fixtures: 30 pictures with 19 B,
+    under rate control, one packet a picture.
+    - `-lumi_mask` alone moved the quantiser in no picture at all.
+    - The lumi, p and dark masks together moved it in 2 to 5 of the 7 P-pictures, and in 0 to 4
+      B-pictures, depending on the rate.
+    - Adding `+qp_rd -mbd rd` moved it in every I- and P-picture and in 1 to 10 B-pictures.
+    - `+qp_rd` without `-mbd rd` does not open the encoder: "QP RD needs mbd=rd".
+
+    Encode with `-threads 1` to count this. A video packet's header sets the quantiser too, so with a
+    packet for each slice thread, a picture can change step with no `dbquant` in it.
+  - **Its groups are open, with a group header before every key picture.** The B-pictures shown just
+    before a key picture come after it in the file and predict from the group before. So any fixture
+    with `-bf` and a `-g` shorter than the stream crosses a key picture with its reference pair, with
+    no option needed. Every group header it wrote had `closed_gov` 0. `-flags +cgop` closes the groups,
+    and the encoder does not open with it unless `-sc_threshold 1000000000` turns scene changes off.
+  - **In a B-picture, `-debug mb_type`'s letters mean something else than in a P-picture.**
+    - `S` is a macroblock the future reference skipped, which takes no bits and copies the past one.
+    - `d` is direct mode with `modb` 1, so no delta and no coefficients. `D` is direct mode with
+      something coded.
+    - `>` is forward, `<` backward and `X` interpolated.
+    - A `+` after `D` or `d` means direct mode took the future reference's four vectors.
+
+    In a P-picture, `>` is any predicted macroblock and `>+` one with four vectors. In I- and
+    P-pictures, `i` is intra and `A` intra with AC prediction; a B-picture has no intra macroblocks.
+    Each grid's first line is a ruler of column offsets.
+    - **The grids come in showing order, as FFmpeg gives the pictures out.** The last I- or
+      P-picture, given out when the stream ends, gets no grid, so `lavc-bframes-4mv`'s 30 pictures
+      printed 29.
 - **A raw MPEG-4 stream needs `-f m4v`.** An output named `.m4v` gets the MP4 muxer.
 - **To compare only I- and P-pictures, filter the B-pictures out with
   `-vf "select='not(eq(pict_type\,PICT_TYPE_B))'"`.** In display order those pictures are in their

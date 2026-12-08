@@ -8,7 +8,8 @@
 //
 // Ported to Swift from Android's MPEG-4 decoder, vop.cpp's DecodeVOPHeader (frameworks/av,
 // media/module/codecs/m4v_h263/dec, tag android-16.0.0_r1), and changed: it starts at the
-// plane's start code, since the caller finds it, and keeps no time base.
+// plane's start code, since the caller finds it, and keeps the time fields for the caller's clock
+// (docs/MPEG4-VIDEO.md ▸ B-pictures ▸ Time) rather than a time base of its own.
 
 /// A video object plane's header.
 struct PlaneHeader {
@@ -18,6 +19,10 @@ struct PlaneHeader {
     }
 
     var kind = Kind.intra
+    /// `modulo_time_base`: the whole seconds since the time base the plane counts from.
+    var seconds = 0
+    /// `vop_time_increment`: the ticks into that second.
+    var increment = 0
     /// `vop_coded`: false repeats the reference picture.
     var coded = true
     /// `vop_rounding_type`, which a predicted plane carries.
@@ -26,6 +31,7 @@ struct PlaneHeader {
     var quantiser = 0
     /// `vop_fcode_forward`, or 0 for an intra plane.
     var forwardCode = 0
+    /// `vop_fcode_backward`, which a B-plane carries.
     var backwardCode = 0
 
     /// Reads from the plane's start code. Nil when the header is malformed.
@@ -35,9 +41,10 @@ struct PlaneHeader {
         self.kind = kind
         while reader.readBit() {
             guard !reader.atEnd else { return nil }
+            seconds += 1
         }
         guard reader.readBit() else { return nil }
-        reader.skip(layer.timeIncrementBits)
+        increment = reader.read(layer.timeIncrementBits)
         guard reader.readBit() else { return nil }
         coded = reader.readBit()
         guard coded else { return }

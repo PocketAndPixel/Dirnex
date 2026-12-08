@@ -9,17 +9,26 @@
 // Ported to Swift from Android's MPEG-4 decoder, pvdec_api.cpp's PVAllocVideoData,
 // PVDecodeVopHeader and PVDecodeVopBody (frameworks/av, media/module/codecs/m4v_h263/dec, tag
 // android-16.0.0_r1), and changed: one layer, no scalability or H.263, a picture handed back as
-// three planes cut to the layer's size, and no picture until a key picture has been decoded.
+// three planes cut to the layer's size, and no picture until a key picture has been decoded. The
+// B-pictures, the clock and the group header's time code are not Android's: they are written from
+// docs/MPEG4-VIDEO.md ▸ B-pictures, which describes FFmpeg's decoder in our own words.
 
-/// Decodes an MPEG-4 Part 2 video stream's intra and predicted pictures (Android's decoder,
-/// NOTICE). B-pictures, and the tools `MPEG4Layer.unsupportedTool` names, are not decoded yet.
+/// Decodes an MPEG-4 Part 2 video stream's intra, predicted and bidirectional pictures (Android's
+/// decoder, NOTICE, and docs/MPEG4-VIDEO.md). The tools `MPEG4Layer.unsupportedTool` names are not
+/// decoded.
 public final class MPEG4Decoder {
     public private(set) var layer: MPEG4Layer
     private var buffers: DecoderBuffers
-    /// Which of the two frames holds the reference picture.
-    private var referenceIndex = 0
-    private var hasReference = false
-    /// Macroblocks copied from the reference picture because their packet was damaged, over every
+    /// Which frames hold the past and the future reference, and which one a B-picture is decoded
+    /// into: always the three frames in some order.
+    private var past = 0
+    private var future = 1
+    private var spare = 2
+    /// How many references have been decoded since the start, the last size change or `reset()`,
+    /// up to two.
+    private var references = 0
+    private var clock = PlaneClock()
+    /// Macroblocks copied from a reference picture because their packet was damaged, over every
     /// picture this decoder has made.
     public private(set) var concealedMacroblocks = 0
 
@@ -38,38 +47,68 @@ public final class MPEG4Decoder {
     }
 
     /// Decodes one packet: a plane, perhaps after layer and group headers. Returns the picture,
-    /// or nil for a plane it does not decode, a damaged header, or a predicted plane before any
-    /// key picture.
+    /// or nil for a plane it does not decode, a damaged header, a predicted plane before any key
+    /// picture, or a B-plane without two references.
+    ///
+    /// Pictures come back in the file's order, a B-picture after the reference shown after it.
     public func decode(_ packet: [UInt8]) -> MPEG4Picture? {
         guard let start = planeStart(in: packet) else { return nil }
         return packet.withUnsafeBytes { raw -> MPEG4Picture? in
             var reader = BitReader(UnsafeRawBufferPointer(rebasing: raw[start...]))
             defer { reader.free() }
             guard let header = PlaneHeader(&reader, layer: layer) else { return nil }
-            guard header.coded else { return hasReference ? picture(referenceIndex) : nil }
+            let timing = clock.advance(to: header, resolution: layer.timeIncrementResolution)
+            let bidirectional = header.kind == .bidirectional
+            guard header.coded else {
+                if bidirectional { return references == 2 ? picture(past) : nil }
+                return references > 0 ? picture(future) : nil
+            }
             switch header.kind {
             case .intra:
                 break
             case .predicted:
-                guard hasReference else { return nil }
-            case .bidirectional, .sprite:
+                guard references > 0 else { return nil }
+            case .bidirectional:
+                guard references == 2, let timing else { return nil }
+                decode(header, reader, into: spare, timing: timing)
+                return picture(spare)
+            case .sprite:
                 return nil
             }
-            let target = 1 - referenceIndex
-            var decoder = PictureDecoder(
-                buffers: buffers,
-                current: buffers.frames[target],
-                reference: buffers.frames[referenceIndex],
-                header: header,
-                layer: layer,
-                reader: reader
-            )
-            decoder.decode()
-            concealedMacroblocks += decoder.concealed
-            referenceIndex = target
-            hasReference = true
+            let target = past
+            decode(header, reader, into: target, timing: .none)
+            past = future
+            future = target
+            references = min(references + 1, 2)
             return picture(target)
         }
+    }
+
+    /// Forgets the reference pictures, as after a seek: B-planes give nil until two more are decoded.
+    public func reset() {
+        references = 0
+    }
+
+    /// Decodes a plane into frame `target`, predicting from the past and future references.
+    private func decode(
+        _ header: PlaneHeader,
+        _ reader: BitReader,
+        into target: Int,
+        timing: DirectTiming
+    ) {
+        let bidirectional = header.kind == .bidirectional
+        var decoder = PictureDecoder(
+            buffers: buffers,
+            current: buffers.frames[target],
+            reference: buffers.frames[bidirectional ? past : future],
+            future: buffers.frames[future],
+            header: header,
+            layer: layer,
+            reader: reader,
+            timing: timing
+        )
+        decoder.decode()
+        concealedMacroblocks += decoder.concealed
     }
 
     /// The offset of the plane's start code. A layer header before it replaces the decoder's
@@ -83,6 +122,7 @@ public final class MPEG4Decoder {
             }
             let code = packet[index + 3]
             if code == 0xB6 { return index }
+            if code == 0xB3 { readGroupTime(packet, at: index + 4) }
             if code & 0xF0 == 0x20 {
                 guard let layer = MPEG4Layer(configuration: Array(packet[index...])),
                       layer.unsupportedTool == nil
@@ -90,7 +130,7 @@ public final class MPEG4Decoder {
                 if layer != self.layer {
                     if layer.width != self.layer.width || layer.height != self.layer.height {
                         buffers = DecoderBuffers(layer: layer)
-                        hasReference = false
+                        references = 0
                     } else {
                         buffers.load(layer)
                     }
@@ -100,6 +140,16 @@ public final class MPEG4Decoder {
             index += 4
         }
         return nil
+    }
+
+    /// A group-of-planes header's time code (hours, minutes, a marker, seconds), which sets the
+    /// clock's base. One whose first 23 bits are all zero, which its marker bit rules out, is
+    /// taken as damaged and left alone, as FFmpeg leaves it.
+    private func readGroupTime(_ packet: [UInt8], at index: Int) {
+        guard index + 3 <= packet.count else { return }
+        let bits = Int(packet[index]) << 16 | Int(packet[index + 1]) << 8 | Int(packet[index + 2])
+        guard bits >> 1 != 0 else { return }
+        clock.startGroup(hours: bits >> 19, minutes: (bits >> 13) & 63, seconds: (bits >> 6) & 63)
     }
 
     /// A frame cut to the layer's size.
@@ -173,6 +223,10 @@ final class DecoderBuffers {
     /// Six blocks of coefficients, the 16-wide prediction, and the transform's output.
     let blocks: UnsafeMutablePointer<Int16>
     let prediction: UnsafeMutablePointer<UInt8>
+    /// A B-macroblock's backward prediction, laid out as `prediction`, and its vectors: four x and
+    /// four y forward, then four x and four y backward.
+    let backwardPrediction: UnsafeMutablePointer<UInt8>
+    let bidirectionalVectors: UnsafeMutablePointer<Int>
     let transform: UnsafeMutablePointer<Int32>
     let intraMatrix: UnsafeMutablePointer<Int32>
     let interMatrix: UnsafeMutablePointer<Int32>
@@ -191,7 +245,7 @@ final class DecoderBuffers {
             return pointer
         }
         let lumaSize = width * height
-        frames = (0..<2).map { _ in
+        frames = (0..<3).map { _ in
             Frame(
                 luma: allocate(lumaSize, UInt8(128)),
                 cb: allocate(lumaSize / 4, UInt8(128)),
@@ -210,6 +264,8 @@ final class DecoderBuffers {
         acColumns = allocate(32, Int16(0))
         blocks = allocate(6 * 64, Int16(0))
         prediction = allocate(384, UInt8(0))
+        backwardPrediction = allocate(384, UInt8(0))
+        bidirectionalVectors = allocate(16, 0)
         transform = allocate(64, Int32(0))
         intraMatrix = allocate(64, Int32(0))
         interMatrix = allocate(64, Int32(0))

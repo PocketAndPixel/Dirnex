@@ -65,7 +65,7 @@ extension PictureDecoder {
     }
 
     /// Decodes and dequantises one inter block. False on a code error.
-    private mutating func decodeInterBlock(_ component: Int) -> Bool {
+    mutating func decodeInterBlock(_ component: Int) -> Bool {
         let block = buffers.blocks + component &* 64
         block.update(repeating: 0, count: 64)
         let quantiser = Int(buffers.quantisers[macroblock])
