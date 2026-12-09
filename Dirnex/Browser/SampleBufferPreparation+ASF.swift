@@ -1,8 +1,8 @@
 import DirnexCore
 
 /// ASF in the core's player (PLAN.md §M44 ▸ Slice 1): a `.wmv`, `.wma` or `.asf` holding streams this
-/// Mac decodes, such as MPEG-4 Part 2 and MP3. Windows Media Video and Audio keep the card until the core
-/// decodes them (Slices 2 to 4).
+/// Mac decodes, such as MPEG-4 Part 2 and MP3, or WMA versions 1 and 2, which the core decodes (Slice 2).
+/// Windows Media Video keeps the card until the core decodes it (Slices 3 and 4).
 extension SampleBufferPreparation {
     /// `file` ready to play, with the sound in `language` where it has one that decodes, or `nil` when
     /// it holds nothing this Mac decodes. Reads each picture and sound stream's first object from the
@@ -24,13 +24,14 @@ extension SampleBufferPreparation {
             if case let .audio(audio) = entry.value { sounds[Int(entry.key)] = audio }
         }
         let decoded = decodingDTS(&formats) { firstObjects[Int($0)] }
+        let wma = decodingWMA(&formats, streams: candidates)
         let plan = ASFPlaybackPlan(tracks: file.streams, language: language) { stream in
             formats[UInt64(stream.number)].map(MediaSampleBridge.canDecode) == true
         }
         guard plan.isPlayable else { return nil }
         let picture = plan.video
         let demuxer: @Sendable (ASFStream?) -> any MediaDemuxing = { sound in
-            decoding(
+            let base = decoding(
                 ASFDemuxer(
                     file: file,
                     streams: [picture, sound].compactMap(\.self),
@@ -38,6 +39,7 @@ extension SampleBufferPreparation {
                 ),
                 decoded
             )
+            return wma.isEmpty ? base : WMADecodingDemuxer(base, decoding: wma)
         }
         let audioTracks = decodableSounds(
             plan.audioTracks.map { (UInt64($0.track.number), $0.isDecodable) }
@@ -51,6 +53,23 @@ extension SampleBufferPreparation {
             demuxer: demuxer(plan.audio),
             makeDemuxer: { number in demuxer(file.stream(number: Int(clamping: number))) }
         )
+    }
+
+    /// WMA versions 1 and 2, which no Mac decodes (PLAN.md §M44 ▸ Slice 2): each such stream in `streams`
+    /// gets the format of the PCM the core decodes it to. A stream WMA's reader refuses, such as WMA Pro,
+    /// is left without one, and so undecodable. Returns the streams' configurations by track, for
+    /// `WMADecodingDemuxer`.
+    static func decodingWMA(
+        _ formats: inout [UInt64: MediaSampleFormat],
+        streams: [ASFStream]
+    ) -> [UInt64: WMAConfiguration] {
+        var decoded: [UInt64: WMAConfiguration] = [:]
+        for stream in streams where stream.kind == .audio && formats[UInt64(stream.number)] == nil {
+            guard let configuration = try? WMAConfiguration(stream: stream) else { continue }
+            decoded[UInt64(stream.number)] = configuration
+            formats[UInt64(stream.number)] = .audio(.decodedWMA(configuration))
+        }
+        return decoded
     }
 
     /// An ASF file's sound streams as the menu and the tooltip name them: the language its extended

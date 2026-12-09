@@ -5,10 +5,10 @@ import Testing
 
 @testable import Dirnex
 
-/// ASF in Quick View (PLAN.md §M44 ▸ Slice 1): AVFoundation refuses the container, the core reads it,
-/// and a file holding codecs this Mac decodes plays in the player Matroska and AVI play through, while
-/// Windows Media Video and Audio get the card naming them. The files are the core's ASF fixtures
-/// (`scripts/generate_asf_fixtures.py`).
+/// ASF in Quick View (PLAN.md §M44 ▸ Slices 1 and 2): AVFoundation refuses the container, the core reads
+/// it, and a file holding codecs this Mac or the core decodes plays in the player Matroska and AVI play
+/// through, while Windows Media Video and WMA Pro get the card naming them. The files are the core's ASF
+/// fixtures (`scripts/generate_asf_fixtures.py`).
 @Suite("Quick View ASF")
 @MainActor
 struct QuickViewASFTests {
@@ -184,16 +184,65 @@ struct QuickViewASFTests {
         )
     }
 
-    @Test("WMA alone gets the card too")
-    func soundCard() async throws {
+    @Test("a .wma of WMA v2 plays in the core's player, the core decoding it")
+    func playsWMA() async throws {
         let tree = try TempDirectory()
         defer { tree.cleanup() }
         let url = try fixture("lavf-wmav2.wma", as: "tone.wma", in: tree)
         let view = surface()
         try await show(url, on: view)
         let media = try #require(view.mediaView)
+        let player = try #require(media.sampleBufferPlayer, "the core's player, not the card")
+        #expect(!media.showsCard)
+        #expect(view.headerView?.caption?.media?.facts == "WMA")
+        media.togglePlayback()
+        try await settleUntil(within: Self.budget) { player.currentSeconds > 0.5 }
+        if player.currentSeconds < 1.8 {
+            media.togglePlayback()
+            #expect(!media.isPlaying)
+        }
+        #expect(player.audioError == nil, "the PCM was taken")
+    }
+
+    /// FFmpeg 9.1 decodes the fixture to 88 064 samples a channel, two frames of 2 048 dropped at the
+    /// start, and times the first at 92.9 ms (docs/WINDOWS-MEDIA.md ▸ WMA ▸ Output).
+    @Test("the WMA's packets: PCM the renderer takes, end to end, as many samples as FFmpeg's")
+    func wmaPackets() throws {
+        let file = try ASFFile(
+            source: FileByteSource(url: Self.fixtures.appending(path: "lavf-wmav2.wma"))
+        )
+        let prepared = try #require(SampleBufferPreparation.prepare(file, language: nil))
+        let sound = try #require(prepared.audio)
+        let format = try #require(sound.audio)
+        #expect(format.formatID == MediaSampleFormat.code("lpcm") && format.channels == 2)
+        #expect(prepared.sounds.map(\.codec) == ["WMA"] && prepared.sounds.allSatisfy(\.isDecodable))
+        var demuxer = prepared.demuxer
+        var packets: [MediaPacket] = []
+        while let packet = try demuxer.next(track: sound.number) {
+            packets.append(packet)
+        }
+        #expect(packets.reduce(0) { $0 + ($1.frameCount ?? 0) } == 88064)
+        #expect(packets.first.map { abs(Double($0.time) / 1e9 - 4096.0 / 44100) < 1e-6 } == true)
+        let gaps = zip(packets, packets.dropFirst()).filter { $0.time + ($0.duration ?? 0) != $1.time }
+        #expect(gaps.isEmpty)
+    }
+
+    /// The fixture's format tag made WMA Pro's, which the core's reader refuses.
+    @Test("WMA Pro keeps the card")
+    func wmaProCard() async throws {
+        let tree = try TempDirectory()
+        defer { tree.cleanup() }
+        var bytes = try Data(contentsOf: Self.fixtures.appending(path: "lavf-wmav2.wma"))
+        let tag = Data([0x61, 0x01, 0x02, 0x00, 0x44, 0xAC, 0x00, 0x00])
+        let found = try #require(bytes.range(of: tag))
+        bytes[found.lowerBound] = 0x62
+        let url = tree.root.appendingPathComponent("tone.wma")
+        try bytes.write(to: url)
+        let view = surface()
+        try await show(url, on: view)
+        let media = try #require(view.mediaView)
         #expect(media.sampleBufferPlayer == nil && media.showsCard)
-        #expect(media.card.detailLabel.stringValue.hasPrefix("Windows Media · WMA"))
+        #expect(media.card.detailLabel.stringValue.hasPrefix("Windows Media · WMA Pro"))
     }
 
     @Test("the preparation: MPEG-4's format from the stream's own bytes, and the sound named")

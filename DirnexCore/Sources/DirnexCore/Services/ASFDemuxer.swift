@@ -29,6 +29,8 @@ public struct ASFDemuxer: Sendable {
     private struct TrackState: Sendable {
         let stream: ASFStream
         let audio: MediaSampleFormat.Audio?
+        /// A WMA stream given no format, whose objects are timed by their superframe headers.
+        let wma: WMAConfiguration?
         /// Finds the frames in a sound whose format is given and whose frames carry headers.
         var splitter: AudioFrameSplitter?
         /// When the next frame starts, while one runs over from an object to the next.
@@ -62,7 +64,8 @@ public struct ASFDemuxer: Sendable {
         var states: [Int: TrackState] = [:]
         for stream in streams {
             let audio = formats[stream.number]
-            var state = TrackState(stream: stream, audio: audio)
+            let wma = audio == nil && stream.kind == .audio ? try? WMAConfiguration(stream: stream) : nil
+            var state = TrackState(stream: stream, audio: audio, wma: wma)
             if audio != nil, case let .framed(syntax)? = stream.aviTwin.audioPacking(firstFrame: nil) {
                 state.splitter = AudioFrameSplitter(syntax: syntax)
             }
@@ -213,6 +216,11 @@ public struct ASFDemuxer: Sendable {
             duration = audio.sampleRate > 0
                 ? Int64((Double(frames) * 1_000_000_000 / audio.sampleRate).rounded())
                 : nil
+        } else if stream.kind == .audio, let wma = state.wma {
+            // Never less than it decodes to (WMAConfiguration.frameCount), so a seek keeps the object
+            // that holds its target.
+            let frames = wma.frameCount(of: building.data) * wma.frameLength
+            duration = Int64((Double(frames) * 1_000_000_000 / Double(wma.sampleRate)).rounded())
         } else if stream.kind == .audio {
             duration = state.audio?.packetDuration
             if let frames = state.audio?.framesPerPacket, frames > 0 { frameCount = frames }

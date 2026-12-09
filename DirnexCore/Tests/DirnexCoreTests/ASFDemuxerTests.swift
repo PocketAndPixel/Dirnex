@@ -90,7 +90,9 @@ struct ASFDemuxerTests {
         #expect(shown == expected.filter { $0.milliseconds >= 2500 })
     }
 
-    @Test("a seek with no index walks the packets, and sound before the target is not given")
+    /// Each WMA object here is one frame of 2 048 samples, 46.4 ms, which its length now tells, so the
+    /// object at 975 ms holding the target is kept (PLAN.md §M44 ▸ Slice 2).
+    @Test("a seek with no index walks the packets, and sound ending before the target is not given")
     func seekByWalking() throws {
         let name = "lavf-wmav2.wma"
         let file = try ASFFixtures.open(name)
@@ -100,7 +102,8 @@ struct ASFDemuxerTests {
         while let packet = try demuxer.next(track: 1) {
             objects.append(.init(packet))
         }
-        let expected = try ASFFixtures.ffmpegObjects(name).filter { $0.milliseconds >= 1000 }
+        let expected = try ASFFixtures.ffmpegObjects(name).filter { Double($0.milliseconds) + 2048 / 44.1 > 1000 }
+        #expect(expected.first?.milliseconds == 975)
         #expect(objects == expected)
     }
 

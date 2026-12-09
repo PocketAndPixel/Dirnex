@@ -135,7 +135,13 @@ public struct MediaSampleClock: Equatable, Sendable {
         return (statedTime, length)
     }
 
-    private func nanoseconds(_ count: Int) -> Int64 {
+    /// Where the run's last packet ended, or `nil` before the first.
+    public var end: Int64? {
+        anchor.map { $0 + nanoseconds(samples) }
+    }
+
+    /// How long `count` samples play, in nanoseconds.
+    public func nanoseconds(_ count: Int) -> Int64 {
         Int64((Double(count) * 1_000_000_000 / sampleRate).rounded())
     }
 }

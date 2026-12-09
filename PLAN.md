@@ -368,6 +368,71 @@ card until Slices 2 to 4.
 - **Not tested:** a sound frame begun in one object and finished in the next. No file here has one:
   FFmpeg's muxer writes one frame to an object, and the minted file packs whole frames.
 
+**Slice 2, core pass (2026-12-09).** WMA versions 1 and 2 decode in the core (`WMAConfiguration`,
+`WMADecoder`, `WMATransform`, `WMACode`, and `WMADecodingDemuxer`, which is `MediaDemuxing`), written
+from [docs/WINDOWS-MEDIA.md](docs/WINDOWS-MEDIA.md) ▸ WMA, FFmpeg 9.1's `wmadec.c` and `wma.c` in our
+own words. The codes, bands and critical frequencies are numbers from `scripts/generate_wma_tables.py`,
+which records each source's SHA-256; NOTICE credits them.
+
+- **The bar is FFmpeg's samples, to over 130 dB** a channel. That is single precision's rounding: the
+  inverse transform is vDSP's DCT-IV, measured against FFmpeg's rather than ported. All ten fixtures land
+  between 135 and 139 dB, with FFmpeg's count of samples and no packet refused.
+- **Fixtures** come from `scripts/generate_wma_fixtures.py`, each with FFmpeg's decode beside it,
+  deflated (1.0 MB in all):
+  - **seven from FFmpeg's encoder**, versions 1 and 2, mono and stereo, 16 to 48 kHz, chosen to take
+    every rate's noise rule and every code pair;
+  - **three minted bit by bit**, since FFmpeg's encoder writes one block length, no reservoir,
+    Huffman-coded exponents and no noise bands: the reservoir with frames across packets, blocks of
+    every length in random order, mid/side with either channel uncoded, noise bands and their gains,
+    every escape, and line spectral pairs. The script mints from the repository's own tables, so
+    FFmpeg's decode checks those too.
+  - **Negative controls:** four faults put in on purpose (windows at the block's own length, exponents
+    not shifted for a shorter block, noise gains dropped, the frame across packets dropped) each left
+    the encoder's seven above the bar and took every minted file to 63 dB or less.
+- **Minting found a case FFmpeg cannot answer.** Version 1 with Huffman-coded exponents and blocks of
+  several lengths makes FFmpeg read past its band table into the fields after it (docs ▸ Frames and
+  blocks), and its decode errs in ways that change with the bits. Dirnex reads zeros there. No file
+  here has such a stream, and the version 1 file is minted with line spectral pairs instead.
+- **Both samples on this Mac are silent:** FFmpeg's decode of each peaks at 0. So they hold the
+  superframes' layout, not the sound: every packet decodes, to FFmpeg's 2 371 584 and 2 578 432
+  samples a channel. The suite runs when `DIRNEX_ASF_SAMPLES` names their folder, as
+  `DIRNEX_MPEG4_FILM` does for M43's.
+- **Timing is FFmpeg's:** two frames dropped after the start and every seek, the rest timed from
+  where they began, and the frame left over added at the end. Packets are timed by their samples
+  (`MediaSampleClock`, as decoded DTS is), which carries the WMV sample's loosely stated objects on
+  without a gap.
+- **Slice 1's known limit is gone.** The ASF demuxer now times a WMA object by its superframe
+  headers, so a seek keeps the object holding its target. `seekByWalking` was changed to match.
+- **One difference from FFmpeg, on damage only:** a refused packet drops the held remainder, where
+  FFmpeg keeps it after some refusals and finishes the same frame again (docs ▸ Superframes).
+- **Speed, Debug:** the hot buffers are raw pointers, since the core builds `-Onone`. The WMV sample's
+  54 s of sound decodes in 1.07 s under `swift test`, and the ASF sample's 58 s in 3.1 s.
+- **Checks:** `swift test` passed (6 315), and both linters are clean.
+
+**Slice 2, app pass (2026-12-09).** A `.wma` of WMA v1 or v2 plays in Quick View.
+`SampleBufferPreparation+ASF` gives each such stream the format of the PCM the core decodes it to, and
+wraps the demuxer in `WMADecodingDemuxer`, as decoded DTS is wrapped. WMA Pro, Lossless and Voice keep
+the card. So does any file whose picture is Windows Media Video, the samples included, until Slices 3
+and 4.
+
+- **Tests** (`QuickViewASFTests`): a `.wma` plays in the core's player, reading "WMA". Its packets
+  run end to end from 92.9 ms and add up to FFmpeg's 88 064 samples a channel. WMA Pro, made by changing
+  the fixture's format tag, keeps the card. These replace Slice 1's test that WMA alone gets the card.
+- **Live, in `build/live-copy`:** four files played in Quick View, each started by the autoplay
+  setting as it opened.
+  - A 20 s tone from FFmpeg's encoder played to 0:20 and stopped there. After a click on the middle of
+    its timeline, it played on from 0:10.
+  - FFmpeg's 2 s fixture played to its end, and so did the minted reservoir stream and version 1.
+  - Not heard: nothing on this Mac listens to the copy's sound.
+  - The copy's launch removed `$TMPDIR/DirnexRemote`, as LIVE-VERIFICATION.md warns. Its 209 files,
+    copied aside first, went back.
+- **Checks:** `swift test` passed (6 315), and `xcodebuild test` passed whole (2 882, one known
+  issue). Both linters are clean, and the defaults domain was unchanged by content after the suite and
+  after the live run.
+  - That suite ran with Oleg's release build open and a load average of 11, and passed. So the
+    release build open does not break it. Slice 1 still leaves open whether his Debug build does,
+    or the load.
+
 ### Still open
 
 Everything through M43 is shipped, and the record of it — the milestone checklists, the dated

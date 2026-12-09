@@ -86,6 +86,18 @@ The decoder's folder carries this attribution notice:
 
   Copyright (c) 2005-2008, The Android Open Source Project
 
+Windows Media Audio tables. Dirnex's WMA decoder (DirnexCore, WMA*.swift) is
+its own, written from docs/WINDOWS-MEDIA.md, which describes FFmpeg's decoder
+in Dirnex's own words; WMA has no published specification. Its code, band and
+frequency tables, and nothing else, are numbers taken from FFmpeg
+(https://ffmpeg.org) at tag n9.1: libavcodec/wmadata.h, copyright (c) 2002 The
+FFmpeg Project; libavcodec/aactab.c, Copyright (c) 2005-2006 Oded Shimon,
+Copyright (c) 2006-2007 Maxim Gavrilov; and libavcodec/wma_freqs.c. FFmpeg
+licenses them under the GNU Lesser General Public License, version 2.1 or
+later. They are generated into WMATables.swift and WMACoefficientTables0.swift
+to WMACoefficientTables2.swift by scripts/generate_wma_tables.py, which records
+each source file's SHA-256.
+
 LICENSE TEXTS
 -------------
 

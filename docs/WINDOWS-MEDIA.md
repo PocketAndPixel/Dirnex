@@ -1,7 +1,7 @@
 # Windows Media
 
-What `DirnexCore` does with Windows Media files (PLAN.md §M44): the ASF container, and later WMA
-and WMV3. FFmpeg's demuxer and decoders are the reference. Their licence is the LGPL, so the core
+What `DirnexCore` does with Windows Media files (PLAN.md §M44): the ASF container, WMA versions 1
+and 2, and later WMV3. FFmpeg's demuxer and decoders are the reference. Their licence is the LGPL, so the core
 must not become a work based on their code (PLAN.md §M43 ▸ Decided 2026-12-08):
 
 - FFmpeg's process is written down here first, in our own words, as behaviour, with no code.
@@ -246,3 +246,304 @@ Each payload:
   damage. Dirnex reads each packet where the packet size puts it.
 - **Encrypted streams** are listed and never decoded; FFmpeg decrypts one old scheme with a key it is
   given.
+
+## WMA
+
+Read 2026-12-09 in FFmpeg 9.1 (tag `n9.1`): `libavcodec/wmadec.c`, `wma.c`, `wma.h`,
+`wma_common.c`, `wma_freqs.c` and `wmadata.h`, which FFmpeg registers as the `wmav1` and `wmav2`
+decoders, and the sine window of `sinewin_tablegen.h`. WMA has no published specification. The
+inverse transform was measured rather than read (▸ The inverse transform). The tables come over as
+numbers through `scripts/generate_wma_tables.py` (▸ Tables).
+
+The bits are read from the top of each byte down, as MPEG's are.
+
+### The format
+
+- **Format tag `0x0160` is version 1, `0x0161` version 2.** Pro (`0x0162`), Lossless (`0x0163`) and
+  Voice (`0x000A`) are other codecs, and keep the card.
+- **The flags are 16 bits of the format's extra data** (the bytes after the `WAVEFORMATEX`'s 18): at
+  byte 2 for version 1, when there are at least 4, and at byte 4 for version 2, when there are at least
+  6. Otherwise they are 0.
+  - Bit 0: exponents are coded by a Huffman code; clear, by line spectral pairs (▸ Exponents).
+  - Bit 1: the bit reservoir: a packet is a superframe holding several frames (▸ Superframes).
+  - Bit 2: blocks of several lengths (▸ Blocks).
+  - Bits 3–4: how many block lengths (▸ Frames and blocks).
+  - **A version 2 stream with at least 8 bytes of extra data whose flags are exactly `0x000D`** has
+    blocks of one length, whatever bit 2 says. FFmpeg does this for one file it was sent.
+- **The bit rate is the format's average bytes a second times 8.** FFmpeg refuses a rate over 50 000,
+  more than two channels, a bit rate of 0 and a block alignment of 0.
+- **The WMV sample's** is version 2 at 44.1 kHz in stereo, 128 016 bit/s, a block alignment of 5 945
+  and flags `0x000F`. **FFmpeg's encoder** writes flags `0x0001` and nothing else: no reservoir, one
+  block length, and Huffman-coded exponents. The ASF sample's are those.
+
+### Frames and blocks
+
+- **A frame is 2^*b* samples a channel**: *b* is 9 at 16 kHz or under, 10 at 22 050 Hz or under (and
+  at 32 kHz or under for version 1), and 11 above.
+- **With blocks of several lengths**, the count of lengths is bits 3–4 of the flags plus 1, plus 2 more
+  when the bit rate per channel is 32 000 or more, at most *b* − 7, and then plus 1. A block of length
+  number *k* is the frame length shifted right by *k*: 2 048, 1 024, 512, 256 and 128 at *b* = 11 with
+  all five. Otherwise every block is a whole frame.
+- **Rates are rounded down for version 2** to 44 100, 22 050, 16 000, 11 025 or 8 000, the first one
+  the rate reaches, for the choices below. Version 1 uses its rate as it is, and so does every
+  computation below that names the rate rather than the rounded rate.
+- **Bits a sample** is the bit rate over channels times the rate, in single precision. For stereo the
+  choices below use it times 1.6 ("the stereo figure"); for mono, as it is.
+- **The reservoir's offset field** is *n* + 2 bits wide, where 2^*n* is the largest power of two at or
+  under the integer part of bits a sample × frame length ÷ 8 + 0.5. FFmpeg refuses a stream where that
+  width plus 3 is over 25.
+- **Noise coding** is on unless the rule below turns it off, and the top of the coded spectrum, the
+  high frequency, starts at half the rate:
+
+  | Rounded rate | Rule |
+  |---|---|
+  | 44 100 | stereo figure 0.61 or more: off; otherwise × 0.4 |
+  | 22 050 | stereo figure 1.16 or more: off; 0.72 or more: × 0.7; otherwise × 0.6 |
+  | 16 000 | bits a sample over 0.5: × 0.5; otherwise × 0.3 |
+  | 11 025 | × 0.7 |
+  | 8 000 | bits a sample 0.625 or less: × 0.5; over 0.75: off; otherwise × 0.65 |
+  | any other | bits a sample 0.8 or more: × 0.75; 0.6 or more: × 0.6; otherwise × 0.5 |
+
+  The high frequency is single precision, multiplied in double and stored back.
+- **The first coded coefficient** is 3 for version 1 and 0 for version 2.
+- **For each block length**, with *L* its length:
+  - **The exponent bands** (▸ below).
+  - **The last coded coefficient** is the frame length less 9 % of it (an integer division), shifted
+    right by *k*.
+  - **The high band starts** at the integer part of 2*L* × high frequency ÷ rate (single precision),
+    plus 0.5.
+  - **The high bands** are the exponent bands cut to start no lower than the high band's start and to
+    end no higher than the last coded coefficient, keeping those left with any width. There are at
+    most 16.
+- **Version 2's exponent bands.** When *b* − 7 − *k* is under 3 and the rate is at least 22 050, they
+  come from a table for 44 100, 32 000 or 22 050, the highest the rate reaches, at row *b* − 7 − *k*.
+  Otherwise each of the 25 critical frequencies *f* gives a position: 2*L*·*f* + 2·rate, divided by 4 ×
+  rate, times 4 (integer arithmetic), at most *L*. Each position above the one before adds a band
+  of the difference; the walk stops at the first position that reaches *L*.
+- **Version 1's exponent bands.** Each critical frequency gives 2*L*·*f* + rate ÷ 2 (integer), divided
+  by the rate, at most *L*. Every difference from the position before is a band, even 0, and the walk
+  stops after the band that reaches *L*.
+  - **FFmpeg writes every block length's version 1 bands into the first length's row.** So that row
+    ends up holding the shortest block's bands, with any entries beyond them left from longer
+    blocks, and the other rows stay empty. The high bands are worked out as each row is written, so the
+    first length's are right and the others have none. Dirnex does the same, and the version 1
+    stream minted for the tests (▸ Tests) holds it to FFmpeg with blocks of several lengths.
+  - **With Huffman-coded exponents FFmpeg has no answer to hold to.** A length whose row is empty
+    reads each 0 as a band of 4 (▸ Exponents), so a block of 256 values or more runs past the 25
+    entries of its row, past the table's last row, and on into the fields FFmpeg stores after the
+    table: the high band starts and the coefficient bounds. Dirnex reads a 0 for every entry past
+    its table. No file here is such a stream, and the minted one uses line spectral pairs for this
+    reason.
+- **The noise table** holds 8 192 values. A 32-bit seed starts at 1, and each value steps it to seed ×
+  314 159 + 1 (modulo 2³²) and takes it as a signed number times √3 × the noise scale ÷ 2³¹. The noise
+  scale is 0.02 with Huffman-coded exponents and 0.04 with line spectral pairs. One position runs
+  through the table for the whole stream, across both channels.
+- **The coefficient codes come in three pairs.** Pair 2 serves, unless the rate is 32 000 or more:
+  then pair 0 when the stereo figure is under 0.72, and pair 1 when it is under 1.16. The pair's first
+  code serves every channel but the second channel of a block in mid/side stereo, which takes the
+  second.
+
+### Superframes
+
+- **A packet is block alignment bytes.** One that is shorter is refused. One that is longer is that
+  many bytes, and FFmpeg hands the rest back to be decoded as the next packet. So an ASF object of
+  several block alignments is that many packets; a remainder shorter than one is dropped.
+- **Without the reservoir,** a packet is one frame, from its first bit.
+- **With the reservoir,** a packet is a superframe:
+  1. **4 bits** of index, which FFmpeg passes over.
+  2. **4 bits of frame count.** The frames to decode are the count, less 1 when no remainder is held
+     from the packet before.
+  3. **When that leaves none:** with fewer than 0, or 8 bits or fewer left in the packet, the packet is
+     refused. Otherwise every byte after the first is added to the held remainder and nothing comes
+     out. FFmpeg then counts the remainder's length as if each byte were a bit, so it is wrong from
+     there on; Dirnex counts bytes. No file here has such a packet: each needs a frame longer than a
+     packet.
+  4. **The bit offset,** in the width worked out above: how many bits at the packet's start finish
+     the frame the remainder began. More than are left in the packet is refused.
+  5. **With a remainder held,** those bits are added to it, and one frame is decoded from it, starting
+     at the bit the remainder starts at. That frame counts as one of the frames to decode.
+  6. **The rest of the frames** follow one after another from bit 4 + 4 + the offset field's width +
+     the bit offset. A start past the packet's end is refused. The first of them begins with block
+     lengths of its own (▸ Blocks).
+  7. **The new remainder** is the packet from the byte where the last frame ended to the packet's end,
+     with the bit it starts at.
+- **A refused packet gives no sound,** not even a frame it finished before the one refused. Dirnex
+  then drops the remainder and goes on with the object's next packet. FFmpeg drops it only when a frame
+  fails or would overflow the reservoir. A count below 0 (or no frames with 8 bits or fewer left)
+  and frames starting past the packet's end leave it held, so the next packet finishes the same frame
+  again. Only a damaged stream tells the two apart.
+
+### Blocks
+
+A frame is decoded block by block until the blocks fill it. Each block:
+
+1. **Its lengths,** with blocks of several lengths. Each field is ⌊log₂(count − 1)⌋ + 1 bits, and a
+   field's value *v* means a block of length number *v*; *v* past the last length is refused.
+   - **The first frame of a superframe's own,** and the first frame of the stream, start with two
+     fields: the previous block's length and this block's.
+   - **Every other block** takes the previous block's length from the block before, and this one's from
+     the "next" it gave.
+   - **Every block then reads the next block's length.**
+   - **With one length,** all three are the frame's.
+   - A block that would run past the frame's end is refused.
+2. **For stereo, 1 bit:** mid/side.
+3. **For each channel, 1 bit:** whether it is coded. With none coded, the block goes straight to the
+   transform (▸ step 13).
+4. **The total gain:** 1, plus 7-bit fields, read until one is not 127. A field with fewer than 7 bits
+   left is refused.
+5. **The escape's level width,** from the total gain: 13 under 15, 12 under 32, 11 under 40, 10 under
+   45, and 9 from there on.
+6. **Coefficients sent** per channel: the last coded coefficient less the first.
+7. **With noise coding:** for each coded channel, a bit for each high band: set, the band is noise and
+   its coefficients are not sent. Then for each coded channel, each noise band's gain: the first 7
+   bits less 19, every later one the one before plus a high-gain code.
+8. **Whether the exponents are new:** always for a block of the frame's length; otherwise 1 bit. New
+   exponents are read for every coded channel (▸ Exponents), and each channel remembers the length
+   number they were read at. A coded channel with none yet is refused.
+9. **The coefficients of each coded channel** (▸ Coefficients). Version 1 in stereo moves to the next
+   whole byte after each channel's turn, coded or not.
+10. **The scale** is 1 ÷ (*L* ÷ 2), times √(*L* ÷ 2) for version 1.
+11. **Each coded channel's spectrum** (▸ The spectrum).
+12. **Mid/side,** when set and the second channel is coded: a first channel that is not coded is made
+    coded and silent, then each pair of values becomes their sum and their difference.
+13. **The transform** (▸ The inverse transform), and the window into the frame (▸ Windows).
+
+### Exponents
+
+Read at block length *L*, for one channel. The first coefficient's exponent and the band rows are
+for that length.
+
+- **Coded by Huffman:** exponent steps of 10^(1/16), from 10^(−60/16) to 10^(95/16).
+  - **Version 1 starts** with 5 bits plus 10, as a step, filling the first band.
+  - **Version 2 starts** at step 36, with nothing filled.
+  - **Then until *L* values are filled:** a scale code moves the step by its value less 60, and the
+    step's value fills the next band. A step outside the range is refused.
+  - **A band of width 0 fills 4 values**, as FFmpeg's fill does, and the last band may run past *L*.
+  - **The channel's largest exponent** is the largest value filled.
+- **Line spectral pairs:** ten indices, the first and the last two of 3 bits and the rest of 4, each
+  picking a value from its row of the code book. Then for each *i* below *L*:
+  - *w* = 2 cos(π*i* ÷ the frame length). The cosine runs over the frame's length even in a shorter
+    block, as FFmpeg has it.
+  - *p* and *q* start at 0.5. For each odd *j* from 1 to 9, *q* is multiplied by *w* less value *j* − 1,
+    and *p* by *w* less value *j*.
+  - The exponent is (*p*²(2 − *w*) + *q*²(2 + *w*))^(−1/4), and the largest is the channel's largest.
+  - **FFmpeg takes the power by table:** a single-precision value's exponent byte *e* picks 2^(−(*e* −
+    126)/4), and its top 7 mantissa bits *m* pick a line *A*[*m*] + *B*[*m*]·*t*, where *t* is the
+    value's mantissa as a number from 1 to 2. Working down from *m* = 127 with *b* = 1: *a* = ((128 +
+    *m*) ÷ 256)^(−1/4), *A*[*m*] = 2*a* − *b*, *B*[*m*] = *b* − *a*, then *b* = *a*. Dirnex does the same.
+
+### Coefficients
+
+- **A coefficient code's symbols:** 0 is an escape, 1 ends the block, and from 2 on each is a level and
+  a run. The code's level table gives how many runs each level has: level 1 takes the first count of
+  symbols, with runs 0, 1, 2 and so on, level 2 the next, and so on.
+- **Decoding** keeps a position from 0 up to the coefficients sent:
+  - **A level:** the position moves on by the run, then 1 bit gives the sign (1 positive, 0 negative),
+    and the level goes at the position.
+  - **An escape:** the level in the escape's width, then a run in the frame's length bits (*b*, not the
+    block's), then the sign, then the same.
+  - **The position then steps by one,** and the next code is read, until the block ends or the position
+    reaches the coefficients sent.
+  - A position past the coefficients sent is refused. FFmpeg writes each value at the position modulo
+    *L*, and so does Dirnex; a refused block is not heard anyway.
+
+### The spectrum
+
+Each coded channel's *L* values, from its coefficients and exponents. The exponent for coefficient *i*
+is the one at *i* shifted left by this block's length number and right by the exponents' own. The
+multiplier is 10^(total gain × 0.05) ÷ the channel's largest exponent, times the scale.
+
+- **With noise coding,** taking a noise value for every coefficient, in order:
+  1. **Below the first coded coefficient:** noise × exponent × multiplier.
+  2. **The power of each noise band:** the mean of its exponents squared.
+  3. **From the first coded coefficient to the high band's start,** then each high band, with the
+     exponents now counted from the first coded coefficient:
+     - **A noise band:** noise × exponent × a multiplier of its own: the square root of its power over
+       the last noise band's, times 10^(gain × 0.05), divided by the largest exponent times the noise
+       scale, times the scale.
+     - **Anything else:** (the next coefficient sent + noise) × exponent × multiplier.
+  4. **Past the last coded coefficient:** noise × multiplier × the exponent just before where the
+     bands ended, by as many positions as one coefficient spans.
+- **Without noise coding:** zeros below the first coded coefficient, then each coefficient sent ×
+  exponent × multiplier, and zeros past the last. Here the exponents are counted from position 0, not
+  from the first coded coefficient, as FFmpeg has it; it matters to version 1 alone.
+
+### The inverse transform
+
+- ***L* values give 2*L* samples:** sample *n* is −1 ÷ 32 768 × the sum over *k* of value *k* × cos(π
+  ÷ *L* × (*n* + ½ + *L* ÷ 2) × (*k* + ½)). Measured 2026-12-09 on FFmpeg's `AV_TX_FLOAT_MDCT` (inverse,
+  full, scale 1) against that sum without the −1: every impulse came back negated, within 8 × 10⁻⁸.
+- **A channel that is not coded** gives silence, except the second channel of a mid/side block, which
+  gives the first channel's samples.
+
+### Windows
+
+The frame keeps 2 × frame length samples a channel. A block of length *L* at position *p* in the frame
+writes from *F* ÷ 2 + *p* − *L* ÷ 2, where *F* is the frame length. Its window of length *N* is
+sin((*i* + ½) × π ÷ 2*N*) for *i* below *N*.
+
+- **Its first *L* samples,** when the previous block was no shorter: added in, × the window of length
+  *L*. When it was shorter, of length *P*: the middle *P* added in, × the window of length *P*, and the
+  (*L* − *P*) ÷ 2 after them written as they are; the ones before are left alone.
+- **Its last *L* samples,** when the next block is no shorter: written, × the window of length *L*
+  backwards. When it is shorter, of length *N*: the first (*L* − *N*) ÷ 2 written as they are, the
+  middle *N* × the window of length *N* backwards, and the rest written as zeros.
+- **Once the blocks fill the frame,** its first *F* samples are the frame's sound, and the second *F*
+  move down to the start for the next frame.
+
+### Output
+
+- **Each frame gives frame length samples a channel,** so a superframe gives as many frames as it
+  decodes. FFmpeg's output is planar single precision, from −1 to 1.
+- **FFmpeg drops the first 2 × frame length samples** after it opens the decoder and after every seek,
+  and times what is left from where the dropped ones started. The WMV sample's sound starts at
+  0.093 s and the ASF sample's at 0.085 s, two frames in.
+- **At the end FFmpeg adds one more frame,** the first half of what the frame keeps.
+- **ASF times a superframe with reservoir loosely.** The WMV sample's first object is stated at 0 and
+  decodes 16 384 samples (0.3715 s), while its second is stated at 0.325 s. Each later object then
+  starts where the one before ends. FFmpeg passes the stated times on, and its own output runs on
+  sample after sample.
+- **Dirnex gives the same samples,** as 32-bit float PCM with the channels interleaved, an object at
+  a time (`WMADecodingDemuxer`). It drops the first two frames after the start and after every seek,
+  and adds the last at the end, as FFmpeg does. It times its packets by their samples
+  (`MediaSampleClock`, as for decoded DTS): a stated time within half a packet of where the sound has
+  reached is taken as that, so the WMV sample's loose objects run on without a gap. An object that
+  gives no sound starts the count again from the next one's stated time.
+- **For a seek, the ASF demuxer times a WMA object by its superframe headers,** without decoding it:
+  the frames each count states, or one a packet without the reservoir. A count is the frames its
+  packet finishes, or one more when nothing is held before it, so an object never lasts less than it
+  decodes to, and a seek keeps the object that holds its target.
+
+### Tests
+
+`scripts/generate_wma_fixtures.py` writes the fixtures and FFmpeg's decodes of them:
+
+- **Seven files from FFmpeg's encoder,** versions 1 and 2 at several rates and bit rates. Its encoder
+  writes Huffman-coded exponents, one block length and no reservoir.
+- **Three streams minted by the script,** which FFmpeg's encoder never writes: the reservoir with
+  frames across packets, blocks of several lengths, mid/side stereo, noise coding with its high-band
+  gains, escaped coefficients, and line spectral pairs. Version 2 is minted with each kind of
+  exponent, and version 1 with line spectral pairs (▸ Frames and blocks).
+- **Dirnex matches FFmpeg** to over 130 dB on every fixture, which is single precision's rounding.
+  Four faults put in on purpose (windows at the block's own length, exponents not shifted for a
+  shorter block, noise bands' gains dropped, the frame across packets dropped) each left the encoder's
+  files above that bar and took every minted one to 63 dB or less.
+- **The two Windows Media samples on this Mac are silent,** FFmpeg's decode of both peaking at 0, so
+  they hold the superframes' layout and FFmpeg's sample counts and nothing of the sound.
+
+### Tables
+
+`scripts/generate_wma_tables.py` takes them as numbers from FFmpeg 9.1, recording each file's SHA-256:
+
+- **From `wmadata.h`:** the six coefficient codes (code and length for each symbol) and their level
+  tables, the exponent band rows for 22 050, 32 000 and 44 100, the high-gain code, and the line
+  spectral pairs' code book.
+  - **The high-gain code** is 37 (symbol, length) pairs in the order of their codes: the first takes the
+    code of all zeros at its length, and each next one the code after the one before, at its own
+    length. A symbol's value is its number less 18.
+- **From `aactab.c`:** the scale code, which is AAC's scale factor code (121 codes and lengths).
+- **From `wma_freqs.c`:** the 25 critical frequencies.
+
+All seven codes are complete: their lengths' Kraft sums are exactly 1. The exponent steps are not
+taken: FFmpeg's table of them is 10^(*i* ÷ 16) for *i* from −60 to 95, and all 156 match that,
+computed in double and stored in single precision.
