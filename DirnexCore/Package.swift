@@ -30,13 +30,18 @@ let package = Package(
             name: "MPEG4Video",
             swiftSettings: [.unsafeFlags(["-O"])]
         ),
+        // The VC-1 (WMV3) video decoder, built `-O` for the same reason (PLAN.md §M44).
+        .target(
+            name: "VC1Video",
+            swiftSettings: [.unsafeFlags(["-O"])]
+        ),
         .target(
             name: "DirnexCore",
-            dependencies: ["CArchiveShim", "MPEG4Video"]
+            dependencies: ["CArchiveShim", "MPEG4Video", "VC1Video"]
         ),
         .testTarget(
             name: "DirnexCoreTests",
-            dependencies: ["DirnexCore", "MPEG4Video"],
+            dependencies: ["DirnexCore", "MPEG4Video", "VC1Video"],
             // Real bytes, not a hand-built imitation: a `.DS_Store` written by the system itself
             // when files were trashed from a scratch volume. A fixture a test *constructs* would
             // only prove the reader agrees with the test's own idea of the format.

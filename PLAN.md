@@ -282,13 +282,14 @@ Mac decodes either stream. M42 left VC-1 and WMV on the card for want of a decod
 
 **Decided 2026-12-09 (Oleg): go ahead** with the 38 US patents as they stand.
 
-**Still open (Oleg),** neither needed before Slice 3:
+**Settled 2026-12-09 (Oleg): ST 421:2013 was downloaded and its front matter read first.** It sets
+no limit on AI or commercial use, so VC-1 is written from it ([docs/VC1-VIDEO.md](docs/VC1-VIDEO.md)).
 
-1. **Reading ST 421:2013** means downloading its PDF from SMPTE's library, to read its front matter
-   first.
-2. **Slice 5's streams:** fetch conformance streams (SMPTE's, or FFmpeg's FATE samples, licences not
+**Still open (Oleg),** not needed before Slice 5:
+
+1. **Slice 5's streams:** fetch conformance streams (SMPTE's, or FFmpeg's FATE samples, licences not
    read), or leave those tools on the card until a file needs them, as M43 left global motion
-   compensation. Recommended: the card.
+   compensation. Recommended: the card. Slice 3 adds a third way, minting them (▸ Slice 3, core pass).
 
 **Slice 1, core pass (2026-12-09).** The ASF reader is in the core (`ASFHeader`, `ASFFile`,
 `ASFPacket`, `ASFStream`, `ASFDemuxer`, which is `MediaDemuxing`), written from
@@ -432,6 +433,51 @@ and 4.
   - That suite ran with Oleg's release build open and a load average of 11, and passed. So the
     release build open does not break it. Slice 1 still leaves open whether his Debug build does,
     or the load.
+
+**Slice 3, core pass (2026-12-10).** WMV3 key pictures decode in the core, in a new target built
+`-O`, `VC1Video` (`VC1Decoder`, `VC1Sequence`, `VC1PictureHeader`, `VC1IntraPicture`, `VC1Transform`,
+`VC1LoopFilter`, `VC1Codes`, `VC1BitReader`), written from ST 421:2013 through
+[docs/VC1-VIDEO.md](docs/VC1-VIDEO.md). The code, scan and quantizer tables are numbers from
+`scripts/generate_vc1_tables.py`, which records each source's SHA-256; NOTICE credits them. A P- or
+B-picture gives no picture yet, and the app is untouched.
+
+- **The sample's 11 key pictures match FFmpeg's byte for byte,** read through Slice 1's ASF reader.
+  They did on the first run: VC-1's integer transform leaves no drift, as the proposal expected.
+  - **Negative control:** FFmpeg's first key picture with its loop filter skipped differs from its own
+    in 412 055 bytes, and the test holds ours to differ from that one.
+- **No bitplanes yet.** A simple- or main-profile I-picture has none, so they move to Slice 4 with the
+  P-pictures that use them.
+- **What is refused, and why:**
+  - **FFmpeg reads STRUCT_C's reserved bits as older WMV3 tools:** an older intra coding, another
+    transform and scan, another P-picture subblock syntax. A stream with one set the other way is
+    refused rather than decoded wrongly.
+  - **Sync markers**, which a key picture does not need, because FFmpeg does not read them and nothing
+    could check ours.
+  - **Slice 5's tools**, by name: multires, overlap, range reduction, B-pictures and DQUANT.
+- **A skipped picture differs from FFmpeg's on purpose.** Dirnex gives the reference again. FFmpeg
+  gives nothing and leaves the repeat to the container's timing.
+- **The fixtures are minted,** since FFmpeg has no VC-1 encoder. `scripts/generate_vc1_fixtures.py` is
+  a small I-picture encoder written from the doc, and FFmpeg decodes what it writes. Five RCV files of
+  eight pictures, 180 KB with FFmpeg's pictures deflated, reach what the sample does not: PQUANT 1 and
+  from 8 up, the explicit and uniform quantizers, the coding sets it never takes, the DC escape, both
+  ends of each escape-size table, the simple profile, the loop filter off, and sizes of no whole
+  macroblocks. All 40 pictures match.
+  - **Negative controls:** eleven faults put in one at a time (docs ▸ Tests) each failed at least one
+    fixture. One more, CBPCY's prediction written the other way round, changed nothing: for single
+    bits it is the same function.
+- **Two table findings:**
+  - The mid-rate codes' lengths sum to 511/512, so one 9-bit code is never used.
+  - FFmpeg spells the delta run tables' level-0 entry −1 in unsigned bytes. No code decodes a level of
+    0, so it is written as 0, and the script stops on any other negative.
+- **Five tables were checked against the standard by hand** (168, 173, 177, 233 and 234) and match.
+  The rest are held to FFmpeg's decoder by the fixtures and the sample.
+- **Speed:** a 2560×1440 key picture takes 14 ms, against the P0 stand-in's 16 ms for a P-picture.
+- **Minting bears on open question 1.** The encoder could grow to write the tools Slice 5 holds,
+  wherever FFmpeg decodes them, so they need be neither fetched nor left on the card. Slice 4 may want
+  it first: the sample's P-pictures never take four vectors.
+- **Checks:** `swift test` passed (6 334), and so did the sample's suite with `DIRNEX_ASF_SAMPLES` set.
+  `xcodebuild test` passed whole (2 882, one known issue), with Oleg's release build open. Both linters
+  are clean, and the defaults domain was unchanged by content after the suite.
 
 ### Still open
 
