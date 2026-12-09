@@ -23089,8 +23089,8 @@ open.
 The section as the plan carried it through the milestone:
 
 Asked 2026-11-19 (Oleg): Quick View for MKV, MP4 "and maybe the other video files". His samples, one
-file per container, are in a folder of his own. A real film, `~/Movies/Treasure Planet.2002.BDRip.1080.mkv`
-(10.5 GB), is the other fixture.
+file per container, are in a folder of his own. A real film in `~/Movies`
+(10.5 GB) is the other fixture.
 
 **Today** no backend claims a movie or a sound, so both fall through to `QLPreviewView`. Quick View has
 to swallow the mouse over that out-of-process view (docs/NOTES.md ▸ AppKit, "winning the hit test"), so
