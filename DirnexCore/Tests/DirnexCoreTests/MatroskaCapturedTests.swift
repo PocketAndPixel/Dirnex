@@ -62,7 +62,9 @@ struct MatroskaCapturedTests {
         #expect(file.info.timestampScale == 1_000_000)
         #expect(file.info.durationSeconds == 5723.872)
         #expect(file.info.writingApp?.hasPrefix("mkvmerge v3.4.0") == true)
-        #expect(file.info.title?.hasPrefix("Планета сокровищ / Treasure Planet") == true)
+        // The real title, and the track names that credit people, were replaced in the capture with
+        // made-up text of the same length (2026-12-09), so nothing else in it moved.
+        #expect(file.info.title?.hasPrefix("Example Film (2002)") == true)
         #expect(file.tracks.map(\.codecID) == [
             "V_MPEG4/ISO/AVC", "A_AC3", "A_DTS", "A_DTS", "A_DTS", "A_AC3", "A_AC3", "A_AC3",
             "A_DTS",
