@@ -7,6 +7,11 @@ import Foundation
 /// sample's key pictures over up to 37 of 8000 bytes. So, as Matroska's demuxer does with a cluster,
 /// this reads packets about a megabyte at a time, builds each stream's objects from their pieces, and
 /// keeps one stream's finished objects waiting until its renderer asks.
+///
+/// **A sound whose format is given comes out a frame at a time** where its frames carry headers (MP3,
+/// MP2, AC-3, DTS), since a sound packet is one frame to the system's decoders, and an object may hold
+/// several or end inside one. FFmpeg parses every ASF sound but AAC for the same reason. Each frame is
+/// timed from the object it starts in, a frame after the first of an object by the frames before it.
 public struct ASFDemuxer: Sendable {
     public let file: ASFFile
     private var states: [Int: TrackState]
@@ -24,6 +29,10 @@ public struct ASFDemuxer: Sendable {
     private struct TrackState: Sendable {
         let stream: ASFStream
         let audio: MediaSampleFormat.Audio?
+        /// Finds the frames in a sound whose format is given and whose frames carry headers.
+        var splitter: AudioFrameSplitter?
+        /// When the next frame starts, while one runs over from an object to the next.
+        var nextFrameTime: Int64 = 0
         var building: Building?
         var queue: [MediaPacket] = []
         var head = 0
@@ -42,7 +51,8 @@ public struct ASFDemuxer: Sendable {
     }
 
     /// A demuxer for `streams` of `file`, at its first packet. `formats` gives each sound's format where
-    /// it is known, for its packets' durations and frame counts.
+    /// it is known, for its packets' durations and frame counts, and such a sound comes out a frame at a
+    /// time where its frames carry headers. Without it, every stream comes out an object at a time.
     public init(
         file: ASFFile,
         streams: [ASFStream],
@@ -51,7 +61,12 @@ public struct ASFDemuxer: Sendable {
         self.file = file
         var states: [Int: TrackState] = [:]
         for stream in streams {
-            states[stream.number] = TrackState(stream: stream, audio: formats[stream.number])
+            let audio = formats[stream.number]
+            var state = TrackState(stream: stream, audio: audio)
+            if audio != nil, case let .framed(syntax)? = stream.aviTwin.audioPacking(firstFrame: nil) {
+                state.splitter = AudioFrameSplitter(syntax: syntax)
+            }
+            states[stream.number] = state
         }
         self.states = states
         extensions = Dictionary(
@@ -105,6 +120,7 @@ public struct ASFDemuxer: Sendable {
             states[number]!.queue = []
             states[number]!.head = 0
             states[number]!.awaitsKeyframe = states[number]!.stream.kind == .video
+            states[number]!.splitter?.reset()
         }
     }
 
@@ -176,7 +192,11 @@ public struct ASFDemuxer: Sendable {
             state.building = building
             guard building.written >= size else { continue }
             state.building = nil
-            if let packet = packet(building, state: state) { state.queue.append(packet) }
+            if state.splitter != nil {
+                state.queue += frames(building, state: &state)
+            } else if let packet = packet(building, state: state) {
+                state.queue.append(packet)
+            }
         }
     }
 
@@ -186,7 +206,14 @@ public struct ASFDemuxer: Sendable {
         let time = (Int64(building.time) - Int64(file.properties.preroll)) * 1_000_000
         var duration: Int64?
         var frameCount: Int?
-        if stream.kind == .audio {
+        if stream.kind == .audio, let audio = state.audio, let pcm = audio.pcm {
+            // Uncompressed: as many frames as the object holds.
+            let frames = building.data.count / max(1, pcm.bytesPerFrame(channels: audio.channels))
+            frameCount = frames
+            duration = audio.sampleRate > 0
+                ? Int64((Double(frames) * 1_000_000_000 / audio.sampleRate).rounded())
+                : nil
+        } else if stream.kind == .audio {
             duration = state.audio?.packetDuration
             if let frames = state.audio?.framesPerPacket, frames > 0 { frameCount = frames }
         } else {
@@ -209,6 +236,57 @@ public struct ASFDemuxer: Sendable {
             frameCount: frameCount,
             isPreroll: isPreroll
         )
+    }
+
+    /// The frames the finished sound object `building` completes, each a packet, less those that end
+    /// before the target. A frame begun in an earlier object starts where the frame before it ended.
+    private func frames(_ building: Building, state: inout TrackState) -> [MediaPacket] {
+        guard var splitter = state.splitter else { return [] }
+        let stream = state.stream
+        var time = splitter.isEmpty
+            ? (Int64(building.time) - Int64(file.properties.preroll)) * 1_000_000
+            : state.nextFrameTime
+        let data = stream.spread.map { Self.unscramble(building.data, $0) } ?? building.data
+        var packets: [MediaPacket] = []
+        for frame in splitter.append(data) {
+            let header = frame.header
+            let rate = header.sampleRate > 0 ? Double(header.sampleRate) : state.audio?.sampleRate ?? 0
+            let duration = rate > 0 ? Int64((Double(header.samples) * 1e9 / rate).rounded()) : 0
+            let start = time
+            time += duration
+            if let target, start + duration <= target { continue }
+            packets.append(MediaPacket(
+                track: UInt64(stream.number),
+                time: start,
+                duration: duration,
+                data: Data(frame.data.dropFirst(header.headerLength)),
+                isKeyframe: true,
+                frameCount: header.samples,
+                isPreroll: false
+            ))
+        }
+        state.splitter = splitter
+        state.nextFrameTime = time
+        return packets
+    }
+}
+
+extension ASFDemuxer {
+    /// The first object of each of `streams`, from the packets in the data object's first `limit`
+    /// bytes, for what a format reads from a stream's first frame: an H.264 picture's parameter sets, a
+    /// sound's frame header. A stream with no object there is left out.
+    public static func firstObjects(
+        of file: ASFFile,
+        streams: [ASFStream],
+        within limit: Int = 4 << 20
+    ) throws -> [Int: Data] {
+        var demuxer = ASFDemuxer(file: file, streams: streams)
+        let end = min(file.packetsEnd, file.firstPacketOffset + UInt64(max(0, limit)))
+        while let offset = demuxer.nextPacket, offset < end,
+              demuxer.states.values.contains(where: { $0.queue.isEmpty }) {
+            demuxer.nextPacket = try demuxer.readPackets(at: offset)
+        }
+        return demuxer.states.compactMapValues { $0.queue.first?.data }
     }
 
     /// A scrambled sound object in its order (docs/WINDOWS-MEDIA.md ▸ Objects from payloads): chunk *k*

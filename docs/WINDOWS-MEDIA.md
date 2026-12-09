@@ -207,6 +207,21 @@ Each payload:
 - **FFmpeg drops an MPEG-2 picture of over 100 bytes that is all zeros,** which some DVR-MS
   recordings carry. Dirnex plays no MPEG-2 out of ASF, so it has no such case.
 
+### Sound a frame at a time
+
+- **One object can hold several sound frames,** and a frame can run on into the next object.
+  FFmpeg's muxer writes one frame to an object. No file on this Mac packs more.
+- **FFmpeg runs its parser over every sound stream but AAC.** The parser cuts the objects into
+  frames by their headers. The first frame of an object takes the object's time. Each later frame
+  takes the time of the frame before it plus that frame's length, counted in whole milliseconds.
+- **Dirnex cuts a sound into frames only when it plays it,** and only for codecs whose frames carry
+  headers: MP3, MP2, AC-3 and DTS. The system's decoders take one frame to a packet. Each frame is
+  timed as FFmpeg times it, in nanoseconds. A frame that started in an earlier object goes on from
+  the frame before it.
+- **Uncompressed sound is not cut.** An object of PCM lasts as many frames as its bytes hold.
+- **Read without a format,** as the tests that compare it with FFmpeg's `-fflags +noparse` do, every
+  stream comes out an object at a time.
+
 ### Seeking
 
 - **FFmpeg reads the simple index the first time it seeks,** walking the objects after the data

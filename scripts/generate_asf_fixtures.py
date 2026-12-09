@@ -11,9 +11,14 @@ packets with no error correction, a packet shorter than the packet size, a paylo
 into the padding, payload extensions of a fixed and a stated size, a language list, a pixel shape,
 and a stream properties object inside the extended stream properties.
 
+A second minted file, `minted-mp3-packed.asf`, holds MP3 three frames to an object, which FFmpeg's
+muxer never writes. Its frames are FFmpeg's (`libmp3lame`), and the file is laid out here.
+
 Beside each file goes FFmpeg's reading of it, `<name>.objects.csv`: per object, the stream's number,
 its time in milliseconds, its size, whether it is a key frame, and its MD5. FFmpeg reads with
 `-fflags +nofillin+noparse`, so its packets are the demuxer's own objects, unsplit by a parser.
+Beside the MP3 file also goes `<name>.frames.csv`, the same with FFmpeg's parser on and its times
+filled in: one line a frame, each after an object's first timed by the frames before it.
 
 `--capture` writes `sample-1440p.wmv.sparse` from the WMV sample: its header, the headers of its first
 120 packets and of 60 packets around its second key picture, and its simple index, at their own
@@ -231,11 +236,67 @@ def minted():
     return header(size) + data + index
 
 
-def ffmpeg_objects(path):
-    """FFmpeg's objects of `path`, as the CSV lines the tests read."""
+def mp3_frames():
+    """A second of a 440 Hz tone as FFmpeg's MP3 encoder writes it, cut into its frames."""
+    stream = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=440:r=44100",
+         "-t", "1", "-c:a", "libmp3lame", "-b:a", "64k", "-ac", "1", "-write_xing", "0",
+         "-id3v2_version", "0", "-fflags", "+bitexact", "-f", "mp3", "-"],
+        check=True, capture_output=True,
+    ).stdout
+    rates = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
+    frames = []
+    at = 0
+    while at + 4 <= len(stream):
+        head = struct.unpack_from(">I", stream, at)[0]
+        assert head >> 21 == 0x7FF and (head >> 17) & 0xF == 0xD, "an MPEG-1 layer III header"
+        length = 144000 * rates[(head >> 12) & 0xF] // 44100 + ((head >> 9) & 1)
+        frames.append(stream[at:at + length])
+        at += length
+    return frames
+
+
+def minted_mp3():
+    """`minted-mp3-packed.asf`: MP3 at 44.1 kHz, three frames to an object (the last one), one object
+    to a 700-byte packet with no error correction and its padding stated in 16 bits, a 500 ms
+    preroll, and no index."""
+    frames = mp3_frames()
+    size = 700
+    preroll = 500
+    packets = []
+    for first in range(0, len(frames), 3):
+        data = b"".join(frames[first:first + 3])
+        time = preroll + round(first * 1152 * 1000 / 44100)
+        body = payload(1, first // 3 & 0xFF, 0, replicated(len(data), time), data, key=True)
+        padding = size - 10 - len(body)
+        packets.append(struct.pack("<BBH", 0x10, PROPERTY, padding) + struct.pack("<IH", time, 0)
+                       + body + b"\0" * padding)
+    wave = struct.pack("<HHIIHHH", 0x55, 1, 44100, 8000, 1, 0, 12) + struct.pack("<HIHHH", 1, 2, 209, 1, 1393)
+    sound = stream_properties(AUDIO, 1, wave, NO_CORRECTION)
+    data = asf_object(DATA, b"\0" * 16 + struct.pack("<QBB", len(packets), 1, 1) + b"".join(packets))
+    played = round(len(frames) * 1152 * 10_000_000 / 44100)
+
+    def header(file_size):
+        properties = asf_object(
+            FILE_PROPERTIES,
+            b"\0" * 16 + struct.pack(
+                "<QQQQQQIIII", file_size, 0, len(packets), played + preroll * 10_000, played,
+                preroll, 2, size, size, 64000,
+            ),
+        )
+        body = struct.pack("<IBB", 2, 1, 2) + properties + sound
+        return asf_object(HEADER, body)
+
+    return header(len(header(0)) + len(data)) + data
+
+
+def ffmpeg_objects(path, parsed=False):
+    """FFmpeg's objects of `path`, or with `parsed` the frames its parser cuts them into, as the CSV
+    lines the tests read."""
     output = subprocess.run(
         [
-            "ffprobe", "-v", "error", "-fflags", "+nofillin+noparse", "-show_data_hash", "MD5",
+            "ffprobe", "-v", "error", "-fflags", "+genpts" if parsed else "+nofillin+noparse",
+            "-show_data_hash", "MD5",
             "-show_entries", "packet=stream_index,dts,size,flags,data_hash:stream=index,id",
             "-of", "json", path,
         ],
@@ -370,10 +431,13 @@ def main():
                  "-fflags", "+bitexact", "-f", "asf", path],
                 check=True, cwd=scratch,
             )
-    path = os.path.join(OUT, "minted-features.asf")
-    with open(path, "wb") as file:
+    with open(os.path.join(OUT, "minted-features.asf"), "wb") as file:
         file.write(minted())
-    for name in [*GENERATED, "minted-features.asf"]:
+    with open(os.path.join(OUT, "minted-mp3-packed.asf"), "wb") as file:
+        file.write(minted_mp3())
+    with open(os.path.join(OUT, "minted-mp3-packed.asf.frames.csv"), "w") as file:
+        file.write(ffmpeg_objects(os.path.join(OUT, "minted-mp3-packed.asf"), parsed=True))
+    for name in [*GENERATED, "minted-features.asf", "minted-mp3-packed.asf"]:
         path = os.path.join(OUT, name)
         with open(path + ".objects.csv", "w") as file:
             file.write(ffmpeg_objects(path))

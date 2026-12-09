@@ -320,8 +320,7 @@ is untouched.
   names M42 gave AVI and Matroska, from the table all three share.
 - **Known limits:**
   - Until WMA has a known duration (Slice 2), a seek drops the sound object straddling the target.
-  - An MP3 object may hold several frames, and the reader assumes one. If MP3 in ASF is played, split
-    it with `AudioFrameSplitter`, as AVI does.
+  - An MP3 object may hold several frames, and the reader assumes one. The app pass splits them.
 - **Checks:** `swift test` passed (6 295 tests), and both linters are clean.
   - **The app suite failed, and it fails the same at HEAD.** Two runs with the change failed, and so did
     a clean worktree of HEAD under the same load. Each had over a hundred tests failing, across Compare,
@@ -330,9 +329,44 @@ is untouched.
   - **Alone, the suites nearest the change pass:** the MPEG-4, MPEG-2, Matroska and sound-track Quick
     View suites, and Compare, Merge and tab history, 57 tests in all.
   - The defaults domain was unchanged by content after the three runs.
-  - **A whole green run is still owed.**
-- **Next, the app pass:** the card for an ASF file (`CoreRead`), then playback for the codecs this Mac
-  already decodes.
+  - The app pass ran the whole suite green.
+
+**Slice 1, app pass (2026-12-09).** Quick View reads ASF. A `.wmv`, `.wma` or `.asf` file gets
+the card from its own headers. One holding codecs this Mac decodes, such as MPEG-4 Part 2 with MP3,
+plays in the core's player (`CoreRead.asf`, `SampleBufferPreparation+ASF`). WMV and WMA keep the
+card until Slices 2 to 4.
+
+- **Two additions to the core,** both from playing:
+  - **Sound a frame at a time.** Given a sound's format, the demuxer cuts MP3, MP2, AC-3 and DTS
+    objects into frames, as FFmpeg's parser does (docs/WINDOWS-MEDIA.md ▸ Sound a frame at a time).
+    - **The fixture:** a fifth one, minted with FFmpeg's MP3 frames packed three to an object, which
+      FFmpeg's muxer never writes. Its 40 frames match FFmpeg's parser by size and MD5, and by time
+      to the millisecond.
+    - **Fed whole, the objects still decode.** AudioToolbox decoded all three frames of an object it
+      was told was one packet, so nothing failed. What breaks is time: each packet claimed 26 ms and
+      played three times that. The app test holds the packets' stated time to the sound they decode
+      to. With splitting turned off it failed, 0.366 s stated against 1.045 s decoded.
+    - A PCM object now lasts as many frames as it holds, rather than one.
+  - **Each stream's first object**, read from at most the data's first 4 MiB, for what a format
+    takes from a first frame (`ASFDemuxer.firstObjects`).
+- **Tests:** seven in the app (`QuickViewASFTests`); in the core, splitting, a seek into the middle
+  of an object, PCM durations and first objects.
+  - **A two-second clip played to its end** in a full run before the test's ⌘P, which then started
+    it again. The pause is now checked only while the clip is still playing.
+- **Live, in `build/live-copy`:**
+  - The MPEG-4 and MP3 fixture played to its end, its header reading "64×48 · MPEG-4 · MP3".
+  - The packed MP3 saved as `.wma` played to its end too, reading "MP3".
+  - The WMV2 fixture and both samples got the card. The ASF sample's reads "Windows Media ·
+    1920×1280 · MPEG-4 v3 · WMA". The WMV sample's reads "Windows Media · 2560×1440 · Windows Media
+    Vid…": a line that long is cut at the panel's width, as any card's is.
+  - Not heard: nothing on this Mac listens to the copy's sound.
+- **Checks:** `swift test` passed (6 299), and `xcodebuild test` passed whole (2 880), with the
+  defaults domain unchanged after it. Both linters are clean.
+  - That run had what the core pass's failing runs did not: `mediaanalysisd` idle, and Oleg's Debug
+    build (`app.dirnex.Dirnex`, the test host's own id) quit. Which of the two mattered was not
+    tested.
+- **Not tested:** a sound frame begun in one object and finished in the next. No file here has one:
+  FFmpeg's muxer writes one frame to an object, and the minted file packs whole frames.
 
 ### Still open
 

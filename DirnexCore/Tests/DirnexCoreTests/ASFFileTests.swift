@@ -50,9 +50,11 @@ enum ASFFixtures {
         }
     }
 
-    /// FFmpeg's objects of `name`, each stream's in its order, the streams by number.
-    static func ffmpegObjects(_ name: String) throws -> [Object] {
-        guard let text = try String(bytes: data(name + ".objects.csv"), encoding: .utf8) else {
+    /// FFmpeg's objects of `name`, each stream's in its order, the streams by number; or, with `frames`,
+    /// the frames its parser cuts them into.
+    static func ffmpegObjects(_ name: String, frames: Bool = false) throws -> [Object] {
+        let list = name + (frames ? ".frames.csv" : ".objects.csv")
+        guard let text = try String(bytes: data(list), encoding: .utf8) else {
             throw CocoaError(.fileReadCorruptFile)
         }
         return text.split(separator: "\n").dropFirst().map { line in

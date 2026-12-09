@@ -6,7 +6,7 @@ import DirnexCore
 /// for the header's menu and tooltip, with the formats of those that decode and a way to read the
 /// picture with another of them (▸ Sound tracks). Made off the main actor, since it reads the file: a
 /// Matroska file's head and, for VP9, its first cluster; an AVI's headers, its index and each stream's
-/// first chunk. A Matroska demuxer reads each next cluster ahead, so a file on a share plays without
+/// first chunk; an ASF file's headers and each stream's first object (`+ASF`). A Matroska demuxer reads each next cluster ahead, so a file on a share plays without
 /// waiting on the network (PLAN.md §M42 ▸ Playback over a share).
 ///
 /// `@unchecked Sendable` for its format descriptions, which Core Media never changes once made.
@@ -167,7 +167,7 @@ struct SampleBufferPreparation: @unchecked Sendable {
 
     /// The tracks among `sounds` that decode, by number, each with its format, which a switch hands the
     /// sound renderer.
-    private static func decodableSounds(
+    static func decodableSounds(
         _ sounds: [(number: UInt64, isDecodable: Bool)],
         format: (UInt64) -> MediaSampleFormat?
     ) -> [UInt64: Track] {
@@ -214,7 +214,7 @@ struct SampleBufferPreparation: @unchecked Sendable {
         }
     }
 
-    private static func track(_ number: UInt64, _ format: MediaSampleFormat?) -> Track? {
+    static func track(_ number: UInt64, _ format: MediaSampleFormat?) -> Track? {
         guard let format, let description = MediaSampleBridge.formatDescription(format) else { return nil }
         switch format {
         case let .audio(audio):
