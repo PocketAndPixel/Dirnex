@@ -98,14 +98,15 @@ enum MediaSampleBridge {
         }
     }
 
-    /// Whether this Mac decodes `format`: a VideoToolbox session that opens for a picture, and for a
-    /// sound a format AudioToolbox lists among those it decodes. Measured 2026-11-20 (P1): `vp08`
-    /// fails the first with -12906, and `dtsc` is missing from the second, which is why DTS reaches
-    /// here already decoded by the core, as PCM (`SampleBufferPreparation.decodingDTS`).
+    /// Whether this Mac decodes `format`: for a picture, a VideoToolbox session that opens, or else the
+    /// core's own decoder (`MPEG4VisualDecoder`, PLAN.md §M43 ▸ Slice 4); for a sound, a format
+    /// AudioToolbox lists among those it decodes. Measured 2026-11-20 (P1): `vp08` fails the first
+    /// with -12906, and `dtsc` is missing from the second, which is why DTS reaches here already
+    /// decoded by the core, as PCM (`SampleBufferPreparation.decodingDTS`).
     static func canDecode(_ format: MediaSampleFormat) -> Bool {
         guard let description = formatDescription(format) else { return false }
         switch format {
-        case .video:
+        case let .video(video):
             var session: VTDecompressionSession?
             let status = VTDecompressionSessionCreate(
                 allocator: nil,
@@ -116,7 +117,7 @@ enum MediaSampleBridge {
                 decompressionSessionOut: &session
             )
             if let session { VTDecompressionSessionInvalidate(session) }
-            return status == noErr
+            return status == noErr || MPEG4VisualDecoder.decodes(video)
         case let .audio(audio):
             return audio.formatID == kAudioFormatLinearPCM || decodableAudioFormats.contains(
                 audio.formatID

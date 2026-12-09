@@ -23,12 +23,13 @@ final class SampleBufferPictureStream {
     private var fields: PictureFieldReader?
     private let deinterlacer: PictureDeinterlacer?
 
-    /// `nil` when VideoToolbox opens no session for the track; the display layer then decodes its
-    /// packets itself.
+    /// `nil` when neither VideoToolbox nor the core decodes the track; the display layer then decodes
+    /// its packets itself.
     init?(_ track: SampleBufferPreparation.Track) {
         let deinterlacer = track.fields == nil ? nil : PictureDeinterlacer()
         guard let pictures = SampleBufferPictures(
             description: track.description,
+            video: track.video,
             forMetal: deinterlacer != nil
         ) else { return nil }
         self.pictures = pictures
@@ -69,10 +70,16 @@ final class SampleBufferPictureStream {
         }
     }
 
-    /// Drop every picture waiting, for a seek.
+    /// Drop every picture waiting, and whatever the decoder keeps, for a seek.
     func reset() {
         order.reset()
         schedule.reset()
+        pictures.reset()
+    }
+
+    /// Whether the core decodes the pictures (PLAN.md §M43 ▸ Slice 4).
+    var decodesInCore: Bool {
+        pictures.decodesInCore
     }
 
     /// `shown`, a field of it made whole where it is one; a field the deinterlacer cannot read is shown

@@ -181,11 +181,15 @@ enum MatroskaFixtures {
 
     // MARK: - Writing EBML
 
-    /// A Matroska file of `tracks`, their packets interleaved by time into one cluster a second.
+    /// A Matroska file of `tracks`, their packets interleaved by time into one cluster a second. With
+    /// `inFileOrder`, the packets stay in the order given, as a track with B-frames stores them, and a
+    /// cluster starts at each key frame, its later blocks' times relative to it, negative for a
+    /// B-frame shown before it.
     nonisolated static func write(
         _ tracks: [Track],
         duration: Double,
         docType: String = "matroska",
+        inFileOrder: Bool = false,
         to url: URL
     ) throws {
         let header = element(0x1A45DFA3, [
@@ -217,24 +221,24 @@ enum MatroskaFixtures {
             }
             return element(0xAE, body)
         }
-        let all = tracks.flatMap { track in track.packets.map { (track.number, $0) } }
-            .sorted { $0.1.milliseconds < $1.1.milliseconds }
+        let given = tracks.flatMap { track in track.packets.map { (track.number, $0) } }
         var clusters: [UInt8] = []
-        for second in 0...Int(duration.rounded(.up)) {
-            let inCluster = all.filter { $0.1.milliseconds / 1000 == second }
-            guard !inCluster.isEmpty else { continue }
-            var body = uint(0xE7, UInt64(second * 1000))
-            for (track, packet) in inCluster {
-                let relative = Int16(packet.milliseconds - second * 1000)
-                var block = variableInteger(track)
-                block += [
-                    UInt8(truncatingIfNeeded: relative >> 8),
-                    UInt8(truncatingIfNeeded: relative)
-                ]
-                block.append(packet.isKeyframe ? 0x80 : 0)
-                body += element(0xA3, block + [UInt8](packet.data))
+        if inFileOrder {
+            var groups: [[(UInt64, Packet)]] = []
+            for item in given {
+                if item.1.isKeyframe || groups.isEmpty { groups.append([]) }
+                groups[groups.count - 1].append(item)
             }
-            clusters += element(0x1F43B675, body)
+            for group in groups {
+                clusters += cluster(at: group[0].1.milliseconds, group)
+            }
+        } else {
+            let all = given.sorted { $0.1.milliseconds < $1.1.milliseconds }
+            for second in 0...Int(duration.rounded(.up)) {
+                let inCluster = all.filter { $0.1.milliseconds / 1000 == second }
+                guard !inCluster.isEmpty else { continue }
+                clusters += cluster(at: second * 1000, inCluster)
+            }
         }
         let segment = element(
             0x18538067,
@@ -264,6 +268,26 @@ enum MatroskaFixtures {
         let length = (1...8).first { value < (UInt64(1) << (7 * UInt64($0))) - 1 } ?? 8
         let marked = value | (UInt64(1) << (7 * UInt64(length)))
         return (0..<length).map { UInt8(truncatingIfNeeded: marked >> (8 * UInt64(length - 1 - $0))) }
+    }
+}
+
+extension MatroskaFixtures {
+    /// A cluster at `milliseconds` of `packets`, each a simple block timed relative to it.
+    nonisolated fileprivate static func cluster(at milliseconds: Int, _ packets: [(UInt64, Packet)]) -> [
+        UInt8
+    ] {
+        var body = uint(0xE7, UInt64(milliseconds))
+        for (track, packet) in packets {
+            let relative = Int16(packet.milliseconds - milliseconds)
+            var block = variableInteger(track)
+            block += [
+                UInt8(truncatingIfNeeded: relative >> 8),
+                UInt8(truncatingIfNeeded: relative)
+            ]
+            block.append(packet.isKeyframe ? 0x80 : 0)
+            body += element(0xA3, block + [UInt8](packet.data))
+        }
+        return element(0x1F43B675, body)
     }
 }
 

@@ -16,15 +16,46 @@ import VideoToolbox
 ///
 /// Used on the feed's queue alone, as the feed's other state is.
 final class SampleBufferPictures {
-    private let session: VTDecompressionSession
+    /// What decodes the packets: VideoToolbox, or the core where VideoToolbox opens no session
+    /// (PLAN.md §M43 ▸ Slice 4).
+    private enum Decoder {
+        case system(VTDecompressionSession)
+        case core(CoreDecodedPictures)
+    }
+
+    private let decoder: Decoder
     private let description: CMFormatDescription
     /// The description of the pictures handed over, made again when a picture stops matching it.
     private var pictureDescription: CMVideoFormatDescription?
 
-    /// `nil` when VideoToolbox opens no session for `description`; the layer then decodes the packets
-    /// itself, as before. With `forMetal`, the pictures come on IOSurfaces Metal can read in place
-    /// (``PictureDeinterlacer``), in the decoder's own pixel format still.
-    init?(description: CMFormatDescription, forMetal: Bool = false) {
+    /// `nil` when VideoToolbox opens no session for `description` and the core does not decode `video`,
+    /// the track's format; the layer then decodes the packets itself, as before. With `forMetal`,
+    /// VideoToolbox's pictures come on IOSurfaces Metal can read in place (``PictureDeinterlacer``), in
+    /// the decoder's own pixel format still. The core's always do.
+    init?(
+        description: CMFormatDescription,
+        video: MediaSampleFormat.Video? = nil,
+        forMetal: Bool = false
+    ) {
+        if let session = Self.session(description, forMetal: forMetal) {
+            decoder = .system(session)
+        } else if let video, let core = CoreDecodedPictures(video) {
+            decoder = .core(core)
+        } else {
+            return nil
+        }
+        self.description = description
+    }
+
+    deinit {
+        if case let .system(session) = decoder { VTDecompressionSessionInvalidate(session) }
+    }
+
+    /// A VideoToolbox session for `description`, or `nil` when none opens.
+    private static func session(
+        _ description: CMFormatDescription,
+        forMetal: Bool
+    ) -> VTDecompressionSession? {
         let attributes: [CFString: Any]? = forMetal ? [
             kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
             kCVPixelBufferMetalCompatibilityKey: true
@@ -43,17 +74,31 @@ final class SampleBufferPictures {
             key: kVTDecompressionPropertyKey_RealTime,
             value: kCFBooleanTrue
         )
-        self.session = session
-        self.description = description
+        return session
     }
 
-    deinit {
-        VTDecompressionSessionInvalidate(session)
+    /// Whether the core decodes the pictures, VideoToolbox having opened no session for them.
+    var decodesInCore: Bool {
+        if case .core = decoder { true } else { false }
+    }
+
+    /// Forget the pictures the decoder keeps, for a seek. VideoToolbox needs nothing: it starts
+    /// again at the key frame a seek lands on.
+    func reset() {
+        if case let .core(core) = decoder { core.reset() }
     }
 
     /// `packet` decoded now, or `nil` when it makes no picture, as a leading picture after a seek
-    /// does. VideoToolbox gives each picture out as soon as it is decoded, in the file's order.
+    /// does. VideoToolbox and the core each give a picture out as soon as it is decoded, in the
+    /// file's order.
     func decode(_ packet: MediaPacket) -> CVImageBuffer? {
+        switch decoder {
+        case let .system(session): decode(packet, with: session)
+        case let .core(core): core.decode(packet)
+        }
+    }
+
+    private func decode(_ packet: MediaPacket, with session: VTDecompressionSession) -> CVImageBuffer? {
         guard let sample = MediaSampleBridge.sampleBuffer(
             packet,
             description: description,

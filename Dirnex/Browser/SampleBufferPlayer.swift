@@ -19,8 +19,8 @@ final class SampleBufferFeed: @unchecked Sendable {
     )
     private var demuxer: any MediaDemuxing
     /// The picture decoded here, put back in showing order and its interlaced frames shown a field at a
-    /// time (``SampleBufferPictureStream``); `nil` for a sound alone, or when VideoToolbox opens no
-    /// session and the layer decodes.
+    /// time (``SampleBufferPictureStream``); `nil` for a sound alone, or when neither VideoToolbox nor
+    /// the core decodes it and the layer does.
     private let pictures: SampleBufferPictureStream?
     private var isStopped = false
     private let progress = NSLock()

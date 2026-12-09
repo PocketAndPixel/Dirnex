@@ -4711,6 +4711,24 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   - **`mp4v` decodes the simple profile alone.** A Lavc stream with B-frames was refused at the
     session (-8969), also with its profile byte rewritten as simple. Without an `esds`, every `mp4v`
     session fails with -12909.
+    - **Every advanced simple tool is refused when the session opens, so asking it first is safe.**
+      Measured 2026-12-09 on raw Lavc streams: B-frames, MPEG quantisation (also under a simple
+      profile byte), quarter-pel and interlacing each gave -8969, and no stream opened a session and
+      then decoded wrongly. A simple-profile stream decoded 12 of 12 pictures, at 48.7 dB worst luma
+      against FFmpeg. The player decodes in the core only where no session opens (PLAN.md §M43 ▸
+      Slice 4).
+    - **Its pictures are packed `2vuy`**, also when asked for IOSurfaces and Metal compatibility.
+    - **It ignores the pixel shape the layer states:** a 720 × 576 stream at 64:45 came out presenting
+      720 × 576.
+    - **It guesses the colours by size, and marks them guessed** (`ColorInfoGuessedBy`): BT.709 for
+      720 × 576, and SMPTE C primaries, the BT.709 curve and the BT.601 matrix for 176 × 144.
+  - **A `CVPixelBufferPool` made with `kCVBufferPropagatedAttachmentsKey` puts those attachments on
+    every buffer it hands out**, and a description made from such a buffer carries them. Measured
+    2026-12-09: a 720 × 576 buffer given 64:45 presented 1 024 × 576. Core Media's extension keys are
+    the same strings as Core Video's attachment keys, so one dictionary serves both
+    (`CoreDecodedPictures`).
+  - **Lavc writes no `video_signal_type` in an MPEG-4 visual object, even with `-color_range pc`**, so
+    its streams are video range, and the core's pictures go out as `420v`.
   - **Core Video's `…GetStringForIntegerCodePoint` answers a placeholder for a code it has no constant
     for**, such as `YCbCrMatrix#5` for BT.470BG and `TransferFunction#5` for its gamma. Map a code to
     one it names (BT.470BG's matrix is BT.601's) before asking, and leave off anything with a `#`.
@@ -6272,6 +6290,9 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
       P-picture, given out when the stream ends, gets no grid, so `lavc-bframes-4mv`'s 30 pictures
       printed 29.
 - **A raw MPEG-4 stream needs `-f m4v`.** An output named `.m4v` gets the MP4 muxer.
+  - **And `-f` goes before the output's name.** An option after the last output applies to no file.
+    Seen 2026-12-09: a helper that put the name first wrote MP4s, and the first comparison of
+    VideoToolbox's tools ran on them rather than on raw streams.
 - **To compare only I- and P-pictures, filter the B-pictures out with
   `-vf "select='not(eq(pict_type\,PICT_TYPE_B))'"`.** In display order those pictures are in their
   decoding order. 9.1 does not accept `nonref` for `-skip_frame`.

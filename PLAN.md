@@ -4,7 +4,7 @@ A dual-pane, keyboard-first file manager for macOS in the spirit of Total Comman
 built native (Swift), with macOS-only superpowers TC never had: Quick Look, Spotlight
 search, APFS clones, Finder tags, a command palette, and universal undo.
 
-Status: **M0–M41 shipped, M42 open, M43 open with its P0 and Slices 2–3 done** (14 languages; M29's licensing is on in betas, off in stable until the
+Status: **M0–M41 shipped, M42 open, M43 open with its P0 and Slices 2–4 done** (14 languages; M29's licensing is on in betas, off in stable until the
 store opens; M30's Report a Bug is in every release built while `DIRNEX_BUG_REPORT_URL` is set) ·
 Created: 2026-07-05 ·
 Log: [docs/HISTORY.md](docs/HISTORY.md) · What works where:
@@ -885,7 +885,8 @@ preview's size allowance still applies. Video in the slideshow.
 #### M43 — MPEG-4 Part 2 past the simple profile (L)
 
 **Asked 2026-12-08 (Oleg):** why a DVD-rip AVI on the share gets the card, "AVI · 704×528 · MPEG-4 ·
-AC-3". Scoped the same day, P0 run, and Slices 2 and 3 landed in the core (below). Nothing plays yet.
+AC-3". Scoped the same day, P0 run, Slices 2 and 3 landed in the core, and Slice 4 in the app the
+next day (below). The share's films play.
 
 **Why it does not play.** AVFoundation refuses the file, so it reaches the core's player (§M42 ▸
 Slice 5), and everything there reads it: the OpenDML index (215 997 pictures, 0.4 s from the share),
@@ -1161,6 +1162,61 @@ FFmpeg's pictures stay the bar for both (▸ Proposed, above).
    the copy reads without the LAN (docs/LIVE-VERIFICATION.md):
    - the film at real time, a seek, and both AC-3 tracks;
    - smoothness measured from the window's own pixels, with the window uncovered.
+
+   **Landed 2026-12-09.** The share's films play in Quick View.
+   - **Probed first** (docs/NOTES.md ▸ Previews: Quick Look, PDF and images). VideoToolbox refused every
+     advanced simple tool when the session opened: B-pictures, MPEG quantisation, quarter-pel and
+     interlacing each gave -8969. No stream opened a session and then decoded wrongly, so asking it
+     first is safe. A pool's propagated attachments put the colours and the pixel shape on every buffer.
+   - **Core:**
+     - `MPEG4VisualDecoder`, public, takes a track's `mp4v` format and its packets. It gives each
+       picture in the file's order, and `reset()` forgets the references for a seek. Its colours are the
+       format's, else what the visual object states with the rest guessed for standard definition, else
+       BT.709, as VideoToolbox guesses for a larger picture.
+     - `MPEG4Visual.headers(esds:)` reads the headers back out of an `esds`, past the optional fields of
+       its `ES_Descriptor`.
+     - `MPEG4Picture.writeBiplanar` copies a picture into a two-plane buffer. It sits in the `-O`
+       target, so a Debug build copies at release speed.
+   - **App:**
+     - `SampleBufferPictures` opens VideoToolbox first. Where no session opens, it takes
+       `CoreDecodedPictures`, which copies each picture into a `420v` buffer from a pool. The buffers are
+       on IOSurfaces Metal can read, so the deinterlacer would take them unchanged.
+     - `MediaSampleBridge.canDecode` answers yes for either.
+     - A seek's `reset()` reaches the core's decoder.
+     - `SampleBufferPreparation.Track` carries the picture's format.
+   - **Tests:**
+     - 8 core tests in `MPEG4VisualDecoderTests`: the `esds` read back, cut short and with each optional
+       field; what it takes; pictures equal to `MPEG4Decoder`'s; a reset; padded rows; colours.
+     - 3 app tests in `QuickViewMPEG4Tests`, over the core's `lavc-bframes-matrices` fixture in an AVI
+       as Xvid's tools write one and in a Matroska file as mkvmerge writes one:
+       - it plays in the core's player rather than getting the card;
+       - every picture matches FFmpeg's at 50 dB, no sample more than 3 apart, at its time, in NTSC's
+         colours;
+       - after a seek to the second key picture, the B-pictures that lean on the group before are left
+         out, and the rest match.
+     - `MatroskaFixtures.write` gained `inFileOrder`, which keeps B-frames in decoding order with
+       negative block times, and a cluster at each key frame.
+   - **Negative controls:** `canDecode` without the core brought the card back and failed all three
+     tests, and a `reset()` that did nothing failed the seek test.
+   - **Live in `build/live-copy`** (Debug, muted), one of the films read through Finder's mount of the
+     share. Its window floated uncovered, and an env-gated probe logged its pixels and its decodes
+     (taken out since):
+     - VideoToolbox opened no session, and the core decoded the film at 3.4–4.5 ms a picture on
+       average and 11.3 ms at worst, the copy into the buffer included. The probe's own capture thread
+       ran beside it.
+     - The clock moved 1.0 s a second, and 25 pictures a second reached the window.
+     - Over 102 s visible in three stretches, there was no gap over 60 ms and no picture shown twice.
+       The stretches were from the start, after a seek to 40:00, and on the second AC-3 track.
+     - The seek landed within a second. The layer counted 6 pictures dropped in the first 6 s, 3 at
+       the seek and 1 at the switch of sound, and none while it played on.
+     - Both AC-3 tracks played, with no error from the sound renderer.
+     - For the last 17 s the window was no longer visible, by its `occlusionState`. Every gap and the
+       other 11 drops fall in those seconds, which are left out (docs/LIVE-VERIFICATION.md).
+   - **Full runs:** core 6 268 tests and app 2 872 passed, the app's with its 1 known issue.
+   - **Not handled:**
+     - the pixel shape the layer states, which VideoToolbox ignores too, though a container's shape is
+       applied;
+     - full range (`video_signal_type`), which Lavc never writes.
 5. **Quarter-pel and interlacing** (core, then app): the other tools Xvid writes. None of the share's
    files use them, and Lavc writes both. For interlacing, field DCT and field prediction, and
    `PictureFieldReader` reading the plane's `top_field_first`, so the deinterlacer shows each picture

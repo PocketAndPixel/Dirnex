@@ -16,6 +16,9 @@ struct SampleBufferPreparation: @unchecked Sendable {
         let description: CMFormatDescription
         /// The sound's format, for its sample buffers; `nil` for the picture.
         let audio: MediaSampleFormat.Audio?
+        /// The picture's format, for the core's decoder where VideoToolbox opens no session (PLAN.md
+        /// §M43 ▸ Slice 4); `nil` for a sound.
+        var video: MediaSampleFormat.Video?
         /// Reads which of the picture's frames are interlaced, for a picture that can have any (PLAN.md
         /// §M42 ▸ Deinterlacing); `nil` for any other picture and for a sound.
         var fields: PictureFieldReader?
@@ -221,6 +224,7 @@ struct SampleBufferPreparation: @unchecked Sendable {
                 number: number,
                 description: description,
                 audio: nil,
+                video: video,
                 fields: PictureFieldReader(video)
             )
         }

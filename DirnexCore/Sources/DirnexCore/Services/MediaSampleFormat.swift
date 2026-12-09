@@ -161,8 +161,8 @@ extension MatroskaTrack {
     /// MPEG-4 Part 2's IDs, for the simple, advanced simple and advanced profiles. VideoToolbox
     /// decodes the simple profile alone: measured 2026-12-08 on Lavc's output, `mp4v` with its `esds`
     /// decoded 25 of 25 pictures of a simple-profile stream, and refused a session (-8969) for an
-    /// advanced simple one with B-frames, also with its profile byte rewritten as simple. So an Xvid
-    /// track with B-frames gets the card, by the decoder's own answer.
+    /// advanced simple one with B-frames, also with its profile byte rewritten as simple. So the core
+    /// decodes an Xvid track with B-frames itself (`MPEG4VisualDecoder`, PLAN.md §M43 ▸ Slice 4).
     static let mpeg4VisualIDs: Set<String> = ["V_MPEG4/ISO/SP", "V_MPEG4/ISO/ASP", "V_MPEG4/ISO/AP"]
 
     /// The codec's format, with the pixel shape the file states, which every codec takes from the

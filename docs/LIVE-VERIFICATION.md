@@ -468,6 +468,15 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   - **`AVAssetReader`'s passthrough samples drew nothing through an `AVSampleBufferDisplayLayer`,** and
     neither did our own packets given the MP4's format description. The renderer said it was
     rendering, with no error. The cause was not found, so don't build a control on that path.
+  - **Log the window's `occlusionState` beside its pixels, every half second.** Seen 2026-12-09 on
+    M43 Slice 4: the copy's window sat at `.statusBar` level, joined every Space and ignored the
+    mouse, and still lost `.visible` for the last 17 s of the run, about when Oleg moved to Chrome. The
+    cause was not traced. Every gap over 60 ms and 11 dropped pictures fell in those seconds, and
+    none in the 102 s it was visible. Without the log they would have read as the player stuttering.
+  - **Check the footage shows a new picture every frame before counting gaps.** A cartoon drawn on
+    twos would leave an 80 ms gap at every drawing. `ffmpeg -ss … -i … -t 20 -an -f framemd5` over the
+    stretch, then a count of neighbours with the same hash, settles it: the share's DVD rips gave 500
+    different pictures in 500.
 - **SF Symbols carry ~1.25–1.5 pt of transparent margin inside their box**, so a symbol is
   never flush with its view's edge. Measure the ink, not the box.
   - **The corollary is that a gap constant copied from a symbol buys less space next to text.** The

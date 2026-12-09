@@ -153,6 +153,14 @@ enum MPEG4Visual {
         )
     }
 
+    /// The headers in an `esds` atom, as `esds(configuration:)` writes them and an MP4 or 3GP keeps
+    /// them: what the core's decoder is configured by when VideoToolbox opens no session (PLAN.md §M43
+    /// ▸ Slice 4). `nil` for an atom not laid out that way.
+    static func headers(esds: Data) -> Data? {
+        guard esds.count > 4 else { return nil }
+        return ElementaryStreamDescriptor.specificInfo(esds.dropFirst(4))
+    }
+
     /// Where each start code (`00 00 01`, then a code byte) begins.
     static func startCodes(_ bytes: [UInt8]) -> [Int] {
         var starts: [Int] = []
@@ -183,6 +191,52 @@ enum ElementaryStreamDescriptor {
         elementary.append(descriptor(0x04, decoderConfig))
         elementary.append(descriptor(0x06, Data([0x02])))
         return descriptor(0x03, elementary)
+    }
+
+    /// The `DecoderSpecificInfo` in `descriptor`, an `ES_Descriptor`, past whatever its flags say
+    /// comes first (a dependency, a URL, a clock reference) and the `DecoderConfigDescriptor`'s 13
+    /// fixed bytes; `nil` when the descriptors are not there or run past the end.
+    static func specificInfo(_ descriptor: Data) -> Data? {
+        let bytes = [UInt8](descriptor)
+        guard let elementary = header(bytes, at: 0), elementary.tag == 0x03,
+              elementary.start + 3 <= bytes.count
+        else { return nil }
+        let flags = bytes[elementary.start + 2]
+        var index = elementary.start + 3
+        if flags & 0x80 != 0 { index += 2 }
+        if flags & 0x40 != 0 {
+            guard index < bytes.count else { return nil }
+            index += 1 + Int(bytes[index])
+        }
+        if flags & 0x20 != 0 { index += 2 }
+        guard let config = header(bytes, at: index), config.tag == 0x04,
+              let info = header(bytes, at: config.start + 13), info.tag == 0x05,
+              info.start + info.size <= bytes.count
+        else { return nil }
+        return Data(bytes[info.start..<info.start + info.size])
+    }
+
+    /// A descriptor's tag, its body's size, and where the body starts.
+    private struct Header {
+        let tag: UInt8
+        let size: Int
+        let start: Int
+    }
+
+    /// The descriptor at `index`: a size of one to four bytes, seven bits each, every byte but the
+    /// last with its top bit set.
+    private static func header(_ bytes: [UInt8], at index: Int) -> Header? {
+        guard index >= 0, index < bytes.count else { return nil }
+        var size = 0
+        var position = index + 1
+        for _ in 0..<4 {
+            guard position < bytes.count else { return nil }
+            let byte = bytes[position]
+            position += 1
+            size = size << 7 | Int(byte & 0x7F)
+            if byte & 0x80 == 0 { return Header(tag: bytes[index], size: size, start: position) }
+        }
+        return nil
     }
 
     private static func descriptor(_ tag: UInt8, _ body: Data) -> Data {
