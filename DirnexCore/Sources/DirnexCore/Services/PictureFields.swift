@@ -1,4 +1,5 @@
 import Foundation
+import MPEG4Video
 
 /// How a picture's two fields are shown (PLAN.md §M42 ▸ Deinterlacing).
 public enum PictureScan: Equatable, Sendable {
@@ -23,7 +24,8 @@ extension MediaSampleFormat {
 }
 
 /// Reads from each packet of a video track whether its picture is interlaced, and which field is shown
-/// first (PLAN.md §M42 ▸ Deinterlacing), for MPEG-2 and H.264, the codecs interlaced pictures come in.
+/// first (PLAN.md §M42 ▸ Deinterlacing), for MPEG-2 and H.264, the codecs interlaced pictures come in,
+/// and for MPEG-4 Part 2, whose interlaced pictures the core decodes (PLAN.md §M43 ▸ Slice 5).
 ///
 /// VideoToolbox decodes such a picture as one frame with its two fields woven together, and says
 /// nothing of them. Measured 2026-12-08 on a PAL MPEG-2 Matroska file: every picture came out tagged as
@@ -32,6 +34,7 @@ public struct PictureFieldReader: Sendable {
     private enum Stream: Sendable {
         case mpeg2
         case h264(lengthSize: Int)
+        case mpeg4(MPEG4Layer)
     }
 
     private let stream: Stream
@@ -40,6 +43,8 @@ public struct PictureFieldReader: Sendable {
     private var order = H264PictureOrder()
     /// MPEG-2's `progressive_sequence`, from the last sequence extension seen.
     private var isProgressiveSequence = false
+    /// The order the last coded MPEG-4 plane stated, for a plane that repeats the picture before.
+    private var planeTopFieldFirst: Bool?
 
     /// A reader for the pictures of `format`, or `nil` when none of them can be interlaced.
     public init?(_ format: MediaSampleFormat.Video) {
@@ -55,6 +60,11 @@ public struct PictureFieldReader: Sendable {
             else { return nil }
             stream = .h264(lengthSize: contents.lengthSize)
             order.learn(contents.units)
+        case MediaSampleFormat.code("mp4v"):
+            guard let layer = format.atoms["esds"].flatMap(MPEG4Visual.headers(esds:))
+                .flatMap({ MPEG4Layer(configuration: [UInt8]($0)) }), layer.interlaced
+            else { return nil }
+            stream = .mpeg4(layer)
         default:
             return nil
         }
@@ -65,7 +75,19 @@ public struct PictureFieldReader: Sendable {
         switch stream {
         case .mpeg2: mpeg2Scan(packet)
         case let .h264(lengthSize): h264Scan(packet, lengthSize: lengthSize)
+        case let .mpeg4(layer): mpeg4Scan(packet, layer: layer)
         }
+    }
+
+    /// MPEG-4 Part 2 states the order in each coded plane of an interlaced layer, and has nothing to
+    /// say a picture of it is progressive: FFmpeg marks every one interlaced. Measured 2026-12-09 with
+    /// `ffprobe -show_frames` on Lavc's interlaced fixtures: every picture interlaced, I, P and B alike,
+    /// top field first or not as each plane stated; none of a progressive layer's.
+    private mutating func mpeg4Scan(_ packet: Data, layer: MPEG4Layer) -> PictureScan {
+        if let topFirst = layer.topFieldFirst([UInt8](packet.prefix(4096))) {
+            planeTopFieldFirst = topFirst
+        }
+        return .interlaced(topFieldFirst: planeTopFieldFirst ?? statedTopFieldFirst ?? true)
     }
 
     /// MPEG-2 states it for each picture in its coding extension (ISO/IEC 13818-2 §6.3.10):
@@ -177,5 +199,12 @@ public struct PictureFieldReader: Sendable {
             index += size
         }
         return nil
+    }
+}
+
+extension MPEG4Visual {
+    /// Whether the layer in `configuration` may code its pictures as fields: its `interlaced` bit.
+    static func mayHoldFields(_ configuration: Data?) -> Bool {
+        configuration.flatMap { MPEG4Layer(configuration: [UInt8]($0)) }?.interlaced == true
     }
 }

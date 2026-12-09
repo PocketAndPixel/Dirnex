@@ -9,7 +9,9 @@
 // Ported to Swift from Android's MPEG-4 decoder, combined_decode.cpp's GetMBData (its inter
 // half) and vlc_dequant.cpp's VlcDequantH263InterBlock and VlcDequantMpegInterBlock
 // (frameworks/av, media/module/codecs/m4v_h263/dec, tag android-16.0.0_r1), and changed: the two
-// dequantisers are one function, and the block is transformed by the decoder's own IDCT.
+// dequantisers are one function, the block is transformed by the decoder's own IDCT, the whole
+// macroblock is predicted before its residual is added, and a field block and the alternate
+// vertical scan are written from docs/MPEG4-VIDEO.md ▸ Interlacing.
 
 extension PictureDecoder {
     /// Decodes a coded macroblock's vectors and blocks, or its intra blocks. False on a code error.
@@ -19,35 +21,29 @@ extension PictureDecoder {
         if mode & Mode.intraMask != 0 {
             guard decodeIntraMacroblock() else { return false }
         } else {
-            guard readVectors(mode: mode) else { return false }
-            let codedBlocks = Int(buffers.codedBlocks[number])
-            predictMacroblock(mode: mode, codedBlocks: codedBlocks)
+            guard let motion = readVectors(mode: mode) else { return false }
+            predict(
+                from: reference,
+                motion,
+                roundingType: header.roundingType,
+                into: buffers.prediction
+            )
             (buffers.dcStore + number &* 6).update(repeating: 1024, count: 6)
-            for component in 0..<6 where (codedBlocks >> (5 &- component)) & 1 != 0 {
-                guard decodeInterBlock(component) else { return false }
-                let (target, stride) = destination(component)
-                let offset = component < 4
-                    ? (component >> 1) &* 128 &+ (component & 1) &* 8
-                    : 256 &+ (component &- 4) &* 8
-                let prediction = buffers.prediction + offset
-                InverseTransform.add(
-                    buffers.blocks + component &* 64, buffers.transform,
-                    prediction: prediction, predictionStride: 16,
-                    into: target, stride: stride
-                )
-            }
+            guard addResidual(Int(buffers.codedBlocks[number])) else { return false }
         }
         usePreviousQuantiser = true
         return true
     }
 
-    /// Where a block of this macroblock lies in the picture, and that plane's stride.
+    /// Where a block of this macroblock lies in the picture, and the stride to its next row. A field
+    /// block (`dct_type` 1) takes every other row: Y0 and Y1 the top field's, Y2 and Y3 the bottom's.
     func destination(_ component: Int) -> (UnsafeMutablePointer<UInt8>, Int) {
         let left = column << 4
         let top = row << 4
         if component < 4 {
-            let at = (top &+ (component >> 1) &* 8) &* width &+ left &+ (component & 1) &* 8
-            return (current.luma + at, width)
+            let rows = fieldTransform ? component >> 1 : (component >> 1) &* 8
+            let at = (top &+ rows) &* width &+ left &+ (component & 1) &* 8
+            return (current.luma + at, fieldTransform ? width << 1 : width)
         }
         let chromaWidth = width >> 1
         let at = (top >> 1) &* chromaWidth &+ (left >> 1)
@@ -71,13 +67,14 @@ extension PictureDecoder {
         let quantiser = Int(buffers.quantisers[macroblock])
         let mpeg = mpegQuantisation
         let matrix = buffers.interMatrix
+        let scan = header.alternateScan ? 64 : 0
         var index = 0
         var sum = 0
         while true {
             guard let event = readCoefficient(intra: false) else { return false }
             index &+= event.run
             guard index < 64 else { return false }
-            let position = Int(MPEG4Tables.scans[index])
+            let position = Int(MPEG4Tables.scans[scan &+ index])
             let value: Int
             if mpeg {
                 value = Self.mpegInter(

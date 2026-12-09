@@ -18,10 +18,10 @@ struct QuickViewMPEG4Tests {
         case avi
         case mkv
 
-        nonisolated func write(to url: URL) throws {
+        nonisolated func write(to url: URL, _ clip: MPEG4Fixtures.Clip = .bidirectional) throws {
             switch self {
-            case .avi: try MPEG4Fixtures.writeAVI(to: url)
-            case .mkv: try MPEG4Fixtures.writeMatroska(to: url)
+            case .avi: try MPEG4Fixtures.writeAVI(to: url, clip)
+            case .mkv: try MPEG4Fixtures.writeMatroska(to: url, clip)
             }
         }
 

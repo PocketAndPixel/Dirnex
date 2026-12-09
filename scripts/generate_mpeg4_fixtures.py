@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the MPEG-4 Part 2 decoder's test fixtures (PLAN.md §M43 ▸ Slices 2 and 3).
+"""Writes the MPEG-4 Part 2 decoder's test fixtures (PLAN.md §M43 ▸ Slices 2, 3 and 5).
 
 Each fixture is a raw stream libavcodec's encoder wrote from one of FFmpeg's test patterns, and the
 pictures FFmpeg's decoder makes of it, as raw 4:2:0 compressed with DEFLATE (no zlib header), which
@@ -29,6 +29,20 @@ def pan(width, height, step_x, step_y, source="testsrc2=s=640x480:r=25"):
         f"{source},crop={width}:{height}:"
         f"x='mod(n*{step_x},iw-{width})':y='mod(n*{step_y},ih-{height})'"
     )
+
+
+# Fields alternately 40, 56, 72 … and 200, 184, 168 …, a grey each, at 50 a second.
+GREYS = (
+    "nullsrc=s=96x64:r=50,format=yuv420p,"
+    "geq=lum='if(mod(N\\,2)\\,200-16*floor(N/2)\\,40+16*floor(N/2))':cb=128:cr=128"
+)
+
+
+def interlace(graph, top_first=True):
+    """Pictures of graph, made at twice the rate and woven two at a time into one interlaced
+    picture, the earlier of each pair in the top field or the bottom one."""
+    order = "top" if top_first else "bottom"
+    return f"{graph},tinterlace=mode=interleave_{order},setfield={'tff' if top_first else 'bff'}"
 
 
 # An intra matrix and an inter one whose rows and columns differ, so a transposed load shows.
@@ -110,6 +124,65 @@ FIXTURES = {
         ["-g", "1", "-b:v", "30k", "-lumi_mask", "0.5", "-dark_mask", "0.5"],
         "",
     ),
+    # Quarter-pel over a turning pattern, with four vectors, in a size of no whole macroblocks.
+    "lavc-qpel-4mv": (
+        "testsrc2=s=640x480:r=25,rotate=a='t*1.5':ow=640:oh=480,"
+        "crop=78:62:x='281+n*1.3':y='209+n*0.7'",
+        20,
+        ["-g", "20", "-q:v", "4", "-mbd", "rd"],
+        "+qpel+mv4",
+    ),
+    # Quarter-pel with B-pictures, so direct mode predicting four 8 × 8 blocks from one vector.
+    "lavc-qpel-bframes": (
+        "testsrc2=s=640x480:r=25,rotate=a='t*1.2':ow=640:oh=480,crop=78:58:x=281:y=211",
+        30,
+        ["-bf", "2", "-g", "12", "-q:v", "5", "-mbd", "rd"],
+        "+qpel+mv4",
+    ),
+    # Interlaced pictures, top field first, with field DCT and field prediction.
+    "lavc-interlaced": (
+        interlace(
+            "testsrc2=s=640x480:r=50,rotate=a='t*1.5':ow=640:oh=480,crop=96:64:x='272+n*1.5':y=208"
+        ),
+        16,
+        ["-g", "16", "-q:v", "4", "-mbd", "rd"],
+        "+ildct+ilme",
+    ),
+    # Bottom field first, the alternate vertical scan, and MPEG quantisation.
+    "lavc-interlaced-bff-alternate": (
+        interlace("mandelbrot=s=640x480:r=50,crop=96:64:x='240+n*3':y='200+n*2'", top_first=False),
+        16,
+        ["-g", "16", "-q:v", "6", "-mbd", "rd", "-alternate_scan", "1", "-mpeg_quant", "1"],
+        "+ildct+ilme",
+    ),
+    # Interlaced B-pictures, so field vectors in both directions and field direct mode.
+    "lavc-interlaced-bframes": (
+        interlace("mandelbrot=s=640x480:r=50,crop=96:64:x='240+n*3':y='200+n*1'"),
+        30,
+        ["-bf", "2", "-g", "12", "-q:v", "4", "-mbd", "rd"],
+        "+ildct+ilme+mv4",
+    ),
+    # Both tools at once: quarter-pel fields, bottom first, with B-pictures.
+    "lavc-interlaced-qpel-bframes": (
+        interlace("mandelbrot=s=640x480:r=50,crop=80:64:x='240+n*3':y='200+n*1'", top_first=False),
+        30,
+        ["-bf", "2", "-g", "12", "-q:v", "5", "-mbd", "rd"],
+        "+ildct+ilme+qpel+mv4",
+    ),
+    # For the player's deinterlacing: each field one grey, the earlier field of each picture darker,
+    # every picture intra, so each field decodes to its grey exactly.
+    "lavc-field-greys-top": (
+        interlace(GREYS),
+        5,
+        ["-g", "1", "-q:v", "4", "-mbd", "rd"],
+        "+ildct+ilme",
+    ),
+    "lavc-field-greys-bottom": (
+        interlace(GREYS, top_first=False),
+        5,
+        ["-g", "1", "-q:v", "4", "-mbd", "rd"],
+        "+ildct+ilme",
+    ),
 }
 
 
@@ -129,8 +202,10 @@ def main():
                 "-flags", "+bitexact+aic" + flags, "-fflags", "+bitexact", "-f", "m4v", stream,
             ])
             pictures = os.path.join(scratch, name + ".yuv")
+            # One thread: with frame threads FFmpeg's field direct mode comes out differently
+            # from one thread count to the next (docs/NOTES.md ▸ FFmpeg and VLC).
             run([
-                "-f", "m4v", "-i", stream, "-fps_mode", "passthrough",
+                "-threads", "1", "-f", "m4v", "-i", stream, "-fps_mode", "passthrough",
                 "-f", "rawvideo", "-pix_fmt", "yuv420p", pictures,
             ])
             with open(pictures, "rb") as source:

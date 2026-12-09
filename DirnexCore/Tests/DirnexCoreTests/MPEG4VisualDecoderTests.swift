@@ -82,13 +82,13 @@ struct MPEG4VisualDecoderTests {
         var bare = matrices
         bare.atoms = [:]
         #expect(!MPEG4VisualDecoder.decodes(bare) && MPEG4VisualDecoder(bare) == nil)
-        // libavcodec's interlaced layer, which `MPEG4DecoderTests` names a tool of.
-        let interlaced = try #require(
-            Fixtures.bytes("000001b001000001b58913000001000000012000c48d8800cd0204061c43")
+        // libavcodec's layer with data partitioning, which `MPEG4DecoderTests` names a tool of.
+        let partitioned = try #require(
+            Fixtures.bytes("000001b001000001b58913000001000000012000c48d8800cd0204061451")
         )
-        var fielded = matrices
-        fielded.atoms = ["esds": MPEG4Visual.esds(configuration: Data(interlaced))]
-        #expect(!MPEG4VisualDecoder.decodes(fielded) && MPEG4VisualDecoder(fielded) == nil)
+        var refused = matrices
+        refused.atoms = ["esds": MPEG4Visual.esds(configuration: Data(partitioned))]
+        #expect(!MPEG4VisualDecoder.decodes(refused) && MPEG4VisualDecoder(refused) == nil)
     }
 
     @Test(

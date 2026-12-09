@@ -27,6 +27,10 @@ struct PictureDecoder {
     let header: PlaneHeader
     let timing: DirectTiming
     let mpegQuantisation: Bool
+    /// The layer's `quarter_sample` and `interlaced` (docs/MPEG4-VIDEO.md ▸ Quarter-pel and
+    /// ▸ Interlacing).
+    let quarterPel: Bool
+    let interlaced: Bool
     let quantPrecision: Int
     let timeIncrementBits: Int
     /// The luma plane's width and height in samples, whole macroblocks.
@@ -46,9 +50,11 @@ struct PictureDecoder {
     var dcScalerChroma = 8
     /// The quantiser a packet header last set (`currVop->quantizer`).
     var planeQuantiser: Int
-    /// A B-plane's last forward and backward vectors, which predict the next ones.
-    var lastForward = (x: 0, y: 0)
-    var lastBackward = (x: 0, y: 0)
+    /// The macroblock's `dct_type`: its luma blocks are fields.
+    var fieldTransform = false
+    /// A B-plane's predictions for its next forward and backward vectors.
+    var forwardPredictions = VectorPredictions()
+    var backwardPredictions = VectorPredictions()
     /// How many macroblocks were copied from the reference because their packet was damaged.
     private(set) var concealed = 0
 
@@ -69,6 +75,8 @@ struct PictureDecoder {
         self.header = header
         self.timing = timing
         mpegQuantisation = layer.mpegQuantisation
+        quarterPel = layer.quarterPel
+        interlaced = layer.interlaced
         quantPrecision = layer.quantPrecision
         timeIncrementBits = layer.timeIncrementBits
         width = buffers.width
@@ -102,6 +110,7 @@ struct PictureDecoder {
         if !bidirectional {
             buffers.vectorsX.update(repeating: 0, count: 4 * total)
             buffers.vectorsY.update(repeating: 0, count: 4 * total)
+            buffers.fields.update(repeating: 0, count: total)
         }
         var next = 0
         var slice: Int32 = 0
@@ -139,8 +148,8 @@ struct PictureDecoder {
     ) -> Int {
         var number = start
         usePreviousQuantiser = false
-        lastForward = (0, 0)
-        lastBackward = (0, 0)
+        forwardPredictions = VectorPredictions()
+        backwardPredictions = VectorPredictions()
         let bidirectional = header.kind == .bidirectional
         skipMacroblockStuffing(stuffingLength)
         while true {
@@ -236,6 +245,14 @@ struct PictureDecoder {
             if !bidirectional { buffers.modes[number] = Mode.skipped }
         }
     }
+}
+
+/// A B-plane's predictions for one direction's next vectors, one a field: the last vector decoded,
+/// which a frame vector sets for both fields (docs/MPEG4-VIDEO.md ▸ B-pictures ▸ The macroblock and
+/// ▸ Interlacing ▸ The macroblock in a B-plane).
+struct VectorPredictions {
+    var x = SIMD2<Int>()
+    var y = SIMD2<Int>()
 }
 
 /// `MODE_…` in `mp4def.h`: a macroblock's coding, as bits.

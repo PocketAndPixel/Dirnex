@@ -11,7 +11,8 @@
 // cal_dc_scaler.cpp (frameworks/av, media/module/codecs/m4v_h263/dec, tag android-16.0.0_r1),
 // and changed: the two dequantisers are one function, the first row and column are stored for
 // prediction the same way whichever direction predicted them, every stored value is clipped to
-// 12 bits, and the variable-complexity IDCT is replaced by the decoder's own.
+// 12 bits, the variable-complexity IDCT is replaced by the decoder's own, and a plane may take the
+// alternate vertical scan (docs/MPEG4-VIDEO.md ▸ Interlacing ▸ The plane header).
 
 extension PictureDecoder {
     /// Decodes an intra macroblock's six blocks and writes them into the picture.
@@ -59,7 +60,8 @@ extension PictureDecoder {
         let quantiser = Int(buffers.quantisers[number])
         var acPrediction = buffers.acPrediction[number] != 0
         let direction = predictIntraBlock(component, block)
-        let scan = acPrediction ? (direction == 0 ? 64 : 128) : 0
+        // With the alternate vertical scan every block reads in it (docs/MPEG4-VIDEO.md ▸ Interlacing).
+        let scan = header.alternateScan ? 64 : acPrediction ? (direction == 0 ? 64 : 128) : 0
         let mpeg = mpegQuantisation
         let matrix = buffers.intraMatrix
         var sum = 0

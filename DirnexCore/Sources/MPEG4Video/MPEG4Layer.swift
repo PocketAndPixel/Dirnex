@@ -8,8 +8,9 @@
 //
 // Ported to Swift from Android's MPEG-4 decoder, vop.cpp's DecodeVOLHeader (frameworks/av,
 // media/module/codecs/m4v_h263/dec, tag android-16.0.0_r1), and changed: it starts at the
-// layer's start code, accepts any object type, and records a tool it cannot decode rather than
-// failing, so that a caller can say why a stream is refused.
+// layer's start code, accepts any object type, records a tool it cannot decode rather than
+// failing, so that a caller can say why a stream is refused, and accepts interlacing and quarter-pel
+// (docs/MPEG4-VIDEO.md), which Android's decoder refuses.
 
 /// A video object layer's header: what its pictures need, and the first tool in it this decoder
 /// does not read.
@@ -24,7 +25,10 @@ public struct MPEG4Layer: Sendable, Equatable {
     public internal(set) var lowDelay: Bool?
     public internal(set) var timeIncrementResolution = 0
     public internal(set) var timeIncrementBits = 0
+    /// `interlaced`: each picture may be coded as two fields (docs/MPEG4-VIDEO.md ▸ Interlacing).
     public internal(set) var interlaced = false
+    /// `quarter_sample`: vectors count quarter samples (docs/MPEG4-VIDEO.md ▸ Quarter-pel).
+    public internal(set) var quarterPel = false
     /// `quant_type`: MPEG quantisation with matrices, rather than H.263's.
     public internal(set) var mpegQuantisation = false
     public internal(set) var resyncMarkersDisabled = true
@@ -98,11 +102,10 @@ public struct MPEG4Layer: Sendable, Equatable {
         if reader.read(2) != 0 { return unsupported("a shape other than a rectangle") }
         guard parseTimingAndSize(&reader) else { return false }
         interlaced = reader.readBit()
-        if interlaced { _ = unsupported("interlacing") }
         if !reader.readBit() { return unsupported("overlapped block motion compensation") }
         if reader.read(verid == 1 ? 1 : 2) != 0 { return unsupported("sprites") }
         guard parseQuantisation(&reader) else { return false }
-        if verid != 1, reader.readBit() { return unsupported("quarter-pel motion") }
+        if verid != 1 { quarterPel = reader.readBit() }
         guard parseComplexity(&reader) else { return false }
         guard unsupportedTool == nil else { return true }
         return parseResilience(&reader)

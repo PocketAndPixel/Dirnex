@@ -4,7 +4,7 @@ A dual-pane, keyboard-first file manager for macOS in the spirit of Total Comman
 built native (Swift), with macOS-only superpowers TC never had: Quick Look, Spotlight
 search, APFS clones, Finder tags, a command palette, and universal undo.
 
-Status: **M0–M41 shipped, M42 open, M43 open with its P0 and Slices 2–4 done** (14 languages; M29's licensing is on in betas, off in stable until the
+Status: **M0–M41 shipped, M42 open, M43 open with its P0 and Slices 2–5 done** (14 languages; M29's licensing is on in betas, off in stable until the
 store opens; M30's Report a Bug is in every release built while `DIRNEX_BUG_REPORT_URL` is set) ·
 Created: 2026-07-05 ·
 Log: [docs/HISTORY.md](docs/HISTORY.md) · What works where:
@@ -885,8 +885,8 @@ preview's size allowance still applies. Video in the slideshow.
 #### M43 — MPEG-4 Part 2 past the simple profile (L)
 
 **Asked 2026-12-08 (Oleg):** why a DVD-rip AVI on the share gets the card, "AVI · 704×528 · MPEG-4 ·
-AC-3". Scoped the same day, P0 run, Slices 2 and 3 landed in the core, and Slice 4 in the app the
-next day (below). The share's films play.
+AC-3". Scoped the same day, P0 run, Slices 2 and 3 landed in the core, and Slices 4 and 5 the next
+day (below). The share's films play, and so do quarter-pel and interlaced streams, field by field.
 
 **Why it does not play.** AVFoundation refuses the file, so it reaches the core's player (§M42 ▸
 Slice 5), and everything there reads it: the OpenDML index (215 997 pictures, 0.4 s from the share),
@@ -1221,6 +1221,64 @@ FFmpeg's pictures stay the bar for both (▸ Proposed, above).
    files use them, and Lavc writes both. For interlacing, field DCT and field prediction, and
    `PictureFieldReader` reading the plane's `top_field_first`, so the deinterlacer shows each picture
    as two fields.
+
+   **Landed 2026-12-09.** The core decodes both tools, and the player shows an interlaced picture as
+   its two fields. Everything is written from `docs/MPEG4-VIDEO.md`, whose Quarter-pel and Interlacing
+   sections describe FFmpeg 9.1 in our own words. No table came over, so NOTICE is unchanged.
+   - **Core:**
+     - The layer reads `interlaced` and `quarter_sample` rather than refusing them. A coded plane of
+       an interlaced layer reads `top_field_first` and `alternate_vertical_scan_flag`.
+     - `QuarterPel`: the eight-tap filter, its window mirrored at the edges, and the 16 phases.
+     - `PictureDecoder+Compensation` predicts a whole macroblock from one vector, four or two field
+       vectors, at half-pel or quarter-pel, and the residual is added after, a field-DCT block taking
+       every other row. P- and B-planes share it, in place of the per-block prediction they had.
+     - Field vectors in P- and B-planes; what a field-predicted macroblock leaves its neighbours and
+       the next B-plane; per-field predictions in a B-plane; field direct mode, with `PlaneClock`'s
+       field times. Quarter-pel direct mode always predicts four blocks.
+     - `MPEG4Layer.topFieldFirst(_:)`, public, reads the order the first coded plane of a packet
+       states.
+   - **Player:** `PictureFieldReader` reads `mp4v`. Every picture of an interlaced layer is
+     interlaced, in its plane's order, and a plane with nothing coded keeps the last order. That is
+     how FFmpeg marks them (`ffprobe -show_frames`). Matroska and AVI say an interlaced layer may hold
+     fields, and Matroska's `FlagInterlaced` 2 still makes a track progressive.
+   - **Eight fixtures, 436 KB,** from the same script: quarter-pel with four vectors and with
+     B-pictures; interlaced top first, and bottom first with the alternate scan and MPEG quantisation;
+     interlaced B-pictures with 31 field direct macroblocks; all of it together; and two with one grey
+     a field for the player. All eighteen fixtures are 50 dB or better against FFmpeg's, no sample
+     more than 3 apart, nothing concealed.
+   - **FFmpeg's references now come from one thread.** With frame threads FFmpeg's field direct
+     macroblocks change with the thread count, and this decoder matched the one-thread pictures
+     exactly (docs/NOTES.md ▸ FFmpeg and VLC). The ten older references came out byte-identical.
+   - **Tests:**
+     - `MPEG4PictureFieldTests`, 4 tests: each fixture's order, a plane with nothing coded, a
+       progressive layer, and Matroska and AVI.
+     - Two rule tests in `MPEG4PictureRulesTests`, for the two rules the fixtures cannot see (below).
+     - The layer tests now pin that interlacing and quarter-pel are read, and data partitioning is
+       still refused.
+     - In the app, `PictureDeinterlacerTests` plays the grey fixtures in an AVI and in Matroska, top
+       first and bottom first: every field whole and its own grey, in the plane's order, 20 ms each.
+   - **Negative controls:** 22 rules broken one at a time against the FFmpeg comparison. 20 failed the
+     fixtures that hold them. Two passed: the filter's rounding type and the rounding of field times.
+     Each moves a sample by 1 at most, or never at a steady rate. The rule tests added for them
+     caught both. In the app, ignoring the plane's order failed both bottom-first cases.
+   - **Speed** under `swift test`, the target `-O`, on 250 pictures of 720 × 576 `testsrc2`, second
+     round: interlaced quarter-pel with B-pictures, woven from 50 pictures a second, decoded 821 I-,
+     1 454 P- and 1 351 B-pictures a second, against 887, 1 665 and 1 885 for 25 progressive pictures
+     a second at half-pel. Every picture of both was 65.5 dB or better against FFmpeg's, no sample
+     more than 3 apart.
+   - **The film test** passed on all eight of the share's films after the prediction was rebuilt.
+   - **Live in `build/live-copy`:** a 720 × 576 interlaced quarter-pel stream with B-pictures, top
+     first, in an AVI as `XVID`, played in Quick View as "720×576 · MPEG-4". A pan of 12 px a field in Matroska, paused, showed clean edges, and the
+     same stream marked progressive (`FlagInterlaced` 2) showed the comb. Bottom first was not played
+     live; the app tests show it. No privacy prompt, and the shared defaults were unchanged.
+   - **Full runs:** core 6 275 tests and app 2 873 passed, the app's with its 1 known issue.
+   - **Not handled:** the workarounds FFmpeg applies to old DivX, Xvid and libavcodec streams, told
+     apart by their user data or Xvid's `XVIX` code: quarter-pel chroma, direct mode as one block,
+     the diagonal phases, `dct_type` in every P macroblock, and DivX's field chroma. The description
+     lists them under its two "Not here" sections.
+   - **Not tested:** a layer header in mid-stream resetting the field-time unit, and an interlaced
+     B-plane whose field times are out of order being dropped. The code does both, as FFmpeg does,
+     and no fixture reaches either.
 
 **Left out:**
 - Global motion compensation (`sprite_enable` 2), which no encoder here writes, so nothing would test

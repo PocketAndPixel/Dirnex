@@ -4,10 +4,11 @@ import Testing
 
 @testable import MPEG4Video
 
-/// MPEG-4 Part 2's intra, predicted and B-pictures (PLAN.md §M43 ▸ Slices 2 and 3) against FFmpeg's
+/// MPEG-4 Part 2's intra, predicted and B-pictures, quarter-pel and interlacing (PLAN.md §M43 ▸ Slices 2,
+/// 3 and 5) against FFmpeg's
 /// decoder of the same streams, in its showing order. libavcodec's encoder wrote them from FFmpeg's test patterns (FFmpeg 9.1,
-/// `scripts/generate_mpeg4_fixtures.py`), and FFmpeg's decoder wrote the pictures beside them, as raw
-/// 4:2:0 compressed with DEFLATE. Every packet has to decode to its end with nothing concealed.
+/// `scripts/generate_mpeg4_fixtures.py`), and FFmpeg's decoder wrote the pictures beside them with one
+/// thread, as raw 4:2:0 compressed with DEFLATE. Every packet has to decode to its end with nothing concealed.
 ///
 /// The bar is every plane of every picture at 50 dB or better, and no sample more than 3 away.
 /// Pictures this flat leave many blocks with a DC alone that falls exactly between two levels, which
@@ -33,6 +34,19 @@ import Testing
 ///   own, and the quantiser moving by 2 within B-pictures.
 /// - `lavc-bframes-resync`: video packets of about 40 bytes, so several in a B-picture, with skipped
 ///   macroblocks at their ends, MPEG quantisation with the default matrices, at 4.
+/// - `lavc-qpel-4mv`: 78 × 62, quarter-pel, four vectors in 65 macroblocks, at 4.
+/// - `lavc-qpel-bframes`: 78 × 58, quarter-pel B-pictures with every macroblock type, 60 of them in
+///   direct mode, at 5.
+/// - `lavc-interlaced`: 96 × 64 woven from 50 pictures a second, top field first, field DCT and 97
+///   field-predicted macroblocks, at 4.
+/// - `lavc-interlaced-bff-alternate`: bottom field first, the alternate vertical scan, MPEG
+///   quantisation and 57 field-predicted macroblocks, at 6.
+/// - `lavc-interlaced-bframes`: B-pictures with field-predicted macroblocks in all three directions,
+///   31 in field direct mode, and four vectors in the P-pictures, at 4.
+/// - `lavc-interlaced-qpel-bframes`: 80 × 64, bottom field first, quarter-pel, 11 macroblocks in
+///   field direct mode, at 5.
+/// - `lavc-field-greys-top` and `lavc-field-greys-bottom`: each field one grey, intra pictures alone,
+///   for the player's deinterlacing.
 ///
 /// Every stream uses AC prediction and has a video packet for each of the encoder's two slices.
 /// Every one with predicted pictures has both rounding types, and intra and skipped macroblocks in
@@ -42,7 +56,9 @@ struct MPEG4DecoderTests {
     static let fixtures = [
         "lavc-h263-odd", "lavc-4mv-fcode", "lavc-mpeg-quant", "lavc-mpeg-matrices", "lavc-resync",
         "lavc-dquant-cut", "lavc-intra-dquant", "lavc-bframes-4mv", "lavc-bframes-matrices",
-        "lavc-bframes-resync"
+        "lavc-bframes-resync", "lavc-qpel-4mv", "lavc-qpel-bframes", "lavc-interlaced",
+        "lavc-interlaced-bff-alternate", "lavc-interlaced-bframes", "lavc-interlaced-qpel-bframes",
+        "lavc-field-greys-top", "lavc-field-greys-bottom"
     ]
 
     /// A raw stream cut into what the decoder takes: everything before the first plane, then one
@@ -233,22 +249,36 @@ struct MPEG4DecoderTests {
         #expect(own.interMatrix == inter)
     }
 
-    /// Layer headers libavcodec wrote with a tool the decoder does not read, and one with B-pictures,
-    /// which it reads but does not decode yet.
-    @Test(
-        "A layer with a tool the decoder does not read names it",
-        arguments: [
-            ("000001b001000001b58913000001000000012000c48d8800cd0204061c43", "interlacing"),
-            ("000001b0f1000001b5a913000001000000012008d48d8800cd02040614303f", "quarter-pel"),
-            ("000001b001000001b58913000001000000012000c48d8800cd0204061451", "data partitioning")
-        ]
-    )
-    func unsupported(header: String, tool: String) throws {
-        let configuration = try #require(Self.bytes(header))
+    /// A layer header libavcodec wrote with data partitioning, which the decoder does not read.
+    @Test("A layer with a tool the decoder does not read names it")
+    func unsupported() throws {
+        let configuration = try #require(
+            Self.bytes("000001b001000001b58913000001000000012000c48d8800cd0204061451")
+        )
         let layer = try #require(MPEG4Layer(configuration: configuration))
-        #expect(layer.unsupportedTool?.contains(tool) == true, "\(layer.unsupportedTool ?? "none")")
+        #expect(
+            layer.unsupportedTool?.contains("data partitioning") == true,
+            "\(layer.unsupportedTool ?? "none")"
+        )
         #expect(!MPEG4Decoder.supports(configuration: configuration))
         #expect(MPEG4Decoder(configuration: configuration) == nil)
+    }
+
+    /// Layer headers libavcodec wrote with interlacing and with quarter-pel, which the decoder
+    /// refused before it read them.
+    @Test(
+        "A layer with interlacing or quarter-pel is read and decoded",
+        arguments: [
+            ("000001b001000001b58913000001000000012000c48d8800cd0204061c43", true, false),
+            ("000001b0f1000001b5a913000001000000012008d48d8800cd02040614303f", false, true)
+        ]
+    )
+    func fieldsAndQuarterSamples(header: String, interlaced: Bool, quarterPel: Bool) throws {
+        let configuration = try #require(Self.bytes(header))
+        let layer = try #require(MPEG4Layer(configuration: configuration))
+        #expect(layer.unsupportedTool == nil, "\(layer.unsupportedTool ?? "none")")
+        #expect(layer.interlaced == interlaced && layer.quarterPel == quarterPel)
+        #expect(MPEG4Decoder.supports(configuration: configuration))
     }
 
     @Test("A layer that allows B-pictures says so")

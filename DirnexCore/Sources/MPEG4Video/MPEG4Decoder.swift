@@ -57,7 +57,11 @@ public final class MPEG4Decoder {
             var reader = BitReader(UnsafeRawBufferPointer(rebasing: raw[start...]))
             defer { reader.free() }
             guard let header = PlaneHeader(&reader, layer: layer) else { return nil }
-            let timing = clock.advance(to: header, resolution: layer.timeIncrementResolution)
+            let timing = clock.advance(
+                to: header,
+                resolution: layer.timeIncrementResolution,
+                interlaced: layer.interlaced
+            )
             let bidirectional = header.kind == .bidirectional
             guard header.coded else {
                 if bidirectional { return references == 2 ? picture(past) : nil }
@@ -124,6 +128,7 @@ public final class MPEG4Decoder {
             if code == 0xB6 { return index }
             if code == 0xB3 { readGroupTime(packet, at: index + 4) }
             if code & 0xF0 == 0x20 {
+                clock.readLayer()
                 guard let layer = MPEG4Layer(configuration: Array(packet[index...])),
                       layer.unsupportedTool == nil
                 else { return nil }
@@ -214,6 +219,11 @@ final class DecoderBuffers {
     /// Four vectors a macroblock, two to a row (`motX`, `motY`).
     let vectorsX: UnsafeMutablePointer<Int16>
     let vectorsY: UnsafeMutablePointer<Int16>
+    /// Per macroblock of the latest I- or P-plane, for field direct mode: 0, or 1 for a
+    /// field-predicted one with its top and bottom fields' reference fields in bits 1 and 2; and
+    /// its two field vectors, top x and y, then bottom x and y.
+    let fields: UnsafeMutablePointer<UInt8>
+    let fieldVectors: UnsafeMutablePointer<Int16>
     /// Six dequantised DCs a macroblock (`predDC`).
     let dcStore: UnsafeMutablePointer<Int16>
     /// The first rows kept per macroblock column, and the first columns of the macroblock to the
@@ -259,6 +269,8 @@ final class DecoderBuffers {
         acPrediction = allocate(total, UInt8(0))
         vectorsX = allocate(4 * total, Int16(0))
         vectorsY = allocate(4 * total, Int16(0))
+        fields = allocate(total, UInt8(0))
+        fieldVectors = allocate(4 * total, Int16(0))
         dcStore = allocate(6 * total, Int16(1024))
         acRows = allocate(32 * columns, Int16(0))
         acColumns = allocate(32, Int16(0))

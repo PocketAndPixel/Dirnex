@@ -10,10 +10,11 @@
 // vlc_decode.cpp's PV_VlcDecMCBPC_com_intra, PV_VlcDecMCBPC_com_inter, PV_VlcDecCBPY,
 // PV_GetMBvectors, PV_DecodeMBVec, PV_DeScaleMVD, mv_prediction and PV_VlcDecMV (frameworks/av,
 // media/module/codecs/m4v_h263/dec, tag android-16.0.0_r1), and changed: H.263's Annex J, K
-// and T are left out, and the two vector paths for f_code 1 and above are one.
+// and T are left out, the two vector paths for f_code 1 and above are one, and an interlaced layer's
+// `dct_type`, field vectors and what they leave are written from docs/MPEG4-VIDEO.md ▸ Interlacing.
 
 extension PictureDecoder {
-    /// Reads `not_coded`, MCBPC, `ac_pred_flag`, CBPY and DQUANT. False on a code error.
+    /// Reads `not_coded`, MCBPC, `ac_pred_flag`, CBPY, DQUANT and `dct_type`. False on a code error.
     mutating func readMacroblockHeader(quantiser: inout Int) -> Bool {
         let number = macroblock
         let intraPlane = header.kind == .intra
@@ -39,6 +40,8 @@ extension PictureDecoder {
             let change = code < 2 ? -1 - code : code - 1
             quantiser = min(max(quantiser + change, 1), 31)
         }
+        let blocksToTransform = intra || buffers.codedBlocks[number] != 0
+        fieldTransform = interlaced && blocksToTransform && reader.readBit()
         return true
     }
 
@@ -79,19 +82,24 @@ extension PictureDecoder {
         return Int(entry >> 8)
     }
 
-    /// Reads the macroblock's one or four vectors into `vectorsX` and `vectorsY`, in half-pels.
-    mutating func readVectors(mode: UInt8) -> Bool {
+    /// Reads the macroblock's one, four or two field vectors, and keeps in `vectorsX` and `vectorsY`
+    /// what its neighbours predict from. Nil on a code error.
+    mutating func readVectors(mode: UInt8) -> MacroblockMotion? {
         let code = header.forwardCode
         let vectorsPerRow = columns &* 2
         let base = (column &+ row &* vectorsPerRow) &* 2
         let fourVectors = mode == Mode.inter4V || mode == 0x15
+        if interlaced, !fourVectors, reader.readBit() { return readFieldVectors() }
+        var motion = MacroblockMotion(shape: fourVectors ? .quarters : .whole)
         for block in 0..<(fourVectors ? 4 : 1) {
             var (vectorX, vectorY) = predictVector(block)
             guard let differenceX = readVectorDifference(code),
                   let differenceY = readVectorDifference(code)
-            else { return false }
+            else { return nil }
             vectorX = Self.wrap(vectorX, differenceX, code: code)
             vectorY = Self.wrap(vectorY, differenceY, code: code)
+            motion.x[block] = vectorX
+            motion.y[block] = vectorY
             let storeX = Int16(truncatingIfNeeded: vectorX)
             let storeY = Int16(truncatingIfNeeded: vectorY)
             for target in 0..<4 where fourVectors ? target == block : true {
@@ -100,7 +108,46 @@ extension PictureDecoder {
                 buffers.vectorsY[offset] = storeY
             }
         }
-        return true
+        return motion
+    }
+
+    /// A field-predicted macroblock's reference fields and two vectors, coded against one
+    /// prediction whose y is halved. It leaves its neighbours one vector, the fields' average, and
+    /// a later B-plane its fields.
+    private mutating func readFieldVectors() -> MacroblockMotion? {
+        let code = header.forwardCode
+        let topReference = reader.read(1)
+        let bottomReference = reader.read(1)
+        var motion = MacroblockMotion(
+            shape: .fields,
+            references: SIMD2(topReference, bottomReference)
+        )
+        let (predictedX, predictedY) = predictVector(0)
+        for field in 0..<2 {
+            guard let differenceX = readVectorDifference(code),
+                  let differenceY = readVectorDifference(code)
+            else { return nil }
+            motion.x[field] = Self.wrap(predictedX, differenceX, code: code)
+            motion.y[field] = Self.wrap(predictedY / 2, differenceY, code: code)
+        }
+        let number = macroblock
+        buffers.fields[number] = UInt8(1 | topReference << 1 | bottomReference << 2)
+        let kept = buffers.fieldVectors + number &* 4
+        for field in 0..<2 {
+            kept[field &* 2] = Int16(truncatingIfNeeded: motion.x[field])
+            kept[field &* 2 &+ 1] = Int16(truncatingIfNeeded: motion.y[field])
+        }
+        let sumX = motion.x[0] &+ motion.x[1]
+        let storeX = Int16(truncatingIfNeeded: (sumX >> 1) | (sumX & 1))
+        let storeY = Int16(truncatingIfNeeded: motion.y[0] &+ motion.y[1])
+        let vectorsPerRow = columns &* 2
+        let base = (column &+ row &* vectorsPerRow) &* 2
+        for target in 0..<4 {
+            let offset = base &+ (target & 1) &+ (target >> 1) &* vectorsPerRow
+            buffers.vectorsX[offset] = storeX
+            buffers.vectorsY[offset] = storeY
+        }
+        return motion
     }
 
     /// One component's `motion_code` and `motion_residual`, as `PV_DeScaleMVD`'s difference.

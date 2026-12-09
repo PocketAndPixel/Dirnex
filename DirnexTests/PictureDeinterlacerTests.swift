@@ -41,6 +41,37 @@ struct PictureDeinterlacerTests {
         }
     }
 
+    /// The core decodes interlaced MPEG-4 Part 2, which VideoToolbox refuses, and each plane states its
+    /// order, which neither container does here (PLAN.md §M43 ▸ Slice 5).
+    @Test(
+        "an interlaced MPEG-4 picture is shown as its two fields, in the order its plane states",
+        arguments: QuickViewMPEG4Tests.Container.allCases,
+        [MPEG4Fixtures.Clip.greysTopFirst, .greysBottomFirst]
+    )
+    func mpeg4Fields(container: QuickViewMPEG4Tests.Container, clip: MPEG4Fixtures.Clip) throws {
+        let tree = try TempDirectory()
+        defer { tree.cleanup() }
+        let url = tree.root.appendingPathComponent("interlaced.\(container.rawValue)")
+        try container.write(to: url, clip)
+        let preparation = try #require(try container.prepare(url))
+        let video = try #require(preparation.video)
+        try #require(video.fields != nil, "an interlaced layer may hold fields")
+        #expect(try #require(SampleBufferPictureStream(video)).decodesInCore)
+        let samples = try QuickViewMPEG2Tests.samples(video, from: preparation.demuxer)
+        try #require(samples.count == 2 * clip.count, "two pictures to every one")
+        for (index, sample) in samples.enumerated() {
+            let picture = index / 2
+            Self.expectWhole(
+                sample,
+                grey: index.isMultiple(of: 2) ? 40 + 16 * picture : 200 - 16 * picture
+            )
+            #expect(
+                CMSampleBufferGetPresentationTimeStamp(sample).value == Int64(index) * 20_000_000
+            )
+            #expect(CMSampleBufferGetDuration(sample).value == 20_000_000)
+        }
+    }
+
     @Test("a still picture's other field comes back as it was, in a two-plane picture")
     func stillPicture() throws {
         let deinterlacer = try #require(PictureDeinterlacer())

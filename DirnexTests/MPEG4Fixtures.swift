@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 
 /// MPEG-4 Part 2 with B-pictures for the player's tests (PLAN.md §M43 ▸ Slice 4). No encoder on this
 /// Mac writes it, so the stream is the core's own fixture, which libavcodec wrote, read from where it
@@ -6,11 +7,37 @@ import Foundation
 /// (`scripts/generate_mpeg4_fixtures.py`).
 ///
 /// `lavc-bframes-matrices`: 96 × 64 at 24000/1001 pictures a second, two B-pictures between anchors,
-/// MPEG quantisation with matrices of its own, open groups of 12, 30 pictures.
+/// MPEG quantisation with matrices of its own, open groups of 12, 30 pictures. And for Slice 5's
+/// deinterlacing, `lavc-field-greys-top` and `lavc-field-greys-bottom`: 96 × 64 at 25 interlaced
+/// pictures a second, top field first and bottom field first, 5 intra pictures each, every field one
+/// grey: the first of picture `k` shown 40 + 16k, the second 200 − 16k.
 enum MPEG4Fixtures {
     nonisolated static let width = 96
     nonisolated static let height = 64
     nonisolated static let count = 30
+
+    /// A stream of the core's fixtures, with its count and its pictures' length, `scale` / `rate`
+    /// seconds.
+    struct Clip: Sendable, CustomTestStringConvertible {
+        let name: String
+        let count: Int
+        let scale: Int
+        let rate: Int
+
+        nonisolated static let bidirectional = Clip(
+            name: "lavc-bframes-matrices", count: 30, scale: 1001, rate: 24000
+        )
+        nonisolated static let greysTopFirst = Clip(
+            name: "lavc-field-greys-top", count: 5, scale: 1, rate: 25
+        )
+        nonisolated static let greysBottomFirst = Clip(
+            name: "lavc-field-greys-bottom", count: 5, scale: 1, rate: 25
+        )
+
+        var testDescription: String {
+            name
+        }
+    }
 
     nonisolated private static let directory = URL(filePath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().appending(
@@ -28,10 +55,8 @@ enum MPEG4Fixtures {
         let showing: [Int]
     }
 
-    nonisolated static func stream() throws -> Stream {
-        let bytes = try [UInt8](
-            Data(contentsOf: directory.appending(path: "lavc-bframes-matrices.m4v"))
-        )
+    nonisolated static func stream(_ clip: Clip = .bidirectional) throws -> Stream {
+        let bytes = try [UInt8](Data(contentsOf: directory.appending(path: "\(clip.name).m4v")))
         var codes: [Int] = []
         var index = 0
         while index + 3 < bytes.count {
@@ -99,23 +124,23 @@ enum MPEG4Fixtures {
         Int64(index) * 1_001_000_000_000 / 24000
     }
 
-    /// An AVI as Xvid's tools write one: an `XVID` stream at 1001/24000, one plane a chunk in decoding
-    /// order, the headers in the first, and an `idx1` marking the key pictures.
-    nonisolated static func writeAVI(to url: URL) throws {
-        let stream = try stream()
+    /// An AVI as Xvid's tools write one: an `XVID` stream at the clip's rate, one plane a chunk in
+    /// decoding order, the headers in the first, and an `idx1` marking the key pictures.
+    nonisolated static func writeAVI(to url: URL, _ clip: Clip = .bidirectional) throws {
+        let stream = try stream(clip)
         let format = AVIFixtures.le32(40) + AVIFixtures.le32(width) + AVIFixtures.le32(height)
             + AVIFixtures.le16(1) + AVIFixtures.le16(24) + Array("XVID".utf8)
             + AVIFixtures.le32(width * height * 3) + [UInt8](repeating: 0, count: 16)
         try AVIFixtures.write([AVIFixtures.Stream(
             handler: "XVID",
-            scale: 1001,
-            rate: 24000,
+            scale: UInt32(clip.scale),
+            rate: UInt32(clip.rate),
             format: format,
             chunks: zip(stream.packets, stream.types).enumerated().map { index, plane in
                 AVIFixtures.Chunk(
                     data: plane.0,
                     isKey: plane.1 == 0,
-                    seconds: Double(index) * 1001 / 24000
+                    seconds: Double(index * clip.scale) / Double(clip.rate)
                 )
             }
         )], to: url)
@@ -124,13 +149,15 @@ enum MPEG4Fixtures {
     /// A Matroska file as mkvmerge writes one: `V_MPEG4/ISO/ASP` with the headers as its private data
     /// and not in the first block, the blocks in decoding order, each timed when it is shown to the
     /// millisecond, and a cluster at each key picture.
-    nonisolated static func writeMatroska(to url: URL) throws {
-        let stream = try stream()
+    nonisolated static func writeMatroska(to url: URL, _ clip: Clip = .bidirectional) throws {
+        let stream = try stream(clip)
         let packets = stream.packets.indices.map { plane in
             MatroskaFixtures.Packet(
                 data: plane == 0 ? stream.packets[0].dropFirst(stream.configuration.count) : stream
                     .packets[plane],
-                milliseconds: Int((Double(stream.showing[plane]) * 1001 / 24).rounded()),
+                milliseconds: Int(
+                    (Double(stream.showing[plane] * clip.scale * 1000) / Double(clip.rate)).rounded()
+                ),
                 isKeyframe: stream.types[plane] == 0
             )
         }
@@ -145,7 +172,7 @@ enum MPEG4Fixtures {
         track.height = height
         try MatroskaFixtures.write(
             [track],
-            duration: Double(count) * 1001 / 24000,
+            duration: Double(clip.count * clip.scale) / Double(clip.rate),
             inFileOrder: true,
             to: url
         )

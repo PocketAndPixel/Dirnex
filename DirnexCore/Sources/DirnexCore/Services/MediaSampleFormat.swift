@@ -175,8 +175,9 @@ extension MatroskaTrack {
     }
 
     /// Whether the pictures may be interlaced (PLAN.md §M42 ▸ Deinterlacing): an MPEG-2 sequence not
-    /// said to be progressive, or an H.264 one that may code fields, unless the file says the track is
-    /// progressive (`FlagInterlaced` 2), with the field order the file states.
+    /// said to be progressive, an H.264 one that may code fields, or an MPEG-4 Part 2 layer said to be
+    /// interlaced, unless the file says the track is progressive (`FlagInterlaced` 2), with the field
+    /// order the file states.
     private func interlacing(firstFrame: Data?) -> MediaSampleFormat.Interlacing? {
         guard video?.flagInterlaced != 2 else { return nil }
         let mayBe = switch codecID {
@@ -184,9 +185,16 @@ extension MatroskaTrack {
             (MPEGVideoSequence.progressiveSequence(codecPrivate)
                 ?? MPEGVideoSequence.progressiveSequence(firstFrame)) != true
         case "V_MPEG4/ISO/AVC": H264Configuration.mayHoldFields(codecPrivate)
+        case _ where Self.mpeg4VisualIDs.contains(codecID):
+            MPEG4Visual.mayHoldFields(mpeg4Headers(firstFrame: firstFrame))
         default: false
         }
         return mayBe ? .init(statedTopFieldFirst: video?.statedTopFieldFirst) : nil
+    }
+
+    /// An MPEG-4 Part 2 track's headers up to its layer: its private data's, else its first frame's.
+    private func mpeg4Headers(firstFrame: Data?) -> Data? {
+        MPEG4Visual.layerConfiguration(codecPrivate) ?? firstFrame.flatMap(MPEG4Visual.configuration)
     }
 
     private func codecFormat(firstFrame: Data?) -> MediaSampleFormat.Video? {
@@ -235,9 +243,7 @@ extension MatroskaTrack {
                 colour: .resolved(stated, width: width, height: height)
             )
         case _ where Self.mpeg4VisualIDs.contains(codecID):
-            guard let headers = MPEG4Visual.layerConfiguration(codecPrivate)
-                ?? firstFrame.flatMap(MPEG4Visual.configuration)
-            else { return nil }
+            guard let headers = mpeg4Headers(firstFrame: firstFrame) else { return nil }
             return .init(
                 codec: MediaSampleFormat.code("mp4v"),
                 width: width,

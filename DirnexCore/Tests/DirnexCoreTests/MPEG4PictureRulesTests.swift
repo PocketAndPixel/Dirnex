@@ -101,8 +101,52 @@ struct MPEG4PictureRulesTests {
         ]
     )
     func directVector(_ test: DirectCase) {
-        let timing = DirectTiming(fromPast: test.fromPast, between: test.between)
-        let vector = PictureDecoder.directVector(test.colocated, delta: test.delta, timing: timing)
+        let vector = PictureDecoder.directVector(
+            test.colocated, delta: test.delta, fromPast: test.fromPast, between: test.between
+        )
         #expect(vector.forward == test.forward && vector.backward == test.backward)
+    }
+
+    /// A half sample between two samples of 2 with zeros around them sums to 80, which over 32 lands
+    /// on a half: 3 when rounding up, as every B-plane and a P-plane of rounding type 0 do, and 2
+    /// for rounding type 1 (docs/MPEG4-VIDEO.md ▸ Quarter-pel ▸ A block's prediction). The fixtures
+    /// cannot tell these apart: a sum on a half is rare, and moves one sample by 1.
+    @Test("Quarter-pel's half samples round a half by the plane's rounding type", arguments: [0, 1])
+    func quarterPelRounding(roundingType: Int) {
+        var plane = [UInt8](repeating: 0, count: 32 * 32)
+        plane[8 * 32 + 11] = 2
+        plane[8 * 32 + 12] = 2
+        var block = [UInt8](repeating: 0, count: 64)
+        plane.withUnsafeBufferPointer { source in
+            block.withUnsafeMutableBufferPointer { target in
+                QuarterPel.predict(
+                    source.baseAddress!, width: 32, height: 32,
+                    x: 8 * 4 + 2, y: 8 * 4, size: 8, roundingType: roundingType,
+                    into: target.baseAddress!, stride: 8
+                )
+            }
+        }
+        // Its neighbours, 28 and 4 and −6 by the outer weights, are no half and round alike.
+        #expect(Array(block[0..<8]) == [0, 0, 1, roundingType == 0 ? 3 : 2, 1, 0, 0, 0])
+    }
+
+    /// Field direct mode counts time in units of the first B-picture's distance, each time rounded
+    /// to the nearest unit, a half away from zero (docs/MPEG4-VIDEO.md ▸ Interlacing ▸ Field direct
+    /// mode). At a steady rate every time is a whole number of units, so only a stream whose rate
+    /// changes reaches the rounding.
+    @Test(
+        "Field times round to the nearest unit, a half away from zero",
+        arguments: [
+            (5, 2, 3),
+            (-5, 2, -3),
+            (4, 3, 1),
+            (-4, 3, -1),
+            (5, 3, 2),
+            (-5, 3, -2),
+            (6, 3, 2)
+        ]
+    )
+    func fieldTimes(time: Int, unit: Int, fields: Int) {
+        #expect(PlaneClock.fields(time, unit: unit) == fields)
     }
 }

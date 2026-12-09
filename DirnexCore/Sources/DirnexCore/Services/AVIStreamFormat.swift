@@ -74,7 +74,11 @@ extension AVIStream {
         case .mpeg4:
             let configuration = MPEG4Visual.configuration(extraData)
                 ?? firstFrame.flatMap(MPEG4Visual.configuration)
-            return configuration.map { format("mp4v", ["esds": MPEG4Visual.esds(configuration: $0)]) }
+            return configuration.map { configuration in
+                var mp4v = format("mp4v", ["esds": MPEG4Visual.esds(configuration: configuration)])
+                if MPEG4Visual.mayHoldFields(configuration) { mp4v.interlacing = .init() }
+                return mp4v
+            }
         case .motionJPEG:
             return format("jpeg")
         case .other:

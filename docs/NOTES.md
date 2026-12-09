@@ -1198,6 +1198,12 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
 
 ### Negative controls
 
+- **A script that scores controls from Swift Testing's output must count only the cases that
+  recorded an issue.** Met 2026-12-09 on PLAN.md §M43 Slice 5: a runner matched `name → "…"` to list
+  the fixtures that caught each mutation, and every one of 22 mutations was "caught" by all 16
+  fixtures, the untouched progressive ones among them. A passing case prints its argument in the same
+  form. Match `recorded an issue with N argument…` instead, where N is the test's own count of
+  arguments, and look for one control that should pass before trusting a run where none did.
 - **A control harness that restores from somewhere other than where it saved restores nothing, and
   the controls pile up.** Met 2026-11-20 on M42 Slice 4: a shell function saved its backup with
   `cp f /tmp/ctl.bak || cp f "$TMPDIR/ctl.bak"` and restored from `$TMPDIR`, the first `cp` had
@@ -6276,6 +6282,15 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
     with `-bf` and a `-g` shorter than the stream crosses a key picture with its reference pair, with
     no option needed. Every group header it wrote had `closed_gov` 0. `-flags +cgop` closes the groups,
     and the encoder does not open with it unless `-sc_threshold 1000000000` turns scene changes off.
+  - **Quarter-pel and interlacing are flags, and the field order comes from the frames.** Seen
+    2026-12-09 making PLAN.md §M43 Slice 5's fixtures. There is no `-qpel` option: `-flags +qpel`.
+    Interlacing is `-flags +ildct+ilme`, field DCT and field motion. `-alternate_scan 1` sets the
+    plane's alternate vertical scan. `-top` is not an encoder option: weave a source made at twice
+    the rate with `tinterlace=mode=interleave_top` (or `interleave_bottom`) and mark it with
+    `setfield=tff` (or `bff`), and the planes state that order.
+    - **`-debug mb_type` marks a field-predicted macroblock `-` and an interlaced one `=`,** after its
+      type letter, so `>-=` is a field-predicted P macroblock and `D-=` field direct mode. Field DCT
+      gets no mark.
   - **In a B-picture, `-debug mb_type`'s letters mean something else than in a P-picture.**
     - `S` is a macroblock the future reference skipped, which takes no bits and copies the past one.
     - `d` is direct mode with `modb` 1, so no delta and no coefficients. `D` is direct mode with
@@ -6289,6 +6304,14 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
     - **The grids come in showing order, as FFmpeg gives the pictures out.** The last I- or
       P-picture, given out when the stream ends, gets no grid, so `lavc-bframes-4mv`'s 30 pictures
       printed 29.
+- **Decode an interlaced MPEG-4 reference with `-threads 1`.** Measured 2026-12-09 on PLAN.md §M43
+  Slice 5's two interlaced B-picture fixtures: one, two and four threads and the default each gave
+  different pictures, up to 93 levels apart. In the two pictures compared macroblock by macroblock,
+  only the field direct ones (`D-=`, `d-=`) differed. The progressive B-picture fixtures came out
+  identical at every count, and the core matched the one-thread stream exactly. The cause was not
+  found. A likely one is that each thread keeps its own field-time unit, set from the first
+  B-picture that context decodes (docs/MPEG4-VIDEO.md ▸ Interlacing ▸ Field direct mode).
+  `scripts/generate_mpeg4_fixtures.py` decodes every reference with one thread.
 - **A raw MPEG-4 stream needs `-f m4v`.** An output named `.m4v` gets the MP4 muxer.
   - **And `-f` goes before the output's name.** An option after the last output applies to no file.
     Seen 2026-12-09: a helper that put the name first wrote MP4s, and the first comparison of
