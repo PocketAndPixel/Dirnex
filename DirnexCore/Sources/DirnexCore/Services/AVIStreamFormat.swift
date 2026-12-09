@@ -72,7 +72,8 @@ extension AVIStream {
                 return avc
             }
         case .mpeg4:
-            let configuration = MPEG4Visual.configuration(extraData)
+            // The format's own bytes are headers alone, with no plane after them (an ASF stream's VOL).
+            let configuration = MPEG4Visual.layerConfiguration(extraData)
                 ?? firstFrame.flatMap(MPEG4Visual.configuration)
             return configuration.map { configuration in
                 var mp4v = format("mp4v", ["esds": MPEG4Visual.esds(configuration: configuration)])

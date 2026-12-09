@@ -154,11 +154,10 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 ### Next
 
-**No milestone is planned.** M42 (video and audio in Quick View), opened 2026-11-19, and M43 (MPEG-4
+**M44 is open** (below). M42 (video and audio in Quick View), opened 2026-11-19, and M43 (MPEG-4
 Part 2 past the simple profile), asked 2026-12-08 while M42 was open, both closed 2026-12-09. Both are
 archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M41 and the 2026-11-24 pass over what the
-update to macOS 27.2 broke. The next milestone opens with its probes, and its slices are written then
-(CLAUDE.md ▸ How to work here).
+update to macOS 27.2 broke.
 
 The app's share of selling Dirnex (the private companion repo `dirnex-home`, milestones C1–C15) was
 two milestones, **M29** (a license, and the reminder it removes) and **M30** (Report a Bug), both
@@ -167,6 +166,173 @@ stays open source, fully usable without paying, and it never asks a server wheth
 real. Before the store opens (the private repo's C12), the licensing switch goes on for stable, and
 two small changes are proposed: Help ▸ Release Notes opening the website's changelog, and a "Lost
 your key?" link in Settings ▸ License.
+
+#### M44 — Windows Media in Quick View (L)
+
+**Asked 2026-12-09 (Oleg):** can the WMV sample in his samples folder play in Quick View. Opened the
+same day with its probes: the corpus, the file's own tools, the sources and patents, and the speed
+budget.
+
+**Why it does not play.** AVFoundation refuses ASF, so the file reaches the core's player (§M42 ▸
+Slice 5), which has no ASF reader, and the card reads "Windows Media". Past the reader, nothing on this
+Mac decodes either stream. M42 left VC-1 and WMV on the card for want of a decoder.
+
+**Probed 2026-12-09** (P0, nothing shipped):
+
+- **The file** is ASF holding WMV3 (VC-1's simple and main profiles, here main) at 2560×1440 and
+  25 fps (8.2 Mb/s, 53.8 s), and WMA v2 in stereo at 44.1 kHz and 128 kb/s. Its 1 344 pictures are
+  11 I and 1 333 P, 41 KB each on average.
+  - **Its sequence header** (FFmpeg's `-v debug`) turns on the loop filter, extended motion vectors and
+    the variable-size transform. Overlap smoothing, multires, range reduction, DQUANT and B-pictures are
+    off.
+  - **Its P-pictures**, over the first 60 by FFmpeg's `-debug mb_type`: 73 % of macroblocks take one
+    forward vector, 25 % are skipped, under 2 % are intra, and none takes four vectors.
+- **The ASF sample** holds MS-MPEG-4 v3 and WMA v2. A WMA decoder would serve both files, and its
+  picture would still need MS-MPEG-4 v3 (§M43 ▸ left undone).
+- **Still no decoder on this Mac.** VideoToolbox opens no session for `vc-1`, `WMV3`, `WVC1` or `MP43`
+  (-12906, no decoder found), where H.264 opens one, and AudioToolbox lists no WMA decoder. M42's P0
+  found the same.
+- **The corpus is that one file.** Spotlight finds the two samples and no other `.wmv`, `.asf` or
+  `.wma`, and a walk of both network shares mounted here found none.
+- **Nothing here can write a VC-1 fixture.** FFmpeg 9.1 encodes WMV1, WMV2, MS-MPEG-4 v2 and v3, and
+  WMA v1 and v2, and has no VC-1 encoder. So ASF and WMA fixtures can be generated as M43's were, while
+  the main-profile tools the sample leaves out (B-pictures, overlap, intensity compensation, range
+  reduction, multires, DQUANT, four vectors) have no stream on this Mac at all.
+- **FFmpeg decodes the sample at 214 pictures a second on one thread** (`-threads 1 -benchmark`), 8.6
+  times real time.
+- **The Debug budget.** The bar is M43's, twice real time: 50 pictures a second, each ten times the
+  pixels of M43's films. The stand-in decodes a 2560×1440 P-picture at its worst: every macroblock from
+  one vector at a quarter-pel position in both directions (bicubic luma, bilinear chroma), every block
+  coded and through VC-1's 8×8 integer transform, every 8×8 edge through the loop filter, and 41 KB of
+  bits through a VLC lookup. It is pointer Swift in a target built `-O`, as `MPEG4Video` is:
+
+  | Stage, alone | Pictures a second | ms a picture |
+  |---|---|---|
+  | all of them | 62 | 16.1 |
+  | transform and add, every block | 138 | 7.2 |
+  | bicubic luma prediction | 183 | 5.5 |
+  | bilinear chroma prediction | 964 | 1.0 |
+  | loop filter | 1 270 | 0.8 |
+  | the bits | 1 848 | 0.5 |
+
+  - **It clears the bar, with little room** for what it leaves out: the headers, bitplanes, vector
+    prediction and the smaller transforms. Debug and Release both gave 61–63.
+  - **Where the time goes is pessimistic.** At 41 KB a picture a macroblock carries about 23 bits, so
+    most blocks have no coefficients and skip the transform, which is nearly half the stand-in's time.
+  - **A VC-1 pixel costs about 1.7 times an MPEG-4 one here.** The same stand-in at 704×528 runs 591
+    pictures a second, against 1 030 for M43's.
+- **Sources:**
+  - **VC-1's standard is free to read.** SMPTE opened its whole library on 2026-06-17, and ST 421:2013,
+    VC-1's bitstream and decoding process, is in it (`pub.smpte.org/doc/st421/`). Neither the
+    announcement nor the library's pages state terms. They say nothing on AI, commercial use,
+    implementing or redistributing, under a footer of "All Rights Reserved". The document's own front
+    matter and SMPTE's patent statements are not read yet.
+  - **ASF's specification is out.** Microsoft's (December 2004, revision 01.20.03) is reported to come
+    with a licence that allows closed-source implementations only. That is secondhand (Wikipedia and
+    others), and the licence itself was not read. Dirnex is Apache 2.0.
+  - **WMA has no published specification.**
+  - **FFmpeg's VC-1 and WMA decoders and its ASF demuxer are LGPL 2.1 or later**, by the headers of
+    `vc1.c`, `vc1dec.c`, `vc1_block.c`, `vc1dsp.c`, `wma.c`, `wmadec.c` and `asfdec_f.c` (read
+    2026-12-09). That allows M43's route: a description in our own words, Swift written from it, and
+    tables as numbers from a script that records each source's SHA-256.
+  - **No VC-1 or WMA decoder under a licence like Dirnex's was found.** Intel's Media SDK is MIT, but
+    the VC-1 path found in it drives Intel's hardware.
+- **Patents: VC-1's are not gone, unlike MPEG-4 Visual's.** Via LA's patent list (Attachment 1, dated
+  2026-11-01) has 40 still active, 38 in the US and 2 in Brazil. Every other country's have expired.
+  Google Patents' adjusted expirations for the 38 US ones:
+  - **19 run past 2027.** The last are Dolby's US 8,374,237 ("High precision encoding and decoding of
+    video images", 2031-05-22) and Microsoft's US 7,839,933 (interlaced, 2029-07-24). Microsoft's are
+    now assigned to MTL LLC.
+  - **By title, about half are about interlaced coding**, which the simple and main profiles do not
+    have. Those whose titles read as progressive tools include range reduction (2027-03-11 and
+    2027-10-19), fading compensation (2027-08-09), extended-range vector coding (2027-12-10),
+    progressive scan patterns (2028-01-01), a jointly coded transform type and subblock pattern
+    (2028-05-22), and Dolby's transform size selection (2029-02-22). This is titles only: which claims a
+    WMV3 decoder practises was not judged.
+  - **Via LA's terms** (its briefing, 2025-09): a decoder in a PC product that is not part of the
+    operating system pays nothing for the first 100 000 units a year per company, then $0.20 a unit.
+  - **WMA's patents were not established.** ASF's error-correction patent (US 6,041,345) was granted in
+    2000 and has run out.
+
+**Proposed:**
+
+- **The shape is M42's and M43's.** An ASF reader in the core feeds the core's player
+  (`MediaDemuxing`). WMA v1 and v2 get a decoder of the core's own, as DTS did. WMV3 gets a decoder in a
+  package target built `-O` beside `MPEG4Video`, and the app copies its pictures into `420v` buffers as
+  it does MPEG-4's.
+- **The simple and main profiles only.** WVC1 (the advanced profile, with interlacing and most of the
+  live patents), WMV1 and WMV2, MS-MPEG-4 v3, and WMA Pro, Lossless and Voice keep the card.
+- **The bar is FFmpeg's pictures, byte for byte.** VC-1 defines its inverse transform in integers, so
+  unlike MPEG-4 there should be no IDCT drift to allow for. The first key picture confirms that or not.
+- **Sources, under 2026-12-08's rule:** ST 421:2013 for VC-1, once its front matter is read and allows
+  it. FFmpeg described in our own words for WMA, for ASF, and for VC-1 wherever the standard leaves a
+  choice. FFmpeg's output is the oracle throughout.
+- **Slices**, once the questions below are settled:
+  1. **The ASF reader** (core): the header objects, stream properties, data packets with several and
+     compressed payloads, and the simple index for seeking. The card names the codecs
+     ("2560×1440 · WMV3 · WMA"). Fixtures from FFmpeg's ASF muxer, with the sample's header captured.
+  2. **WMA v1 and v2** (core, then app). Fixtures from FFmpeg's encoder, held to its samples. A `.wma`
+     file plays from here on.
+  3. **WMV3 key pictures** (core): the sequence and picture headers, bitplanes, intra blocks with DC and
+     AC prediction, the transform and the loop filter.
+  4. **P-pictures** (core, then app): vector prediction, bicubic and bilinear prediction, the smaller
+     transforms and skipped macroblocks. The sample plays.
+  5. **The main-profile tools the sample lacks**: B-pictures, overlap, intensity compensation, range
+     reduction, multires, DQUANT and four vectors. These need streams this Mac does not have.
+
+**Decided 2026-12-09 (Oleg): go ahead** with the 38 US patents as they stand.
+
+**Still open (Oleg),** neither needed before Slice 3:
+
+1. **Reading ST 421:2013** means downloading its PDF from SMPTE's library, to read its front matter
+   first.
+2. **Slice 5's streams:** fetch conformance streams (SMPTE's, or FFmpeg's FATE samples, licences not
+   read), or leave those tools on the card until a file needs them, as M43 left global motion
+   compensation. Recommended: the card.
+
+**Slice 1, core pass (2026-12-09).** The ASF reader is in the core (`ASFHeader`, `ASFFile`,
+`ASFPacket`, `ASFStream`, `ASFDemuxer`, which is `MediaDemuxing`), written from
+[docs/WINDOWS-MEDIA.md](docs/WINDOWS-MEDIA.md), FFmpeg 9.1's `asfdec_f.c` in our own words. The app
+is untouched.
+
+- **The bar is FFmpeg's objects.** `ffprobe -fflags +nofillin+noparse -show_data_hash MD5` gives each
+  object's stream, time, size, key flag and MD5. All of them matched, in both samples on this Mac
+  (1 489 in the WMV, 2 604 in the ASF) and in the four fixtures. Seeks land on the key picture
+  FFmpeg's index names, and a file with no index is walked.
+- **Fixtures** come from `scripts/generate_asf_fixtures.py`, each with FFmpeg's objects in a CSV beside
+  it:
+  - three from FFmpeg's muxer: WMV2 with WMA v2, WMA v2 alone, and MPEG-4 with MP3;
+  - one minted byte by byte for what no file here has: compressed payloads, a sound scrambled at span
+    2, packets with no error-correction byte, a packet shorter than the packet size, a payload whose
+    length runs into the padding, payload extensions of fixed and stated size, a language list, a pixel
+    shape, and stream properties inside extended stream properties;
+  - the WMV sample, captured sparse: 14 KB of headers and index, with no picture or sound bytes.
+  - **Negative control:** with unscrambling turned off, the minted file's scrambled stream fails
+    against FFmpeg's MD5.
+- **The tests caught one bug.** The video configuration was read from past the `BITMAPINFOHEADER`,
+  where AVI keeps it. ASF keeps it inside the header's stated size, as the doc already said, so the
+  sample's 5-byte WMV3 sequence header had been missed.
+- **Formats follow AVI's rules** through an AVI twin: MPEG-4, H.264, MJPEG, MP3, AC-3, AAC and PCM.
+  WMV and WMA have none.
+  - **One change reaches AVI:** MPEG-4's configuration in the format's own bytes may now be headers
+    alone (`layerConfiguration`), since an ASF stream's VOL has no plane after it. The AVI suites pass.
+- **The card reads "2560×1440 · Windows Media Video · WMA",** not "WMV3" as proposed: those are the
+  names M42 gave AVI and Matroska, from the table all three share.
+- **Known limits:**
+  - Until WMA has a known duration (Slice 2), a seek drops the sound object straddling the target.
+  - An MP3 object may hold several frames, and the reader assumes one. If MP3 in ASF is played, split
+    it with `AudioFrameSplitter`, as AVI does.
+- **Checks:** `swift test` passed (6 295 tests), and both linters are clean.
+  - **The app suite failed, and it fails the same at HEAD.** Two runs with the change failed, and so did
+    a clean worktree of HEAD under the same load. Each had over a hundred tests failing, across Compare,
+    Merge, tabs and Quick View, nearly all on 60-second waits. `mediaanalysisd` was using three cores,
+    and the load average was near 10.
+  - **Alone, the suites nearest the change pass:** the MPEG-4, MPEG-2, Matroska and sound-track Quick
+    View suites, and Compare, Merge and tab history, 57 tests in all.
+  - The defaults domain was unchanged by content after the three runs.
+  - **A whole green run is still owed.**
+- **Next, the app pass:** the card for an ASF file (`CoreRead`), then playback for the codecs this Mac
+  already decodes.
 
 ### Still open
 
