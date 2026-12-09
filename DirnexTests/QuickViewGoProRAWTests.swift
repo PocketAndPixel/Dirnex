@@ -14,13 +14,13 @@ import Testing
 /// which converts it to a DNG the ordinary `RAWImageDecoder` then reads.
 ///
 /// What is pinned here is the *routing* and the *bundling*. The decode needs a real GoPro file, so
-/// it is verified live against `~/swtest/raw` like the RAW suite beside it.
+/// it is verified live against the RAW suite's real files.
 @Suite("Quick View GoPro RAW")
 @MainActor
 struct QuickViewGoProRAWTests {
-    /// A real GoPro file on the developer's own Mac, beside the RAW suite's.
-    nonisolated static let liveGoProFile = URL(fileURLWithPath: NSHomeDirectory())
-        .appendingPathComponent("swtest/raw/GOPR4581.GPR")
+    /// A real GoPro file on the developer's own Mac, among the RAW suite's.
+    nonisolated static let liveGoProFile = QuickViewRAWPreviewTests.liveRAWDirectory
+        .appendingPathComponent("GOPR4581.GPR")
 
     // MARK: - Fixtures
 

@@ -737,7 +737,8 @@ A larger file draws a placeholder card with the name, the size and a Download bu
 **⌘D** (View ▸ Download Preview) since 2026-09-12. Agreeing to one — the button, ⌘D, or the
 ⌘Y / ⌃Q confirmation — lets files up to **twice its size on the same connection** arrive on their
 own for the rest of the session; Stop on such a download withdraws that, and changing the limit
-clears it.
+clears it. A movie or a sound plays from that copy too (PLAN.md §M42), so one past the limit waits
+for the Download like any other file: nothing is streamed from a server.
 
 <sup>t</sup> Opens the extracted copy. Read-only — `⏎` writes nothing back (that is `F4`'s job).
 

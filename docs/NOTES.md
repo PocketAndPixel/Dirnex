@@ -4461,8 +4461,8 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     accessibility tree (a play/pause toggle and an `AXSlider` titled "timeline"), so a background
     screenshot shows a bare picture with the controls still findable. A video's position can be read
     from two zoomed captures a few seconds apart; the shell's `screencapture -l` needs Screen
-    Recording, which it does not have here. Use a clip with no audio track (`sample-1080p.mts` in
-    `~/swtest/video`) when a live run has to play something.
+    Recording, which it does not have here. Use a clip with no audio track (`sample-1080p.mts` among
+    Oleg's container samples) when a live run has to play something.
   - **A control on a strip that is dark in both appearances still draws for the window's.** The
     Matroska timeline is an `NSSlider` on black under the picture, and in the light appearance its
     track and its played part were dark on black, so only the knob showed (seen live 2026-11-21,

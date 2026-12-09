@@ -5,8 +5,8 @@ import Testing
 
 /// Which container a movie or a sound is kept in, for Quick View's card (PLAN.md §M42 ▸ Slice 2).
 ///
-/// The fixtures are the first bytes of real files, captured 2026-11-19 from the container samples in
-/// `~/swtest/video` and from a 10.5 GB Matroska film, so the sniff is held to what muxers write rather
+/// The fixtures are the first bytes of real files, captured 2026-11-19 from a folder of container
+/// samples and from a 10.5 GB Matroska film, so the sniff is held to what muxers write rather
 /// than to what the specifications allow.
 @Suite("Media containers")
 struct MediaContainerTests {

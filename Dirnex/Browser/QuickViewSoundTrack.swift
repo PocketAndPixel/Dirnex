@@ -3,7 +3,7 @@ import AVFoundation
 import DirnexCore
 
 /// One sound track of the movie on screen (PLAN.md §M42 ▸ Sound tracks), as the header's menu and the
-/// facts' tooltip name it: "Russian · AC-3 · 5.1 · LostFilm".
+/// facts' tooltip name it: "Russian · AC-3 · 5.1 · Dub".
 ///
 /// The same for both players: the core's, where it describes a Matroska track or an AVI stream, and
 /// AVFoundation's, where it describes one option of the file's group of alternative sounds.
@@ -22,7 +22,7 @@ struct QuickViewSoundTrack: Equatable, MediaSoundCandidate {
 
     var soundLanguage: String? { language }
 
-    /// "Russian · AC-3 · 5.1 · LostFilm": its language, codec, channels and name, as far as known.
+    /// "Russian · AC-3 · 5.1 · Dub": its language, codec, channels and name, as far as known.
     var line: String {
         var parts = [language.flatMap { Self.languageName($0) }, codec].compactMap(\.self)
         if let channels { parts.append(Self.channelLayout(channels)) }

@@ -48,14 +48,14 @@ struct SpotlightCoverageTests {
     @Test("the folder itself must be among the hits, not merely one of its name")
     func folderItselfMustMatch() {
         let hits = output([
-            "/Users/jane/swtest/jane",
+            "/Users/jane/samples/jane",
             "/Users/jane",
             "/Users/jane/Dev/RadiantFall/Content/Developers/jane"
         ])
         #expect(SpotlightCoverage.output(hits, namesFolder: "/Users/jane"))
         #expect(SpotlightCoverage.output(hits, namesFolder: "/Users/jane/"))
 
-        let elsewhere = output(["/Users/jane/swtest/jane"])
+        let elsewhere = output(["/Users/jane/samples/jane"])
         #expect(!SpotlightCoverage.output(elsewhere, namesFolder: "/Users/jane"))
     }
 

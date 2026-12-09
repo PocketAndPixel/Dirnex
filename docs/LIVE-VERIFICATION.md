@@ -126,7 +126,7 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
       - **A hard link brings a film out of `~/Movies` without a copy, unless the film is immutable.**
         Done 2026-11-20 for M42 Slice 4: `ln` of the 10.5 GB film into a git-ignored `build/` folder
         made a fixture the copy played across two launches with no request in the log. Removing the
-        folder put the original's link count back to 1. The Silo episodes refused it with "Operation
+        folder put the original's link count back to 1. Another series' episodes refused it with "Operation
         not permitted": `ls -lO` shows `uchg` on them. Leave the flag alone and pick another file.
     - **A tab seeded inside iCloud Drive asks too, and the log words it differently.** Seen
       2026-11-21 for the M42 cloud-placeholder check: listing a folder under
