@@ -33,16 +33,16 @@ A WMV3 stream's configuration (ASF's stream properties, or an RCV file's sequenc
 | 4–6, 7–11 | FRMRTQ_POSTPROC, BITRTQ_POSTPROC | not used |
 | 12 | LOOPFILTER | |
 | 13 | reserved | must be 0 |
-| 14 | MULTIRES | refused when set |
+| 14 | MULTIRES | refused when set: FFmpeg 9.1 reads RESPIC and never uses it, so nothing could check ours |
 | 15 | reserved | must be 1 |
 | 16 | FASTUVMC | the simple profile must set it |
 | 17 | EXTENDED_MV | the simple profile must clear it |
-| 18–19 | DQUANT | 3 is refused; 1 and 2 are refused for now |
+| 18–19 | DQUANT | 1 and 2 ▸ Macroblock quantizers; 3 is refused |
 | 20 | VSTRANSFORM | no effect on an I-picture |
 | 21 | reserved | must be 0 |
-| 22 | OVERLAP | refused when set |
+| 22 | OVERLAP | ▸ Overlap smoothing |
 | 23 | SYNCMARKER | refused when set |
-| 24 | RANGERED | refused when set |
+| 24 | RANGERED | ▸ Range reduction |
 | 25–27 | MAXBFRAMES | refused unless 0 |
 | 28–29 | QUANTIZER | implicit, explicit, non-uniform, uniform |
 | 30 | FINTERPFLAG | |
@@ -67,8 +67,8 @@ A WMV3 stream's configuration (ASF's stream properties, or an RCV file's sequenc
 
 §7.1.1, Tables 16 and 17, for an I-picture of these profiles, in order:
 
-1. INTERPFRM, one bit, when FINTERPFLAG is set. RANGEREDFRM would follow when RANGERED is.
-2. FRMCNT, two bits.
+1. INTERPFRM, one bit, when FINTERPFLAG is set.
+2. FRMCNT, two bits, then RANGEREDFRM, one bit, when RANGERED is set (▸ Range reduction).
 3. PTYPE (Tables 33 and 34): with no B-pictures in the sequence, 0 is I and 1 is P. With them, 1 is
    P, 01 is I and 00 is B, and a B-picture's BFRACTION follows (Table 40): three bits, or seven when
    the three are all ones. Its 1111111 marks a BI-picture, coded as an I-picture and never a reference,
@@ -176,7 +176,8 @@ vertical one. The plane's own borders are not. Luma and both chroma planes are f
 
 - Bits that run out, or bits no code holds, stop the picture at that macroblock. The macroblocks after
   it keep what that frame last held, and the picture counts as damaged.
-- A run past a block's end (▸ Intra macroblocks) counts too.
+- A run past a block's end (▸ Intra macroblocks) counts too, and so does an MQUANT outside 1 to 31
+  (▸ Macroblock quantizers), which stops the picture there.
 - FFmpeg checks after each macroblock too. It marks a pair last once the bits have run out, reports
   the overrun, and its error concealment fills the rest. Its pictures of damaged streams are not the
   bar.
@@ -191,7 +192,7 @@ choices are named where the standard leaves one or FFmpeg does what the standard
 
 Table 19, in order:
 
-1. INTERPFRM, FRMCNT and PTYPE, as for an I-picture. A P-picture has no BF.
+1. INTERPFRM, FRMCNT, RANGEREDFRM and PTYPE, as for an I-picture. A P-picture has no BF.
 2. PQINDEX, HALFQP, PQUANTIZER, MVRANGE and RESPIC, as for an I-picture. MVRANGE (Table 75) sets
    the vector range, in quarter samples, and the size of an escaped difference:
 
@@ -210,7 +211,8 @@ Table 19, in order:
 4. MVTYPEMB, a bitplane, in a mixed-MV picture: 1 marks a macroblock of four vectors.
 5. SKIPMB, a bitplane: 1 marks a skipped macroblock.
 6. MVTAB and CBPTAB, two bits each: which of four vector codes (Tables 246 to 249) and four CBPCY
-   codes (Tables 169 to 172) the macroblocks use.
+   codes (Tables 169 to 172) the macroblocks use. VOPDQUANT follows under DQUANT 1 or 2 (▸ Macroblock
+   quantizers).
 7. TTMBF, one bit, when VSTRANSFORM is set, and when it is 1, TTFRM, two bits: the transform type
    of every inter block (8×8, 8×4, 4×8, 4×4 in that order). Without VSTRANSFORM every inter block is
    8×8, as if TTMBF were 1 with TTFRM 8×8.
@@ -224,8 +226,7 @@ Table 19, in order:
 - **What a picture's macroblocks read** goes by PQUANT, not PQINDEX: the transform type codes (TTMB,
   TTBLK and SUBBLKPAT) take their high-rate table up to 4, the medium-rate one up to 12 and the
   low-rate one above. The coding sets go by PQINDEX, as in an I-picture.
-- **Intensity compensation is refused** (Slice 5): a P-picture that asks for it is not decoded. It
-  counts as damaged, and the reference is given again.
+- **Intensity compensation** remaps the reference first (▸ Intensity compensation).
 
 ### Bitplanes
 
@@ -352,7 +353,9 @@ As in an I-picture (▸ Intra macroblocks), with these differences (§8.3.6.1):
 - **AC prediction** follows the same direction, from an intra neighbour only.
 - **Every block uses the inter 8×8 scan** (Table 236), whatever ACPRED says.
 - **Coding sets:** the luma block takes TRANSACFRM's intra set and the chroma blocks its inter set.
-- **128 is added** after the inverse transform, before clamping.
+- **128 is added** after the inverse transform, before clamping, or after overlap smoothing (▸ Overlap
+  smoothing).
+- **A predictor at another quantizer is scaled** to the block's own (▸ Macroblock quantizers).
 
 ### Inter blocks
 
@@ -439,6 +442,125 @@ which keeps to §8.6.2's rule and none of §8.6.4.1's exceptions:
 
 A P-picture of one byte or none (§8.3.1) repeats the reference, as before (▸ The picture header), and
 leaves RND as it was.
+
+## Main-profile tools
+
+PLAN.md §M44 ▸ Slice 5: what the WMV sample on this Mac never asks for. B-pictures follow.
+Multiresolution and sync markers stay refused (▸ The sequence).
+
+### Macroblock quantizers
+
+§7.1.1.31, §7.1.3.4 and §7.1.3.5, with §8.1.3.8 and §8.1.3.9. Under DQUANT 1 or 2 a P-picture's
+header carries VOPDQUANT after CBPTAB (Table 24). An I-picture of these profiles has none.
+
+- **DQUANT 1:** DQUANTFRM, one bit; with 0, every macroblock is at PQUANT. With 1, DQPROFILE, two bits
+  (Table 43): 00 all four edges; 01 two edges, then DQDBEDGE (Table 45: 00 left and top, 01 top and
+  right, 10 right and bottom, 11 bottom and left); 10 one edge, then DQSBEDGE (Table 44: 00 left, 01
+  top, 10 right, 11 bottom); 11 every macroblock, then DQBILEVEL, one bit.
+- **ALTPQUANT:** PQDIFF, three bits, unless the profile is every macroblock with DQBILEVEL 0. ALTPQUANT
+  is PQUANT + PQDIFF + 1, or with PQDIFF 7 the five-bit ABSPQ. One outside 1 to 31 makes the header
+  unreadable.
+- **DQUANT 2:** PQDIFF, and ABSPQ, alone. The four edges take ALTPQUANT.
+
+Each macroblock's quantizer, MQUANT:
+
+- **Under an edge profile,** a macroblock in the named first or last column or row takes ALTPQUANT, and
+  the rest PQUANT. No bits are read.
+- **Under every macroblock,** MQDIFF: with DQBILEVEL 1, one bit, 0 for PQUANT and 1 for ALTPQUANT; with
+  0, three bits, PQUANT + MQDIFF, or with 7 the five-bit ABSMQ. An MQUANT outside 1 to 31 breaks the
+  picture there (▸ Damage).
+- **Where MQDIFF goes** (Table 29): in an intra 1-MV macroblock with no coefficients, before ACPRED; in
+  a 1-MV macroblock with coefficients, after CBPCY; in a 4-MV macroblock, after its vectors, unless no
+  block is intra or coded. A macroblock with nothing to dequantize reads none.
+
+What MQUANT changes:
+
+- **The DC:** its DCStepSize, and the DC differential's extra bits at 1 and 2.
+- **The AC step:** double_quant is twice MQUANT, plus HALFQP only when the macroblock is at PQUANT as
+  coded: off the named edges, under DQUANTFRM 0, or by DQBILEVEL's 0. ALTPQUANT, any MQDIFF, 0
+  included, and ABSMQ take no HALFQP (§8.1.3.8). Under the non-uniform quantizer, MQUANT more in the
+  level's direction.
+- **ESCLVLSZ takes Table 59 at any PQUANT** once the quantizer may change within the picture
+  (DQUANT_InFrame: DQUANT 2, or DQUANTFRM 1).
+- **A predictor at another step is scaled** (§8.1.3.9). An intra block's DC predictor from a block at
+  another DCStepSize becomes `(DC · DCSTEP_p · DQScale[DCSTEP_c] + 0x20000) >> 18`, and an AC predictor
+  the same with double_quant − 1 as the step. All three DC candidates, A, B and C, are scaled before the
+  direction is chosen. Equal steps leave a predictor as it is. DQScale (Table 74) is 2¹⁸ / i rounded,
+  computed rather than copied, and checked against the table whole.
+- **What stays at PQUANT:** the coding sets (by PQINDEX), the transform type codes, MVMODE's table, the
+  loop filter and overlap smoothing.
+
+FFmpeg 9.1 agrees on DQUANT 1. On the rest:
+
+- **Under DQUANT 2 it quantizes no edge at ALTPQUANT.** It reads PQDIFF and ABSPQ, leaves every
+  macroblock at PQUANT, and takes Table 60 from PQUANT 8, where §7.1.1.31's Case 2 puts the edges at
+  ALTPQUANT. So the DQUANT 2 fixture's pictures are FFmpeg's decode of its twin under DQUANT 1 with
+  all four edges (DQUANTFRM 1 and DQPROFILE 00b), which the standard decodes alike: the same pictures,
+  three header bits longer.
+- **An MQUANT of 0 or past 31** it reports and takes as 1, where Dirnex stops the picture there.
+
+### Overlap smoothing
+
+§8.5 and §8.5.1. With OVERLAP set and PQUANT 9 or more, whatever HALFQP and MQUANT: in an I-picture
+every edge between two 8 × 8 blocks, luma and chroma; in a P-picture each edge between two intra blocks.
+
+- **It works on the inverse transform's output,** before 128 is added and before clamping. Across a
+  vertical edge it takes (a0, a1, b1, b0), two samples each side, and across a horizontal one
+  (p0, p1, q1, q0), and gives `(M · x + r) >> 3`. M's rows are (7, 0, 0, 1), (−1, 7, 1, 1),
+  (1, 1, 7, −1) and (1, 0, 0, 7). r is (r0, r1, r0, r1): 4 and 3 in a row (for a vertical edge) or column
+  (for a horizontal one) numbered odd from 1 within the block, and 3 and 4 in an even one.
+- **Every vertical edge in the picture first, then every horizontal one,** so a 2 × 2 corner takes the
+  vertical pass's result, unclamped. The edges run over whole macroblocks; the picture's own borders
+  are not smoothed.
+- **Then 128 is added and the result clamped,** for every block of an I-picture and each intra block of
+  a P-picture. An I-picture's DC then no longer carries the whole level (▸ Intra macroblocks), so an
+  absent neighbour predicts a DC of 0 rather than `(1024 + step / 2) / step` (Figure 39).
+- **The loop filter runs after it.**
+- FFmpeg smooths a macroblock behind its decoding, which comes to the same samples. The fixtures match.
+
+### Range reduction
+
+§7.1.1.3, §8.1.1.4 and §8.3.4.11. Under RANGERED, RANGEREDFRM follows FRMCNT, and a picture with it set
+is coded at half range:
+
+- **It is shown scaled up,** `clip((v − 128) · 2 + 128)` in all three planes, and kept as decoded for
+  the pictures that predict from it.
+- **A P-picture scales its reference first when their RANGEREDFRMs differ:** down,
+  `((v − 128) >> 1) + 128`, when only the P-picture is reduced, and up when only the reference is. That
+  comes before intensity compensation, and in place: the frame keeps the scaled picture for whatever
+  else predicts from it (§5.6, informative), so a P-picture reduced after a reduced one scales
+  nothing.
+- **The loop filter works on the picture as decoded,** before it is scaled up to be shown.
+
+FFmpeg 9.1 departs from the standard four ways, found 2026-12-10 with minted streams:
+
+- **It shows a range-reduced P-picture as decoded,** not scaled up: one probe's luma ran 68 to 188.
+- **It halves the reference of every range-reduced P-picture,** whether the reference was reduced or
+  not, and never scales one up. So a reduced P-picture after a reduced one predicts from a reference
+  halved twice, and one not reduced after a reduced one from a reference never scaled back.
+- **It scales up the intra blocks of a range-reduced P-picture,** and nothing else in it.
+- **It scales a range-reduced I-picture up before the loop filter,** and filters the picture shown.
+
+So the range fixture holds only what both agree on: a range-reduced I-picture with no loop filter whose
+decoded picture stays within 64 to 191 (FFmpeg keeps it scaled up, and halving gives it back only
+then); P-pictures, reduced or not, after an I-picture or a P-picture not reduced; reduced P-pictures with
+no intra block, whose FFmpeg picture scaled up is the standard's; and only I-pictures after a reduced
+P-picture. `VC1RangeTests` holds the rest to the formulas.
+
+### Intensity compensation
+
+§8.3.8. MVMODE 0001, then MVMODE2, LUMSCALE and LUMSHIFT (▸ The P-picture header). Figure 67's tables,
+LUTY for luma and LUTUV for both chroma planes, remap the reference before the picture predicts from
+it, after any range scaling:
+
+- With LUMSCALE 0, iScale is −64 and iShift is `255 · 64 − LUMSHIFT · 128`, and `128 · 64` more when
+  LUMSHIFT is above 31; otherwise iScale is LUMSCALE + 32 and iShift `LUMSHIFT · 64`, less `64 · 64`
+  when LUMSHIFT is above 31.
+- `LUTY[i] = clip((iScale · i + iShift + 32) >> 6)` and `LUTUV[i] = clip((iScale · (i − 128) + 128 · 64 + 32) >> 6)`.
+- **In place,** as range reduction is: a picture already shown is unaffected, and a B-picture that
+  predicts from the same frame would see it remapped, as §8.3.8 asks.
+- FFmpeg maps each block as it fetches it, which gives the same predictions. The fixture matches,
+  LUMSCALE 0 and LUMSHIFT above 31 among its pictures.
 
 ## Tables
 
@@ -529,6 +651,35 @@ Checks:
 
   FFmpeg reads each without a message, and its P-pictures are 16 to 52 dB from those drawn. Every
   picture matches.
+- **Minted streams for the main-profile tools** (`VC1DecoderTests`, PLAN.md §M44 ▸ Slice 5): seven
+  more RCV files, 229 KB with FFmpeg's pictures, the same encoder grown to write each tool. They
+  reach:
+  - **overlap smoothing** (`p-main-overlap`, `p-simple-overlap`) in I-pictures at PQUANT 9 to 24, and
+    in P-pictures at 9 to 31 with intra blocks beside each other and beside inter ones; pictures under
+    PQUANT 9 in between, which leave it off; the simple profile, and 50 × 38;
+  - **DQUANT 1** (`p-main-dquant`, `p-main-dquant-edges`): DQUANTFRM 0 and 1, each of the four single
+    edges, the four pairs, all four, and every macroblock with DQBILEVEL both ways; PQDIFF and ABSPQ,
+    ABSPQ equal to PQUANT, ALTPQUANT 31; MQDIFF 0 to 6 and ABSMQ; HALFQP beside a derived MQUANT; four
+    vectors with nothing coded, which read no MQDIFF; Table 60 under DQUANTFRM 0 at PQUANT 8; the
+    explicit quantizer; and 77 × 59, whose right and bottom macroblocks hang past the picture;
+  - **DQUANT 2** (`p-main-dquant2`): PQDIFF 0, 3, 5 and 6, ABSPQ 2 and 31, HALFQP inside the edges,
+    and Table 59 at PQUANT 8 and up. FFmpeg decodes its twin (▸ Macroblock quantizers);
+  - **range reduction** (`p-main-range`) and **intensity compensation** (`p-main-intensity`, and one
+    picture of `p-main-range`), LUMSCALE 0 and LUMSHIFT above 31 among them, range scaled then
+    remapped.
+
+  FFmpeg reads each without a message, and its pictures are 16 to 47 dB from those drawn. Every
+  picture matches.
+  - **Faults put in on purpose,** one at a time, each failed at least one test: overlap's rounding by
+    row and column swapped; no horizontal edges; an I-picture's absent DC not 0 under overlap; every
+    edge smoothed in a P-picture; overlap from PQUANT 10; nothing kept past a break under overlap;
+    HALFQP kept for a derived MQUANT; DC predictors and AC predictors left unscaled, each alone; Table
+    60 at PQUANT 8 and up once the quantizer may vary; the DC differential's extra bits at PQUANT; two
+    edges' codes out of order; the right edge missed; DQUANT 2 quantizing no edge; LUTY for chroma;
+    LUMSHIFT above 31 taken as positive; a reduced picture shown as decoded; every reduced P-picture
+    halving its reference; and a reference never scaled up. One survived at first, a four-vector
+    macroblock's MQDIFF read before its nothing-coded return, while no DQUANT fixture had such a
+    macroblock under every-macroblock MQDIFF. Two pictures with no intra blocks now have five.
   - **Faults put in on purpose,** one at a time, each failed at least one fixture: HYBRIDPRED without
     C's distance; block 0's B to the right moved; B taken in a one-column picture; −60 as a block's
     pull-back; chroma prediction without RND; bilinear luma without RND; bicubic's vertical
@@ -549,12 +700,20 @@ Checks:
     has a 16-byte chroma line on this Mac, so Cr's rows overwrite Cb's from the second down. Its Cb
     came out wrong from the second row of a block on, by about 137, and its Cr right. One-vector
     chroma takes another path, so the narrow fixture's four-vector macroblocks all have intra chroma.
+  - **Range reduction, and DQUANT 2's edges** (▸ Range reduction, ▸ Macroblock quantizers).
 - **Rules** (`VC1RuleTests`): the headers field by field, what is refused, the four transform sizes
   against Annex A's matrix products, a residual past 9 bits, the loop filter worked by hand from
   Figure 82, and the code reader.
+- **The main-profile tools' rules** (`VC1MainToolTests`): VOPDQUANT's every profile and edge, MQUANT
+  by place and by MQDIFF, DQScale against Table 74 and a predictor scaled, both intensity tables
+  worked from Figure 67, and overlap's rounding and its intra-only edges worked by hand.
+  `VC1RangeTests` holds range reduction where FFmpeg cannot: hand-built P-pictures of nothing but
+  skipped macroblocks, reduced and not, in every order after an I-picture each way, and a reduced
+  I-picture under the loop filter, whose shown picture is the plain one filtered, then scaled up.
 - **Damage** (`VC1DecoderTests`): a P-picture cut short is counted, and the I-picture after it decodes
-  whole; a P-picture with no picture before it gives nothing; one with intensity compensation repeats
-  the picture before and is counted.
+  whole; an I-picture cut short under overlap keeps its frame's samples past the break; a P-picture
+  with no picture before it gives nothing. Bytes at random, over five fixtures' headers, never read
+  past a buffer.
 
 ## Speed
 

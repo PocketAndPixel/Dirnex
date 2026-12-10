@@ -19,6 +19,8 @@ struct VC1PictureHeader {
     let quantizerIndex: Int
     /// HALFQP: the step is PQUANT and a half.
     let halfStep: Bool
+    /// RANGEREDFRM (§7.1.1.3): the picture is coded at half its range, and shown scaled up.
+    let rangeReduced: Bool
     let uniform: Bool
     /// TRANSACFRM2, the coding set index for luma, and TRANSACFRM, for chroma: 0 to 2. A P-picture
     /// has TRANSACFRM alone, for both.
@@ -34,7 +36,7 @@ struct VC1PictureHeader {
     init?(_ reader: inout VC1BitReader, sequence: VC1Sequence, buffers: VC1Buffers) {
         if sequence.frameInterpolation { reader.skip(1) } // INTERPFRM
         reader.skip(2) // FRMCNT
-        if sequence.rangeReduction { reader.skip(1) } // RANGEREDFRM
+        rangeReduced = sequence.rangeReduction ? reader.readBit() : false // RANGEREDFRM
         // PTYPE (Tables 33 and 34).
         if reader.readBit() {
             kind = .predicted

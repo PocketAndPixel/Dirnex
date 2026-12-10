@@ -74,14 +74,11 @@ public struct VC1Sequence: Sendable, Equatable {
     }
 
     /// The first tool in the stream this decoder does not decode, named, or nil when it decodes them
-    /// all (PLAN.md §M44 ▸ Slice 5). Sync markers keep the card too, since FFmpeg reads none, so
-    /// nothing here could check them.
+    /// all (PLAN.md §M44 ▸ Slice 5). Multiresolution and sync markers keep the card, since FFmpeg
+    /// uses neither, so nothing here could check them.
     public var unsupportedTool: String? {
         if multiresolution { return "multiresolution" }
-        if overlap { return "overlap smoothing" }
-        if rangeReduction { return "range reduction" }
         if maximumBFrames > 0 { return "B-pictures" }
-        if macroblockQuantizer != 0 { return "macroblock quantizers" }
         if syncMarkers { return "sync markers" }
         return nil
     }

@@ -9,17 +9,21 @@ struct VC1IntraPicture {
     private let lumaSet: VC1CodingSet
     private let chromaSet: VC1CodingSet
     private var blocks: VC1BlockReader
-    /// DCStepSize (§8.1.3.3) and the DC an absent neighbour predicts, `(1024 + step / 2) / step`.
+    /// DCStepSize (§8.1.3.3) and the DC an absent neighbour predicts: `(1024 + step / 2) / step`, or 0
+    /// under overlap smoothing, whose samples carry no 128 until it is done (Figure 39).
     private let dcStep: Int32
     private let absentDC: Int32
+    /// Overlap smoothing follows (§8.5.1), so the blocks go to `buffers.smoothing` unclamped.
+    private let overlapped: Bool
     /// `2 · PQUANT + HALFQP`, and PQUANT under the non-uniform quantizer or 0 under the uniform one
     /// (§8.1.3.8).
     private let doubleQuant: Int32
     private let quantScale: Int32
 
-    init(buffers: VC1Buffers, frame: VC1Frame, header: VC1PictureHeader) {
+    init(buffers: VC1Buffers, frame: VC1Frame, header: VC1PictureHeader, overlapped: Bool = false) {
         self.buffers = buffers
         self.frame = frame
+        self.overlapped = overlapped
         lumaSet = VC1Codes.set(
             index: header.lumaCodingSet,
             intra: true,
@@ -34,7 +38,7 @@ struct VC1IntraPicture {
         let quantizer = header.quantizer
         let step = VC1IntraPicture.dcStep(quantizer)
         dcStep = Int32(step)
-        absentDC = Int32((1024 + step / 2) / step)
+        absentDC = overlapped ? 0 : Int32((1024 + step / 2) / step)
         doubleQuant = Int32(2 * quantizer + (header.halfStep ? 1 : 0))
         quantScale = header.uniform ? 0 : Int32(quantizer)
     }
@@ -48,15 +52,41 @@ struct VC1IntraPicture {
         }
     }
 
-    /// Decodes every macroblock into the frame. False when the bits ran out or broke a code first, or
-    /// when a block was damaged; the macroblocks after a break keep what the frame held.
+    /// Decodes every macroblock into the frame, or under overlap smoothing into `buffers.smoothing`.
+    /// False when the bits ran out or broke a code first, or when a block was damaged; the macroblocks
+    /// after a break keep what the frame held.
     mutating func decode(_ reader: inout VC1BitReader) -> Bool {
         for row in 0..<buffers.rows {
             for column in 0..<buffers.columns {
-                guard decodeMacroblock(&reader, row: row, column: column), !reader.isOverrun else { return false }
+                guard decodeMacroblock(&reader, row: row, column: column), !reader.isOverrun else {
+                    if overlapped { keep(from: row * buffers.columns + column) }
+                    return false
+                }
             }
         }
         return !blocks.damaged
+    }
+
+    /// Puts the frame's samples, less 128, into `buffers.smoothing` for the macroblocks from `index` on,
+    /// so that smoothing gives them back.
+    private func keep(from index: Int) {
+        let planes = [
+            (frame.luma, buffers.lumaStride, 16),
+            (frame.cb, buffers.chromaStride, 8),
+            (frame.cr, buffers.chromaStride, 8)
+        ]
+        for (plane, (samples, stride, size)) in planes.enumerated() {
+            let signed = buffers.smoothing(plane)
+            for macroblock in index..<buffers.columns * buffers.rows {
+                let corner = macroblock / buffers.columns * size * stride + macroblock % buffers.columns * size
+                for row in 0..<size {
+                    for column in 0..<size {
+                        let at = corner + row * stride + column
+                        signed[at] = Int16(samples[at]) - 128
+                    }
+                }
+            }
+        }
     }
 
     /// One macroblock (§7.1.3.1): CBPCY, ACPRED, then the four luma blocks and Cb and Cr.
@@ -75,10 +105,10 @@ struct VC1IntraPicture {
             guard decodeBlock(&reader, place, coded: coded, acPrediction: acPrediction, luma: true) else {
                 return false
             }
-            put(frame.luma + (y * buffers.lumaStride + x) * 8, stride: buffers.lumaStride)
+            put(plane: 0, at: (y * buffers.lumaStride + x) * 8, stride: buffers.lumaStride)
         }
         let chromaBlocks = buffers.columns * buffers.rows
-        for (plane, target) in [frame.cb, frame.cr].enumerated() {
+        for plane in 0..<2 {
             let place = BlockPlace(
                 index: plane * chromaBlocks + row * buffers.columns + column,
                 blocksPerRow: buffers.columns,
@@ -88,7 +118,11 @@ struct VC1IntraPicture {
             guard decodeBlock(&reader, place, coded: coded, acPrediction: acPrediction, luma: false) else {
                 return false
             }
-            put(target + (row * buffers.chromaStride + column) * 8, stride: buffers.chromaStride)
+            put(
+                plane: 1 + plane,
+                at: (row * buffers.chromaStride + column) * 8,
+                stride: buffers.chromaStride
+            )
         }
         return true
     }
@@ -189,10 +223,23 @@ struct VC1IntraPicture {
         }
     }
 
-    /// Writes the residuals in `buffers.block` to the plane, clamped to 0…255. A simple- or
-    /// main-profile I-picture without overlap smoothing adds no 128 (§8.1.3.10).
-    private func put(_ target: UnsafeMutablePointer<UInt8>, stride: Int) {
+    /// Writes the residuals in `buffers.block` to plane `plane` (luma, Cb or Cr) at `offset`, clamped
+    /// to 0…255: a simple- or main-profile I-picture without overlap smoothing adds no 128
+    /// (§8.1.3.10). Under overlap smoothing they go to `buffers.smoothing` as they are.
+    private func put(plane: Int, at offset: Int, stride: Int) {
         let block = buffers.block
+        if overlapped {
+            let signed = buffers.smoothing(plane) + offset
+            for row in 0..<8 {
+                for column in 0..<8 {
+                    signed[row * stride + column] = Int16(
+                        truncatingIfNeeded: block[row * 8 + column]
+                    )
+                }
+            }
+            return
+        }
+        let target = (plane == 0 ? frame.luma : plane == 1 ? frame.cb : frame.cr) + offset
         for row in 0..<8 {
             let line = target + row * stride, source = block + row * 8
             for column in 0..<8 {

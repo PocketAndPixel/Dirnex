@@ -11,13 +11,14 @@ enum VC1TransformChoice {
     case eachBlock
 }
 
-/// A block's neighbours for intra prediction: where its DC and AC predictors are kept, and whether
-/// the block above it and the one to its left are intra.
+/// A block's neighbours for intra prediction: where its DC and AC predictors and their steps are
+/// kept, and whether the block above it and the one to its left are intra.
 struct VC1IntraNeighbours {
     let index: Int
     let stride: Int
     let dc: UnsafeMutablePointer<Int32>
     let ac: UnsafeMutablePointer<Int32>
+    let steps: UnsafeMutablePointer<UInt8>
     let top: Bool
     let left: Bool
 }
@@ -38,6 +39,7 @@ extension VC1PredictedPicture {
             let top = place.row > 0 || block >= 2, left = place.column > 0 || block & 1 == 1
             return VC1IntraNeighbours(
                 index: index, stride: stride, dc: buffers.lumaDC, ac: buffers.lumaAC,
+                steps: buffers.lumaSteps,
                 top: top && edges[index - stride] & VC1Edges.intra != 0,
                 left: left && edges[index - 1] & VC1Edges.intra != 0
             )
@@ -46,6 +48,7 @@ extension VC1PredictedPicture {
         let index = (block - 4) * columns * buffers.rows + place.index, edges = buffers.chromaEdges
         return VC1IntraNeighbours(
             index: index, stride: columns, dc: buffers.chromaDC, ac: buffers.chromaAC,
+            steps: buffers.chromaSteps,
             top: place.row > 0 && edges[index - columns] & VC1Edges.intra != 0,
             left: place.column > 0 && edges[index - 1] & VC1Edges.intra != 0
         )
@@ -62,6 +65,17 @@ extension VC1PredictedPicture {
         }
     }
 
+    /// Where block `block`'s unclamped samples go under overlap smoothing, at its place in the frame.
+    private func smoothingTarget(_ place: VC1MacroblockPlace, block: Int) -> UnsafeMutablePointer<
+        Int16
+    > {
+        if block < 4 {
+            return buffers.smoothing(0) + (place.row * 16 + (block >> 1) * 8) * buffers.lumaStride
+                + place.column * 16 + (block & 1) * 8
+        }
+        return buffers.smoothing(block - 3) + place.row * 8 * buffers.chromaStride + place.column * 8
+    }
+
     private func setEdges(_ place: VC1MacroblockPlace, block: Int, _ edges: UInt8) {
         if block < 4 {
             buffers.lumaEdges[place.luma(block)] = edges
@@ -70,7 +84,9 @@ extension VC1PredictedPicture {
         }
     }
 
-    /// An intra block of a P-picture (§8.3.6.1), written over the prediction with 128 added.
+    /// An intra block of a P-picture (§8.3.6.1), written over the prediction with 128 added, or under
+    /// overlap smoothing to `buffers.smoothing` as it is. Its predictors are scaled from their
+    /// blocks' steps to its own (§8.1.3.9).
     mutating func decodeIntraBlock(
         _ reader: inout VC1BitReader,
         _ place: VC1MacroblockPlace,
@@ -82,25 +98,46 @@ extension VC1PredictedPicture {
         let neighbours = intraNeighbours(place, block: number)
         block.initialize(repeating: 0, count: 64)
         guard let difference = blocks.readDCDifference(&reader, luma: luma) else { return false }
-        // The DC predictor: as in an I-picture from intra neighbours only, an inter B being 0.
+        // The DC predictor: as in an I-picture from intra neighbours only, an inter B being 0, each
+        // candidate scaled from its block's DCStepSize to this one's.
         let here = neighbours.index, above = here - neighbours.stride, dcs = neighbours.dc
-        let top = neighbours.top ? dcs[above] : 0, left = neighbours.left ? dcs[here - 1] : 0
+        let steps = neighbours.steps, step = dequantizer.scale, currentDC = dcStep
+        func candidate(_ index: Int) -> Int32 {
+            VC1Rescale.scale(
+                dcs[index],
+                from: Int32(VC1IntraPicture.dcStep(Int(steps[index] >> 1))),
+                to: currentDC
+            )
+        }
+        let top = neighbours.top ? candidate(above) : 0, left = neighbours.left ? candidate(here - 1) : 0
         let fromLeft = neighbours.left
-            && (!neighbours.top || abs(top - dcs[above - 1]) <= abs(dcs[above - 1] - left))
+            && (
+                !neighbours.top || abs(top - candidate(above - 1)) <= abs(
+                    candidate(above - 1) - left
+                )
+            )
         let prediction = fromLeft ? left : top
         let dc = prediction + Int32(difference)
         dcs[here] = dc
+        steps[here] = UInt8(truncatingIfNeeded: step)
         if coded {
             guard blocks.readCoefficients(
                 &reader, luma ? intraSet : interSet, scan: buffers.interScans, into: block,
                 start: 1, count: 64
             ) else { return false }
         }
-        // AC prediction from the DC's neighbour, when either neighbour is intra.
+        // AC prediction from the DC's neighbour, when either neighbour is intra, scaled from its
+        // double_quant − 1 to this block's.
         if acPrediction, neighbours.top || neighbours.left {
-            let predictor = neighbours.ac + (fromLeft ? (here - 1) * 14 + 7 : above * 14)
+            let source = fromLeft ? here - 1 : above
+            let predictor = neighbours.ac + source * 14 + (fromLeft ? 7 : 0)
+            let from = Int32(steps[source]) - 1
             for index in 1..<8 {
-                block[fromLeft ? index * 8 : index] &+= predictor[index - 1]
+                block[fromLeft ? index * 8 : index] &+= VC1Rescale.scale(
+                    predictor[index - 1],
+                    from: from,
+                    to: step - 1
+                )
             }
         }
         let stored = neighbours.ac + here * 14
@@ -113,7 +150,20 @@ extension VC1PredictedPicture {
             block[index] = dequantizer.apply(block[index])
         }
         VC1Transform.inverse8x8(block)
-        let output = target(place, block: number), stride = luma ? buffers.lumaStride : buffers.chromaStride
+        let stride = luma ? buffers.lumaStride : buffers.chromaStride
+        if overlapped {
+            let signed = smoothingTarget(place, block: number)
+            for row in 0..<8 {
+                for column in 0..<8 {
+                    signed[row * stride + column] = Int16(
+                        truncatingIfNeeded: block[row * 8 + column]
+                    )
+                }
+            }
+            setEdges(place, block: number, VC1Edges.coded | VC1Edges.intra)
+            return true
+        }
+        let output = target(place, block: number)
         for row in 0..<8 {
             let line = output + row * stride, source = block + row * 8
             for column in 0..<8 {

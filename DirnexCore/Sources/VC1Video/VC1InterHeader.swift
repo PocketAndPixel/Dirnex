@@ -12,8 +12,10 @@ struct VC1InterHeader {
     }
 
     let mode: MotionMode
-    /// MVMODE asked for intensity compensation, which this decoder does not do (PLAN.md §M44 ▸ Slice 5).
-    let intensityCompensation: Bool
+    /// LUMSCALE and LUMSHIFT, when MVMODE asks for intensity compensation (§8.3.8).
+    let intensity: VC1Intensity?
+    /// VOPDQUANT (§7.1.1.31), under DQUANT 1 or 2.
+    let macroblockQuantizer: VC1MacroblockQuantizer
     /// MVTYPEMB and SKIPMB: in the header (`VC1Buffers.fourVector` and `.skipped`), or a bit in each
     /// macroblock.
     let fourVectorCoding: VC1Bitplane.Coding
@@ -36,7 +38,7 @@ struct VC1InterHeader {
     }
 
     /// Reads MVMODE through TTFRM, the bitplanes into `buffers`, given PQUANT and MVRANGE. Nil for
-    /// bits no bitplane code holds.
+    /// bits no bitplane code holds, or an ALTPQUANT outside 1 to 31.
     init?(
         _ reader: inout VC1BitReader,
         sequence: VC1Sequence,
@@ -55,14 +57,13 @@ struct VC1InterHeader {
             ? [.oneVector, .mixed, .halfSample, .oneVector, .halfSampleBilinear]
             : [.halfSampleBilinear, .oneVector, .halfSample, .oneVector, .mixed]
         if zeros == 3 {
-            intensityCompensation = true
             let second: [MotionMode] = low
                 ? [.oneVector, .mixed, .halfSample, .halfSampleBilinear]
                 : [.halfSampleBilinear, .oneVector, .halfSample, .mixed]
             mode = second[reader.readZeros(limit: 3)]
-            reader.skip(12) // LUMSCALE, LUMSHIFT
+            intensity = VC1Intensity(scale: reader.read(6), shift: reader.read(6)) // LUMSCALE, LUMSHIFT
         } else {
-            intensityCompensation = false
+            intensity = nil
             mode = modes[zeros]
         }
         let columns = buffers.columns, rows = buffers.rows
@@ -89,6 +90,16 @@ struct VC1InterHeader {
         skipCoding = coding
         vectorCode = reader.read(2)
         patternCode = reader.read(2)
+        if sequence.macroblockQuantizer == 0 {
+            macroblockQuantizer = .none
+        } else {
+            guard let read = VC1MacroblockQuantizer(
+                &reader,
+                mode: sequence.macroblockQuantizer,
+                quantizer: quantizer
+            ) else { return nil }
+            macroblockQuantizer = read
+        }
         // TTMBF and TTFRM (00 8×8, 01 8×4, 10 4×8, 11 4×4); without VSTRANSFORM, 8×8 throughout.
         if !sequence.variableTransform {
             frameTransform = 0

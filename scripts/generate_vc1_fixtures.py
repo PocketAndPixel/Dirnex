@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the VC-1 decoder's test fixtures (PLAN.md §M44 ▸ Slices 3 and 4).
+"""Writes the VC-1 decoder's test fixtures (PLAN.md §M44 ▸ Slices 3 to 5).
 
 FFmpeg has no VC-1 encoder, so this script is one: a small encoder of simple- and main-profile I- and
 P-pictures, written from SMPTE ST 421:2013 (docs/VC1-VIDEO.md ▸ Tests), over pictures it draws
@@ -7,7 +7,9 @@ itself. Each fixture is an RCV file (ST 421 Annex L), which FFmpeg's `vc1test` d
 pictures FFmpeg's decoder makes of it, as raw 4:2:0 compressed with DEFLATE (no zlib header), which
 `NSData.decompressed(using: .zlib)` reads. Run from the repository's root:
 
-    python3 -I scripts/generate_vc1_fixtures.py
+    python3 -I scripts/generate_vc1_fixtures.py [fixture name ...]
+
+Names write those fixtures alone; with none it writes them all.
 
 The encoder reads its codes from the decoder's own tables (`DirnexCore/Sources/VC1Video`), whose
 numbers are FFmpeg's (NOTICE). It does not have to be right about anything but the syntax: the test
@@ -23,13 +25,17 @@ sets, both DC tables, the DC escape, all three AC escape modes with both ends of
 table, the simple profile, the loop filter off, and sizes of no whole macroblocks. In P-pictures: all
 four motion modes, every bitplane coding, the four vector ranges, every transform type at the frame,
 macroblock and block levels, escaped vector differences, HYBRIDPRED, four-vector macroblocks with
-intra blocks, skipped macroblocks of both kinds, and a picture one macroblock wide. It prints what
-each picture reached.
+intra blocks, skipped macroblocks of both kinds, and a picture one macroblock wide. And Slice 5's
+tools (docs/VC1-VIDEO.md ▸ Main-profile tools): overlap smoothing, every VOPDQUANT profile and edge
+with MQDIFF and ABSMQ under DQUANT 1 and DQUANT 2, range reduction, and intensity compensation. It
+prints what each picture reached.
 
-It keeps clear of two things FFmpeg 9.1 on this Mac decodes otherwise than ST 421 (docs/VC1-VIDEO.md ▸
-Tests): an inter residual past 9 bits, and a four-vector macroblock with inter chroma in a picture 32
-samples wide or less. The pictures depend on the FFmpeg that decodes them: 9.1 wrote the checked-in
-ones.
+It keeps clear of what FFmpeg 9.1 on this Mac decodes otherwise than ST 421 (docs/VC1-VIDEO.md ▸
+Tests and ▸ Main-profile tools): an inter residual past 9 bits; a four-vector macroblock with inter
+chroma in a picture 32 samples wide or less; range reduction under the loop filter, after a
+range-reduced P-picture, or in a P-picture with intra blocks; and DQUANT 2, whose pictures FFmpeg
+decodes from the stream's twin under DQUANT 1 with all four edges. The pictures depend on the FFmpeg
+that decodes them: 9.1 wrote the checked-in ones.
 """
 
 import glob
@@ -40,6 +46,7 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 import zlib
 
 SOURCES = os.path.join("DirnexCore", "Sources", "VC1Video")
@@ -102,6 +109,61 @@ PFIXTURES = {
     "p-main-nonuniform": ("main", 64, 48, True, 2, False, False, False, True,
                           [("I", 6), ("mixed", 1), ("mixed", 2), ("1mv", 3), ("mixed", 6), ("half", 9),
                            ("mixed", 12), ("bilinear", 30)]),
+    # RANGEREDFRM on and off after I- and P-pictures, where FFmpeg can say (§8.3.4.11, and
+    # docs/VC1-VIDEO.md ▸ Range reduction): no loop filter, no intra block in a range-reduced
+    # P-picture, and an I-picture after one.
+    "p-main-range": ("main", 64, 48, False, 0, True, False, True, False,
+                     [("I", 5, {"rr": 1}), ("1mv", 4, {"rr": 1, "intra": 0.0}), ("I", 9, {"rr": 0}),
+                      ("half", 12, {"rr": 0}), ("mixed", 6, {"rr": 1, "intra": 0.0, "ic": (20, 60)}), ("I", 3, {"rr": 1}),
+                      ("bilinear", 7, {"rr": 0}), ("1mv", 10, {"rr": 1, "intra": 0.0})], {"rangered": True}),
+    # Intensity compensation (§8.3.8) under every MVMODE2, LUMSCALE 0 and LUMSHIFT past 31 among them.
+    "p-main-intensity": ("main", 64, 48, True, 0, True, True, True, True,
+                         [("I", 4), ("1mv", 3, {"ic": (40, 5)}), ("mixed", 6, {"ic": (20, 60)}),
+                          ("half", 14, {"ic": (0, 10)}), ("bilinear", 9, {"ic": (63, 33)}),
+                          ("mixed", 20, {"ic": (0, 40)}), ("1mv", 2), ("half", 5, {"ic": (31, 0)})]),
+    # Overlap smoothing (§8.5.1): I-pictures from PQUANT 9 and below it, and P-pictures thick with
+    # intra macroblocks and intra blocks of four-vector ones, at PQUANT 9 and up and below.
+    "p-main-overlap": ("main", 64, 48, True, 0, True, False, True, True,
+                       [("I", 14), ("mixed", 16, {"intra": 0.5}), ("1mv", 20, {"intra": 0.6}), ("I", 6),
+                        ("mixed", 8, {"intra": 0.5}), ("half", 25, {"intra": 0.4}),
+                        ("mixed", 31, {"intra": 0.6}), ("I", 12)], {"overlap": True}),
+    # The simple profile, no loop filter, the uniform quantizer and 50 × 38, under overlap smoothing.
+    "p-simple-overlap": ("simple", 50, 38, False, 3, False, False, True, True,
+                         [("I", 9), ("1mv", 12, {"intra": 0.5}), ("half", 20, {"intra": 0.6}),
+                          ("bilinear", 5, {"intra": 0.5}), ("1mv", 31, {"intra": 0.4}), ("I", 24),
+                          ("half", 10, {"intra": 0.7}), ("1mv", 9, {"intra": 0.5})], {"overlap": True}),
+    # DQUANT 1 (§7.1.1.31): every DQPROFILE, each edge, DQBILEVEL both ways, PQDIFF and ABSPQ, MQDIFF
+    # and ABSMQ, with HALFQP and the non-uniform quantizer, and intra blocks to rescale predictors for.
+    "p-main-dquant": ("main", 64, 48, True, 0, True, True, True, True,
+                      [("I", 4), ("mixed", 3, {"dq": ("all", 0), "intra": 0.5}),
+                       ("1mv", 7, {"dq": ("all", 1, 2, 0), "intra": 0.5}),
+                       ("mixed", 12, {"dq": ("four", 7, 30), "intra": 0.3}),
+                       ("half", 5, {"dq": ("double", 1, 0, 0), "intra": 0.4}),
+                       ("mixed", 20, {"dq": ("single", 3, 4, 0), "intra": 0.4}),
+                       ("bilinear", 11, {"dq": ("off",), "intra": 0.3}),
+                       ("mixed", 9, {"dq": ("all", 0), "intra": 0.6})], {"dquant": 1}),
+    # The other edges of DQUANT 1 at 77 × 59, where the right and bottom macroblocks are partly
+    # outside the picture, under the explicit quantizer, and every macroblock's MQDIFF with no intra
+    # blocks.
+    "p-main-dquant-edges": ("main", 77, 59, True, 1, True, False, True, False,
+                            [("I", 8), ("mixed", 6, {"dq": ("single", 0, 3, 0), "intra": 0.5}),
+                             ("1mv", 14, {"dq": ("single", 1, 7, 2), "intra": 0.5}),
+                             ("half", 3, {"dq": ("single", 2, 0, 0), "intra": 0.4}),
+                             ("mixed", 25, {"dq": ("double", 0, 7, 31), "intra": 0.5}), ("I", 20),
+                             ("bilinear", 8, {"dq": ("double", 2, 5, 0), "intra": 0.5}),
+                             ("mixed", 4, {"dq": ("double", 3, 1, 0), "intra": 0.6}),
+                             ("1mv", 7, {"dq": ("all", 1, 7, 7), "intra": 0.5}),
+                             # No intra blocks, so four-vector macroblocks with nothing coded, which
+                             # read no MQDIFF.
+                             ("mixed", 10, {"dq": ("all", 0), "intra": 0.0}),
+                             ("mixed", 5, {"dq": ("all", 1, 3, 0), "intra": 0.0})], {"dquant": 1}),
+    # DQUANT 2: the four edges at ALTPQUANT, from PQDIFF or ABSPQ, with HALFQP inside them.
+    "p-main-dquant2": ("main", 50, 38, True, 0, True, True, True, True,
+                       [("I", 6), ("mixed", 6, {"dq": (3, 0), "intra": 0.5}),
+                        ("1mv", 14, {"dq": (7, 2), "intra": 0.5}), ("half", 3, {"dq": (0, 0), "intra": 0.4}),
+                        ("mixed", 25, {"dq": (7, 31), "intra": 0.5}), ("I", 20),
+                        ("bilinear", 8, {"dq": (5, 0), "intra": 0.5}), ("mixed", 1, {"dq": (6, 0), "intra": 0.6})],
+                       {"dquant": 2}),
     # One macroblock wide, so one vector has no B, and a one-vector macroblock under a four-vector one
     # takes A from its block 2 alone.
     "p-main-narrow": ("main", 12, 40, True, 0, True, False, True, False,
@@ -183,7 +245,8 @@ class Codes:
             })
 
 
-def structure_c(profile, loop_filter, quantizer, extended_mv, interpolation, vstransform=True, fastuvmc=True):
+def structure_c(profile, loop_filter, quantizer, extended_mv, interpolation, vstransform=True, fastuvmc=True,
+                dquant=0, overlap=False, rangered=False):
     """STRUCT_C (ST 421 Annex J.2, Table 263) for a sequence without the tools the decoder refuses."""
     fields = [
         (0 if profile == "simple" else 4, 4),  # PROFILE
@@ -191,14 +254,28 @@ def structure_c(profile, loop_filter, quantizer, extended_mv, interpolation, vst
         (int(loop_filter), 1), (0, 1),  # LOOPFILTER, reserved
         (0, 1), (1, 1),  # MULTIRES, reserved
         (int(fastuvmc), 1), (int(extended_mv), 1),  # FASTUVMC, EXTENDED_MV
-        (0, 2), (int(vstransform), 1), (0, 1),  # DQUANT, VSTRANSFORM, reserved
-        (0, 1), (0, 1), (0, 1),  # OVERLAP, SYNCMARKER, RANGERED
+        (dquant, 2), (int(vstransform), 1), (0, 1),  # DQUANT, VSTRANSFORM, reserved
+        (int(overlap), 1), (0, 1), (int(rangered), 1),  # OVERLAP, SYNCMARKER, RANGERED
         (0, 3), (quantizer, 2), (int(interpolation), 1), (1, 1),  # MAXBFRAMES, QUANTIZER, FINTERPFLAG
     ]
     value = 0
     for field, width in fields:
         value = value << width | field
     return value.to_bytes(4, "big")
+
+
+# DQScale (ST 421 Table 74): 2^18 over the index, rounded.
+DQSCALE = [0] + [int(2 ** 18 / i + 0.5) for i in range(1, 64)]
+
+
+def rescale(value, step, current):
+    """A predictor's coefficient at quantizer step `step` for a block at step `current` (§8.1.3.9)."""
+    return value if step == current else (value * step * DQSCALE[current] + 0x20000) >> 18
+
+
+def dc_step(quant):
+    """DCStepSize (§8.1.3.3) for MQUANT `quant`."""
+    return 2 * quant if quant <= 2 else 8 if quant <= 4 else quant // 2 + 6
 
 
 def draw(width, height, rng, calm):
@@ -252,7 +329,7 @@ def forward(block):
 class Picture:
     """One I-picture's choices, and the decoder's prediction state as the encoder keeps it."""
 
-    def __init__(self, codes, sequence, pqindex, rng, index):
+    def __init__(self, codes, sequence, pqindex, rng, index, tools=None):
         self.codes, self.rng = codes, rng
         _, self.width, self.height, _, quantizer, extended_mv, interpolation, _ = sequence
         self.columns, self.rows = (self.width + 15) // 16, (self.height + 15) // 16
@@ -267,15 +344,28 @@ class Picture:
         self.ac_rate = rng.choice([0.0, 0.5, 1.0])
         self.escape_rate = rng.choice([0.0, 0.15, 0.4])
         self.dc_escape_rate = rng.choice([0.0, 0.1])
-        q = self.pquant
-        self.dc_step = 2 * q if q <= 2 else 8 if q <= 4 else q // 2 + 6
-        self.double_quant = 2 * q + int(self.halfqp)
-        self.scale = 0 if self.uniform else q
-        # ESCLVLSZ's table: the conservative one below PQUANT 8, which reaches 11 bits.
-        self.level_limit = 11 if q < 8 else 8
+        # Slice 5's tools (docs/VC1-VIDEO.md ▸ Main-profile tools): RANGERED and this picture's
+        # RANGEREDFRM, overlap smoothing, which is on from PQUANT 9, and DQUANT.
+        tools = tools or {}
+        self.rangered, self.range_reduced = tools.get("rangered", False), tools.get("rr", 0)
+        self.overlapped = tools.get("overlap", False) and self.pquant >= 9
+        self.dquant = tools.get("dquant", 0)
+        # ESCLVLSZ's table: the conservative one below PQUANT 8, or where the quantizer may vary in
+        # the picture, which reaches 11 bits.
+        self.conservative = self.pquant < 8
+        self.quantize_at(self.pquant, derived=False)
         self.used = {"modes": [0, 0, 0, 0], "dc escapes": 0, "AC prediction": 0,
                      "sets": {SETS[self.luma_set_index(True)], SETS[self.luma_set_index(False)]},
                      "DC": "high" if self.high_dc else "low", "uniform": self.uniform}
+
+    def quantize_at(self, quant, derived):
+        """Quantizes with MQUANT `quant` from here on: HALFQP is added only to PQUANT itself, never to a
+        quantizer VOPDQUANT gives (§8.1.3.8)."""
+        q = self.quant = quant
+        self.dc_step = dc_step(q)
+        self.double_quant = 2 * q + (0 if derived else int(self.halfqp))
+        self.scale = 0 if self.uniform else q
+        self.level_limit = 11 if self.conservative else 8
 
     def luma_set_index(self, intra):
         family = [3 if self.pqindex <= 8 else 1, 0, 2][self.luma_set if intra else self.chroma_set]
@@ -311,7 +401,8 @@ class Picture:
 
     def predict_dc(self, store, x, y):
         dc, _, _ = store
-        absent = (1024 + self.dc_step // 2) // self.dc_step
+        # With overlap smoothing the samples carry no 128, so an absent neighbour predicts 0 (Figure 39).
+        absent = 0 if self.overlapped else (1024 + self.dc_step // 2) // self.dc_step
         top = dc.get((x, y - 1), absent)
         left = dc.get((x - 1, y), absent)
         top_left = dc.get((x - 1, y - 1), absent) if y > 0 and x > 0 else absent
@@ -321,6 +412,8 @@ class Picture:
     def plan_block(self, store, samples, x, y):
         dc_store, ac_store, _ = store
         block = [samples[8 * y + r][8 * x:8 * x + 8] for r in range(8)]
+        if self.overlapped:  # the decoder adds the 128 after smoothing (§8.5)
+            block = [[v - 128 for v in line] for line in block]
         dc, levels = self.quantize(block)
         predicted, from_left = self.predict_dc(store, x, y)
         dc_store[(x, y)] = dc
@@ -399,7 +492,7 @@ class Picture:
     def write(self, macroblocks):
         # First the modes, so the picture's ESCLVLSZ and ESCRUNSZ fit every mode-3 pair: sizes drawn
         # at random, grown for a pair only mode 3 can carry.
-        level_size = self.rng.randint(1, 11) if self.pquant < 8 else self.rng.randint(2, 8)
+        level_size = self.rng.randint(1, 11) if self.conservative else self.rng.randint(2, 8)
         run_size = self.rng.randint(3, 6)
         for _, _, planned in macroblocks:
             for k, (name, _, events) in enumerate(planned):
@@ -414,6 +507,8 @@ class Picture:
         if self.interpolation:
             bits.put(self.rng.randrange(2), 1)  # INTERPFRM
         bits.put(self.rng.randrange(4), 2)  # FRMCNT
+        if self.rangered:
+            bits.put(self.range_reduced, 1)  # RANGEREDFRM
         bits.put(0, 1)  # PTYPE: I, with no B-pictures in the sequence (Table 33)
         bits.put(self.rng.randrange(128), 7)  # BF
         bits.put(self.pqindex, 5)
@@ -443,9 +538,10 @@ class Picture:
         self.used["level size"], self.used["run size"] = level_size, run_size
         return bits.data()
 
-    def write_dc(self, bits, luma, difference):
+    def write_dc(self, bits, luma, difference, quant=None):
+        """DCCOEF and what follows it (Figure 37), its extra bits by MQUANT `quant`, PQUANT unless given."""
         code = self.codes.dc[(2 if self.high_dc else 0) + (0 if luma else 1)]
-        size, q = abs(difference), self.pquant
+        size, q = abs(difference), quant or self.pquant
         if size == 0:
             bits.put(*code[0])
             return
@@ -487,7 +583,7 @@ class Picture:
             bits.put(0, 2)
             bits.put(int(last), 1)
             if first_mode3:
-                if self.pquant < 8:  # Table 59
+                if self.conservative:  # Table 59
                     if level_size < 8:
                         bits.put(level_size, 3)
                     else:
@@ -629,9 +725,13 @@ class PPicture(Picture):
     planned macroblock by macroblock as a list of operations, then written once the picture's escape
     sizes are known."""
 
-    def __init__(self, codes, sequence, extras, pqindex, mode, rng, index, rounding):
-        super().__init__(codes, sequence, pqindex, rng, index)
+    def __init__(self, codes, sequence, extras, pqindex, mode, rng, index, rounding, tools=None):
+        super().__init__(codes, sequence, pqindex, rng, index, tools)
+        tools = tools or {}
         self.vstransform, self.fastuvmc = extras
+        # Intensity compensation's LUMSCALE and LUMSHIFT, or None.
+        self.intensity = tools.get("ic")
+        self.choose_vopdquant(tools.get("dq"))
         self.mode, self.rounding = mode, rounding
         self.quarter = mode in ("1mv", "mixed")
         self.mvrange = rng.randrange(4) if self.extended_mv else 0
@@ -643,7 +743,7 @@ class PPicture(Picture):
         self.ttfrm = rng.choice(SHAPES) if self.vstransform else "8x8"
         self.rate = (self.pquant > 4) + (self.pquant > 12)
         self.skip_rate = rng.choice([0.0, 0.2, 0.5])
-        self.intra_rate = rng.choice([0.0, 0.1, 0.3])
+        self.intra_rate = (tools or {}).get("intra", rng.choice([0.0, 0.1, 0.3]))
         self.four_rate = rng.choice([0.3, 0.6]) if mode == "mixed" else 0.0
         # FFmpeg's four-vector chroma is wrong in a picture this narrow (docs/VC1-VIDEO.md ▸ Tests),
         # so here a four-vector macroblock is never skipped and has three intra blocks: intra chroma.
@@ -651,9 +751,65 @@ class PPicture(Picture):
         self.far_rate = rng.choice([0.05, 0.2])
         self.zero_level_rate = 0.0 if self.uniform else 0.05
         self.used = {"mode": mode, "range": self.mvrange, "TTMBF": self.ttmbf, "macroblocks": {},
+                     "rr": self.range_reduced, "ic": self.intensity, "dq": self.dq_profile, "MQUANT": set(),
                      "planes": [], "types": [0] * 8, "MB-level": 0, "escapes": 0, "hybrid": 0,
                      "zero levels": 0, "modes": [0, 0, 0, 0], "dc escapes": 0, "AC prediction": 0,
                      "sets": set(), "DC": "high" if self.high_dc else "low", "uniform": self.uniform}
+
+    def choose_vopdquant(self, spec):
+        """VOPDQUANT (Table 24) from `spec`: ("off",), or a profile ("four", "double", "single" or "all")
+        with its edge or DQBILEVEL, then PQDIFF and ABSPQ. Sets the operations that write it, ALTPQUANT,
+        and whether the quantizer may vary in the picture."""
+        self.vopdquant, self.dq_profile, self.edges, self.bilevel, self.altpquant = [], None, 0, False, None
+        self.block_quant = {}
+        if not self.dquant:
+            return
+        ops = self.vopdquant
+        profile = spec[0] if self.dquant == 1 else "four"
+        if self.dquant == 1:
+            ops.append(("put", int(profile != "off"), 1))  # DQUANTFRM
+            if profile == "off":
+                return
+            ops.append(("put", ["four", "double", "single", "all"].index(profile), 2))  # DQPROFILE
+        rest = spec[1:] if self.dquant == 1 else spec
+        if profile in ("double", "single"):
+            edge, rest = rest[0], rest[1:]
+            ops.append(("put", edge, 2))  # DQDBEDGE or DQSBEDGE (Tables 44 and 45)
+            self.edges = [1 << edge, [3, 6, 12, 9][edge]][profile == "double"]
+        elif profile == "four":
+            self.edges = 15
+        else:
+            self.bilevel, rest = bool(rest[0]), rest[1:]
+            ops.append(("put", int(self.bilevel), 1))  # DQBILEVEL
+        if profile != "all" or self.bilevel:
+            difference, absolute = rest
+            ops.append(("put", difference, 3))  # PQDIFF
+            if difference == 7:
+                ops.append(("put", absolute, 5))  # ABSPQ
+            self.altpquant = absolute if difference == 7 else self.pquant + difference + 1
+            assert 1 <= self.altpquant <= 31
+        self.dq_profile = (profile,) + tuple(spec[1:] if self.dquant == 1 else spec)
+        self.conservative = True
+        self.quantize_at(self.pquant, derived=False)
+
+    def macroblock_quant(self, row, column):
+        """The macroblock's MQUANT, whether VOPDQUANT gave it, and the MQDIFF and ABSMQ that say so
+        (§7.1.3.4): an edge's ALTPQUANT, or under the all-macroblocks profile a choice at random."""
+        if self.altpquant is None and not self.bilevel and self.dq_profile is None:
+            return self.pquant, False, []
+        if self.dq_profile is not None and self.dq_profile[0] == "all":
+            if self.bilevel:
+                bit = self.rng.randrange(2)
+                return (self.altpquant, True, [("put", 1, 1)]) if bit else (self.pquant, False, [("put", 0, 1)])
+            difference = self.rng.randrange(8)
+            if difference < 7 and self.pquant + difference <= 31:
+                return self.pquant + difference, True, [("put", difference, 3)]
+            absolute = self.rng.randint(1, 31)
+            return absolute, True, [("put", 7, 3), ("put", absolute, 5)]
+        on_edge = [column == 0, row == 0, column == self.columns - 1, row == self.rows - 1]
+        if any(on_edge[k] and self.edges >> k & 1 for k in range(4)):
+            return self.altpquant, True, []
+        return self.pquant, False, []
 
     def set_index(self, intra):
         family = [3 if self.pqindex <= 8 else 1, 0, 2][self.chroma_set]
@@ -693,6 +849,8 @@ class PPicture(Picture):
         self.write_bitplane(header, self.skip, skip_coding)
         header.append(("put", self.mvtab, 2))
         header.append(("put", self.cbptab, 2))
+        self.vopdquant_at = sum(op[2] if op[0] == "put" else op[1][1] for op in header)
+        header.extend(self.vopdquant)
         if self.vstransform:
             header.append(("put", int(self.ttmbf), 1))
             if self.ttmbf:
@@ -702,10 +860,20 @@ class PPicture(Picture):
         self.used["sets"] = {SETS[self.set_index(True)], SETS[self.set_index(False)]}
         return self.write_operations(header + operations)
 
+    def four_edges_twin(self, data):
+        """The picture as DQUANT 1 writes it with DQUANTFRM 1 and all four edges (DQPROFILE 00b): the
+        same picture, since DQUANT 2 quantizes those edges at ALTPQUANT too (§7.1.1.31)."""
+        bits = "".join(format(byte, "08b") for byte in data)
+        bits = bits[:self.vopdquant_at] + "100" + bits[self.vopdquant_at:]
+        bits += "0" * (-len(bits) % 8)
+        return int(bits, 2).to_bytes(len(bits) // 8, "big")
+
     def write_header(self, ops):
         if self.interpolation:
             ops.append(("put", self.rng.randrange(2), 1))  # INTERPFRM
         ops.append(("put", self.rng.randrange(4), 2))  # FRMCNT
+        if self.rangered:
+            ops.append(("put", self.range_reduced, 1))  # RANGEREDFRM
         ops.append(("put", 1, 1))  # PTYPE: P (Table 33)
         ops.append(("put", self.pqindex, 5))
         if self.pqindex <= 8:
@@ -717,6 +885,16 @@ class PPicture(Picture):
         # MVMODE (Tables 46 and 47): the count of 0 bits before a 1, at most four.
         modes = (["1mv", "mixed", "half", "ic", "bilinear"] if self.pquant <= 12
                  else ["bilinear", "1mv", "half", "ic", "mixed"])
+        if self.intensity is not None:
+            # 0001b, then MVMODE2 (Tables 49 and 50), LUMSCALE and LUMSHIFT.
+            ops.append(("put", 1, 4))
+            modes = (["1mv", "mixed", "half", "bilinear"] if self.pquant <= 12
+                     else ["bilinear", "1mv", "half", "mixed"])
+            zeros = modes.index(self.mode)
+            ops.append(("put", 1, zeros + 1) if zeros < 3 else ("put", 0, 3))
+            ops.append(("put", self.intensity[0], 6))
+            ops.append(("put", self.intensity[1], 6))
+            return
         zeros = modes.index(self.mode)
         ops.append(("put", 1, zeros + 1) if zeros < 4 else ("put", 0, 4))
 
@@ -1014,7 +1192,7 @@ class PPicture(Picture):
                 place = self.codes.inter_scans[scan][position]
                 value = level * self.double_quant
                 if not self.uniform:
-                    value += -self.pquant if level < 0 else self.pquant
+                    value += -self.scale if level < 0 else self.scale
                 grid[place // 8][place % 8] = value
                 position += 1
             if any(abs(v) > 255 for line in inverse_part(grid, vertical, horizontal) for v in line):
@@ -1078,19 +1256,30 @@ class PPicture(Picture):
         samples = [[v - 128 for v in line] for line in self.samples(row, column, block)]
         dc, levels = self.quantize(samples)
         dcs, acs = self.dc[name], self.ac[name]
-        top = dcs[(x, y - 1)] if top_intra else 0
-        left = dcs[(x - 1, y)] if left_intra else 0
-        from_left = left_intra and (not top_intra or abs(top - dcs[(x - 1, y - 1)]) <= abs(dcs[(x - 1, y - 1)] - left))
+        # A neighbour quantized at another MQUANT is rescaled to this one (§8.3.6.1.1 and §8.1.3.9).
+        self.block_quant[(name, x, y)] = (self.quant, self.double_quant)
+        steps = lambda place: self.block_quant.get((name, *place), (self.quant, self.double_quant))
+
+        def dc_at(place):
+            return rescale(dcs[place], dc_step(steps(place)[0]), self.dc_step)
+        top = dc_at((x, y - 1)) if top_intra else 0
+        left = dc_at((x - 1, y)) if left_intra else 0
+        if left_intra and top_intra:
+            corner = dc_at((x - 1, y - 1))
+            from_left = abs(top - corner) <= abs(corner - left)
+        else:
+            from_left = left_intra
         dcs[(x, y)] = dc
         predicted = levels[:]
         usable = top_intra or left_intra
         if usable:
-            neighbour = acs[(x - 1, y) if from_left else (x, y - 1)]
+            place = (x - 1, y) if from_left else (x, y - 1)
+            neighbour, step = acs[place], steps(place)[1] - 1
             for k in range(1, 8):
                 if from_left:
-                    predicted[8 * k] -= neighbour[1][k - 1]
+                    predicted[8 * k] -= rescale(neighbour[1][k - 1], step, self.double_quant - 1)
                 else:
-                    predicted[k] -= neighbour[0][k - 1]
+                    predicted[k] -= rescale(neighbour[0][k - 1], step, self.double_quant - 1)
         acs[(x, y)] = (levels[1:8], [levels[8 * k] for k in range(1, 8)])
         scan = self.codes.inter_scans[0]
         return {"dc": dc - (left if from_left else top), "luma": block < 4, "usable": usable,
@@ -1099,7 +1288,7 @@ class PPicture(Picture):
     def intra_ops(self, plan, prediction):
         levels = plan["predicted"] if prediction and plan["usable"] else plan["plain"]
         events = self.events_of(levels, start=1)
-        ops = [("dc", plan["luma"], plan["dc"])]
+        ops = [("dc", plan["luma"], plan["dc"], self.quant)]
         if events:
             ops.append(("events", self.set_index(plan["luma"]), events))
         return ops, bool(events)
@@ -1144,6 +1333,8 @@ class PPicture(Picture):
 
     def plan_p_macroblock(self, row, column, ops):
         four = self.four[row][column]
+        quant, derived, self.mqdiff = self.macroblock_quant(row, column)
+        self.quantize_at(quant, derived)
         self.mark(row, column, range(6), False)
         skip = None
         if self.rng.random() < self.skip_rate and not (four and self.narrow):
@@ -1172,9 +1363,12 @@ class PPicture(Picture):
         pattern = sum(int(coded) << (5 - k) for k, (_, coded) in enumerate(blocks))
         more = pattern != 0 or self.rng.random() < 0.3
         ops.append(("code", self.codes.vector[self.mvtab][36 + 37 * more - 1]))
+        if not more:
+            self.write_mqdiff(ops)
         ops.append(("put", int(prediction), 1))  # ACPRED
         if more:
             ops.append(("code", self.codes.inter_pattern[self.cbptab][pattern]))
+            self.write_mqdiff(ops)
         for block_ops, _ in blocks:
             ops.extend(block_ops)
         self.used["AC prediction"] += int(prediction)
@@ -1194,6 +1388,7 @@ class PPicture(Picture):
         ops.extend(hybrid)
         if more:
             ops.append(("code", self.codes.inter_pattern[self.cbptab][pattern]))
+            self.write_mqdiff(ops)
             ops.extend(self.transform_ops(planned, level, True))
         first = True
         for plan in planned:
@@ -1201,6 +1396,12 @@ class PPicture(Picture):
                 ops.extend(self.inter_block_ops(plan, level, first))
                 first = False
         self.count("one vector")
+
+    def write_mqdiff(self, ops):
+        """MQDIFF and ABSMQ, where the macroblock's syntax has them (Table 29)."""
+        ops.extend(self.mqdiff)
+        if self.dq_profile is not None:
+            self.used["MQUANT"].add((self.quant, self.double_quant))
 
     def residual(self, row, column, block, prediction):
         if prediction is None:
@@ -1281,6 +1482,7 @@ class PPicture(Picture):
         if not intra_set and not coded_inter:
             self.count("four vectors, nothing coded")
             return
+        self.write_mqdiff(ops)
         if neighbour:
             ops.append(("put", int(prediction_flag), 1))  # ACPRED
             self.used["AC prediction"] += int(prediction_flag)
@@ -1297,7 +1499,7 @@ class PPicture(Picture):
     # Writing.
 
     def write_operations(self, ops):
-        level_size = self.rng.randint(1, 11) if self.pquant < 8 else self.rng.randint(2, 8)
+        level_size = self.rng.randint(1, 11) if self.conservative else self.rng.randint(2, 8)
         run_size = self.rng.randint(3, 6)
         for op in ops:
             if op[0] != "events":
@@ -1319,7 +1521,7 @@ class PPicture(Picture):
                     raise ValueError("a symbol with no code")
                 bits.put(*op[1])
             elif op[0] == "dc":
-                self.write_dc(bits, op[1], op[2])
+                self.write_dc(bits, *op[1:])
             else:
                 ac = self.codes.sets[op[1]]
                 for e, (run, level, mode) in enumerate(op[2]):
@@ -1403,36 +1605,142 @@ def write_reference(name, raw):
         out.write(compressor.compress(raw) + compressor.flush())
 
 
+def intensity_tables(scale, shift):
+    """LUTY and LUTUV for LUMSCALE `scale` and LUMSHIFT `shift` (§8.3.8, Figure 67)."""
+    if scale == 0:
+        factor, offset = -64, 255 * 64 - shift * 2 * 64 + (128 * 64 if shift > 31 else 0)
+    else:
+        factor, offset = scale + 32, shift * 64 - (64 * 64 if shift > 31 else 0)
+    clip = lambda v: min(max(v, 0), 255)
+    return ([clip((factor * i + offset + 32) >> 6) for i in range(256)],
+            [clip((factor * (i - 128) + 128 * 64 + 32) >> 6) for i in range(256)])
+
+
+def mapped(planes, tables):
+    """Planes with LUTY on the luma and LUTUV on both chroma planes."""
+    return [[[tables[min(k, 1)][v] for v in row] for row in plane] for k, plane in enumerate(planes)]
+
+
+def range_reduced(planes):
+    """What a range-reduced picture codes for `planes`: their samples' distance from 128 cut to 0.38,
+    so that its reconstruction, scaled up by two for display (§8.1.1.4), stays inside 0 to 255."""
+    return [[[128 + round((v - 128) * 0.38) for v in row] for row in plane] for plane in planes]
+
+
+def scaled_up(planes):
+    """A range-reduced reconstruction as it is shown (§8.1.1.4): each sample's distance from 128 doubled."""
+    return [[[min(max((v - 128) * 2 + 128, 0), 255) for v in row] for row in plane] for plane in planes]
+
+
+def scaled_down(planes):
+    """A reference halved toward 128 for a range-reduced picture after one that was not (§8.3.4.11)."""
+    return [[[((v - 128) >> 1) + 128 for v in row] for row in plane] for plane in planes]
+
+
+def raw_of(planes):
+    return bytes(v for plane in planes for row in plane for v in row)
+
+
 def encode_p_fixture(codes, name, spec, reached):
     """A P fixture: each P-picture predicted from FFmpeg's own decode of the pictures before it, so the
-    encoder's references are the decoder's."""
-    profile, width, height, loop_filter, quantizer, extended_mv, interpolation, vstransform, fastuvmc, plan = spec
+    encoder's references are the decoder's.
+
+    A fixture of Slice 5's tools carries an 11th field, RANGERED, OVERLAP and DQUANT, and each picture a
+    third: its RANGEREDFRM, intensity compensation's LUMSCALE and LUMSHIFT, VOPDQUANT, and a rate of
+    intra macroblocks. Intensity compensation maps the reference (§8.3.8), and its picture is drawn
+    faded by the same tables.
+
+    Range reduction keeps two pictures for each, the reconstruction and the one shown, and FFmpeg 9.1
+    gives one or the other (docs/VC1-VIDEO.md ▸ Range reduction): an I-picture as shown, and a P-picture
+    as reconstructed, never scaled up. So the fixture's picture for a range-reduced P-picture is
+    FFmpeg's scaled up. That holds only where FFmpeg's reference is the standard's, so the script
+    refuses a range-reduced P-picture with intra blocks (FFmpeg scales those up), any P-picture after a
+    range-reduced one (FFmpeg halves the reference of every range-reduced P-picture, and scales none
+    up), the loop filter (FFmpeg filters an I-picture as shown, not as reconstructed), and an I-picture
+    whose reconstruction leaves 64 to 191, which its picture shown cannot give back."""
+    profile, width, height, loop_filter, quantizer, extended_mv, interpolation, vstransform, fastuvmc, plan = spec[:10]
+    sequence_tools = spec[10] if len(spec) > 10 else {}
     sequence = (profile, width, height, loop_filter, quantizer, extended_mv, interpolation, None)
-    structure = structure_c(profile, loop_filter, quantizer, extended_mv, interpolation, vstransform, fastuvmc)
+    structure = structure_c(profile, loop_filter, quantizer, extended_mv, interpolation, vstransform, fastuvmc,
+                            sequence_tools.get("dquant", 0), sequence_tools.get("overlap", False),
+                            sequence_tools.get("rangered", False))
+    if sequence_tools.get("rangered") and loop_filter:
+        sys.exit(f"{name}: FFmpeg is no reference for range reduction under the loop filter")
+    # FFmpeg 9.1 reads DQUANT 2's PQDIFF and quantizes no edge at ALTPQUANT, so it decodes the stream's
+    # twin under DQUANT 1 with all four edges, which the standard decodes the same.
+    twin_structure = twins = None
+    if sequence_tools.get("dquant") == 2:
+        twin_structure = structure_c(profile, loop_filter, quantizer, extended_mv, interpolation, vstransform,
+                                     fastuvmc, 1, sequence_tools.get("overlap", False),
+                                     sequence_tools.get("rangered", False))
+        twins = []
     rng = random.Random(name)
     drawn, motions = moving(width, height, len(plan), rng)
     path = os.path.join(OUT, f"{name}.rcv")
     size = width * height + 2 * ((width + 1) // 2) * ((height + 1) // 2)
-    frames, keys, used, rounding, raw = [], [], [], 1, b""
-    for index, (kind, pqindex) in enumerate(plan):
+    frames, keys, used, rounding = [], [], [], 1
+    shown, reconstructed, reductions = [], [], []
+    for index, entry in enumerate(plan):
+        kind, pqindex = entry[:2]
+        tools = dict(sequence_tools, **(entry[2] if len(entry) > 2 else {}))
+        reduced = tools.get("rr", 0)
+        before = reductions[-1] if reductions else 0
+        if kind != "I" and before and plan[index - 1][0] != "I":
+            sys.exit(f"{name} {index}: FFmpeg's reference after a range-reduced P-picture is not the standard's")
+        if tools.get("ic") is not None:
+            drawn[index] = mapped(drawn[index], intensity_tables(*tools["ic"]))
+        target = range_reduced(drawn[index]) if reduced else drawn[index]
         if kind == "I":
-            picture = Picture(codes, sequence, pqindex, rng, index)
-            frames.append(picture.encode(drawn[index]))
+            picture = Picture(codes, sequence, pqindex, rng, index, tools)
+            frames.append(picture.encode(target))
+            if twins is not None:
+                twins.append(frames[-1])
             rounding = 1
         else:
             rounding ^= 1
-            reference = planes_of(raw[(index - 1) * size:index * size], width, height)
-            picture = PPicture(codes, sequence, (vstransform, fastuvmc), pqindex, kind, rng, index, rounding)
-            frames.append(picture.encode_p(drawn[index], reference, motions[index]))
+            if reduced:
+                reference = scaled_down(shown[-1])
+            else:
+                reference = shown[-1]
+            if tools.get("ic") is not None:
+                reference = mapped(reference, intensity_tables(*tools["ic"]))
+            picture = PPicture(codes, sequence, (vstransform, fastuvmc), pqindex, kind, rng, index, rounding,
+                               tools)
+            frames.append(picture.encode_p(target, reference, motions[index]))
+            if twins is not None:
+                twins.append(picture.four_edges_twin(frames[-1]))
+            if reduced and any("intra" in key for key in picture.used["macroblocks"]):
+                sys.exit(f"{name} {index}: a range-reduced P-picture with intra blocks")
         keys.append(kind == "I")
         used.append(picture.used)
+        reductions.append(reduced)
         stream = rcv(structure, width, height, frames, keys)
         with open(path, "wb") as out:
             out.write(stream)
-        raw = decode(path, width, height, len(frames))
+        if twins is not None:
+            with tempfile.NamedTemporaryFile(suffix=".rcv") as twin:
+                twin.write(rcv(twin_structure, width, height, twins, keys))
+                twin.flush()
+                raw = decode(twin.name, width, height, len(frames))
+        else:
+            raw = decode(path, width, height, len(frames))
+        theirs = planes_of(raw[index * size:(index + 1) * size], width, height)
+        if not reduced:
+            shown.append(theirs)
+            reconstructed.append(theirs)
+        elif kind == "I":
+            # Shown as 2R − 128, which is even unless it was clipped.
+            if any(v & 1 or v == 0 for plane in theirs for row in plane for v in row):
+                sys.exit(f"{name} {index}: a range-reduced I-picture reconstructed outside 64 to 191")
+            shown.append(theirs)
+            reconstructed.append([[[(v + 128) >> 1 for v in row] for row in plane] for plane in theirs])
+        else:
+            shown.append(scaled_up(theirs))
+            reconstructed.append(theirs)
+    expected = b"".join(raw_of(planes) for planes in shown)
     for index, planes in enumerate(drawn):
         luma = [v for row in planes[0] for v in row]
-        quality = psnr(luma, raw[index * size:index * size + width * height])
+        quality = psnr(luma, expected[index * size:index * size + width * height])
         print(f"{name} {index}: {plan[index]}, {quality:.1f} dB, {used[index]}")
         if quality < 14:
             sys.exit(f"{name} {index}: FFmpeg's picture is not the one drawn")
@@ -1445,7 +1753,7 @@ def encode_p_fixture(codes, name, spec, reached):
                 reached[key] += used[index][key]
             for key, count in used[index]["macroblocks"].items():
                 reached["P macroblocks"][key] = reached["P macroblocks"].get(key, 0) + count
-    write_reference(name, raw)
+    write_reference(name, expected)
     print(f"{name}: {len(stream)} bytes of stream, {len(plan)} pictures")
 
 
@@ -1463,7 +1771,10 @@ def main():
                "uniform": set(), "modes": [0, 0, 0, 0], "dc escapes": 0}
     p_reached = {"P modes": set(), "planes": set(), "ranges": set(), "types": [0] * 8, "escapes": 0,
                  "hybrid": 0, "zero levels": 0, "MB-level": 0, "P macroblocks": {}}
+    only = set(sys.argv[1:])
     for name, sequence in FIXTURES.items():
+        if only and name not in only:
+            continue
         profile, width, height, loop_filter, quantizer, extended_mv, interpolation, steps = sequence
         rng = random.Random(name)
         drawn, frames, used = [], [], []
@@ -1508,7 +1819,8 @@ def main():
         write_reference(name, decoded.stdout)
         print(f"{name}: {len(stream)} bytes of stream, {len(steps)} pictures")
     for name, spec in PFIXTURES.items():
-        encode_p_fixture(codes, name, spec, p_reached)
+        if not only or name in only:
+            encode_p_fixture(codes, name, spec, p_reached)
     for key, value in list(reached.items()) + list(p_reached.items()):
         print(f"reached {key}: {sorted(value) if isinstance(value, set) else value}")
 

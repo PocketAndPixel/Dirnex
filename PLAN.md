@@ -282,18 +282,18 @@ Mac decodes either stream. M42 left VC-1 and WMV on the card for want of a decod
      transforms and skipped macroblocks. The sample plays. Bitplanes came in from Slice 3, and four
      vectors from Slice 5, since the sample takes them (2026-12-10, ▸ Slice 4, core pass).
   5. **The main-profile tools the sample lacks**: B-pictures, overlap, intensity compensation, range
-     reduction, multires and DQUANT. These need streams this Mac does not have.
+     reduction, multires and DQUANT. These need streams this Mac does not have, so they are minted
+     (▸ Decided 2026-12-10), and multires keeps the card.
 
 **Decided 2026-12-09 (Oleg): go ahead** with the 38 US patents as they stand.
 
 **Settled 2026-12-09 (Oleg): ST 421:2013 was downloaded and its front matter read first.** It sets
 no limit on AI or commercial use, so VC-1 is written from it ([docs/VC1-VIDEO.md](docs/VC1-VIDEO.md)).
 
-**Still open (Oleg),** not needed before Slice 5:
-
-1. **Slice 5's streams:** fetch conformance streams (SMPTE's, or FFmpeg's FATE samples, licences not
-   read), or leave those tools on the card until a file needs them, as M43 left global motion
-   compensation. Recommended: the card. Slice 3 adds a third way, minting them (▸ Slice 3, core pass).
+**Decided 2026-12-10 (Oleg): Slice 5's streams are minted.** `scripts/generate_vc1_fixtures.py` grows
+to write B-pictures, overlap, intensity compensation, range reduction and DQUANT, each held to FFmpeg's
+pictures byte for byte, rather than conformance streams being fetched or the tools left on the card.
+**Multires keeps the card:** FFmpeg 9.1 reads RESPIC and never uses it, so nothing could check ours.
 
 **Slice 1, core pass (2026-12-09).** The ASF reader is in the core (`ASFHeader`, `ASFFile`,
 `ASFPacket`, `ASFStream`, `ASFDemuxer`, which is `MediaDemuxing`), written from
@@ -517,7 +517,7 @@ through [docs/VC1-VIDEO.md](docs/VC1-VIDEO.md) ▸ P-pictures. The new tables co
     its Cb one when the chroma line is 16 bytes.
 - **What gives no new picture:**
   - **Intensity compensation**, which the sample never asks for, repeats the picture before and is
-    counted damaged.
+    counted damaged. (Decoded since ▸ Slice 5, core pass.)
   - **A B-picture**, and a P-picture with no picture before it, give nothing.
 - **Speed:** the whole sample decodes in 11 s in a debug build of the tests, since the target is built
   `-O` everywhere. That is 8.2 ms a picture on average and 15.2 at most, 4.9 times real time.
@@ -566,6 +566,36 @@ through [docs/VC1-VIDEO.md](docs/VC1-VIDEO.md) ▸ P-pictures. The new tables co
     The release-build sample run was compiling and decoding beside it. The suite passed alone, and
     the whole run passed again with nothing beside it. NOTES.md ▸ External CLI tools records the
     same suite failing under load before.
+
+**Slice 5, core pass, four tools (2026-12-10).** Overlap smoothing, DQUANT 1 and 2, range reduction
+and intensity compensation decode in the core (`VC1MacroblockQuantizer`, `VC1Overlap`, `VC1Remap`,
+`VC1PredictedPicture+Quantizer`), written from ST 421:2013 through
+[docs/VC1-VIDEO.md](docs/VC1-VIDEO.md) ▸ Main-profile tools. B-pictures come next, then the app pass.
+Multires and sync markers stay refused.
+
+- **Seven minted streams,** 229 KB with FFmpeg's pictures. All 59 pictures match.
+  - **What they reach:** overlap in I- and P-pictures, the simple profile among them; every VOPDQUANT
+    profile and edge, PQDIFF and ABSPQ, MQDIFF 0 to 6 and ABSMQ, HALFQP beside a derived MQUANT, and
+    a size whose last macroblocks hang past the picture; DQUANT 2; range reduction; intensity
+    compensation, LUMSCALE 0 and LUMSHIFT above 31 among it, after a range scaling.
+  - **No new table from FFmpeg.** DQScale (Table 74) is 2¹⁸ / i rounded, computed, and equal to the
+    table at all 63 entries.
+- **FFmpeg 9.1 is no reference in two more places,** and the decoder follows the standard
+  (docs ▸ Range reduction, ▸ Macroblock quantizers):
+  - **Range reduction.** It shows a reduced P-picture unscaled, halves the reference of every reduced
+    P-picture and never scales one up, scales up only a reduced P-picture's intra blocks, and filters
+    a reduced I-picture after scaling it up. The fixture keeps to what both agree on. `VC1RangeTests`
+    holds the rest to the standard's formulas, over hand-built P-pictures of skipped macroblocks.
+  - **DQUANT 2.** It quantizes no edge at ALTPQUANT, and takes Table 60 from PQUANT 8. That fixture's
+    reference is FFmpeg's decode of a twin under DQUANT 1 with all four edges, which the standard
+    decodes alike: three header bits longer, the same pictures.
+- **Negative controls:** twenty faults put in one at a time (docs ▸ Tests) each failed a test. One
+  survived at first, a four-vector macroblock's MQDIFF read before its nothing-coded return, since no
+  DQUANT fixture had such a macroblock. Two pictures with no intra blocks now give five.
+- **Checks:** `swift test` passed (6 353), and all 1 344 of the sample's pictures still match in a
+  release build (15 s). `xcodebuild test` passed whole (2 886, one known issue). Both linters are clean,
+  and the defaults domain was unchanged by content after the suite, once `SULastCheckTime` was put
+  back.
 
 ### Still open
 

@@ -50,10 +50,17 @@ struct VC1PredictedPicture {
     let intraSet: VC1CodingSet
     let interSet: VC1CodingSet
     var blocks: VC1BlockReader
-    let dcStep: Int32
-    /// The step of an intra block's AC levels (§8.1.3.8), which every coefficient of an inter block
-    /// takes too.
-    let dequantizer: VC1Dequantizer
+    /// PQUANT, HALFQP as 0 or 1, and PQUANTIZER; VOPDQUANT's quantizers.
+    let quantizer: Int
+    let halfStep: Int32
+    let uniform: Bool
+    let macroblockQuantizer: VC1MacroblockQuantizer
+    /// The macroblock's DCStepSize, and the step of an intra block's AC levels (§8.1.3.8), which every
+    /// coefficient of an inter block takes too: PQUANT's, or MQUANT's (`quantize(at:)`).
+    var dcStep: Int32
+    var dequantizer: VC1Dequantizer
+    /// Overlap smoothing follows (§8.5.1), so intra blocks go to `buffers.smoothing` unclamped.
+    let overlapped: Bool
     /// RND (§8.3.7).
     let rounding: Int32
     let fastChroma: Bool
@@ -65,56 +72,6 @@ struct VC1PredictedPicture {
     let lumaPlane: VC1MotionCompensation.Plane
     let cbPlane: VC1MotionCompensation.Plane
     let crPlane: VC1MotionCompensation.Plane
-
-    init(
-        buffers: VC1Buffers,
-        frame: VC1Frame,
-        reference: VC1Frame,
-        header: VC1PictureHeader,
-        inter: VC1InterHeader,
-        rounding: Int32,
-        fastChroma: Bool
-    ) {
-        self.buffers = buffers
-        self.frame = frame
-        self.inter = inter
-        self.rounding = rounding
-        self.fastChroma = fastChroma
-        let quantizer = header.quantizer
-        intraSet = VC1Codes.set(
-            index: header.chromaCodingSet,
-            intra: true,
-            quantizerIndex: header.quantizerIndex
-        )
-        interSet = VC1Codes.set(
-            index: header.chromaCodingSet,
-            intra: false,
-            quantizerIndex: header.quantizerIndex
-        )
-        blocks = VC1BlockReader(quantizer: quantizer, highMotionDC: header.highMotionDC)
-        dcStep = Int32(VC1IntraPicture.dcStep(quantizer))
-        dequantizer = VC1Dequantizer(
-            scale: Int32(2 * quantizer + (header.halfStep ? 1 : 0)),
-            offset: header.uniform ? 0 : Int32(quantizer)
-        )
-        vectorCode = VC1Codes.motionVector[inter.vectorCode]
-        patternCode = VC1Codes.interPattern[inter.patternCode]
-        rate = VC1Codes.rate(quantizer: quantizer)
-        let width = buffers.lumaStride, height = buffers.lumaRows
-        lumaPlane = .init(samples: reference.luma, stride: width, width: width, height: height)
-        cbPlane = .init(
-            samples: reference.cb,
-            stride: width / 2,
-            width: width / 2,
-            height: height / 2
-        )
-        crPlane = .init(
-            samples: reference.cr,
-            stride: width / 2,
-            width: width / 2,
-            height: height / 2
-        )
-    }
 
     /// Decodes every macroblock into the frame. False when the bits ran out or broke a code first, or
     /// when a block was damaged; the macroblocks from a break on repeat the reference.
@@ -161,7 +118,7 @@ struct VC1PredictedPicture {
         return decodeOneVector(&reader, place)
     }
 
-    /// A macroblock of one vector (§8.3.5.1): MVDATA, then ACPRED, CBPCY and TTMB as it asks.
+    /// A macroblock of one vector (§8.3.5.1): MVDATA, then ACPRED, CBPCY, MQDIFF and TTMB as it asks.
     private mutating func decodeOneVector(_ reader: inout VC1BitReader, _ place: VC1MacroblockPlace) -> Bool {
         guard let difference = readDifference(&reader) else { return false }
         let intra = difference.intra
@@ -175,11 +132,12 @@ struct VC1PredictedPicture {
         storeVector(vector, place, blocks: 0..<4)
         var acPrediction = false, pattern = 0
         if intra, !difference.more {
+            guard readQuantizer(&reader, place) else { return false } // MQDIFF
             acPrediction = reader.readBit()
         } else if difference.more {
             if intra { acPrediction = reader.readBit() }
             pattern = patternCode.read(&reader)
-            guard pattern >= 0 else { return false }
+            guard pattern >= 0, readQuantizer(&reader, place) else { return false }
         }
         if intra {
             buffers.chromaVectors[2 * place.index] = 0
@@ -212,7 +170,7 @@ struct VC1PredictedPicture {
     }
 
     /// A macroblock of four vectors (§8.3.5.2): CBPCY, then a BLKMVDATA for each coded luma block,
-    /// then, unless nothing is intra or coded, ACPRED and TTMB as it asks and the blocks.
+    /// then, unless nothing is intra or coded, MQDIFF, ACPRED and TTMB as it asks and the blocks.
     private mutating func decodeFourVectors(
         _ reader: inout VC1BitReader,
         _ place: VC1MacroblockPlace
@@ -245,16 +203,10 @@ struct VC1PredictedPicture {
             }
         }
         coded |= (pattern >> 1 & 1) << 4 | (pattern & 1) << 5
-        if intraCount >= 3 {
-            intra |= 0x30
-            markIntra(place, blocks: 0x30)
-            buffers.chromaVectors[2 * place.index] = 0
-            buffers.chromaVectors[2 * place.index + 1] = 0
-        } else {
-            compensateChroma(place, vector: chromaSource(place, intra: intra))
-        }
+        intra |= fourVectorChroma(place, intra: intra, intraCount: intraCount)
         let codedInter = coded & ~intra != 0
         guard intra != 0 || codedInter else { return true }
+        guard readQuantizer(&reader, place) else { return false } // MQDIFF
         let acPrediction = hasIntraNeighbour(place, intra: intra) ? reader.readBit() : false
         var transform = VC1TransformChoice.frame(0)
         if codedInter {
@@ -291,6 +243,19 @@ extension VC1PredictedPicture {
         }
         compensateChroma(place, vector: chromaSource(place, intra: 0))
         return true
+    }
+
+    /// A four-vector macroblock's chroma: intra when three luma blocks or more are, which gives 0x30
+    /// for its intra blocks, else predicted from the luma blocks' vectors, which gives 0.
+    private mutating func fourVectorChroma(_ place: VC1MacroblockPlace, intra: Int, intraCount: Int) -> Int {
+        guard intraCount >= 3 else {
+            compensateChroma(place, vector: chromaSource(place, intra: intra))
+            return 0
+        }
+        markIntra(place, blocks: 0x30)
+        buffers.chromaVectors[2 * place.index] = 0
+        buffers.chromaVectors[2 * place.index + 1] = 0
+        return 0x30
     }
 
     /// Marks the blocks in `blocks` (bit n for block n) intra, for their neighbours.

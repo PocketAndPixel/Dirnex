@@ -4,7 +4,11 @@
 /// What intra and inter blocks share when reading their coefficients (ST 421 §8.1.3): the DC
 /// differential and the run-level pairs, and the escape sizes a picture reads once.
 struct VC1BlockReader {
-    let quantizer: Int
+    /// The macroblock's quantizer, MQUANT, which sizes the DC differential's extra bits.
+    var quantizer: Int
+    /// ESCLVLSZ takes Table 59: below PQUANT 8, or wherever the quantizer may change within the
+    /// picture (DQUANT_InFrame).
+    let conservativeEscapes: Bool
     private let lumaDC: VC1Code
     private let chromaDC: VC1Code
     /// ESCLVLSZ and ESCRUNSZ, read at the picture's first mode-3 escape (§7.1.4.10, 0 until then).
@@ -13,8 +17,9 @@ struct VC1BlockReader {
     /// A block whose run went past its last coefficient.
     private(set) var damaged = false
 
-    init(quantizer: Int, highMotionDC: Bool) {
+    init(quantizer: Int, highMotionDC: Bool, quantizerVaries: Bool = false) {
         self.quantizer = quantizer
+        conservativeEscapes = quantizer < 8 || quantizerVaries
         lumaDC = VC1Codes.dc[highMotionDC ? 2 : 0]
         chromaDC = VC1Codes.dc[highMotionDC ? 3 : 1]
     }
@@ -109,9 +114,10 @@ struct VC1BlockReader {
         }
     }
 
-    /// ESCLVLSZ (Table 59 below PQUANT 8, Table 60 from 8) and ESCRUNSZ (Table 61).
+    /// ESCLVLSZ (Table 59 below PQUANT 8 or when the quantizer varies, else Table 60) and ESCRUNSZ
+    /// (Table 61).
     private mutating func readEscapeSizes(_ reader: inout VC1BitReader) {
-        if quantizer < 8 {
+        if conservativeEscapes {
             let size = reader.read(3)
             escapeLevelSize = size != 0 ? size : 8 + reader.read(2)
         } else {
@@ -127,8 +133,8 @@ struct VC1BlockReader {
     }
 }
 
-/// An inter block's dequantization (§8.3.6.2): twice PQUANT plus HALFQP, and PQUANT more away from
-/// 0 under the non-uniform quantizer.
+/// An inter block's dequantization (§8.3.6.2): double_quant, twice MQUANT plus HALFQP when MQUANT is
+/// PQUANT, and MQUANT more away from 0 under the non-uniform quantizer.
 struct VC1Dequantizer {
     let scale: Int32
     let offset: Int32

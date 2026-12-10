@@ -3,14 +3,15 @@ import Testing
 
 @testable import VC1Video
 
-/// The VC-1 decoder against FFmpeg on minted streams (PLAN.md §M44 ▸ Slices 3 and 4). FFmpeg has no
+/// The VC-1 decoder against FFmpeg on minted streams (PLAN.md §M44 ▸ Slices 3 to 5). FFmpeg has no
 /// VC-1 encoder, so `scripts/generate_vc1_fixtures.py` is one, and FFmpeg's decode of what it writes is
 /// the reference. Its I-pictures reach what the WMV sample on this Mac does not: PQUANT 1 and from 8
 /// up, every quantizer and coding set, the DC escape, every escape-mode size, the simple profile, and
 /// sizes of no whole macroblocks. Its P-pictures (the `p-` streams) reach the half-sample bicubic
 /// mode, every vector range, FASTUVMC, every transform type at frame, macroblock and block level, every
 /// bitplane coding, the non-uniform quantizer's level 0, VSTRANSFORM off, and a picture one macroblock
-/// wide, none of which the sample asks for.
+/// wide, none of which the sample asks for. The rest take Slice 5's tools: overlap smoothing, DQUANT 1
+/// and 2, range reduction and intensity compensation (docs/VC1-VIDEO.md ▸ Main-profile tools).
 @Suite("VC-1 decoder, minted streams")
 struct VC1DecoderTests {
     static let names = [
@@ -23,7 +24,14 @@ struct VC1DecoderTests {
         "p-main-odd",
         "p-simple",
         "p-main-nonuniform",
-        "p-main-narrow"
+        "p-main-narrow",
+        "p-main-overlap",
+        "p-simple-overlap",
+        "p-main-dquant",
+        "p-main-dquant-edges",
+        "p-main-dquant2",
+        "p-main-range",
+        "p-main-intensity"
     ]
 
     @Test("each picture matches FFmpeg's, byte for byte", arguments: names)
@@ -31,7 +39,7 @@ struct VC1DecoderTests {
         let stream = try VC1Fixtures.stream(name)
         let reference = try VC1Fixtures.reference(name, width: stream.width, height: stream.height)
         let decoder = try #require(stream.decoder())
-        #expect(stream.frames.count == 8 && reference.count == 8)
+        #expect(stream.frames.count >= 8 && reference.count == stream.frames.count)
         for (index, (frame, theirs)) in zip(stream.frames, reference).enumerated() {
             let picture = try #require(decoder.decode(frame), "picture \(index) decoded nothing")
             let report = VC1Difference(picture, theirs)
@@ -108,6 +116,28 @@ struct VC1DecoderTests {
         #expect(decoder.damagedPictures == 1)
     }
 
+    @Test("an I-picture cut short under overlap smoothing keeps the frame's samples past the break")
+    func overlapCutShort() throws {
+        let stream = try VC1Fixtures.stream("p-main-overlap")
+        let reference = try VC1Fixtures.reference(
+            "p-main-overlap",
+            width: stream.width,
+            height: stream.height
+        )
+        let decoder = try #require(stream.decoder())
+        // Frames 7 and 0 are I-pictures at PQUANT 9 and 11, both smoothed. Frame 7 goes into one frame
+        // and leaves its samples in the smoothing planes; frame 0, cut to its first few macroblocks,
+        // goes into the other, which still holds the 128 it was allocated with. Its rows past the
+        // break keep that, where the smoothing planes would give frame 7's.
+        #expect(VC1Difference(try #require(decoder.decode(stream.frames[7])), reference[7]).isNone)
+        let picture = try #require(decoder.decode(Array(stream.frames[0].prefix(40))))
+        #expect(decoder.damagedPictures == 1)
+        #expect(picture.luma.suffix(64 * 16).allSatisfy { $0 == 128 })
+        let next = try #require(decoder.decode(stream.frames[7]))
+        #expect(VC1Difference(next, reference[7]).isNone)
+        #expect(decoder.damagedPictures == 1)
+    }
+
     @Test("a P-picture with no picture before it gives nothing")
     func predictedFirst() throws {
         let stream = try VC1Fixtures.stream("p-main-modes")
@@ -116,23 +146,18 @@ struct VC1DecoderTests {
         #expect(decoder.damagedPictures == 0)
     }
 
-    /// Intensity compensation (ST 421 §8.3.8) is refused: the WMV sample never asks for it, and FFmpeg
-    /// is no exact reference for it to test against.
-    @Test("a P-picture with intensity compensation repeats the one before and is counted damaged")
-    func intensityCompensation() throws {
-        let stream = try VC1Fixtures.stream("p-main-narrow")
-        let decoder = try #require(stream.decoder())
-        let first = try #require(decoder.decode(stream.frames[0]))
-        // FRMCNT 00, PTYPE 1, PQINDEX 9 (01001, PQUANT 6), MVRANGE 0, MVMODE 0001 (intensity
-        // compensation), then zeros: MVMODE2, LUMSCALE and LUMSHIFT, and raw bitplanes.
-        let packet: [UInt8] = [0b0010_1001, 0b0000_1000] + Array(repeating: 0, count: 8)
-        #expect(decoder.decode(packet) == first)
-        #expect(decoder.damagedPictures == 1)
-    }
-
-    @Test("bytes at random never read past a buffer, whatever they decode to")
-    func noise() throws {
-        let stream = try VC1Fixtures.stream("simple-odd")
+    @Test(
+        "bytes at random never read past a buffer, whatever they decode to",
+        arguments: [
+            "simple-odd",
+            "p-main-overlap",
+            "p-main-dquant",
+            "p-main-dquant2",
+            "p-main-range"
+        ]
+    )
+    func noise(name: String) throws {
+        let stream = try VC1Fixtures.stream(name)
         let decoder = try #require(stream.decoder())
         var generator = SeededGenerator(seed: 0x5643_3121)
         var pictures = 0

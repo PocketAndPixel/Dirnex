@@ -42,11 +42,11 @@ struct VC1VisualDecoderTests {
         bare.atoms = [:]
         var sizeless = format
         sizeless.width = 0
-        var overlap = format
+        var multiresolution = format
         var fields = VC1HeaderFields()
-        fields.overlap = true
-        overlap.atoms = ["WMV3": Data(fields.bytes)]
-        for refused in [other, bare, sizeless, overlap] {
+        fields.multiresolution = true
+        multiresolution.atoms = ["WMV3": Data(fields.bytes)]
+        for refused in [other, bare, sizeless, multiresolution] {
             #expect(!VC1VisualDecoder.decodes(refused))
             #expect(VC1VisualDecoder(refused) == nil)
         }

@@ -1,7 +1,8 @@
 // Written from SMPTE ST 421:2013 (docs/VC1-VIDEO.md); nothing here is FFmpeg's.
 
 /// Decodes a WMV3 stream: VC-1's simple and main profiles (ST 421, docs/VC1-VIDEO.md), its I- and
-/// P-pictures (PLAN.md §M44 ▸ Slices 3 and 4). A B-picture gives no picture yet, and the tools
+/// P-pictures (PLAN.md §M44 ▸ Slices 3 to 5), with overlap smoothing, range reduction, intensity
+/// compensation and macroblock quantizers. A B-picture gives no picture yet, and the tools
 /// `VC1Sequence.unsupportedTool` names are not decoded.
 public final class VC1Decoder {
     public let sequence: VC1Sequence
@@ -9,6 +10,8 @@ public final class VC1Decoder {
     /// Which frame holds the latest reference picture, and whether there is one.
     private var reference = 0
     private var hasReference = false
+    /// Whether each frame holds a range-reduced picture, shown scaled up (§8.1.1.4).
+    private var reduced = [false, false]
     /// RND (§8.3.7): 1 after a key picture, flipped by each P-picture.
     private var rounding: Int32 = 1
     /// Pictures whose bits ran out or broke a code before their last macroblock.
@@ -46,27 +49,27 @@ public final class VC1Decoder {
             case .intra:
                 let target = hasReference ? 1 - reference : reference
                 decodeIntra(header, &reader, into: target)
+                reduced[target] = header.rangeReduced
                 reference = target
                 hasReference = true
                 return picture(target)
             case .predicted:
                 guard hasReference, let inter = header.inter else { return nil }
-                if inter.intensityCompensation {
-                    damagedPictures += 1
-                    return picture(reference)
-                }
-                let target = 1 - reference
+                prepareReference(header, inter)
+                let target = 1 - reference, overlapped = overlaps(header)
                 var picture = VC1PredictedPicture(
                     buffers: buffers, frame: buffers.frames[target],
                     reference: buffers.frames[reference],
                     header: header, inter: inter, rounding: rounding,
-                    fastChroma: sequence.fastChromaMotion
+                    fastChroma: sequence.fastChromaMotion, overlapped: overlapped
                 )
                 if !picture.decode(&reader) { damagedPictures += 1 }
+                if overlapped { buffers.frames[target].smooth(buffers, predicted: true) }
                 if sequence.loopFilter { buffers.frames[target].filterPredicted(
                     buffers,
                     quantizer: header.quantizer
                 ) }
+                reduced[target] = header.rangeReduced
                 reference = target
                 return self.picture(target)
             case .bidirectionalIntra, .bidirectional:
@@ -80,32 +83,52 @@ public final class VC1Decoder {
         hasReference = false
     }
 
+    /// Overlap smoothing applies to the picture (§8.5.1): OVERLAP, and PQUANT 9 or more whatever HALFQP.
+    private func overlaps(_ header: VC1PictureHeader) -> Bool {
+        sequence.overlap && header.quantizer >= 9
+    }
+
+    /// Readies the reference for a P-picture, in place, as the later pictures that predict from it see it
+    /// too: scaled to the P-picture's range when the two differ (§8.3.4.11), then remapped by intensity
+    /// compensation (§8.3.8).
+    private func prepareReference(_ header: VC1PictureHeader, _ inter: VC1InterHeader) {
+        let source = buffers.frames[reference]
+        if header.rangeReduced != reduced[reference] {
+            source.scaleRange(buffers, down: header.rangeReduced)
+            reduced[reference] = header.rangeReduced
+        }
+        if let intensity = inter.intensity { source.compensateIntensity(buffers, intensity) }
+    }
+
     private func decodeIntra(
         _ header: VC1PictureHeader,
         _ reader: inout VC1BitReader,
         into target: Int
     ) {
+        let overlapped = overlaps(header)
         var picture = VC1IntraPicture(
             buffers: buffers,
             frame: buffers.frames[target],
-            header: header
+            header: header,
+            overlapped: overlapped
         )
         if !picture.decode(&reader) { damagedPictures += 1 }
+        if overlapped { buffers.frames[target].smooth(buffers, predicted: false) }
         if sequence.loopFilter { buffers.frames[target].filterIntra(
             buffers,
             quantizer: header.quantizer
         ) }
     }
 
-    /// A frame cut to the sequence's size.
+    /// A frame cut to the sequence's size, scaled up when its picture is range-reduced (§8.1.1.4).
     private func picture(_ index: Int) -> VC1Picture {
-        let frame = buffers.frames[index]
+        let frame = buffers.frames[index], scaled = reduced[index]
         let width = sequence.width, height = sequence.height
         let chromaWidth = (width + 1) / 2, chromaHeight = (height + 1) / 2
         func cut(_ plane: UnsafeMutablePointer<UInt8>, _ stride: Int, _ columns: Int, _ rows: Int) -> [
             UInt8
         ] {
-            [UInt8](unsafeUninitializedCapacity: columns * rows) { out, count in
+            var samples = [UInt8](unsafeUninitializedCapacity: columns * rows) { out, count in
                 for row in 0..<rows {
                     (out.baseAddress! + row * columns).update(
                         from: plane + row * stride,
@@ -114,6 +137,14 @@ public final class VC1Decoder {
                 }
                 count = columns * rows
             }
+            if scaled {
+                VC1Range.up.withUnsafeBufferPointer { up in
+                    for index in samples.indices {
+                        samples[index] = up[Int(samples[index])]
+                    }
+                }
+            }
+            return samples
         }
         return VC1Picture(
             width: width,
@@ -157,6 +188,23 @@ struct VC1Frame {
 }
 
 extension VC1Frame {
+    /// Overlap smoothing (§8.5) of the intra blocks in `buffers.smoothing`, written into the frame:
+    /// every block of an I-picture, or the intra blocks of a P-picture.
+    func smooth(_ buffers: VC1Buffers, predicted: Bool) {
+        VC1Overlap.smooth(
+            buffers.smoothing(0), into: luma, columns: 2 * buffers.columns, rows: 2 * buffers.rows,
+            intra: predicted ? UnsafePointer(buffers.lumaEdges) : nil
+        )
+        let chroma = buffers.columns * buffers.rows
+        for (plane, samples) in [cb, cr].enumerated() {
+            VC1Overlap.smooth(
+                buffers.smoothing(1 + plane), into: samples, columns: buffers.columns,
+                rows: buffers.rows,
+                intra: predicted ? UnsafePointer(buffers.chromaEdges + plane * chroma) : nil
+            )
+        }
+    }
+
     /// The P-picture loop filter over all three planes (§8.6.2), at PQUANT.
     func filterPredicted(_ buffers: VC1Buffers, quantizer: Int) {
         VC1LoopFilter.filterPredicted(
@@ -208,6 +256,13 @@ final class VC1Buffers {
     /// to a row, then per Cb block and per Cr block, `columns` to a row.
     let lumaEdges: UnsafeMutablePointer<UInt8>
     let chromaEdges: UnsafeMutablePointer<UInt8>
+    /// A P-picture's double_quant for each intra block, laid out as `lumaDC` and `chromaDC`, to scale
+    /// it as a predictor for a block at another (§8.1.3.9).
+    let lumaSteps: UnsafeMutablePointer<UInt8>
+    let chromaSteps: UnsafeMutablePointer<UInt8>
+    /// Under OVERLAP, intra blocks' inverse transform output before 128 is added, in three planes laid
+    /// out as a frame's (`smoothing(_:)`).
+    private let signed: UnsafeMutablePointer<Int16>
     let motion: VC1MotionScratch
     private let allocations: [UnsafeMutableRawPointer]
 
@@ -257,11 +312,20 @@ final class VC1Buffers {
         chromaVectors = allocate(2 * macroblocks, Int32(0))
         lumaEdges = allocate(lumaBlocks, UInt8(0))
         chromaEdges = allocate(2 * macroblocks, UInt8(0))
+        lumaSteps = allocate(lumaBlocks, UInt8(0))
+        chromaSteps = allocate(2 * macroblocks, UInt8(0))
+        signed = allocate(sequence.overlap ? lumaSize * 3 / 2 : 1, Int16(0))
         motion = VC1MotionScratch(
             window: allocate(19 * 19, UInt8(0)),
             filtered: allocate(16 * 19, Int32(0))
         )
         self.allocations = allocations
+    }
+
+    /// Plane `plane` of the overlap samples: luma, Cb or Cr.
+    func smoothing(_ plane: Int) -> UnsafeMutablePointer<Int16> {
+        let lumaSize = lumaStride * lumaRows
+        return signed + (plane == 0 ? 0 : plane == 1 ? lumaSize : lumaSize * 5 / 4)
     }
 
     deinit {
