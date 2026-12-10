@@ -12,6 +12,9 @@ import Foundation
 /// MP2, AC-3, DTS), since a sound packet is one frame to the system's decoders, and an object may hold
 /// several or end inside one. FFmpeg parses every ASF sound but AAC for the same reason. Each frame is
 /// timed from the object it starts in, a frame after the first of an object by the frames before it.
+///
+/// **A WMV3 picture that may be shown out of order is timed again** (`VC1PresentationTimes`), since ASF
+/// times its objects in the order they are stored.
 public struct ASFDemuxer: Sendable {
     public let file: ASFFile
     private var states: [Int: TrackState]
@@ -40,6 +43,8 @@ public struct ASFDemuxer: Sendable {
         var head = 0
         /// Set by a seek on a picture stream: pieces are passed over until a key frame's first.
         var awaitsKeyframe = false
+        /// A WMV3 stream's times as its pictures are shown, where it may hold B-pictures.
+        var showing: VC1PresentationTimes?
     }
 
     /// An object being put together from its pieces.
@@ -69,6 +74,9 @@ public struct ASFDemuxer: Sendable {
             if audio != nil, case let .framed(syntax)? = stream.aviTwin.audioPacking(firstFrame: nil) {
                 state.splitter = AudioFrameSplitter(syntax: syntax)
             }
+            if stream.kind == .video {
+                state.showing = VC1PresentationTimes(stream.sampleFormat(firstFrame: nil))
+            }
             states[stream.number] = state
         }
         self.states = states
@@ -85,7 +93,10 @@ public struct ASFDemuxer: Sendable {
         while states[number]!.head == states[number]!.queue.count {
             guard let offset = nextPacket, offset < file.packetsEnd else {
                 nextPacket = nil
-                return nil
+                guard let rest = states[number]!.showing?.flush(target: target), !rest.isEmpty
+                else { return nil }
+                states[number]!.queue += rest
+                break
             }
             nextPacket = try readPackets(at: offset)
         }
@@ -124,6 +135,7 @@ public struct ASFDemuxer: Sendable {
             states[number]!.head = 0
             states[number]!.awaitsKeyframe = states[number]!.stream.kind == .video
             states[number]!.splitter?.reset()
+            states[number]!.showing?.reset()
         }
     }
 
@@ -198,7 +210,7 @@ public struct ASFDemuxer: Sendable {
             if state.splitter != nil {
                 state.queue += frames(building, state: &state)
             } else if let packet = packet(building, state: state) {
-                state.queue.append(packet)
+                state.queue += state.showing?.push(packet, target: target) ?? [packet]
             }
         }
     }

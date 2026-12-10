@@ -89,4 +89,17 @@ public struct VC1Sequence: Sendable, Equatable {
     var macroblockRows: Int {
         (height + 15) / 16
     }
+
+    /// Whether `picture`, a frame of this sequence, is a B- or BI-picture: one shown before the anchor
+    /// decoded ahead of it. Read from PTYPE alone (Table 33), so a reserved BFRACTION still marks one.
+    /// A frame of one byte or none is a skipped P-picture (§7.1.1.4).
+    public func isBidirectional(_ picture: some Collection<UInt8>) -> Bool {
+        guard maximumBFrames > 0 else { return false }
+        var bytes = picture.makeIterator()
+        guard let first = bytes.next(), let second = bytes.next() else { return false }
+        // INTERPFRM, FRMCNT and RANGEREDFRM come first; then PTYPE is 1 for a P-picture, 01 for an
+        // I-picture and 00 for a B- or BI-picture.
+        let start = (frameInterpolation ? 1 : 0) + 2 + (rangeReduction ? 1 : 0)
+        return (Int(first) << 8 | Int(second)) >> (14 - start) & 3 == 0
+    }
 }

@@ -155,10 +155,12 @@ struct ThreeWayMergeGitTests {
         // texts are seeded, so their number holds still: 27 of 600 when this was written and on
         // 2026-11-01, and a jump there means the search or the placement changed. The corpus's moves
         // with the repository, being every seventh file of a folder plus documents that get edited:
-        // 1 when this was written, 4 once `TitlebarClearance.swift` moved the sample along by one.
+        // 1 when this was written, 4 once `TitlebarClearance.swift` moved the sample along by one,
+        // and 11 on 2026-12-10, when a note added to PLAN.md made its own pair a tie, the random 27
+        // unchanged.
         let randomTies = ties.filter { $0.hasPrefix("random ") }
         #expect(randomTies.count <= 30, "\(randomTies.count) ties: \(randomTies)")
-        #expect(ties.count - randomTies.count <= 10, "\(ties.count) ties: \(ties)")
+        #expect(ties.count - randomTies.count <= 15, "\(ties.count) ties: \(ties)")
     }
 
     // MARK: - The triples

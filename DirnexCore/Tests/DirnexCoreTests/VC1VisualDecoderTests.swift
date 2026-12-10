@@ -34,8 +34,12 @@ struct VC1VisualDecoderTests {
     @Test("it takes WMV3 with a sequence header the core reads, and nothing else")
     func whatItDecodes() throws {
         let format = Self.format(try VC1Fixtures.stream("p-main-modes"))
-        #expect(VC1VisualDecoder.decodes(format))
-        #expect(VC1VisualDecoder(format) != nil)
+        // B-pictures as well, which the ASF demuxer times as they are shown.
+        let bidirectional = Self.format(try VC1Fixtures.stream("b-main-modes"))
+        for taken in [format, bidirectional] {
+            #expect(VC1VisualDecoder.decodes(taken))
+            #expect(VC1VisualDecoder(taken) != nil)
+        }
         var other = format
         other.codec = MediaSampleFormat.code("WMV2")
         var bare = format
@@ -46,16 +50,7 @@ struct VC1VisualDecoderTests {
         var fields = VC1HeaderFields()
         fields.multiresolution = true
         multiresolution.atoms = ["WMV3": Data(fields.bytes)]
-        // The core decodes B-pictures, and the player keeps the card until it puts them in order.
-        let bidirectional = Self.format(try VC1Fixtures.stream("b-main-modes"))
-        #expect(bidirectional.atoms["WMV3"].map {
-            VC1Decoder.supports(
-                width: bidirectional.width,
-                height: bidirectional.height,
-                configuration: [UInt8]($0)
-            )
-        } == true)
-        for refused in [other, bare, sizeless, multiresolution, bidirectional] {
+        for refused in [other, bare, sizeless, multiresolution] {
             #expect(!VC1VisualDecoder.decodes(refused))
             #expect(VC1VisualDecoder(refused) == nil)
         }

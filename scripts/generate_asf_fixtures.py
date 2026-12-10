@@ -5,9 +5,15 @@ Run from the repository's root:
 
     python3 -I scripts/generate_asf_fixtures.py [--capture <a .wmv>]
 
-Three files come from FFmpeg's ASF muxer, from its test patterns, and a fourth, `lavf-wmv3.wmv`, from
-the muxer over a VC-1 fixture (`p-simple.rcv`, from `generate_vc1_fixtures.py`) five times over, since
-FFmpeg has no VC-1 encoder (PLAN.md §M44 ▸ Slice 4). One more is minted here byte by byte
+Three files come from FFmpeg's ASF muxer, from its test patterns, and two more from the muxer over a
+VC-1 fixture five times over, since FFmpeg has no VC-1 encoder: `lavf-wmv3.wmv` from `p-simple.rcv`
+(PLAN.md §M44 ▸ Slice 4) and `lavf-wmv3-b.wmv` from `b-main-modes.rcv`, whose B-pictures are stored
+after the anchors they are shown before (§M44 ▸ Slice 5). Each repeat's frames are timed 40 ms apart in
+the order they are stored, which is how the muxer times them whatever it is handed: it wrote the same
+file from the RCV's own times, the times the pictures are shown at. FFmpeg's RCV reader reports invalid
+data after the last frame of the B-picture RCV, from four repeats on, having read all 80: the file's
+objects are the stream's frames five times in order, and FFmpeg decodes it to its own pictures of the
+stream five times over (checked 2026-12-10). One more is minted here byte by byte
 for what neither the muxer nor any file on this Mac writes: compressed payloads, a scrambled sound,
 packets with no error correction, a packet shorter than the packet size, a payload whose length runs
 into the padding, payload extensions of a fixed and a stated size, a language list, a pixel shape,
@@ -53,6 +59,8 @@ GENERATED = {
     ],
     # WMV3, which the core decodes: the VC-1 fixture's eight pictures five times, two key pictures in each.
     "lavf-wmv3.wmv": ["-i", "wmv3.rcv", "-c", "copy"],
+    # WMV3 with B-pictures: 16 pictures five times, key pictures at 0 and 12 in each.
+    "lavf-wmv3-b.wmv": ["-i", "wmv3-b.rcv", "-c", "copy"],
     # MPEG-4 Part 2 and MP3, which the system and the core decode.
     "lavf-mpeg4-mp3.asf": [
         "-f", "lavfi", "-i", "testsrc2=s=64x48:r=25", "-f", "lavfi", "-i", "sine=f=440:r=44100",
@@ -425,7 +433,7 @@ def capture(path):
     return out
 
 
-VC1_FIXTURE = os.path.join("DirnexCore", "Tests", "DirnexCoreTests", "Fixtures", "VC1", "p-simple.rcv")
+VC1_FIXTURES = os.path.join("DirnexCore", "Tests", "DirnexCoreTests", "Fixtures", "VC1")
 
 
 def repeated_rcv(path, times):
@@ -449,8 +457,9 @@ def repeated_rcv(path, times):
 def main():
     os.makedirs(OUT, exist_ok=True)
     with tempfile.TemporaryDirectory() as scratch:
-        with open(os.path.join(scratch, "wmv3.rcv"), "wb") as file:
-            file.write(repeated_rcv(VC1_FIXTURE, 5))
+        for name, stream in [("wmv3.rcv", "p-simple.rcv"), ("wmv3-b.rcv", "b-main-modes.rcv")]:
+            with open(os.path.join(scratch, name), "wb") as file:
+                file.write(repeated_rcv(os.path.join(VC1_FIXTURES, stream), 5))
         for name, arguments in GENERATED.items():
             path = os.path.abspath(os.path.join(OUT, name))
             subprocess.run(

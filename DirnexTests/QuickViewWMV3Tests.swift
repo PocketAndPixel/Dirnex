@@ -34,8 +34,13 @@ struct QuickViewWMV3Tests {
         return Array(repeating: pictures, count: 5).flatMap(\.self)
     }
 
-    /// A shown picture's planes, packed as the reference's are; `nil` for a buffer of another kind.
-    nonisolated private static func planes(_ sample: CMSampleBuffer) -> [UInt8]? {
+    /// A shown picture's planes, packed as the reference's are; `nil` for a buffer of another kind or
+    /// size.
+    nonisolated static func planes(
+        _ sample: CMSampleBuffer,
+        width: Int,
+        height: Int
+    ) -> [UInt8]? {
         guard let image = CMSampleBufferGetImageBuffer(sample),
               CVPixelBufferGetPixelFormatType(image) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
               CVPixelBufferGetWidth(image) == width, CVPixelBufferGetHeight(image) == height
@@ -118,7 +123,10 @@ struct QuickViewWMV3Tests {
         for (index, (sample, expected)) in zip(shown, reference).enumerated() {
             let time = CMSampleBufferGetPresentationTimeStamp(sample)
             #expect(abs(time.seconds - Double(index) * 0.04) < 0.001, "picture \(index)")
-            #expect(Self.planes(sample) == expected, "picture \(index)")
+            #expect(
+                Self.planes(sample, width: Self.width, height: Self.height) == expected,
+                "picture \(index)"
+            )
             let description = try #require(CMSampleBufferGetFormatDescription(sample))
             func named(_ key: CFString) -> String? {
                 CMFormatDescriptionGetExtension(description, extensionKey: key) as? String
@@ -163,7 +171,10 @@ struct QuickViewWMV3Tests {
         let reference = try Self.reference()
         try #require(shown.count == 20)
         for (offset, sample) in shown.enumerated() {
-            #expect(Self.planes(sample) == reference[20 + offset], "picture \(20 + offset)")
+            #expect(
+                Self.planes(sample, width: Self.width, height: Self.height) == reference[20 + offset],
+                "picture \(20 + offset)"
+            )
         }
     }
 

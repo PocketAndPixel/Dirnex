@@ -633,6 +633,51 @@ pictures in showing order. Multires and sync markers stay refused.
   whole (2 886, one known issue). Both linters are clean, and the defaults domain was unchanged by
   content after the suite.
 
+**Slice 5, app pass, B-pictures (2026-12-10).** WMV3 with B-pictures plays in Quick View.
+`VC1VisualDecoder` takes MAXBFRAMES above 0. The ASF demuxer times each picture as it is shown
+(`VC1PresentationTimes`, written from [docs/WINDOWS-MEDIA.md](docs/WINDOWS-MEDIA.md) ▸ Pictures shown
+out of order), and the player's `DecodedPictureOrder` puts the decoded pictures in that order. Multires
+and sync markers keep the card.
+
+- **ASF times pictures as they are stored, not as they are shown.** FFmpeg 9.1's muxer wrote the same
+  file from either timing, 40 ms apart in stored order. A 2007 doom9.org thread reports the same of a
+  sample from Microsoft. FFmpeg's decoder passes the stored times on, so its pictures come out in
+  showing order, each a frame late.
+- **Dirnex times them again.** In stored order, anchors count up and each B- or BI-picture sorts just
+  before the latest anchor, and the lowest time held goes to the first picture in that order. So the
+  first picture shown is at 0, and a file that does time pictures as shown keeps its times. Whether
+  Microsoft's player shows the first at 0 or a frame late is not known.
+  - **PTYPE alone marks a B-picture** (`VC1Sequence.isBidirectional`). A frame of one byte or none is a
+    skipped P-picture, which a sequence with B-pictures never codes (ST 421 §8.3.1).
+  - **After a seek,** the B-pictures before the second anchor are let go, each taking the lowest time
+    held, so the key picture keeps its own.
+- **The fixture,** `lavf-wmv3-b.wmv`, is FFmpeg's ASF of `b-main-modes` five times over: 80 pictures,
+  161 KB. Every other ASF fixture was rewritten byte for byte.
+- **Tests:**
+  - `VC1PresentationTimesTests` (8) checks PTYPE against the whole header and checks the times. It
+    decodes the file's pictures in stored order and sorts them against FFmpeg's, then seeks into it.
+  - `QuickViewWMV3BidirectionalTests` (3) checks that the clip gets the core's player and not the card,
+    and that all 80 pictures match FFmpeg's, in showing order, 40 ms apart. A seek to 2 s gives the 30
+    pictures from 2 s on.
+- **Negative controls:** twelve faults put in one at a time each failed a test.
+  - **Ten in the core**, among them: no re-timing, no flush at the end, no reset on a seek, a B-picture
+    sorted after its anchor, a let-go B-picture taking no time, and INTERPFRM or RANGEREDFRM not
+    skipped in PTYPE.
+  - **Two in the app.** Without the re-timing, 75 of the 80 pictures came out wrong. With B-pictures
+    refused, the clip got the card.
+- **Live, in `build/live-copy`:** Quick View played the clip to its end. An env-gated probe logged 80
+  pictures handed to the renderer in showing order, 40 ms apart from 0 to 3.16 s. The renderer counted
+  80 frames, 0 dropped and 0 corrupted. The last picture on screen was FFmpeg's last, not the one
+  before it. The log held no privacy prompt. No seek was driven live; the app test covers it.
+- **A test moved under it.** `ThreeWayMergeGitTests` caps the ties in its corpus, which includes
+  PLAN.md, and this note made PLAN.md's own pair a tie: 11, over the cap of 10. The committed PLAN.md
+  gave 10. The seeded random texts still gave their 27, so the merge had not changed, and the corpus's
+  cap is now 15.
+- **Checks:** `swift test` passed (6 371), and all 1 344 of the sample's pictures still match in a
+  release build (15 s). `xcodebuild test` passed whole (2 889, one known issue). Both linters are
+  clean. The defaults domain was unchanged by content after the suite, and the preview cache kept
+  every file it held.
+
 ### Still open
 
 Everything through M43 is shipped, and the record of it — the milestone checklists, the dated

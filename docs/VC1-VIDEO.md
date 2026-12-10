@@ -43,7 +43,7 @@ A WMV3 stream's configuration (ASF's stream properties, or an RCV file's sequenc
 | 22 | OVERLAP | ▸ Overlap smoothing |
 | 23 | SYNCMARKER | refused when set |
 | 24 | RANGERED | ▸ Range reduction |
-| 25–27 | MAXBFRAMES | refused unless 0 |
+| 25–27 | MAXBFRAMES | above 0 ▸ B-pictures |
 | 28–29 | QUANTIZER | implicit, explicit, non-uniform, uniform |
 | 30 | FINTERPFLAG | |
 | 31 | reserved | must be 1 |
@@ -567,8 +567,9 @@ it, after any range scaling:
 §8.4, with §8.6.3 for the loop filter. A B-picture predicts from two anchors, the I- and P-pictures
 around it: the one before the latest, forward, and the latest, backward, which it is shown before. It
 is no reference. The decoder gives each picture as it decodes it, so a B-picture comes after the
-anchor it is shown before, and the caller puts the pictures in order by their times. It keeps three
-frames: the two anchors, and one for B- and BI-pictures.
+anchor it is shown before, and the caller puts the pictures in order by their times. ASF does not time
+them so, and the demuxer times them again ([WINDOWS-MEDIA.md](WINDOWS-MEDIA.md) ▸ Pictures shown out
+of order). The decoder keeps three frames: the two anchors, and one for B- and BI-pictures.
 
 - **The header** (Table 21): INTERPFRM, FRMCNT, RANGEREDFRM, PTYPE 00 and BFRACTION; then PQINDEX,
   HALFQP, PQUANTIZER and MVRANGE as for a P-picture, and no RESPIC. MVMODE is one bit: 1 for quarter

@@ -241,6 +241,42 @@ Each payload:
   starts at the packet holding the first piece of the picture stream's last key frame at or before
   *t*.
 
+### Pictures shown out of order
+
+A WMV3 sequence whose header allows B-pictures (MAXBFRAMES above 0) stores each one after the anchor
+it is shown before ([VC1-VIDEO.md](VC1-VIDEO.md) ▸ B-pictures). Probed 2026-12-10 on the minted
+`b-main-modes` stream.
+
+- **ASF times such a stream's objects in the order they are stored,** not as they are shown. FFmpeg
+  9.1's muxer wrote objects timed 0, 40, 80 ms and on in stored order, and wrote the same file byte
+  for byte whether the RCV it read timed each frame as it is shown or as it is stored. A 2007 thread on
+  doom9.org ("Muxing VC-1 in ASF") reports the same of a sample from Microsoft, timed 40 ms apart in
+  stored order with its B-pictures among them. No file from Microsoft's tools with B-pictures is on
+  this Mac.
+- **FFmpeg hands the stored times on.** Its decoder holds each anchor until the next one and times each
+  picture it gives out by the packet that let it out. Its pictures come out in the order they are
+  shown, each a frame late: the first at 40 ms, and the last with no time.
+- **Dirnex times them again, which FFmpeg does not** (`VC1PresentationTimes`). In stored order, anchors
+  count up and each B- or BI-picture sorts just before the latest anchor. Of the pictures read and not
+  yet timed, the one first in that order takes the lowest time, once a picture after it has been read.
+  The objects keep their stored order, which the decoder takes them in. So the first picture shown takes
+  the first time, and a file that does time each picture as it is shown keeps its times. Whether
+  Microsoft's player shows the first picture at 0, as this does, or a frame late, as FFmpeg does, is
+  not known.
+- **PTYPE alone says which frames are B- or BI-pictures:** its first two bits are 00, after INTERPFRM,
+  FRMCNT and RANGEREDFRM where the sequence has them. A frame of one byte or none is a skipped
+  P-picture, which a sequence with B-pictures never codes (ST 421 §8.3.1).
+- **After a seek,** the B-pictures stored after the key picture and shown before it lean on an anchor
+  the decoder never saw. They are let go, each taking the lowest time held first, so the key picture
+  keeps its own.
+- **Tests** (`VC1PresentationTimesTests`). `lavf-wmv3-b.wmv` is FFmpeg's ASF of `b-main-modes` five
+  times over, 80 pictures, written by `scripts/generate_asf_fixtures.py`. PTYPE is checked against the
+  whole picture header on every frame of the B-picture fixtures. Times are checked in stored order and
+  as shown, and after a reset. The file's objects are checked as FFmpeg reads them, its pictures
+  decoded in stored order and sorted by time against FFmpeg's, and a seek into it. Ten faults put in
+  one at a time each failed a test, among them B-pictures sorted after their anchor, a reorder depth
+  of 0, and INTERPFRM or RANGEREDFRM not skipped in PTYPE.
+
 ### Where Dirnex reads less
 
 - **FFmpeg searches up to 32 KiB for the next `82 00 00`** once a file uses it, to find a packet after
