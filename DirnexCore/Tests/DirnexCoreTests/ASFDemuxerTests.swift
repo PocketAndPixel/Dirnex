@@ -14,6 +14,9 @@ struct ASFDemuxerTests {
             "lavf-wmav2.wma",
             "lavf-mpeg4-mp3.asf",
             "lavf-wmv3.wmv",
+            "lavf-wmv3-range.wmv",
+            "lavf-wmv3-dquant.wmv",
+            "lavf-wmv3-dquant2.wmv",
             "minted-features.asf",
             "minted-mp3-packed.asf"
         ]

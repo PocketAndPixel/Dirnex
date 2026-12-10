@@ -13,7 +13,10 @@ the order they are stored, which is how the muxer times them whatever it is hand
 file from the RCV's own times, the times the pictures are shown at. FFmpeg's RCV reader reports invalid
 data after the last frame of the B-picture RCV, from four repeats on, having read all 80: the file's
 objects are the stream's frames five times in order, and FFmpeg decodes it to its own pictures of the
-stream five times over (checked 2026-12-10). One more is minted here byte by byte
+stream five times over (checked 2026-12-10). Four more hold a VC-1 fixture once each, for the
+main-profile tools (§M44 ▸ Slice 5, app pass): `lavf-wmv3-bi.wmv` (overlap, RANGERED and BI-pictures),
+`lavf-wmv3-range.wmv` (range-reduced pictures and intensity compensation), and `lavf-wmv3-dquant.wmv`
+and `lavf-wmv3-dquant2.wmv`. One more is minted here byte by byte
 for what neither the muxer nor any file on this Mac writes: compressed payloads, a scrambled sound,
 packets with no error correction, a packet shorter than the packet size, a payload whose length runs
 into the padding, payload extensions of a fixed and a stated size, a language list, a pixel shape,
@@ -61,6 +64,12 @@ GENERATED = {
     "lavf-wmv3.wmv": ["-i", "wmv3.rcv", "-c", "copy"],
     # WMV3 with B-pictures: 16 pictures five times, key pictures at 0 and 12 in each.
     "lavf-wmv3-b.wmv": ["-i", "wmv3-b.rcv", "-c", "copy"],
+    # Slice 5's main-profile tools, each minted stream once: overlap, RANGERED and BI-pictures under
+    # MAXBFRAMES 7; range-reduced pictures and intensity compensation; DQUANT 1; DQUANT 2.
+    "lavf-wmv3-bi.wmv": ["-i", "wmv3-bi.rcv", "-c", "copy"],
+    "lavf-wmv3-range.wmv": ["-i", "wmv3-range.rcv", "-c", "copy"],
+    "lavf-wmv3-dquant.wmv": ["-i", "wmv3-dquant.rcv", "-c", "copy"],
+    "lavf-wmv3-dquant2.wmv": ["-i", "wmv3-dquant2.rcv", "-c", "copy"],
     # MPEG-4 Part 2 and MP3, which the system and the core decode.
     "lavf-mpeg4-mp3.asf": [
         "-f", "lavfi", "-i", "testsrc2=s=64x48:r=25", "-f", "lavfi", "-i", "sine=f=440:r=44100",
@@ -457,9 +466,13 @@ def repeated_rcv(path, times):
 def main():
     os.makedirs(OUT, exist_ok=True)
     with tempfile.TemporaryDirectory() as scratch:
-        for name, stream in [("wmv3.rcv", "p-simple.rcv"), ("wmv3-b.rcv", "b-main-modes.rcv")]:
+        for name, stream, times in [
+            ("wmv3.rcv", "p-simple.rcv", 5), ("wmv3-b.rcv", "b-main-modes.rcv", 5),
+            ("wmv3-bi.rcv", "b-main-bi.rcv", 1), ("wmv3-range.rcv", "p-main-range.rcv", 1),
+            ("wmv3-dquant.rcv", "p-main-dquant.rcv", 1), ("wmv3-dquant2.rcv", "p-main-dquant2.rcv", 1),
+        ]:
             with open(os.path.join(scratch, name), "wb") as file:
-                file.write(repeated_rcv(os.path.join(VC1_FIXTURES, stream), 5))
+                file.write(repeated_rcv(os.path.join(VC1_FIXTURES, stream), times))
         for name, arguments in GENERATED.items():
             path = os.path.abspath(os.path.join(OUT, name))
             subprocess.run(

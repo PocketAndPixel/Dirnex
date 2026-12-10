@@ -5,8 +5,8 @@ import Testing
 @testable import VC1Video
 
 /// WMV3 pictures timed as they are shown (PLAN.md §M44 ▸ Slice 5, app pass): which frames are B- and
-/// BI-pictures, the times handed out again, and FFmpeg's muxer's file of `b-main-modes` five times,
-/// decoded in its order and shown in FFmpeg's.
+/// BI-pictures, the times handed out again, and FFmpeg's muxer's files of `b-main-modes` five times and
+/// `b-main-bi` once, decoded in their order and shown in FFmpeg's.
 @Suite("VC-1 presentation times")
 struct VC1PresentationTimesTests {
     static let streams = [
@@ -151,31 +151,42 @@ struct VC1PresentationTimesTests {
         #expect(VC1PresentationTimes(other) == nil)
     }
 
-    @Test("FFmpeg's ASF of B-pictures: its objects in their order, each timed as it is shown")
-    func asfObjects() throws {
-        let name = "lavf-wmv3-b.wmv"
+    /// FFmpeg's ASF files of B-pictures, the stream each holds, and how many times over: `b-main-bi`'s
+    /// RANGERED puts RANGEREDFRM before PTYPE in every frame (PLAN.md §M44 ▸ Slice 5, app pass).
+    static let asfFiles = [
+        ("lavf-wmv3-b.wmv", "b-main-modes", 5),
+        ("lavf-wmv3-bi.wmv", "b-main-bi", 1)
+    ]
+
+    @Test(
+        "FFmpeg's ASF of B-pictures: its objects in their order, each timed as it is shown",
+        arguments: asfFiles
+    )
+    func asfObjects(name: String, streamName: String, repeats: Int) throws {
         let file = try ASFFixtures.open(name)
         var demuxer = ASFDemuxer(file: file, streams: file.streams)
         let objects = try ASFFixtures.objects(file, &demuxer)
         let expected = try ASFFixtures.ffmpegObjects(name)
+        let shown = try VC1Fixtures.stream(streamName).times
+        let count = shown.count * repeats
         #expect(
-            expected.map(\.milliseconds) == (0..<80).map { Int64(40 * $0) },
+            expected.map(\.milliseconds) == (0..<count).map { Int64(40 * $0) },
             "stored in rising order"
         )
         #expect(objects.map(\.md5) == expected.map(\.md5))
         #expect(objects.map(\.isKeyframe) == expected.map(\.isKeyframe))
-        let shown = try VC1Fixtures.stream("b-main-modes").times
-        let wanted: [Int64] = (0..<80).map { index -> Int64 in Int64(
-            640 * (index / 16) + shown[index % 16]
+        let wanted: [Int64] = (0..<count).map { index -> Int64 in Int64(
+            40 * shown.count * (index / shown.count) + shown[index % shown.count]
         ) }
         #expect(objects.map(\.milliseconds) == wanted)
     }
 
     @Test(
-        "FFmpeg's ASF of B-pictures decodes in the file's order to FFmpeg's pictures in time order"
+        "FFmpeg's ASF of B-pictures decodes in the file's order to FFmpeg's pictures in time order",
+        arguments: asfFiles
     )
-    func asfPictures() throws {
-        let file = try ASFFixtures.open("lavf-wmv3-b.wmv")
+    func asfPictures(name: String, streamName: String, repeats: Int) throws {
+        let file = try ASFFixtures.open(name)
         var demuxer = ASFDemuxer(file: file, streams: file.streams)
         let stream = try #require(file.streams.first)
         guard case let .video(format)? = stream.sampleFormat(firstFrame: nil) else {
@@ -190,8 +201,12 @@ struct VC1PresentationTimesTests {
         }
         #expect(decoder.damagedPictures == 0)
         pictures.sort { $0.time < $1.time }
-        let reference = try VC1Fixtures.reference("b-main-modes", width: 96, height: 64)
-        try #require(pictures.count == 5 * reference.count)
+        let reference = try VC1Fixtures.reference(
+            streamName,
+            width: format.width,
+            height: format.height
+        )
+        try #require(pictures.count == repeats * reference.count)
         for (index, shown) in pictures.enumerated() {
             let wanted = reference[index % reference.count]
             #expect(shown.time == Int64(index) * 40_000_000)

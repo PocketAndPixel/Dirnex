@@ -61,8 +61,8 @@ public final class VC1VisualDecoder {
         decoder.reset()
     }
 
-    /// Pictures whose bits ran out or broke a code before their last macroblock, or that asked for
-    /// intensity compensation, each given as the picture before.
+    /// Pictures whose bits ran out or broke a code before their last macroblock
+    /// (`VC1Decoder.damagedPictures`).
     public var damagedPictures: Int {
         decoder.damagedPictures
     }
