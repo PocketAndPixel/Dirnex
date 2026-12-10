@@ -187,6 +187,9 @@ Mac decodes either stream. M42 left VC-1 and WMV on the card for want of a decod
     off.
   - **Its P-pictures**, over the first 60 by FFmpeg's `-debug mb_type`: 73 % of macroblocks take one
     forward vector, 25 % are skipped, under 2 % are intra, and none takes four vectors.
+    **Corrected 2026-12-10 (Slice 4):** the decoder's own count over all 1 333 found 1 371 514
+    four-vector macroblocks, 7 % of them, and 4 311 950 skipped. Why this count found none was not
+    traced.
 - **The ASF sample** holds MS-MPEG-4 v3 and WMA v2. A WMA decoder would serve both files, and its
   picture would still need MS-MPEG-4 v3 (§M43 ▸ left undone).
 - **Still no decoder on this Mac.** VideoToolbox opens no session for `vc-1`, `WMV3`, `WVC1` or `MP43`
@@ -276,9 +279,10 @@ Mac decodes either stream. M42 left VC-1 and WMV on the card for want of a decod
   3. **WMV3 key pictures** (core): the sequence and picture headers, bitplanes, intra blocks with DC and
      AC prediction, the transform and the loop filter.
   4. **P-pictures** (core, then app): vector prediction, bicubic and bilinear prediction, the smaller
-     transforms and skipped macroblocks. The sample plays.
+     transforms and skipped macroblocks. The sample plays. Bitplanes came in from Slice 3, and four
+     vectors from Slice 5, since the sample takes them (2026-12-10, ▸ Slice 4, core pass).
   5. **The main-profile tools the sample lacks**: B-pictures, overlap, intensity compensation, range
-     reduction, multires, DQUANT and four vectors. These need streams this Mac does not have.
+     reduction, multires and DQUANT. These need streams this Mac does not have.
 
 **Decided 2026-12-09 (Oleg): go ahead** with the 38 US patents as they stand.
 
@@ -474,10 +478,94 @@ B-picture gives no picture yet, and the app is untouched.
 - **Speed:** a 2560×1440 key picture takes 14 ms, against the P0 stand-in's 16 ms for a P-picture.
 - **Minting bears on open question 1.** The encoder could grow to write the tools Slice 5 holds,
   wherever FFmpeg decodes them, so they need be neither fetched nor left on the card. Slice 4 may want
-  it first: the sample's P-pictures never take four vectors.
+  it first: the sample's P-pictures never take four vectors. (They do: ▸ Slice 4, core pass. Slice 4
+  minted P-pictures for every tool it decodes.)
 - **Checks:** `swift test` passed (6 334), and so did the sample's suite with `DIRNEX_ASF_SAMPLES` set.
   `xcodebuild test` passed whole (2 882, one known issue), with Oleg's release build open. Both linters
   are clean, and the defaults domain was unchanged by content after the suite.
+
+**Slice 4, core pass (2026-12-10).** WMV3 P-pictures decode in the core (`VC1Bitplane`,
+`VC1InterHeader`, `VC1BlockReader`, `VC1PredictedPicture` and its `+Vectors` and `+Blocks`,
+`VC1MotionCompensation`, and the P-picture loop filter in `VC1LoopFilter`), written from ST 421:2013
+through [docs/VC1-VIDEO.md](docs/VC1-VIDEO.md) ▸ P-pictures. The new tables come from
+`scripts/generate_vc1_tables.py` as Slice 3's did, and NOTICE credits them.
+
+- **All 1 344 of the sample's pictures match FFmpeg's byte for byte** (`VC1SampleTests`, 15 s in a
+  release build; a debug build checks the first 100).
+  - **What its P-pictures take,** by the decoder's own count: 851 mixed, 480 half-sample bilinear and
+    2 one-vector; 1 371 514 four-vector and 4 311 950 skipped macroblocks; every bitplane coded in the
+    header; MVRANGE 0 throughout; PQUANT 2 to 8.
+- **Scope moved.** Bitplanes came from Slice 3, which needed none. Four vectors came from Slice 5:
+  P0 counted none, and the sample has 1.4 million (▸ Probed 2026-12-09, corrected).
+- **Minted P-pictures** for what the sample leaves out. `scripts/generate_vc1_fixtures.py` grew a
+  P-picture encoder. Each P-picture is predicted from FFmpeg's own decode of the pictures before it.
+  - **What they reach:** five RCV files of eight pictures, 133 KB with FFmpeg's pictures. They take all
+    four motion modes and every bitplane coding, both ways inverted. They take every vector range,
+    every transform type at every level, escaped differences, HYBRIDPRED, and zero levels. FASTUVMC
+    comes on and off, and so do the variable-size transform and extended vectors. One picture is
+    one macroblock wide.
+  - **Result:** all 40 pictures match.
+  - **Negative controls:** eighteen faults put in one at a time (docs ▸ Tests) each failed a fixture.
+    One survived at first, B taken in a one-column picture, while the narrow fixture had one vector
+    only. It is caught now that four-vector macroblocks, block 2 inter, are back in that fixture.
+- **FFmpeg is no reference in two places,** and the minted streams keep clear of both
+  (docs ▸ Tests). In each, the decoder follows the standard:
+  - **A residual past 9 bits.** Annex A gives the inverse transform 10 bits. FFmpeg on this Mac
+    gives what a residual wrapped to 9 would, and where it wraps was not found. `VC1RuleTests` holds
+    the decoder to the standard.
+  - **Four-vector chroma in a picture 32 samples wide or less.** FFmpeg's Cr edge buffer overwrites
+    its Cb one when the chroma line is 16 bytes.
+- **What gives no new picture:**
+  - **Intensity compensation**, which the sample never asks for, repeats the picture before and is
+    counted damaged.
+  - **A B-picture**, and a P-picture with no picture before it, give nothing.
+- **Speed:** the whole sample decodes in 11 s in a debug build of the tests, since the target is built
+  `-O` everywhere. That is 8.2 ms a picture on average and 15.2 at most, 4.9 times real time.
+
+**Slice 4, app pass (2026-12-10).** The WMV sample plays in Quick View.
+
+- **The wiring:**
+  - `ASFStream` gives a WMV3 stream a `WMV3` format, holding its sequence header as an atom of that
+    name.
+  - `VC1VisualDecoder`, the core's counterpart of `MPEG4VisualDecoder`, decodes it, and
+    `VC1Picture.writeBiplanar` writes each picture into a `420v` buffer.
+  - `CoreDecodedPictures` takes either decoder, and `MediaSampleBridge.canDecode` asks both.
+  - VideoToolbox opens no session for VC-1, so the player falls through to the core as it does for
+    MPEG-4 Part 2's advanced tools.
+- **ASF alone.** An AVI holding WMV3 keeps the card: AVI's codec table has no WMV3, and this Mac
+  holds no such file.
+- **Tests:**
+  - **The fixture:** `lavf-wmv3.wmv`, FFmpeg's muxer over the minted `p-simple` stream five times
+    (`scripts/generate_asf_fixtures.py`). `ASFDemuxerTests` holds its objects to FFmpeg's.
+  - **Core (`VC1VisualDecoderTests`):** what the decoder takes and refuses, and the sample's format
+    from its captured header. Pictures are written row by row, leaving each row's end alone. A
+    reset is followed by a P-picture that gives nothing.
+  - **App (`QuickViewWMV3Tests`):** it plays in the core's player, reading "50×38 · Windows Media
+    Video". Every picture is FFmpeg's, byte for byte, at its time and in a small picture's colours. It
+    is right again after a seek, and a seek that lands on a P-picture shows nothing until the next
+    key picture.
+  - **Negative control:** with `canDecode` not asking `VC1VisualDecoder`, all four app tests failed.
+- **Live, in `build/live-copy`:** the sample opened in Quick View's player rather than the card, and
+  autoplay started it.
+  - **It played to its end, 53.8 s.** The renderer took all 1 344 pictures, none corrupted. The film's
+    clock kept to the wall's: 27.95 s of film in 27.95 s.
+  - **The renderer counted 9 dropped,** all in the last 9 s. That stretch began as the window's
+    visibility changed: it showed for a second around the screenshot, and the copy came to the front
+    near the end. None dropped in the first 45 s.
+  - **A screenshot near the end** showed the picture clean, letterboxed evenly, in the right colours.
+  - **Not judged:** smoothness on screen, since the window sat behind Chrome for most of the run (a
+    covered window cannot be judged, LIVE-VERIFICATION.md). Not heard: the sound.
+  - **The run's own state:** the copy's launch made no permission request, with cloud rows held off by
+    an environment-gated line and both tabs seeded at the sample's folder. `$TMPDIR/DirnexRemote`
+    emptied at launch, and its 253 files, copied aside first, went back. The copy's socket was
+    removed and its domain deleted.
+- **Checks:** `swift test` passed (6 343), and the sample test passed whole in a release build.
+  `xcodebuild test` passed whole (2 886, one known issue). Both linters are clean, and the defaults
+  domain was unchanged by content after the suites.
+  - **The first full app run failed three file-watch tests** (`CompareWatchTests`), each timing out.
+    The release-build sample run was compiling and decoding beside it. The suite passed alone, and
+    the whole run passed again with nothing beside it. NOTES.md ▸ External CLI tools records the
+    same suite failing under load before.
 
 ### Still open
 

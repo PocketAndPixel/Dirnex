@@ -83,6 +83,46 @@ enum VC1Codes {
         VC1Tables.highRateIntra, VC1Tables.highRateInter
     ].map(VC1CodingSet.init)
 
+    /// MVDATA's four codes (Tables 246 to 249), by MVTAB.
+    static let motionVector: [VC1Code] = [
+        (VC1Tables.motionVector0Codes, VC1Tables.motionVector0Lengths),
+        (VC1Tables.motionVector1Codes, VC1Tables.motionVector1Lengths),
+        (VC1Tables.motionVector2Codes, VC1Tables.motionVector2Lengths),
+        (VC1Tables.motionVector3Codes, VC1Tables.motionVector3Lengths)
+    ].map { VC1Code(codes: $0.0, lengths: $0.1, rootBits: 9) }
+
+    /// The P-picture CBPCY codes (Tables 169 to 172), by CBPTAB.
+    static let interPattern: [VC1Code] = [
+        (VC1Tables.interPattern0Codes, VC1Tables.interPattern0Lengths),
+        (VC1Tables.interPattern1Codes, VC1Tables.interPattern1Lengths),
+        (VC1Tables.interPattern2Codes, VC1Tables.interPattern2Lengths),
+        (VC1Tables.interPattern3Codes, VC1Tables.interPattern3Lengths)
+    ].map { VC1Code(codes: $0.0, lengths: $0.1, rootBits: 9) }
+
+    /// TTMB (Tables 54 to 56), TTBLK (Tables 62 to 64) and SUBBLKPAT (Tables 65 to 67), by `rate`.
+    static let macroblockTransform: [VC1Code] = [
+        (VC1Tables.macroblockTransform0Codes, VC1Tables.macroblockTransform0Lengths),
+        (VC1Tables.macroblockTransform1Codes, VC1Tables.macroblockTransform1Lengths),
+        (VC1Tables.macroblockTransform2Codes, VC1Tables.macroblockTransform2Lengths)
+    ].map { VC1Code(codes: $0.0, lengths: $0.1, rootBits: 9) }
+
+    static let blockTransform: [VC1Code] = [
+        (VC1Tables.blockTransform0Codes, VC1Tables.blockTransform0Lengths),
+        (VC1Tables.blockTransform1Codes, VC1Tables.blockTransform1Lengths),
+        (VC1Tables.blockTransform2Codes, VC1Tables.blockTransform2Lengths)
+    ].map { VC1Code(codes: $0.0, lengths: $0.1, rootBits: 6) }
+
+    static let subblockPattern: [VC1Code] = [
+        (VC1Tables.subblockPattern0Codes, VC1Tables.subblockPattern0Lengths),
+        (VC1Tables.subblockPattern1Codes, VC1Tables.subblockPattern1Lengths),
+        (VC1Tables.subblockPattern2Codes, VC1Tables.subblockPattern2Lengths)
+    ].map { VC1Code(codes: $0.0, lengths: $0.1, rootBits: 6) }
+
+    /// Which of the transform codes a picture uses: 0 up to PQUANT 4, 1 up to 12, 2 above.
+    static func rate(quantizer: Int) -> Int {
+        (quantizer > 4 ? 1 : 0) + (quantizer > 12 ? 1 : 0)
+    }
+
     /// The set for a block (Tables 71 and 72): `index` from TRANSACFRM2 for luma or TRANSACFRM for
     /// chroma, 0 meaning high rate up to PQINDEX 8 and low motion above it.
     static func set(index: Int, intra: Bool, quantizerIndex: Int) -> VC1CodingSet {

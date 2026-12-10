@@ -7,8 +7,8 @@ import Testing
 
 /// ASF in Quick View (PLAN.md §M44 ▸ Slices 1 and 2): AVFoundation refuses the container, the core reads
 /// it, and a file holding codecs this Mac or the core decodes plays in the player Matroska and AVI play
-/// through, while Windows Media Video and WMA Pro get the card naming them. The files are the core's ASF
-/// fixtures (`scripts/generate_asf_fixtures.py`).
+/// through, while Windows Media Video other than WMV3 (``QuickViewWMV3Tests``) and WMA Pro get the card
+/// naming them. The files are the core's ASF fixtures (`scripts/generate_asf_fixtures.py`).
 @Suite("Quick View ASF")
 @MainActor
 struct QuickViewASFTests {

@@ -4,15 +4,17 @@ import Testing
 @testable import DirnexCore
 @testable import VC1Video
 
-/// The VC-1 decoder against FFmpeg on the WMV sample on this Mac (PLAN.md §M44 ▸ Slice 3): a WMV3
-/// main-profile stream at 2560 × 1440 with the loop filter on, as Microsoft's encoder wrote it. It runs
-/// only with `DIRNEX_ASF_SAMPLES` naming the samples' folder and FFmpeg installed, and nothing of the
-/// sample is in the repository.
+/// The VC-1 decoder against FFmpeg on the WMV sample on this Mac (PLAN.md §M44 ▸ Slices 3 and 4): a
+/// WMV3 main-profile stream at 2560 × 1440 with the loop filter on, as Microsoft's encoder wrote it,
+/// its 1333 P-pictures mostly mixed one- and four-vector ones. It runs only with `DIRNEX_ASF_SAMPLES`
+/// naming the samples' folder and FFmpeg installed, and nothing of the sample is in the repository.
 ///
-/// The packets come through the core's ASF reader, as the player takes them, and only the key
-/// pictures are decoded, since this slice decodes no P-pictures. FFmpeg decodes the same file with
-/// `-skip_frame nokey`, which gives the same pictures, and each has to match byte for byte: VC-1's
-/// transform and filter are exact in integers.
+/// The packets come through the core's ASF reader, as the player takes them, and each picture has to
+/// match FFmpeg's byte for byte: VC-1's transform, prediction and filter are exact in integers. The key
+/// pictures alone are one test, against FFmpeg's `-skip_frame nokey`. Every picture is the other,
+/// which takes 16 s in a release build (`swift test -c release`) and stops at the first 100 pictures
+/// in a debug one. There the decoder, built `-O`, would take 11 s of the whole sample, and the test's
+/// own reading and comparing of FFmpeg's pictures, unoptimized, about ten minutes.
 @Suite(
     "VC-1 decoder, the WMV sample",
     .enabled(
@@ -50,6 +52,53 @@ struct VC1SampleTests {
         }
         #expect(count == 11)
         #expect(try reference.next() == nil, "FFmpeg gave more key pictures")
+        #expect(decoder.damagedPictures == 0)
+    }
+
+    @Test("every picture matches FFmpeg's, byte for byte")
+    func allPictures() throws {
+        let url = try #require(ASFSamples.url("sample-1440p.wmv"))
+        let file = try ASFFile(source: FileByteSource(url: url))
+        let stream = try #require(file.streams.first { $0.isPicture })
+        let video = try #require(stream.video)
+        let decoder = try #require(
+            VC1Decoder(
+                width: video.width,
+                height: video.height,
+                configuration: [UInt8](stream.extraData)
+            )
+        )
+        let reference = try VC1Reference(
+            url,
+            width: video.width,
+            height: video.height,
+            keyOnly: false
+        )
+        var demuxer = ASFDemuxer(file: file, streams: [stream])
+        var count = 0, mismatches = 0
+        #if DEBUG
+            let limit = 100
+        #else
+            let limit = Int.max
+        #endif
+        while count < limit, let packet = try demuxer.next(track: UInt64(stream.number)) {
+            let picture = try #require(
+                decoder.decode([UInt8](packet.data)),
+                "picture \(count) (\(packet.data.count) bytes) decoded nothing"
+            )
+            let theirs = try #require(try reference.next(), "FFmpeg gave fewer pictures")
+            let report = VC1Difference(picture, theirs)
+            if !report.isNone {
+                mismatches += 1
+                if mismatches <= 3 { Issue.record("picture \(count): \(report)") }
+            }
+            count += 1
+        }
+        #expect(mismatches == 0, "\(mismatches) of \(count) pictures differ")
+        if count < limit {
+            #expect(count == 1344)
+            #expect(try reference.next() == nil, "FFmpeg gave more pictures")
+        }
         #expect(decoder.damagedPictures == 0)
     }
 
@@ -93,12 +142,13 @@ final class VC1Reference {
     private let height: Int
 
     /// `filter: false` turns FFmpeg's loop filter off, for a negative control.
-    init(_ url: URL, width: Int, height: Int, filter: Bool = true) throws {
+    init(_ url: URL, width: Int, height: Int, filter: Bool = true, keyOnly: Bool = true) throws {
         self.width = width
         self.height = height
         process.executableURL = URL(fileURLWithPath: try #require(MPEG4Film.ffmpeg))
         process.arguments = [
-            "-nostdin", "-loglevel", "error", "-threads", "1", "-skip_frame", "nokey",
+            "-nostdin", "-loglevel", "error", "-threads", "1", "-skip_frame",
+            keyOnly ? "nokey" : "default",
             "-skip_loop_filter", filter ? "none" : "all", "-i", url.path,
             "-map", "0:v:0", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "yuv420p",
             "-"

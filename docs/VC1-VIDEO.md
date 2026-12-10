@@ -20,7 +20,7 @@ Section numbers below are ST 421:2013's. Its PDF pages run 20 ahead of the docum
 ## Key pictures
 
 PLAN.md §M44 ▸ Slice 3: the sequence and picture headers, intra macroblocks, the transform and the
-loop filter. P- and B-pictures give no picture yet.
+loop filter. P-pictures follow (▸ P-pictures); B-pictures give no picture yet.
 
 ### The sequence
 
@@ -181,31 +181,308 @@ vertical one. The plane's own borders are not. Luma and both chroma planes are f
   the overrun, and its error concealment fills the rest. Its pictures of damaged streams are not the
   bar.
 
-### Tables
+## P-pictures
+
+PLAN.md §M44 ▸ Slice 4: §8.3, with §8.6.2 for the loop filter and §8.7 for bitplanes. A P-picture
+predicts from the picture before it, the reference: the last I- or P-picture decoded. FFmpeg's own
+choices are named where the standard leaves one or FFmpeg does what the standard does not say.
+
+### The P-picture header
+
+Table 19, in order:
+
+1. INTERPFRM, FRMCNT and PTYPE, as for an I-picture. A P-picture has no BF.
+2. PQINDEX, HALFQP, PQUANTIZER, MVRANGE and RESPIC, as for an I-picture. MVRANGE (Table 75) sets
+   the vector range, in quarter samples, and the size of an escaped difference:
+
+   | MVRANGE | range x | range y | k_x | k_y |
+   |---|---|---|---|---|
+   | 0 (or no EXTENDED_MV) | 256 | 128 | 9 | 8 |
+   | 10 | 512 | 256 | 10 | 9 |
+   | 110 | 2 048 | 512 | 12 | 10 |
+   | 111 | 4 096 | 1 024 | 13 | 11 |
+
+3. MVMODE: the count of 0 bits before a 1, at most four (Tables 46 and 47). Above PQUANT 12 the
+   counts 0 to 4 mean 1-MV half-sample bilinear, 1-MV, 1-MV half-sample, intensity compensation and
+   mixed-MV; at 12 and below, 1-MV, mixed-MV, 1-MV half-sample, intensity compensation and 1-MV
+   half-sample bilinear. Intensity compensation is followed by MVMODE2 (the same, at most three zeros,
+   with no intensity compensation; Tables 49 and 50), LUMSCALE and LUMSHIFT, six bits each.
+4. MVTYPEMB, a bitplane, in a mixed-MV picture: 1 marks a macroblock of four vectors.
+5. SKIPMB, a bitplane: 1 marks a skipped macroblock.
+6. MVTAB and CBPTAB, two bits each: which of four vector codes (Tables 246 to 249) and four CBPCY
+   codes (Tables 169 to 172) the macroblocks use.
+7. TTMBF, one bit, when VSTRANSFORM is set, and when it is 1, TTFRM, two bits: the transform type
+   of every inter block (8×8, 8×4, 4×8, 4×4 in that order). Without VSTRANSFORM every inter block is
+   8×8, as if TTMBF were 1 with TTFRM 8×8.
+8. TRANSACFRM, then TRANSDCTAB. A P-picture has no TRANSACFRM2.
+
+- **Rounding control** (§8.3.7): an I-picture sets RND to 1, and each P-picture flips it before its
+  macroblocks, so the first P-picture after a key picture has 0. A skipped picture leaves it alone.
+- **A sample is a quarter sample** in 1-MV and mixed-MV pictures. In the two half-sample modes a vector
+  difference is read in half samples and doubled. Half-sample bilinear predicts luma bilinearly; every
+  other mode predicts luma bicubically. Chroma is always bilinear.
+- **What a picture's macroblocks read** goes by PQUANT, not PQINDEX: the transform type codes (TTMB,
+  TTBLK and SUBBLKPAT) take their high-rate table up to 4, the medium-rate one up to 12 and the
+  low-rate one above. The coding sets go by PQINDEX, as in an I-picture.
+- **Intensity compensation is refused** (Slice 5): a P-picture that asks for it is not decoded. It
+  counts as damaged, and the reference is given again.
+
+### Bitplanes
+
+§8.7: one bit a macroblock, in rows. INVERT (one bit), then IMODE (Table 69):
+
+| IMODE | Mode |
+|---|---|
+| 10 | Norm-2 |
+| 11 | Norm-6 |
+| 010 | Row-skip |
+| 011 | Column-skip |
+| 001 | Diff-2 |
+| 0001 | Diff-6 |
+| 0000 | Raw |
+
+- **Raw**: nothing more here. Each macroblock reads its own bit as its first syntax element (MVMODEBIT
+  first, then SKIPMBBIT).
+- **Norm-2**: with an odd number of macroblocks the first bit stands alone. The rest go in pairs, in
+  rows: 0 is 00, 100 is 10, 101 is 01 and 11 is 11, the first of each pair written first.
+- **Norm-6**: tiles of six bits. When the rows are a multiple of 3 and the columns are not, the tiles
+  are 2 wide and 3 high, and start at column (columns mod 2). Otherwise they are 3 wide and 2 high,
+  starting at row (rows mod 2) and column (columns mod 3). Each tile's bits, in rows, make a number
+  from 0 to 63, its first bit the least significant, read with Table 81's code. Then each whole
+  column left of the tiles by column-skip, and then the row above the tiles, if any, by row-skip, from
+  the first tiled column on.
+- **Row-skip**: a bit per row: 0 leaves the row all 0, and 1 is followed by the row's bits.
+  **Column-skip** is the same by columns.
+- **INVERT** turns every bit over afterwards in Norm-2, Norm-6, row-skip and column-skip.
+- **Diff-2 and Diff-6** read as Norm-2 and Norm-6, without inverting, and each bit is then the
+  exclusive-or of the one read with a prediction (§8.7.3.8): INVERT for the first bit of the plane;
+  the bit above for the rest of the first column; the bit to the left for the rest of the first row;
+  and elsewhere the bit to the left when it equals the one above, INVERT otherwise.
+
+### Macroblocks
+
+Table 29. Every macroblock is 1-MV unless MVTYPEMB marks it as 4-MV.
+
+- **A skipped 1-MV macroblock** reads nothing but HYBRIDPRED, when its prediction asks for it (▸ Motion
+  vectors). It takes the predicted vector, has no residual, and is not intra.
+- **A 1-MV macroblock** reads MVDATA (▸ The vector difference), then HYBRIDPRED when asked. Then:
+  - intra with nothing more: ACPRED, and no block has AC coefficients;
+  - with more: ACPRED if intra, then CBPCY, from CBPTAB's code;
+  - inter with more and TTMBF 0: TTMB.
+
+  Then each of the six blocks: an intra block always (its DC is always coded), an inter one when its
+  CBPCY bit is set. Here CBPCY's six bits are not predicted, as they are in an I-picture.
+- **A skipped 4-MV macroblock** reads HYBRIDPRED for each of its luma blocks in turn, when asked, and
+  each takes its predicted vector.
+- **A 4-MV macroblock** reads CBPCY first. For each luma block in turn, a set bit reads BLKMVDATA (as
+  MVDATA), and either way HYBRIDPRED follows when asked: a clear bit means the predicted vector and no
+  residual. Both chroma blocks are intra when three or four luma blocks are, and inter otherwise, and
+  their CBPCY bits say whether they are coded. Then, unless every block is inter and none is coded:
+  - ACPRED, only when some intra block has an intra block above it or to its left (inside the
+    macroblock or not; for a chroma block, the macroblock above or to the left);
+  - TTMB, when TTMBF is 0 and some inter block is coded;
+  - each intra block, and each coded inter block.
+- **An intra block does not read HYBRIDPRED.** FFmpeg gives an intra macroblock or block a vector of 0
+  without predicting one, so no bit is read for it. The standard's Table 29 puts HYBRIDPRED after MVDATA
+  without saying.
+
+### The vector difference
+
+MVDATA (§8.3.5.2.1, Figure 50): an index from MVTAB's code, plus 1.
+
+- **From 37 up, coefficients follow** (more), and 37 is taken off. Then 0 is a difference of 0, 35 an
+  escape, and 36 an intra macroblock or block, with a difference of 0.
+- **The escape** reads x in k_x bits and y in k_y bits, each one bit fewer in a half-sample mode.
+- **Otherwise** the index mod 6 gives x's size class and the index ÷ 6 y's. A class c reads
+  `size[c]` bits, one fewer for class 5 in a half-sample mode, with size 0, 2, 3, 4, 5, 8 and offset
+  0, 1, 3, 7, 15, 31. Of the bits read, the lowest is the sign and the rest added to the offset are
+  the size: the difference is `(bits >> 1) + offset`, negative when the lowest bit is 1. Class 0 is 0.
+
+### Motion vectors
+
+In quarter samples, a half-sample difference doubled first. Each macroblock of a 1-MV picture or
+1-MV macroblock has one vector; each luma block of a 4-MV macroblock has its own. An intra macroblock
+or block counts as a vector of 0 for its neighbours.
+
+- **Candidates** (§8.3.5.3), for a 1-MV macroblock: A, the vector of the luma block just above its
+  top-left block (the bottom-left block of the macroblock above); C, the vector of the block just left
+  of its top-left block (the top-right block of the macroblock to the left); B, the bottom-left block of
+  the macroblock above and to the right, or for the last macroblock of a row the bottom-right block of
+  the one above and to the left. For a 4-MV luma block (Figure 53), A is the block above it and C the
+  block to its left, in this macroblock or the next one out, and B:
+  - for block 0, the bottom-right block of the macroblock above and to the left, or for the first
+    macroblock of a row, of the macroblock above;
+  - for block 1, the bottom-left block of the macroblock above and to the right, or for the last
+    macroblock of a row, of the macroblock above;
+  - for block 2, the top-right block of this macroblock; for block 3, its top-left block.
+
+  A and B are outside the picture for a 1-MV macroblock, or blocks 0 and 1, in the first row. For a
+  1-MV macroblock B is also outside when the picture is one macroblock wide. C is outside for a 1-MV
+  macroblock, or blocks 0 and 2, in the first column.
+- **The prediction** (Figure 54): A when C and B are both outside the picture; C when A is outside;
+  0 when all three are; and otherwise the median of the three, one outside counting as 0.
+- **Pull-back** (§8.3.5.3.4): where the prediction would put the macroblock wholly outside the picture,
+  it is pulled in. With x and y the macroblock's place in quarter samples (16 × 4 a macroblock), and
+  X and Y the picture's macroblock-aligned width and height in quarter samples, less 4: a prediction
+  under −60 − x becomes −60 − x, and one over X − x becomes X − x; the same for y. For a 4-MV block,
+  x and y are the block's place, and the floor is −28.
+- **Hybrid prediction** (Figure 55), only when A and C are both inside the picture: if the prediction
+  is more than 32 from A (|Δx| + |Δy|), a bit chooses A (1) or C (0). Otherwise, if it is more than
+  32 from C, the same bit chooses. Otherwise the prediction stands.
+- **The vector** is the prediction plus the difference, wrapped into −range to range − 1 (smod).
+
+### Chroma vectors
+
+§8.3.5.4.2. The chroma vector of a 1-MV macroblock is the luma vector halved, rounding a quarter-
+sample 3 up: `(v + (v & 3 == 3 ? 1 : 0)) >> 1`, x and y alike.
+
+- **A 4-MV macroblock** halves, in the same way, one vector made from its inter luma blocks: with four,
+  the middle two summed and halved toward 0; with three, their median; with two, the two summed and
+  halved toward 0. With one or none, chroma is intra.
+- **FASTUVMC** then moves a chroma vector off a quarter sample, one toward 0.
+
+### Intra blocks in P-pictures
+
+As in an I-picture (▸ Intra macroblocks), with these differences (§8.3.6.1):
+
+- **Neighbours count only when intra.** The DC prediction takes A and C only when those blocks are
+  intra: both, and it chooses as in an I-picture, with an inter B counting as 0; one, and it is the
+  prediction and its direction; neither, and the prediction is 0. A neighbour outside the picture is
+  not intra. An inter block keeps a DC of 0 for its neighbours.
+- **AC prediction** follows the same direction, from an intra neighbour only.
+- **Every block uses the inter 8×8 scan** (Table 236), whatever ACPRED says.
+- **Coding sets:** the luma block takes TRANSACFRM's intra set and the chroma blocks its inter set.
+- **128 is added** after the inverse transform, before clamping.
+
+### Inter blocks
+
+§8.3.6.2. An inter block's residual is coded in one 8×8, two 8×4 (top and bottom), two 4×8 (left and
+right) or four 4×4 transform blocks.
+
+- **The transform type** is TTFRM's when TTMBF is 1. Otherwise TTMB (Tables 54 to 56) gives a type, a
+  level and, for 8×4 and 4×8, which halves are coded. The macroblock level gives every coded inter
+  block of the macroblock that type. The block level gives it to the first coded inter block only, and
+  every later one reads TTBLK (Tables 62 to 64), which gives a type and its halves the same way.
+- **Which parts are coded**, when not given with the type: a 4×4 block always reads SUBBLKPAT (Tables 65
+  to 67), whose value less 1 is a pattern of four bits, top-left the highest, then top-right,
+  bottom-left and bottom-right. An 8×4 or 4×8 block reads Table 68's code (0 both; 10 bottom or right
+  only; 11 top or left only) when its type came from TTFRM, or from TTMB's macroblock level for any but
+  the first coded inter block.
+- **Coefficients** come as an intra block's AC does (▸ Intra macroblocks), DC included, from
+  TRANSACFRM's inter set for luma and chroma alike (Tables 78 and 79), each part read to its last pair.
+  The scans are Tables 236 to 239: 8×8, 8×4, 4×8 and 4×4, each naming places in the 8 × 8 block, a part
+  offset by its own corner.
+- **Dequantization** as for an intra AC level, every coefficient.
+- **The inverse transform** of each coded part (▸ The smaller transforms), added to the prediction and
+  clamped to 0 to 255. An uncoded part, or block, is the prediction. The residual is added whole, as
+  Annex A gives it 10 bits; FFmpeg on this Mac does otherwise past 9 (▸ Tests).
+
+### The smaller transforms
+
+Annex A. The 4-point basis (Figure 158) has rows (17 17 17 17), (22 10 −10 −22), (17 −17 −17 17) and
+(10 −22 22 −10).
+
+- **8×4** (eight wide, four high): each row by the 8-point inverse, rounded (sum + 4) >> 3, then each
+  column by the 4-point one, (sum + 64) >> 7.
+- **4×8**: each row by the 4-point inverse, (sum + 4) >> 3, then each column by the 8-point one, (sum +
+  64) >> 7 with 1 more in the last four outputs.
+- **4×4**: both by the 4-point inverse, (sum + 4) >> 3 and (sum + 64) >> 7.
+- FFmpeg has shortcuts for a part with only a DC. Each gives what the full transform gives: the 8-point
+  column's extra 1 never carries, since 12 times a row value is even.
+
+### Motion compensation
+
+§8.3.6.5. A macroblock's prediction is its 16 × 16 luma at its vector and its two 8 × 8 chroma blocks at
+the chroma vector; a 4-MV macroblock predicts each 8 × 8 luma block at its own.
+
+- **The place is clamped first** (Figures 61 and 62): the vector's whole-sample part added to the block's
+  place is kept within −16 to the macroblock-aligned width (or height) for luma and −8 to half that for
+  chroma, its fraction left as it was. For a 4-MV block FFmpeg clamps the block's own place to the
+  macroblock's bounds, −16 to the width.
+- **Samples outside the reference repeat its edge** (§8.3.2). The edge is the macroblock-aligned picture
+  in these profiles, which is how the decoder keeps its planes.
+- **Bicubic** (§8.3.6.5.2), for luma in every mode but half-sample bilinear. A quarter step uses
+  (−4, 53, 18, −3), a half step (−1, 9, 9, −1) and three quarters (−3, 18, 53, −4), over the four samples
+  around the position.
+  - **In one direction only**, the sum is rounded as (S + 32 − r) >> 6 for a quarter or three-quarter
+    step and (S + 8 − r) >> 4 for a half, where r is 1 − RND vertically and RND horizontally. Then
+    clamped to 0 to 255.
+  - **In both**, vertically first, rounded (S + 2^(shift − 1) − 1 + RND) >> shift, with shift 1 when
+    both steps are halves, 5 when both are quarter or three-quarter steps, and 3 otherwise; the results
+    unclamped. Then horizontally, (S + 64 − RND) >> 7, and clamped.
+- **Bilinear** (§8.3.6.5.1), luma in half-sample bilinear mode, at half samples only: (a + b + 1 − RND)
+  >> 1 between two samples and (a + b + c + d + 2 − RND) >> 2 at the centre of four.
+- **Chroma bilinear**, at quarter samples: the four samples around the position weighted
+  (4 − x)(4 − y), x(4 − y), (4 − x)y and xy, summed with 8 − RND, >> 4.
+
+### The loop filter in P-pictures
+
+§8.6.2, at PQUANT, with the filter of an I-picture (▸ The loop filter). Every horizontal edge of the
+picture first, the 8-sample block edges before the 4-sample ones inside blocks, then every vertical edge
+in the same order. FFmpeg filters a macroblock or two behind its decoding, which comes to the same
+samples. Each edge is taken in halves of four samples, and which halves are filtered follows FFmpeg,
+which keeps to §8.6.2's rule and none of §8.6.4.1's exceptions:
+
+- **Each block has four quarters**, each coded or not: an intra block all four; an inter block those its
+  coded parts cover (an 8×8 part all four, an 8×4 part the two beside each other, a 4×8 part the two
+  above each other); a block with no residual none.
+- **A block edge between two blocks** is filtered whole when either is intra or their vectors differ.
+  Otherwise each half is filtered when the quarter on either side of it is coded.
+- **The edge inside a block** of 8×4 or 4×4 parts (horizontal) or 4×8 or 4×4 parts (vertical) is filtered
+  in each half whose quarter on either side is coded.
+- **The vectors compared** are each luma block's own, and for chroma the macroblock's chroma vector
+  before FASTUVMC. An intra macroblock's are 0, and so is the chroma vector of a 4-MV macroblock whose
+  chroma is intra.
+- The picture's own borders are not filtered.
+
+### Skipped pictures
+
+A P-picture of one byte or none (§8.3.1) repeats the reference, as before (▸ The picture header), and
+leaves RND as it was.
+
+## Tables
 
 `scripts/generate_vc1_tables.py` takes them as numbers from FFmpeg 9.1, recording each file's SHA-256:
 
 - **From `msmpeg4_vc1_data.c`:** the I-picture CBPCY code (Table 168), the four DC codes (Tables 173 to
-  176) and the three intra scans (Tables 233 to 235).
-- **From `vc1_vlc_data.h`:** the eight AC codes, one a set (Tables 177 to 232).
+  176), the three intra scans (Tables 233 to 235) and the inter 8×8 scan (Table 236).
+- **From `vc1_vlc_data.h`:** the eight AC codes, one a set (Tables 177 to 232). For P-pictures: the four
+  vector difference codes (Tables 246 to 249), the four CBPCY codes (Tables 169 to 172), TTMB (Tables
+  54 to 56), TTBLK (Tables 62 to 64), SUBBLKPAT (Tables 65 to 67) and Norm-6 (Table 81) as one code.
 - **From `vc1acdata.h`:** each set's run and level by index, its first-last index, and its four delta
   tables.
-- **From `vc1data.c`:** Table 36, PQUANT by PQINDEX under the implicit quantizer.
+- **From `vc1data.c`:** Table 36, PQUANT by PQINDEX under the implicit quantizer; the transform type
+  each TTBLK code stands for; and the inter 4×4 scan (Table 239).
+- **From `wmv2data.c`:** the inter 8×4 and 4×8 scans (Tables 237 and 238).
+
+The P-picture codes carry the standard's meanings as their symbols. A TTMB symbol is its row of
+Table 54, with 16 added at the macroblock level: 0 is 8×8; 1, 2 and 3 are 8×4 with the bottom, the
+top or both coded; 4, 5 and 6 are 4×8 with the right, the left or both; and 7 is 4×4. A TTBLK symbol
+is the same number for the same type, and a SUBBLKPAT symbol is its pattern. The small codes (IMODE,
+Norm-2, Table 68's three-way code) are written into the decoder from the standard.
 
 Checks:
 
 - **Against the standard:** Tables 168, 173, 177, 233 and 234 were compared with FFmpeg's by hand and
-  match. The rest were not; the fixtures and the sample hold them to FFmpeg's decoder.
+  match, and so were Tables 236 to 239 whole, Tables 54, 62, 63, 65 and 66 whole, and samples of
+  Tables 81, 169 and 246 (scratch script, 2026-12-10). The standard numbers a 4-wide scan's places
+  row × 4 + column; ours are row × 8 + column, as FFmpeg's are. The rest were not; the fixtures and
+  the sample hold them to FFmpeg's decoder.
 - **Every code is prefix-free.** Their lengths' Kraft sums are exactly 1, but for the two mid-rate
-  sets, which are 511/512: one 9-bit code is never used.
+  sets, which are 511/512 (one 9-bit code is never used), and Norm-6, which is 8047/8192. Table 81
+  builds its code from a first code that leaves `00001111` unused, a tile of three set bits in five
+  bits after one escape (20 of the 32 values used), and the first code again after the other escape.
 - **Every code's run and level fall inside its set's delta tables,** so neither escape reads past them.
 - **FFmpeg spells the delta run tables' level-0 entry −1** in an array of unsigned bytes. No code
   decodes a level of 0, so it is never read, and it is written as 0.
 
-### Tests
+## Tests
 
-- **The WMV sample on this Mac:** its 11 key pictures, through the core's ASF reader, match FFmpeg's
-  `-skip_frame nokey` byte for byte (`VC1SampleTests`, gated on `DIRNEX_ASF_SAMPLES` and FFmpeg).
+- **The WMV sample on this Mac:** all 1 344 of its pictures, 11 I and 1 333 P, through the core's ASF
+  reader, match FFmpeg's byte for byte (`VC1SampleTests`, gated on `DIRNEX_ASF_SAMPLES` and FFmpeg). The
+  whole run takes 16 s in a release build (`swift test -c release -Xswiftc -enable-testing`); a debug
+  build stops after the first 100 pictures. The 11 key pictures alone, against FFmpeg's
+  `-skip_frame nokey`, are a test of their own.
   - **The negative control:** FFmpeg's own first key picture changes in 412 055 bytes with its loop
     filter skipped, and the test holds ours to differ from that one.
   - **What the sample reaches:** PQUANT 2, 3 and 6, HALFQP, both quantizers, the high-motion and
@@ -213,6 +490,11 @@ Checks:
     modes and AC prediction. It never reaches PQUANT 1 or 8 and up, the DC escape, the low-motion sets,
     the high-rate intra set, the mid-rate inter set, the explicit quantizer, the simple profile, or a
     size of no whole macroblocks.
+  - **What its P-pictures reach,** by the decoder's own count: 851 mixed, 480 half-sample bilinear and
+    2 one-vector, and never half-sample bicubic or intensity compensation. MVRANGE is always 0, though
+    extended vectors are on. TTMBF gives every block 8×8 in 1 312 and leaves it to the macroblock in
+    21. Every bitplane is coded in the header, none raw. Of the macroblocks, 1 371 514 take four
+    vectors and 4 311 950 are skipped. PQUANT runs 2 to 8, under the implicit quantizer.
 - **Minted streams for the rest** (`VC1DecoderTests`). FFmpeg has no VC-1 encoder, so
   `scripts/generate_vc1_fixtures.py` is one: I-pictures written from this file, over pictures it draws
   (gradients, rectangles at the extremes, a checkerboard and noise, and every fourth picture the
@@ -232,9 +514,54 @@ Checks:
     a last pair, in mode 1 and in mode 2; Table 60 one short; the horizontal and vertical scans
     swapped; no CBPCY prediction; no added PQUANT under the non-uniform quantizer; an absent above-left
     DC of 0; and the loop filter off.
-- **Rules** (`VC1RuleTests`): the headers field by field, what is refused, the transform against the
-  matrix product, the loop filter worked by hand from Figure 82, and the code reader.
+- **Minted P-pictures** (`VC1DecoderTests`): five more RCV files of eight pictures, an I-picture first,
+  whose P-pictures are predicted from FFmpeg's own pictures of the ones before. The pictures move a
+  window over a larger drawing, in whole and half samples, with a new patch put in each time. They
+  reach:
+  - all four motion modes, every bitplane coding (raw, Norm-2, Norm-6, row skip, column skip, Diff-2
+    and Diff-6) with INVERT both ways, and the four vector ranges;
+  - every transform type, at the frame, macroblock and block levels, and SUBBLKPAT and Table 68's code;
+  - escaped vector differences, HYBRIDPRED's bit, and levels of 0 under the non-uniform quantizer;
+  - one-vector, four-vector and intra macroblocks, four-vector ones with intra blocks and with intra
+    chroma, and skipped ones of both kinds;
+  - the simple profile, extended vectors off, the variable-size transform off, FASTUVMC on and off, and
+    sizes of no whole macroblocks, 50 × 38, 41 × 23 and one macroblock wide, 12 × 40.
 
-### Speed
+  FFmpeg reads each without a message, and its P-pictures are 16 to 52 dB from those drawn. Every
+  picture matches.
+  - **Faults put in on purpose,** one at a time, each failed at least one fixture: HYBRIDPRED without
+    C's distance; block 0's B to the right moved; B taken in a one-column picture; −60 as a block's
+    pull-back; chroma prediction without RND; bilinear luma without RND; bicubic's vertical
+    rounding taken as its horizontal; luma's place clamped at −8; FASTUVMC rounding down; three vectors'
+    chroma as their mean; chroma intra at two intra blocks; Table 68's codes swapped; Diff's predictor
+    from the left alone; a level of 0 dequantized to 0; the horizontal range a bit short at MVRANGE 2 and 3; RND kept over an
+    I-picture; the loop filter blind to vectors; and the edge inside a block taken in its left half only.
+- **Where FFmpeg 9.1 on this Mac is no reference,** the minted streams keep clear:
+  - **A residual past 9 bits.** Annex A gives the inverse transform's output 10 bits (above −512, at
+    most 511), and §8.3.6.2 adds it to the prediction and clamps. FFmpeg gives what a residual wrapped
+    into −256 to 255 would: an 8×8 residual of 258 and 262 over a prediction of 2 came out 0, where the
+    clamp gives 255. `-cpuflags 0` gives the same, and FFmpeg's C transform run on its own gives 262, so
+    where it wraps was not found. Dirnex adds the residual whole, `VC1RuleTests` holds it to, and the
+    encoder scales a residual down until it fits. It takes an edge from near 0 to near 255 predicted
+    the wrong way round, and the sample never has one: all its pictures match.
+  - **Four-vector chroma in a picture 32 samples wide or less.** FFmpeg fills an edge buffer for Cb
+    and one for Cr 16 bytes after it, each nine rows at the chroma line's stride. A picture that narrow
+    has a 16-byte chroma line on this Mac, so Cr's rows overwrite Cb's from the second down. Its Cb
+    came out wrong from the second row of a block on, by about 137, and its Cr right. One-vector
+    chroma takes another path, so the narrow fixture's four-vector macroblocks all have intra chroma.
+- **Rules** (`VC1RuleTests`): the headers field by field, what is refused, the four transform sizes
+  against Annex A's matrix products, a residual past 9 bits, the loop filter worked by hand from
+  Figure 82, and the code reader.
+- **Damage** (`VC1DecoderTests`): a P-picture cut short is counted, and the I-picture after it decodes
+  whole; a P-picture with no picture before it gives nothing; one with intensity compensation repeats
+  the picture before and is counted.
+
+## Speed
 
 An I-picture of the sample, 2 560 × 1 440, takes 14 ms (11 in 0.15 s, the target built `-O`).
+
+The whole sample, 1 344 pictures, decodes in 11 s through `VC1VisualDecoder` in a debug build of the
+tests (the target built `-O` there too): 8.2 ms a picture on average, 8.5 the median, 10.0 at the 95th
+percentile and 15.2 at most, 4.9 times real time at 25 pictures a second. Writing a picture into a
+two-plane buffer adds 0.07 ms. FFmpeg decodes the sample at 214 pictures a second on one thread (PLAN.md
+§M44 ▸ Probed 2026-12-09), 4.7 ms a picture.

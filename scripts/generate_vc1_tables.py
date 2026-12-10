@@ -2,27 +2,33 @@
 """Generate the WMV3 decoder's tables from FFmpeg's copies of them.
 
 Usage:
-    for f in msmpeg4_vc1_data.c vc1_vlc_data.h vc1acdata.h vc1data.c; do
+    for f in msmpeg4_vc1_data.c vc1_vlc_data.h vc1acdata.h vc1data.c wmv2data.c; do
         curl -fsSLO https://raw.githubusercontent.com/FFmpeg/FFmpeg/n9.1/libavcodec/$f
     done
-    python3 -I scripts/generate_vc1_tables.py <folder holding the four> n9.1
+    python3 -I scripts/generate_vc1_tables.py <folder holding the five> n9.1
 
 VC-1's decoding process is written from SMPTE ST 421:2013 (docs/VC1-VIDEO.md), and FFmpeg's
 decoder is the oracle. FFmpeg licenses these files under the LGPL, so only their numbers come over
 (NOTICE), as the WMA and DTS tables did:
 
 - from `msmpeg4_vc1_data.c`: the I-picture coded block pattern code (ST 421 Table 168), the four DC
-  differential codes (Tables 173 to 176) and the three intra scans (Table 233 and the two after it);
-- from `vc1_vlc_data.h`: the eight AC coefficient codes (Tables 177 to 232, one in each set);
+  differential codes (Tables 173 to 176), the three intra scans (Table 233 and the two after it) and
+  the inter 8x8 scan (Table 236);
+- from `vc1_vlc_data.h`: the eight AC coefficient codes (Tables 177 to 232, one in each set), and the
+  P-picture codes: the four vector difference codes (Tables 246 to 249), the four P-picture coded
+  block pattern codes (Tables 169 to 172), the transform type codes TTMB and TTBLK (Tables 54 to 56
+  and 62 to 64), the 4x4 subblock pattern codes (Tables 65 to 67) and the Norm-6 tile code (Table 81);
 - from `vc1acdata.h`: each set's run and level for an index, the first index that ends a block, and
   the four delta tables the escapes use;
-- from `vc1data.c`: PQINDEX's picture quantizer for the implicit quantizer (Table 36).
+- from `vc1data.c`: PQINDEX's picture quantizer for the implicit quantizer (Table 36), which transform
+  type each TTBLK symbol stands for, and the inter 4x4 scan (Table 239);
+- from `wmv2data.c`: the inter 8x4 and 4x8 scans (Tables 237 and 238).
 
 A code is written as two arrays, the codes and their lengths, a symbol each. The script stops unless
 every code is prefix-free with no code longer than its length, unless the I-picture pattern, DC and
 AC codes are complete (their lengths' Kraft sums are exactly 1, or 511/512 for the two mid-rate
-sets, which leave one 9-bit code unused), and unless each scan is a
-permutation of 0 to 63 starting at 0.
+sets, which leave one 9-bit code unused, and 8047/8192 for Norm-6, as Table 81 builds it), and unless
+each scan is a permutation of its block's places starting at 0.
 """
 
 import hashlib
@@ -41,6 +47,14 @@ NUMBER = re.compile(r'-?0x[0-9a-fA-F]+|-?\d+')
 MID_RATE = Fraction(511, 512)
 SETS = ['highMotionIntra', 'highMotionInter', 'lowMotionIntra', 'lowMotionInter',
         'midRateIntra', 'midRateInter', 'highRateIntra', 'highRateInter']
+# ST 421 Table 54's first eight rows, in order: each transform type and the parts of it that are
+# coded, in FFmpeg's names. TTMB's symbols are Table 54's rows, a 16 added for the macroblock level,
+# and TTBLK's symbols are written as the same numbers, so a type means the same from either.
+TYPES = ['TT_8X8', 'TT_8X4_BOTTOM', 'TT_8X4_TOP', 'TT_8X4', 'TT_4X8_RIGHT', 'TT_4X8_LEFT', 'TT_4X8',
+         'TT_4X4']
+# Table 81 composes a first code that leaves 00001111 unused, a three-set-bit tile in five bits
+# after one escape (20 of the 32 values used), and the first code again after the other escape.
+NORM6 = Fraction(8047, 8192)
 
 
 def body(source, name):
@@ -127,7 +141,7 @@ def write(path, header, blocks):
 
 def main():
     folder, tag = sys.argv[1], sys.argv[2]
-    names = ['msmpeg4_vc1_data.c', 'vc1_vlc_data.h', 'vc1acdata.h', 'vc1data.c']
+    names = ['msmpeg4_vc1_data.c', 'vc1_vlc_data.h', 'vc1acdata.h', 'vc1data.c', 'wmv2data.c']
     sources, digests = {}, []
     for name in names:
         raw = open(os.path.join(folder, name), 'rb').read()
@@ -236,6 +250,92 @@ def main():
                           f'    static let {name} = VC1CodingSetTables(\n{arguments}\n    )\n')
         write(f'VC1CoefficientCodes{half}.swift',
               header(f'the AC coefficient sets {members[0]} to {members[-1]}'), blocks)
+    write('VC1InterTables.swift', header('the P-picture codes and the inter scans'),
+          inter_tables(sources))
+
+
+def code_groups(source, name, count, size):
+    """FFmpeg's `name_codes` and `name_bits`, `count` codes of `size` symbols, as (code, length)
+    lists."""
+    def values(suffix):
+        text = body(source, name + suffix)
+        parts = groups(text) if count > 1 else [text]
+        return [[int(token, 0) for token in NUMBER.findall(part)] for part in parts]
+    codes, lengths = values('_codes'), values('_bits')
+    if len(codes) != count or len(lengths) != count or \
+            any(len(c) != size or len(l) != size for c, l in zip(codes, lengths)):
+        sys.exit(f'{name} is not {count} codes of {size} symbols')
+    return [list(zip(c, l)) for c, l in zip(codes, lengths)]
+
+
+def sparse_code_arrays(name, symbols, size, doc, total=Fraction(1)):
+    """A code whose symbols are given as {symbol: (code, length)}, the rest of 0 to `size` - 1
+    having none."""
+    if len(symbols) != len(set(symbols)) or any(not 0 <= key < size for key in symbols):
+        sys.exit(f'{name}\'s symbols are not distinct places below {size}')
+    check_code(list(symbols.values()), name, total)
+    entries = [symbols.get(key, (0, 0)) for key in range(size)]
+    return code_arrays(name, entries, doc + ['A length of 0 is a symbol with no code.'])
+
+
+def scan_array(name, values, places, doc):
+    if sorted(values) != sorted(places) or values[0] != 0:
+        sys.exit(f'{name} is not a permutation of its block\'s places from 0')
+    return swift_array(name, 'UInt8', [str(v) for v in values], doc)
+
+
+def inter_tables(sources):
+    vlc, data = sources['vc1_vlc_data.h'], sources['vc1data.c']
+    blocks = []
+    for index, code in enumerate(code_groups(vlc, 'vc1_mv_diff', 4, 73)):
+        check_code(code, f'vector difference code {index}')
+        blocks += code_arrays(f'motionVector{index}', code, [
+            f'`vc1_mv_diff_codes[{index}]`: ST 421 Table {246 + index}, symbol the index (Figure 50 adds 1).'])
+    for index, code in enumerate(code_groups(vlc, 'vc1_cbpcy_p', 4, 64)):
+        check_code(code, f'P-picture pattern code {index}')
+        blocks += code_arrays(f'interPattern{index}', code, [
+            f'`vc1_cbpcy_p_codes[{index}]`: the P-picture CBPCY code (ST 421 Table {169 + index}), symbol the',
+            'six-bit value.'])
+    rates = ['PQUANT up to 4', 'PQUANT 5 to 12', 'PQUANT 13 and up']
+    for index, code in enumerate(code_groups(vlc, 'vc1_ttmb', 3, 16)):
+        symbols = {row + (8 if row >= 8 else 0): entry for row, entry in enumerate(code)}
+        blocks += sparse_code_arrays(f'macroblockTransform{index}', symbols, 24, [
+            f'`vc1_ttmb_codes[{index}]`: TTMB for {rates[index]} (ST 421 Table {54 + index}), symbol the',
+            'transform type (Table 54\'s row), plus 16 at the macroblock level.'])
+    meanings = [re.findall(r'TT_\w+', group) for group in groups(body(data, 'ff_vc1_ttblk_to_tt'))]
+    if len(meanings) != 3 or any(len(row) != 8 or not set(row) <= set(TYPES) for row in meanings):
+        sys.exit('ff_vc1_ttblk_to_tt is not three rows of eight transform types')
+    for index, code in enumerate(code_groups(vlc, 'vc1_ttblk', 3, 8)):
+        symbols = {TYPES.index(meaning): entry for meaning, entry in zip(meanings[index], code)}
+        blocks += sparse_code_arrays(f'blockTransform{index}', symbols, 8, [
+            f'`vc1_ttblk_codes[{index}]` through `ff_vc1_ttblk_to_tt[{index}]`: TTBLK for {rates[index]}',
+            f'(ST 421 Table {62 + index}), symbol the transform type as TTMB numbers it.'])
+    for index, code in enumerate(code_groups(vlc, 'vc1_subblkpat', 3, 15)):
+        symbols = {symbol + 1: entry for symbol, entry in enumerate(code)}
+        blocks += sparse_code_arrays(f'subblockPattern{index}', symbols, 16, [
+            f'`vc1_subblkpat_codes[{index}]`: SUBBLKPAT for {rates[index]} (ST 421 Table {65 + index}),',
+            'symbol the pattern: 8 the top-left 4x4 block coded, 4 top-right, 2 bottom-left, 1 bottom-right.'])
+    norm6 = code_groups(vlc, 'vc1_norm6', 1, 64)[0]
+    check_code(norm6, 'the Norm-6 code', NORM6)
+    blocks += code_arrays('normal6', norm6, [
+        '`vc1_norm6_codes`: Table 81 as one code, symbol the tile\'s six bits, its first the lowest.'])
+
+    msmpeg4, wmv2 = sources['msmpeg4_vc1_data.c'], sources['wmv2data.c']
+    first = [int(token, 0) for token in NUMBER.findall(groups(body(msmpeg4, 'ff_wmv1_scantable'))[0])]
+    places = {(8, 8): [], (8, 4): [], (4, 8): [], (4, 4): []}
+    for width, height in places:
+        places[(width, height)] = [row * 8 + column for row in range(height) for column in range(width)]
+    blocks.append(scan_array('interScan8x8', first, places[(8, 8)], [
+        '`ff_wmv1_scantable[0]`: ST 421 Table 236, where each coefficient of the run lands, as',
+        'row × 8 + column.']))
+    blocks.append(scan_array('interScan8x4', integers(wmv2, 'ff_wmv2_scantableA')[:32], places[(8, 4)], [
+        '`ff_wmv2_scantableA`: ST 421 Table 237, eight wide and four high, as row × 8 + column.']))
+    blocks.append(scan_array('interScan4x8', integers(wmv2, 'ff_wmv2_scantableB')[:32], places[(4, 8)], [
+        '`ff_wmv2_scantableB`: ST 421 Table 238, four wide and eight high, as row × 8 + column.']))
+    blocks.append(scan_array('interScan4x4', integers(data, 'ff_vc1_simple_progressive_4x4_zz'),
+                             places[(4, 4)], [
+        '`ff_vc1_simple_progressive_4x4_zz`: ST 421 Table 239, as row × 8 + column.']))
+    return blocks
 
 
 

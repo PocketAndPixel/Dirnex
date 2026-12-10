@@ -92,12 +92,13 @@ Format and Decoding Process", Copyright SMPTE), as docs/VC1-VIDEO.md describes.
 Its code, scan and quantizer tables, and nothing else, are numbers taken from
 FFmpeg (https://ffmpeg.org) at tag n9.1: libavcodec/msmpeg4_vc1_data.c,
 Copyright (c) 2001 Fabrice Bellard, Copyright (c) 2002-2004 Michael
-Niedermayer; and libavcodec/vc1_vlc_data.h, vc1acdata.h and vc1data.c,
+Niedermayer; libavcodec/vc1_vlc_data.h, vc1acdata.h and vc1data.c,
 copyright (c) 2006 Konstantin Shishkov, copyright (c) 2011 Mashiat Sarker
-Shakkhar. FFmpeg licenses them under the GNU Lesser General Public License,
-version 2.1 or later. They are generated into VC1Tables.swift,
-VC1CoefficientCodes0.swift and VC1CoefficientCodes1.swift by
-scripts/generate_vc1_tables.py, which records each source file's SHA-256.
+Shakkhar; and libavcodec/wmv2data.c. FFmpeg licenses them under the GNU Lesser
+General Public License, version 2.1 or later. They are generated into
+VC1Tables.swift, VC1CoefficientCodes0.swift, VC1CoefficientCodes1.swift and
+VC1InterTables.swift by scripts/generate_vc1_tables.py, which records each
+source file's SHA-256.
 
 Windows Media Audio tables. Dirnex's WMA decoder (DirnexCore, WMA*.swift) is
 its own, written from docs/WINDOWS-MEDIA.md, which describes FFmpeg's decoder

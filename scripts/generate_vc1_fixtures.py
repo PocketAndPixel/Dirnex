@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Writes the VC-1 decoder's test fixtures (PLAN.md §M44 ▸ Slice 3).
+"""Writes the VC-1 decoder's test fixtures (PLAN.md §M44 ▸ Slices 3 and 4).
 
-FFmpeg has no VC-1 encoder, so this script is one: a small encoder of simple- and main-profile
-I-pictures, written from SMPTE ST 421:2013 (docs/VC1-VIDEO.md ▸ Tests), over pictures it draws
+FFmpeg has no VC-1 encoder, so this script is one: a small encoder of simple- and main-profile I- and
+P-pictures, written from SMPTE ST 421:2013 (docs/VC1-VIDEO.md ▸ Tests), over pictures it draws
 itself. Each fixture is an RCV file (ST 421 Annex L), which FFmpeg's `vc1test` demuxer reads, and the
 pictures FFmpeg's decoder makes of it, as raw 4:2:0 compressed with DEFLATE (no zlib header), which
 `NSData.decompressed(using: .zlib)` reads. Run from the repository's root:
@@ -13,14 +13,23 @@ The encoder reads its codes from the decoder's own tables (`DirnexCore/Sources/V
 numbers are FFmpeg's (NOTICE). It does not have to be right about anything but the syntax: the test
 holds the decoder to what FFmpeg makes of the same bits, and this script checks that FFmpeg reads
 every picture without an error and that what it makes is close to the picture drawn, which a stream
-FFmpeg read differently from the encoder's intent would not be.
+FFmpeg read differently from the encoder's intent would not be. A P-picture is predicted from
+FFmpeg's own pictures of the ones before it, so the encoder's reference is the decoder's.
 
 The encoder chooses at random, from a seed per fixture, among the codings the standard allows, so the
-fixtures reach what the WMV sample on this Mac does not (PLAN.md §M44 ▸ Slice 3): PQUANT 1 and from 8
-up, the explicit, uniform and non-uniform quantizers, all eight coding sets, both DC tables, the DC
-escape, all three AC escape modes with both ends of each level-size table, the simple profile, the
-loop filter off, and sizes of no whole macroblocks. It prints what each picture reached. The pictures
-depend on the FFmpeg that decodes them: 9.1 wrote the checked-in ones.
+fixtures reach what the WMV sample on this Mac does not (PLAN.md §M44 ▸ Slices 3 and 4). In
+I-pictures: PQUANT 1 and from 8 up, the explicit, uniform and non-uniform quantizers, all eight coding
+sets, both DC tables, the DC escape, all three AC escape modes with both ends of each level-size
+table, the simple profile, the loop filter off, and sizes of no whole macroblocks. In P-pictures: all
+four motion modes, every bitplane coding, the four vector ranges, every transform type at the frame,
+macroblock and block levels, escaped vector differences, HYBRIDPRED, four-vector macroblocks with
+intra blocks, skipped macroblocks of both kinds, and a picture one macroblock wide. It prints what
+each picture reached.
+
+It keeps clear of two things FFmpeg 9.1 on this Mac decodes otherwise than ST 421 (docs/VC1-VIDEO.md ▸
+Tests): an inter residual past 9 bits, and a four-vector macroblock with inter chroma in a picture 32
+samples wide or less. The pictures depend on the FFmpeg that decodes them: 9.1 wrote the checked-in
+ones.
 """
 
 import glob
@@ -67,6 +76,37 @@ FIXTURES = {
     "main-explicit-odd": ("main", 41, 23, True, 1, True, False, [1, 3, 7, 8, 10, 14, 20, 30]),
     # The non-uniform quantizer at low steps, with HALFQP.
     "main-nonuniform": ("main", 64, 48, True, 2, False, True, [1, 2, 3, 4, 5, 6, 7, 8]),
+}
+
+# Each P fixture (PLAN.md §M44 ▸ Slice 4): profile, size, loop filter, QUANTIZER, EXTENDED_MV,
+# FINTERPFLAG, VSTRANSFORM, FASTUVMC, and each picture's kind (I, or a P-picture's MVMODE) and
+# PQINDEX. What the WMV sample on this Mac never asks for is the point: the half-sample bicubic mode,
+# vector ranges past the first, FASTUVMC, frame and block transforms other than 8×8, PQUANT past 8,
+# the non-uniform quantizer, raw bitplanes, VSTRANSFORM off, the simple profile, sizes of no whole
+# macroblocks and a picture one macroblock wide.
+PFIXTURES = {
+    # Every MVMODE, both MVMODE tables (PQUANT to 12 and past it), every TTMB table.
+    "p-main-modes": ("main", 96, 64, True, 0, True, True, True, True,
+                     [("I", 3), ("mixed", 2), ("1mv", 5), ("half", 8), ("bilinear", 14), ("mixed", 18),
+                      ("1mv", 24), ("half", 31)]),
+    # 41 × 23 under the explicit quantizer, without FASTUVMC: vectors that reach past the edge.
+    "p-main-odd": ("main", 41, 23, True, 1, True, False, True, False,
+                   [("I", 4), ("mixed", 1), ("mixed", 3), ("bilinear", 7), ("half", 10), ("1mv", 13),
+                    ("mixed", 20), ("mixed", 26)]),
+    # The simple profile: no loop filter, no extended vectors, and an I-picture mid-stream, after
+    # which the rounding starts over.
+    "p-simple": ("simple", 50, 38, False, 3, False, False, True, True,
+                 [("I", 2), ("1mv", 1), ("half", 5), ("bilinear", 9), ("I", 16), ("1mv", 24),
+                  ("half", 31), ("bilinear", 8)]),
+    # The non-uniform quantizer, whose level 0 still counts, and VSTRANSFORM off.
+    "p-main-nonuniform": ("main", 64, 48, True, 2, False, False, False, True,
+                          [("I", 6), ("mixed", 1), ("mixed", 2), ("1mv", 3), ("mixed", 6), ("half", 9),
+                           ("mixed", 12), ("bilinear", 30)]),
+    # One macroblock wide, so one vector has no B, and a one-vector macroblock under a four-vector one
+    # takes A from its block 2 alone.
+    "p-main-narrow": ("main", 12, 40, True, 0, True, False, True, False,
+                      [("I", 5), ("mixed", 3), ("half", 5), ("mixed", 7), ("bilinear", 10), ("mixed", 4),
+                       ("1mv", 16), ("mixed", 8)]),
 }
 
 
@@ -116,6 +156,17 @@ class Codes:
         ]
         self.scans = [t["intraNormalScan"], t["intraHorizontalScan"], t["intraVerticalScan"]]
         self.implicit = t["implicitQuantizer"]
+        self.vector = [list(zip(t[f"motionVector{i}Codes"], t[f"motionVector{i}Lengths"])) for i in range(4)]
+        self.inter_pattern = [list(zip(t[f"interPattern{i}Codes"], t[f"interPattern{i}Lengths"]))
+                              for i in range(4)]
+        self.mb_transform = [list(zip(t[f"macroblockTransform{i}Codes"], t[f"macroblockTransform{i}Lengths"]))
+                             for i in range(3)]
+        self.block_transform = [list(zip(t[f"blockTransform{i}Codes"], t[f"blockTransform{i}Lengths"]))
+                                for i in range(3)]
+        self.subblock = [list(zip(t[f"subblockPattern{i}Codes"], t[f"subblockPattern{i}Lengths"]))
+                         for i in range(3)]
+        self.normal6 = list(zip(t["normal6Codes"], t["normal6Lengths"]))
+        self.inter_scans = [t["interScan8x8"], t["interScan8x4"], t["interScan4x8"], t["interScan4x4"]]
         self.sets = []
         for index, name in enumerate(SETS):
             codes = list(zip(t[f"{name}ACCodes"], t[f"{name}ACLengths"]))
@@ -132,15 +183,15 @@ class Codes:
             })
 
 
-def structure_c(profile, loop_filter, quantizer, extended_mv, interpolation):
+def structure_c(profile, loop_filter, quantizer, extended_mv, interpolation, vstransform=True, fastuvmc=True):
     """STRUCT_C (ST 421 Annex J.2, Table 263) for a sequence without the tools the decoder refuses."""
     fields = [
         (0 if profile == "simple" else 4, 4),  # PROFILE
         (7, 3), (31, 5),  # FRMRTQ_POSTPROC, BITRTQ_POSTPROC
         (int(loop_filter), 1), (0, 1),  # LOOPFILTER, reserved
         (0, 1), (1, 1),  # MULTIRES, reserved
-        (1, 1), (int(extended_mv), 1),  # FASTUVMC, EXTENDED_MV
-        (0, 2), (1, 1), (0, 1),  # DQUANT, VSTRANSFORM, reserved
+        (int(fastuvmc), 1), (int(extended_mv), 1),  # FASTUVMC, EXTENDED_MV
+        (0, 2), (int(vstransform), 1), (0, 1),  # DQUANT, VSTRANSFORM, reserved
         (0, 1), (0, 1), (0, 1),  # OVERLAP, SYNCMARKER, RANGERED
         (0, 3), (quantizer, 2), (int(interpolation), 1), (1, 1),  # MAXBFRAMES, QUANTIZER, FINTERPFLAG
     ]
@@ -455,13 +506,947 @@ class Picture:
         return first_mode3 and mode != 3
 
 
-def rcv(structure, width, height, frames):
-    """An RCV file (ST 421 Annex L): the sequence layer, then each frame as a key frame 40 ms on."""
+# The 4-point inverse transform's matrix (ST 421 Annex A, Figure 158).
+T4 = [[17, 17, 17, 17], [22, 10, -10, -22], [17, -17, -17, 17], [10, -22, 22, -10]]
+
+
+def forward_part(rows, vertical, horizontal):
+    """The coefficients the inverse transform of a part turns back into `rows` (Annex A), as reals:
+    `vertical` is the matrix down its columns and `horizontal` along its rows."""
+    height, width = len(vertical), len(horizontal)
+    norms_v = [sum(t * t for t in row) for row in vertical]
+    norms_h = [sum(t * t for t in row) for row in horizontal]
+    product = [[sum(vertical[i][k] * rows[k][j] for k in range(height)) for j in range(width)]
+               for i in range(height)]
+    return [[1024 * sum(product[i][j] * horizontal[c][j] for j in range(width)) / (norms_v[i] * norms_h[c])
+             for c in range(width)] for i in range(height)]
+
+
+def inverse_part(coefficients, vertical, horizontal):
+    """A part's residual as a decoder makes it (Annex A): rows, then columns, in integers."""
+    height, width = len(vertical), len(horizontal)
+    rows = [[(sum(horizontal[k][c] * coefficients[r][k] for k in range(width)) + 4) >> 3 for c in range(width)]
+            for r in range(height)]
+    return [[(sum(vertical[k][r] * rows[k][c] for k in range(height)) + 64
+              + (1 if height == 8 and r >= 4 else 0)) >> 7 for c in range(width)] for r in range(height)]
+
+
+def wrap(value, limit):
+    """`value` wrapped into −limit to limit − 1 (smod, §8.3.5.2)."""
+    return ((value + limit) & (2 * limit - 1)) - limit
+
+
+def median3(a, b, c):
+    return max(min(a, b), min(max(a, b), c))
+
+
+def halve_toward_zero(value):
+    return -((-value) // 2) if value < 0 else value // 2
+
+
+class Plane:
+    """A reference plane, macroblock-aligned, a sample outside it the nearest edge sample (§8.3.2)."""
+
+    def __init__(self, rows):
+        self.rows, self.height, self.width = rows, len(rows), len(rows[0])
+
+    def at(self, x, y):
+        return self.rows[min(max(y, 0), self.height - 1)][min(max(x, 0), self.width - 1)]
+
+
+def bicubic_taps(fraction, a, b, c, d):
+    return {1: -4 * a + 53 * b + 18 * c - 3 * d, 2: -a + 9 * b + 9 * c - d, 3: -3 * a + 18 * b + 53 * c - 4 * d}[fraction]
+
+
+def predict_luma(plane, x, y, vector, size, bilinear, rnd):
+    """The luma prediction of a `size` × `size` block at (x, y) (§8.3.6.5, docs/VC1-VIDEO.md ▸ Motion
+    compensation), as rows."""
+    left = min(max(x + (vector[0] >> 2), -16), plane.width)
+    top = min(max(y + (vector[1] >> 2), -16), plane.height)
+    fx, fy = vector[0] & 3, vector[1] & 3
+
+    def at(column, row):
+        return plane.at(left + column, top + row)
+    clip = lambda v: min(max(v, 0), 255)
+    out = [[0] * size for _ in range(size)]
+    for row in range(size):
+        for column in range(size):
+            if bilinear:
+                a, b, c, d = at(column, row), at(column + 1, row), at(column, row + 1), at(column + 1, row + 1)
+                if fx & 2 and fy & 2:
+                    value = (a + b + c + d + 2 - rnd) >> 2
+                elif fx & 2:
+                    value = (a + b + 1 - rnd) >> 1
+                elif fy & 2:
+                    value = (a + c + 1 - rnd) >> 1
+                else:
+                    value = a
+            elif fx and fy:
+                shift = ((1 if fx == 2 else 5) + (1 if fy == 2 else 5)) >> 1
+                first = (1 << (shift - 1)) + rnd - 1
+                middle = [(bicubic_taps(fy, *(at(column + k, row + j) for j in range(-1, 3))) + first) >> shift
+                          for k in range(-1, 3)]
+                value = clip((bicubic_taps(fx, *middle) + 64 - rnd) >> 7)
+            elif fy:
+                r = 1 - rnd
+                total = bicubic_taps(fy, *(at(column, row + j) for j in range(-1, 3)))
+                value = clip((total + 8 - r) >> 4 if fy == 2 else (total + 32 - r) >> 6)
+            elif fx:
+                total = bicubic_taps(fx, *(at(column + j, row) for j in range(-1, 3)))
+                value = clip((total + 8 - rnd) >> 4 if fx == 2 else (total + 32 - rnd) >> 6)
+            else:
+                value = at(column, row)
+            out[row][column] = value
+    return out
+
+
+def predict_chroma(plane, x, y, vector, rnd):
+    """An 8 × 8 chroma prediction at chroma vector `vector`, bilinear at a quarter sample."""
+    left = min(max(x + (vector[0] >> 2), -8), plane.width)
+    top = min(max(y + (vector[1] >> 2), -8), plane.height)
+    fx, fy = vector[0] & 3, vector[1] & 3
+    return [[((4 - fx) * (4 - fy) * plane.at(left + c, top + r) + fx * (4 - fy) * plane.at(left + c + 1, top + r)
+              + (4 - fx) * fy * plane.at(left + c, top + r + 1) + fx * fy * plane.at(left + c + 1, top + r + 1)
+              + 8 - rnd) >> 4 for c in range(8)] for r in range(8)]
+
+
+# How a type (TTMB's row of Table 54, TTBLK's) is made from a shape and its coded parts (bit 1 the
+# first, bit 0 the second): 8×8, 8×4, 4×8 and 4×4.
+SHAPES = ["8x8", "8x4", "4x8", "4x4"]
+
+
+def transform_type(shape, parts):
+    if shape == "8x8":
+        return 0
+    if shape == "4x4":
+        return 7
+    return (1 if shape == "8x4" else 4) + {1: 0, 2: 1, 3: 2}[parts]
+
+
+class PPicture(Picture):
+    """One P-picture's choices (docs/VC1-VIDEO.md ▸ P-pictures), and the decoder's state as the encoder
+    keeps it: each block's vector, whether it is intra, and its DC and AC predictors. Its syntax is
+    planned macroblock by macroblock as a list of operations, then written once the picture's escape
+    sizes are known."""
+
+    def __init__(self, codes, sequence, extras, pqindex, mode, rng, index, rounding):
+        super().__init__(codes, sequence, pqindex, rng, index)
+        self.vstransform, self.fastuvmc = extras
+        self.mode, self.rounding = mode, rounding
+        self.quarter = mode in ("1mv", "mixed")
+        self.mvrange = rng.randrange(4) if self.extended_mv else 0
+        self.kx = self.mvrange + 9 + (self.mvrange >> 1)
+        self.ky = self.mvrange + 8
+        self.rx, self.ry = 1 << (self.kx - 1), 1 << (self.ky - 1)
+        self.mvtab, self.cbptab = rng.randrange(4), rng.randrange(4)
+        self.ttmbf = not self.vstransform or rng.random() < 0.3
+        self.ttfrm = rng.choice(SHAPES) if self.vstransform else "8x8"
+        self.rate = (self.pquant > 4) + (self.pquant > 12)
+        self.skip_rate = rng.choice([0.0, 0.2, 0.5])
+        self.intra_rate = rng.choice([0.0, 0.1, 0.3])
+        self.four_rate = rng.choice([0.3, 0.6]) if mode == "mixed" else 0.0
+        # FFmpeg's four-vector chroma is wrong in a picture this narrow (docs/VC1-VIDEO.md ▸ Tests),
+        # so here a four-vector macroblock is never skipped and has three intra blocks: intra chroma.
+        self.narrow = self.width <= 32
+        self.far_rate = rng.choice([0.05, 0.2])
+        self.zero_level_rate = 0.0 if self.uniform else 0.05
+        self.used = {"mode": mode, "range": self.mvrange, "TTMBF": self.ttmbf, "macroblocks": {},
+                     "planes": [], "types": [0] * 8, "MB-level": 0, "escapes": 0, "hybrid": 0,
+                     "zero levels": 0, "modes": [0, 0, 0, 0], "dc escapes": 0, "AC prediction": 0,
+                     "sets": set(), "DC": "high" if self.high_dc else "low", "uniform": self.uniform}
+
+    def set_index(self, intra):
+        family = [3 if self.pqindex <= 8 else 1, 0, 2][self.chroma_set]
+        return 2 * family + (0 if intra else 1)
+
+    def count(self, what):
+        self.used["macroblocks"][what] = self.used["macroblocks"].get(what, 0) + 1
+
+    # The picture.
+
+    def encode_p(self, planes, reference, motion):
+        width16, height16 = 16 * self.columns, 16 * self.rows
+        self.target = [padded(planes[0], width16, height16)] + [
+            padded(p, width16 // 2, height16 // 2) for p in planes[1:]]
+        self.reference = [Plane(padded(reference[0], width16, height16))] + [
+            Plane(padded(p, width16 // 2, height16 // 2)) for p in reference[1:]]
+        self.motion = motion
+        self.vectors, self.intra = {}, {}
+        self.dc = {"luma": {}, "cb": {}, "cr": {}}
+        self.ac = {"luma": {}, "cb": {}, "cr": {}}
+        cols, rows = self.columns, self.rows
+        self.four = [[int(self.rng.random() < self.four_rate) for _ in range(cols)] for _ in range(rows)]
+        self.skip = [[0] * cols for _ in range(rows)]
+        codings = ["raw", "norm2", "norm6", "rowskip", "colskip", "diff2", "diff6"]
+        four_coding = self.rng.choice(codings) if self.mode == "mixed" else None
+        skip_coding = self.rng.choice(codings)
+        self.four_raw, self.skip_raw = four_coding == "raw", skip_coding == "raw"
+        # The macroblocks first, since whether one is skipped depends on its prediction.
+        operations = []
+        for row in range(rows):
+            for column in range(cols):
+                self.plan_p_macroblock(row, column, operations)
+        header = []
+        self.write_header(header)
+        if four_coding:
+            self.write_bitplane(header, self.four, four_coding)
+        self.write_bitplane(header, self.skip, skip_coding)
+        header.append(("put", self.mvtab, 2))
+        header.append(("put", self.cbptab, 2))
+        if self.vstransform:
+            header.append(("put", int(self.ttmbf), 1))
+            if self.ttmbf:
+                header.append(("put", SHAPES.index(self.ttfrm), 2))
+        header.append(("put", *[(0, 1), (2, 2), (3, 2)][self.chroma_set]))  # TRANSACFRM
+        header.append(("put", int(self.high_dc), 1))  # TRANSDCTAB
+        self.used["sets"] = {SETS[self.set_index(True)], SETS[self.set_index(False)]}
+        return self.write_operations(header + operations)
+
+    def write_header(self, ops):
+        if self.interpolation:
+            ops.append(("put", self.rng.randrange(2), 1))  # INTERPFRM
+        ops.append(("put", self.rng.randrange(4), 2))  # FRMCNT
+        ops.append(("put", 1, 1))  # PTYPE: P (Table 33)
+        ops.append(("put", self.pqindex, 5))
+        if self.pqindex <= 8:
+            ops.append(("put", int(self.halfqp), 1))
+        if self.explicit:
+            ops.append(("put", int(self.uniform), 1))  # PQUANTIZER
+        if self.extended_mv:
+            ops.append(("put", *[(0, 1), (2, 2), (6, 3), (7, 3)][self.mvrange]))  # MVRANGE
+        # MVMODE (Tables 46 and 47): the count of 0 bits before a 1, at most four.
+        modes = (["1mv", "mixed", "half", "ic", "bilinear"] if self.pquant <= 12
+                 else ["bilinear", "1mv", "half", "ic", "mixed"])
+        zeros = modes.index(self.mode)
+        ops.append(("put", 1, zeros + 1) if zeros < 4 else ("put", 0, 4))
+
+    def write_bitplane(self, ops, plane, coding):
+        """Writes a bitplane in `coding` (§8.7); a raw one's bits are written in each macroblock."""
+        self.used["planes"].append(coding)
+        invert = self.rng.randrange(2)
+        ops.append(("put", invert, 1))
+        ops.append(("put", *{"norm2": (2, 2), "norm6": (3, 2), "rowskip": (2, 3), "colskip": (3, 3),
+                             "diff2": (1, 3), "diff6": (1, 4), "raw": (0, 4)}[coding]))
+        if coding == "raw":
+            return
+        rows, cols = len(plane), len(plane[0])
+        if coding.startswith("diff"):
+            coded = [[0] * cols for _ in range(rows)]
+            for r in range(rows):
+                for c in range(cols):
+                    if r == 0 and c == 0:
+                        prediction = invert
+                    elif r == 0:
+                        prediction = plane[0][c - 1]
+                    elif c == 0:
+                        prediction = plane[r - 1][0]
+                    else:
+                        left, above = plane[r][c - 1], plane[r - 1][c]
+                        prediction = left if left == above else invert
+                    coded[r][c] = plane[r][c] ^ prediction
+        else:
+            coded = [[bit ^ invert for bit in row] for row in plane]
+        if coding in ("norm2", "diff2"):
+            flat = [bit for row in coded for bit in row]
+            start = len(flat) & 1
+            if start:
+                ops.append(("put", flat[0], 1))
+            for i in range(start, len(flat), 2):
+                ops.append(("put", *{(0, 0): (0, 1), (1, 0): (4, 3), (0, 1): (5, 3), (1, 1): (3, 2)}[
+                    (flat[i], flat[i + 1])]))
+        elif coding in ("norm6", "diff6"):
+            self.write_normal6(ops, coded)
+        elif coding == "rowskip":
+            self.write_skip(ops, [row[:] for row in coded])
+        else:
+            self.write_skip(ops, [list(column) for column in zip(*coded)])
+
+    def write_normal6(self, ops, coded):
+        rows, cols = len(coded), len(coded[0])
+        if rows % 3 == 0 and cols % 3 != 0:
+            for r in range(0, rows, 3):
+                for c in range(cols & 1, cols, 2):
+                    tile = sum(coded[r + b // 2][c + b % 2] << b for b in range(6))
+                    ops.append(("code", self.codes.normal6[tile]))
+            if cols & 1:
+                self.write_skip(ops, [[coded[r][0] for r in range(rows)]])
+            return
+        left = cols % 3
+        for r in range(rows & 1, rows, 2):
+            for c in range(left, cols, 3):
+                tile = sum(coded[r + b // 3][c + b % 3] << b for b in range(6))
+                ops.append(("code", self.codes.normal6[tile]))
+        if left:
+            self.write_skip(ops, [[coded[r][c] for r in range(rows)] for c in range(left)])
+        if rows & 1:
+            self.write_skip(ops, [coded[0][left:]])
+
+    @staticmethod
+    def write_skip(ops, lines):
+        """Row-skip, or column-skip over the columns given as lines: 0 for a line of zeros, else 1 and
+        its bits."""
+        for line in lines:
+            if any(line):
+                ops.append(("put", 1, 1))
+                for bit in line:
+                    ops.append(("put", bit, 1))
+            else:
+                ops.append(("put", 0, 1))
+
+    # Vectors.
+
+    def predict_vector(self, row, column, block, one):
+        """The decoder's prediction for an inter macroblock or block (§8.3.5.3): the prediction and,
+        when HYBRIDPRED is read, A and C to choose between."""
+        bx, by = 2 * column + (block & 1), 2 * row + (block >> 1)
+        last = column == self.columns - 1
+        a_valid = row > 0 or block >= 2
+        c_valid = column > 0 or block & 1
+        b_valid = a_valid and (not one or self.columns > 1)
+        offset = (-1 if last else 2) if one else [-1 if column > 0 else 1, -1 if last else 1, 1, -1][block]
+        zero = (0, 0)
+        a = self.vectors[(bx, by - 1)] if a_valid else zero
+        b = self.vectors[(bx + offset, by - 1)] if b_valid else zero
+        c = self.vectors[(bx - 1, by)] if c_valid else zero
+        if a_valid + b_valid + bool(c_valid) > 1:
+            predicted = [median3(a[0], b[0], c[0]), median3(a[1], b[1], c[1])]
+        else:
+            predicted = list(a if a_valid else c if c_valid else b)
+        floor = -60 if one else -28
+        qx, qy = column * 64 + (block & 1) * 32, row * 64 + (block >> 1) * 32
+        limits = [self.columns * 64 - 4, self.rows * 64 - 4]
+        for k, q in enumerate([qx, qy]):
+            if q + predicted[k] < floor:
+                predicted[k] = floor - q
+            elif q + predicted[k] > limits[k]:
+                predicted[k] = limits[k] - q
+        hybrid = None
+        if a_valid and c_valid:
+            from_a = abs(predicted[0] - a[0]) + abs(predicted[1] - a[1])
+            from_c = abs(predicted[0] - c[0]) + abs(predicted[1] - c[1])
+            if from_a > 32 or from_c > 32:
+                hybrid = (a, c)
+        return tuple(predicted), hybrid
+
+    def choose_target(self):
+        """A vector for a macroblock or block, in quarter samples: the picture's motion, nudged, or at
+        times anywhere in the range."""
+        if self.rng.random() < self.far_rate:
+            vector = [self.rng.randrange(-self.rx, self.rx), self.rng.randrange(-self.ry, self.ry)]
+        else:
+            vector = [m + self.rng.randint(-3, 3) for m in self.motion]
+        if not self.quarter:
+            vector = [v - (v & 1) for v in vector]
+        return (wrap(vector[0], self.rx), wrap(vector[1], self.ry))
+
+    def vector_for(self, row, column, block, one, ops_hybrid):
+        """Predicts, chooses HYBRIDPRED's bit, and returns the prediction and the target; the bit is
+        appended to `ops_hybrid`."""
+        predicted, hybrid = self.predict_vector(row, column, block, one)
+        target = self.choose_target()
+        if hybrid is not None:
+            a, c = hybrid
+            distance = lambda v: abs(v[0] - target[0]) + abs(v[1] - target[1])
+            bit = int(distance(a) <= distance(c)) if self.rng.random() < 0.8 else self.rng.randrange(2)
+            predicted = a if bit else c
+            ops_hybrid.append(("put", bit, 1))
+            self.used["hybrid"] += 1
+        return predicted, target
+
+    def difference_ops(self, predicted, target, more):
+        """MVDATA for the difference between `target` and `predicted` (Figure 50), with `more` saying
+        coefficients follow."""
+        scale = 1 if self.quarter else 2
+        differences = [wrap(target[k] - predicted[k], [self.rx, self.ry][k]) // scale for k in range(2)]
+        classes = [self.component_class(d) for d in differences]
+        index = None if None in classes else classes[0][0] + 6 * classes[1][0]
+        if index in (None, 35) or (index == 0 and not more) or self.rng.random() < 0.05:
+            self.used["escapes"] += 1
+            sizes = [self.kx - (0 if self.quarter else 1), self.ky - (0 if self.quarter else 1)]
+            ops = [("code", self.codes.vector[self.mvtab][35 + 37 * more - 1])]
+            for k in range(2):
+                ops.append(("put", differences[k] & ((1 << sizes[k]) - 1), sizes[k]))
+            return ops
+        ops = [("code", self.codes.vector[self.mvtab][index + 37 * more - 1])]
+        for size_class, value in classes:
+            if value is not None:
+                ops.append(("put", *value))
+        return ops
+
+    def component_class(self, value):
+        size = abs(value)
+        if size == 0:
+            return 0, None
+        for c, (bits, offset) in enumerate(zip([2, 3, 4, 5, 8], [1, 3, 7, 15, 31]), start=1):
+            bits -= 1 if c == 5 and not self.quarter else 0
+            if offset <= size < offset + (1 << (bits - 1)):
+                return c, (((size - offset) << 1) | int(value < 0), bits)
+        return None
+
+    def store(self, row, column, blocks, vector):
+        for block in blocks:
+            self.vectors[(2 * column + (block & 1), 2 * row + (block >> 1))] = vector
+
+    # Prediction.
+
+    def chroma_vector(self, vector):
+        halve = lambda v: (v + (1 if v & 3 == 3 else 0)) >> 1
+        chroma = [halve(vector[0]), halve(vector[1])]
+        if self.fastuvmc:
+            chroma = [v + ((v & 1) if v < 0 else -(v & 1)) for v in chroma]
+        return chroma
+
+    def predict_macroblock(self, row, column, luma_vectors, chroma_source):
+        """The prediction of each of the six blocks, None for an intra one: luma by `luma_vectors` (one
+        per block, None for intra, or one for the whole macroblock), chroma from `chroma_source` (None
+        for intra chroma)."""
+        bilinear = self.mode == "bilinear"
+        blocks = []
+        if len(luma_vectors) == 1:
+            whole = predict_luma(self.reference[0], 16 * column, 16 * row, luma_vectors[0], 16, bilinear,
+                                 self.rounding)
+            blocks = [[line[(k & 1) * 8:(k & 1) * 8 + 8] for line in whole[(k >> 1) * 8:(k >> 1) * 8 + 8]]
+                      for k in range(4)]
+            luma_vectors = []
+        for block, vector in enumerate(luma_vectors):
+            if vector is None:
+                blocks.append(None)
+                continue
+            blocks.append(predict_luma(self.reference[0], 16 * column + (block & 1) * 8,
+                                       16 * row + (block >> 1) * 8, vector, 8, bilinear, self.rounding))
+        for plane in (1, 2):
+            if chroma_source is None:
+                blocks.append(None)
+            else:
+                blocks.append(predict_chroma(self.reference[plane], 8 * column, 8 * row,
+                                             self.chroma_vector(chroma_source), self.rounding))
+        return blocks
+
+    def samples(self, row, column, block):
+        if block < 4:
+            x, y = 16 * column + (block & 1) * 8, 16 * row + (block >> 1) * 8
+            return [self.target[0][y + r][x:x + 8] for r in range(8)]
+        x, y = 8 * column, 8 * row
+        return [self.target[block - 3][y + r][x:x + 8] for r in range(8)]
+
+    # Residuals.
+
+    def quantize_inter(self, coefficients):
+        largest = (2047 - self.scale) // self.double_quant
+        levels = []
+        for value in coefficients:
+            size = max(0.0, abs(value) - self.scale) / self.double_quant
+            level = min(largest, int(size + self.rng.choice([0.5, 0.3])))
+            levels.append(-level if value < 0 else level)
+        return levels
+
+    def parts_of(self, residual, shape):
+        """Each part's levels along its scan, for a block of `shape`."""
+        scans = self.codes.inter_scans
+        if shape == "8x8":
+            grid = forward_part(residual, T8, T8)
+            return [self.quantize_inter([grid[p // 8][p % 8] for p in scans[0]])]
+        parts = []
+        if shape == "8x4":
+            for j in range(2):
+                grid = forward_part(residual[4 * j:4 * j + 4], T4, T8)
+                parts.append(self.quantize_inter([grid[p // 8][p % 8] for p in scans[1]]))
+        elif shape == "4x8":
+            for j in range(2):
+                grid = forward_part([line[4 * j:4 * j + 4] for line in residual], T8, T4)
+                parts.append(self.quantize_inter([grid[p // 8][p % 8] for p in scans[2]]))
+        else:
+            for j in range(4):
+                x, y = (j & 1) * 4, (j & 2) * 2
+                grid = forward_part([line[x:x + 4] for line in residual[y:y + 4]], T4, T4)
+                parts.append(self.quantize_inter([grid[p // 8][p % 8] for p in scans[3]]))
+        return parts
+
+    def events_of(self, levels, start=0):
+        events, run = [], 0
+        for level in levels[start:]:
+            if level == 0:
+                run += 1
+                continue
+            if run and self.rng.random() < self.zero_level_rate:
+                # A level of 0 in mode 3, which a non-uniform picture dequantizes to PQUANT.
+                events.append([run - 1, 0])
+                self.used["zero levels"] += 1
+                run = 0
+            events.append([run, level])
+            run = 0
+        return events
+
+    def plan_inter(self, residuals, shapes):
+        """Each inter block's shape, coded parts and events: None for an uncoded block. A residual the
+        decoder would make past 9 bits is scaled down until it is not: ST 421 allows 10 (Annex A), but
+        FFmpeg on this Mac wraps such a residual, so it could be no reference for one."""
+        planned = []
+        for residual, shape in zip(residuals, shapes):
+            if residual is None:
+                planned.append(None)
+                continue
+            for _ in range(20):
+                parts = self.parts_of(residual, shape)
+                events = [self.events_of(levels) for levels in parts]
+                if self.fits_nine_bits(shape, events):
+                    break
+                residual = [[v * 9 // 10 for v in line] for line in residual]
+            else:
+                raise ValueError("a residual that will not fit 9 bits")
+            mask = 0
+            for j, part in enumerate(events):
+                if part:
+                    mask |= 1 << (len(parts) - 1 - j)
+            planned.append(None if mask == 0 else (shape, mask, events))
+        return planned
+
+    def fits_nine_bits(self, shape, parts):
+        """Whether each part's residual, from its events as a decoder dequantizes them, is within
+        −255 to 255."""
+        vertical, horizontal, scan = {"8x8": (T8, T8, 0), "8x4": (T4, T8, 1), "4x8": (T8, T4, 2),
+                                      "4x4": (T4, T4, 3)}[shape]
+        for events in parts:
+            grid = [[0] * len(horizontal) for _ in vertical]
+            position = 0
+            for run, level in events:
+                position += run
+                place = self.codes.inter_scans[scan][position]
+                value = level * self.double_quant
+                if not self.uniform:
+                    value += -self.pquant if level < 0 else self.pquant
+                grid[place // 8][place % 8] = value
+                position += 1
+            if any(abs(v) > 255 for line in inverse_part(grid, vertical, horizontal) for v in line):
+                return False
+        return True
+
+    def choose_shapes(self, count):
+        """The transform shapes of a macroblock's inter blocks, and TTMB's level: True for the
+        macroblock level."""
+        if self.ttmbf:
+            return [self.ttfrm] * count, None
+        if self.rng.random() < 0.4:
+            shape = self.rng.choice(SHAPES)
+            return [shape] * count, True
+        return [self.rng.choice(SHAPES) for _ in range(count)], False
+
+    def transform_ops(self, planned, level, coded_inter):
+        """TTMB, when the picture has no TTFRM and the macroblock has coded inter blocks."""
+        if self.ttmbf or not coded_inter:
+            return []
+        first = next((p for p in planned if p is not None), None)
+        if first is None:
+            symbol = self.rng.choice([0, 3, 6, 7]) + (16 if level else 0)
+        else:
+            symbol = transform_type(first[0], first[1]) + (16 if level else 0)
+        if level:
+            self.used["MB-level"] += 1
+        return [("code", self.codes.mb_transform[self.rate][symbol])]
+
+    def inter_block_ops(self, plan, level, first):
+        """One coded inter block: TTBLK, SUBBLKPAT and Table 68's code as the decoder reads them, then
+        each coded part's pairs."""
+        shape, mask, parts = plan
+        ops = []
+        kind = transform_type(shape, mask)
+        self.used["types"][kind] += 1
+        if level is False and not first:
+            ops.append(("code", self.codes.block_transform[self.rate][kind]))
+        if shape == "4x4":
+            ops.append(("code", self.codes.subblock[self.rate][mask]))
+        elif shape != "8x8" and (level is None or (level and not first)):
+            ops.append(("put", *{3: (0, 1), 1: (2, 2), 2: (3, 2)}[mask]))
+        for j, events in enumerate(parts):
+            if mask >> (len(parts) - 1 - j) & 1:
+                ops.append(("events", self.set_index(False), events))
+        return ops
+
+    # Intra blocks.
+
+    def intra_neighbours(self, row, column, block):
+        if block < 4:
+            x, y = 2 * column + (block & 1), 2 * row + (block >> 1)
+            return "luma", x, y, self.intra.get(("luma", x, y - 1), False), self.intra.get(("luma", x - 1, y), False)
+        name = ["cb", "cr"][block - 4]
+        return name, column, row, self.intra.get((name, column, row - 1), False), \
+            self.intra.get((name, column - 1, row), False)
+
+    def plan_intra(self, row, column, block):
+        """An intra block (§8.3.6.1): its DC difference and its levels plain and AC-predicted."""
+        name, x, y, top_intra, left_intra = self.intra_neighbours(row, column, block)
+        samples = [[v - 128 for v in line] for line in self.samples(row, column, block)]
+        dc, levels = self.quantize(samples)
+        dcs, acs = self.dc[name], self.ac[name]
+        top = dcs[(x, y - 1)] if top_intra else 0
+        left = dcs[(x - 1, y)] if left_intra else 0
+        from_left = left_intra and (not top_intra or abs(top - dcs[(x - 1, y - 1)]) <= abs(dcs[(x - 1, y - 1)] - left))
+        dcs[(x, y)] = dc
+        predicted = levels[:]
+        usable = top_intra or left_intra
+        if usable:
+            neighbour = acs[(x - 1, y) if from_left else (x, y - 1)]
+            for k in range(1, 8):
+                if from_left:
+                    predicted[8 * k] -= neighbour[1][k - 1]
+                else:
+                    predicted[k] -= neighbour[0][k - 1]
+        acs[(x, y)] = (levels[1:8], [levels[8 * k] for k in range(1, 8)])
+        scan = self.codes.inter_scans[0]
+        return {"dc": dc - (left if from_left else top), "luma": block < 4, "usable": usable,
+                "plain": [levels[p] for p in scan], "predicted": [predicted[p] for p in scan]}
+
+    def intra_ops(self, plan, prediction):
+        levels = plan["predicted"] if prediction and plan["usable"] else plan["plain"]
+        events = self.events_of(levels, start=1)
+        ops = [("dc", plan["luma"], plan["dc"])]
+        if events:
+            ops.append(("events", self.set_index(plan["luma"]), events))
+        return ops, bool(events)
+
+    def mark(self, row, column, blocks, intra):
+        for block in blocks:
+            name, x, y, _, _ = self.intra_neighbours(row, column, block)
+            self.intra[(name, x, y)] = intra
+            if not intra:
+                self.dc[name][(x, y)] = 0
+
+    def choose_prediction(self, plans):
+        limit = (1 << self.level_limit) - 1
+        fits = all(abs(v) <= limit for p in plans for v in p["predicted"])
+        return fits and self.rng.random() < 0.5
+
+    # Macroblocks.
+
+    def skip_vectors(self, row, column, four):
+        """The vectors a skipped macroblock would take, and their HYBRIDPRED bits, each chosen for the
+        closer prediction; None when the prediction is too far from the picture to skip."""
+        vectors, bits, error = [], [], 0
+        for block in range(4 if four else 1):
+            predicted, hybrid = self.predict_vector(row, column, block, not four)
+            size = 8 if four else 16
+            x, y = 16 * column + (block & 1) * 8, 16 * row + (block >> 1) * 8
+
+            def distance(vector):
+                prediction = predict_luma(self.reference[0], x, y, vector, size, self.mode == "bilinear",
+                                          self.rounding)
+                return sum(abs(self.target[0][y + r][x + c] - prediction[r][c])
+                           for r in range(size) for c in range(size))
+            if hybrid is not None:
+                a, c = hybrid
+                bit = int(distance(a) <= distance(c))
+                predicted = a if bit else c
+                bits.append(("put", bit, 1))
+            error += distance(predicted)
+            vectors.append(predicted)
+            self.store(row, column, [block] if four else range(4), predicted)
+        return (vectors, bits) if error <= 6 * 256 else None
+
+    def plan_p_macroblock(self, row, column, ops):
+        four = self.four[row][column]
+        self.mark(row, column, range(6), False)
+        skip = None
+        if self.rng.random() < self.skip_rate and not (four and self.narrow):
+            skip = self.skip_vectors(row, column, four)
+        self.skip[row][column] = int(skip is not None)
+        if self.four_raw:
+            ops.append(("put", four, 1))
+        if self.skip_raw:
+            ops.append(("put", int(skip is not None), 1))
+        if skip is not None:
+            ops.extend(skip[1])
+            self.count("four vectors skipped" if four else "skipped")
+        elif four:
+            self.plan_four(row, column, ops)
+        elif self.rng.random() < self.intra_rate:
+            self.plan_one_intra(row, column, ops)
+        else:
+            self.plan_one(row, column, ops)
+
+    def plan_one_intra(self, row, column, ops):
+        self.store(row, column, range(4), (0, 0))
+        self.mark(row, column, range(6), True)
+        plans = [self.plan_intra(row, column, block) for block in range(6)]
+        prediction = self.choose_prediction(plans)
+        blocks = [self.intra_ops(plan, prediction) for plan in plans]
+        pattern = sum(int(coded) << (5 - k) for k, (_, coded) in enumerate(blocks))
+        more = pattern != 0 or self.rng.random() < 0.3
+        ops.append(("code", self.codes.vector[self.mvtab][36 + 37 * more - 1]))
+        ops.append(("put", int(prediction), 1))  # ACPRED
+        if more:
+            ops.append(("code", self.codes.inter_pattern[self.cbptab][pattern]))
+        for block_ops, _ in blocks:
+            ops.extend(block_ops)
+        self.used["AC prediction"] += int(prediction)
+        self.count("intra")
+
+    def plan_one(self, row, column, ops):
+        hybrid = []
+        predicted, target = self.vector_for(row, column, 0, True, hybrid)
+        self.store(row, column, range(4), target)
+        prediction = self.predict_macroblock(row, column, [target], target)
+        residuals = [self.residual(row, column, k, prediction[k]) for k in range(6)]
+        shapes, level = self.choose_shapes(6)
+        planned = self.plan_inter(residuals, shapes)
+        pattern = sum(int(p is not None) << (5 - k) for k, p in enumerate(planned))
+        more = pattern != 0 or self.rng.random() < 0.1
+        ops.extend(self.difference_ops(predicted, target, more))
+        ops.extend(hybrid)
+        if more:
+            ops.append(("code", self.codes.inter_pattern[self.cbptab][pattern]))
+            ops.extend(self.transform_ops(planned, level, True))
+        first = True
+        for plan in planned:
+            if plan is not None:
+                ops.extend(self.inter_block_ops(plan, level, first))
+                first = False
+        self.count("one vector")
+
+    def residual(self, row, column, block, prediction):
+        if prediction is None:
+            return None
+        samples = self.samples(row, column, block)
+        return [[samples[r][c] - prediction[r][c] for c in range(8)] for r in range(8)]
+
+    def plan_four(self, row, column, ops):
+        vector_ops, luma_vectors = [], []
+        pattern = 0
+        coded = [False] * 6
+        intra_blocks = []
+        inter_block = self.rng.choice([0, 1, 2, 2, 3]) if self.narrow else None
+        for block in range(4):
+            if block != inter_block if self.narrow else self.rng.random() < self.intra_rate:
+                intra_blocks.append(block)
+                luma_vectors.append(None)
+                self.store(row, column, [block], (0, 0))
+                self.mark(row, column, [block], True)
+                pattern |= 1 << (5 - block)
+                vector_ops.append(("intra", block))
+                continue
+            hybrid = []
+            predicted, target = self.vector_for(row, column, block, False, hybrid)
+            if self.rng.random() < 0.3:
+                target = predicted
+            self.store(row, column, [block], target)
+            luma_vectors.append(target)
+            vector_ops.append(("inter", block, predicted, target, hybrid))
+        chroma_intra = len(intra_blocks) >= 3
+        if chroma_intra:
+            self.mark(row, column, [4, 5], True)
+            source = None
+        else:
+            inter = [v for v in luma_vectors if v is not None]
+            if len(inter) == 4:
+                source = tuple(halve_toward_zero(sum(v[k] for v in inter) - min(v[k] for v in inter)
+                                                 - max(v[k] for v in inter)) for k in range(2))
+            elif len(inter) == 3:
+                source = tuple(median3(*(v[k] for v in inter)) for k in range(2))
+            else:
+                source = tuple(halve_toward_zero(inter[0][k] + inter[1][k]) for k in range(2))
+        prediction = self.predict_macroblock(row, column, luma_vectors, source)
+        residuals = [self.residual(row, column, k, prediction[k]) for k in range(6)]
+        if self.rng.random() < 0.15:  # at times the vectors alone, so no ACPRED and no TTMB
+            residuals = [None] * 6
+        shapes, level = self.choose_shapes(6)
+        planned = self.plan_inter(residuals, shapes)
+        for k in range(6):
+            if prediction[k] is not None and planned[k] is not None:
+                coded[k] = True
+        intra_plans = {}
+        intra_set = set(intra_blocks) | ({4, 5} if chroma_intra else set())
+        for block in sorted(intra_set):
+            intra_plans[block] = self.plan_intra(row, column, block)
+        for block in range(4):
+            entry = vector_ops[block]
+            if entry[0] == "inter" and (coded[block] or entry[2] != entry[3] or self.rng.random() < 0.2):
+                pattern |= 1 << (5 - block)
+        neighbour = any(self.intra_neighbours(row, column, block)[3] or self.intra_neighbours(row, column, block)[4]
+                        for block in intra_set)
+        prediction_flag = neighbour and self.choose_prediction(list(intra_plans.values()))
+        intra_ops = {block: self.intra_ops(plan, prediction_flag) for block, plan in intra_plans.items()}
+        for block in (4, 5):
+            if (block in intra_ops and intra_ops[block][1]) or coded[block]:
+                pattern |= 1 << (5 - block)
+        ops.append(("code", self.codes.inter_pattern[self.cbptab][pattern]))
+        for block, entry in enumerate(vector_ops):
+            if entry[0] == "intra":
+                more = intra_ops[block][1]
+                ops.append(("code", self.codes.vector[self.mvtab][36 + 37 * more - 1]))
+            else:
+                _, _, predicted, target, hybrid = entry
+                if pattern >> (5 - block) & 1:
+                    ops.extend(self.difference_ops(predicted, target, coded[block]))
+                ops.extend(hybrid)
+        coded_inter = any(coded)
+        if not intra_set and not coded_inter:
+            self.count("four vectors, nothing coded")
+            return
+        if neighbour:
+            ops.append(("put", int(prediction_flag), 1))  # ACPRED
+            self.used["AC prediction"] += int(prediction_flag)
+        ops.extend(self.transform_ops([p if coded[k] else None for k, p in enumerate(planned)], level, coded_inter))
+        first = True
+        for block in range(6):
+            if block in intra_set:
+                ops.extend(intra_ops[block][0])
+            elif coded[block]:
+                ops.extend(self.inter_block_ops(planned[block], level, first))
+                first = False
+        self.count("four vectors" + (" with intra" if intra_set else ""))
+
+    # Writing.
+
+    def write_operations(self, ops):
+        level_size = self.rng.randint(1, 11) if self.pquant < 8 else self.rng.randint(2, 8)
+        run_size = self.rng.randint(3, 6)
+        for op in ops:
+            if op[0] != "events":
+                continue
+            ac = self.codes.sets[op[1]]
+            for e, event in enumerate(op[2]):
+                mode = self.choose_mode(ac, e == len(op[2]) - 1, *event, level_size, run_size)
+                event.append(mode)
+                if mode == 3:
+                    level_size = max(level_size, abs(event[1]).bit_length())
+                    run_size = max(run_size, event[0].bit_length())
+        bits = Bits()
+        first_mode3 = True
+        for op in ops:
+            if op[0] == "put":
+                bits.put(op[1], op[2])
+            elif op[0] == "code":
+                if op[1][1] == 0:
+                    raise ValueError("a symbol with no code")
+                bits.put(*op[1])
+            elif op[0] == "dc":
+                self.write_dc(bits, op[1], op[2])
+            else:
+                ac = self.codes.sets[op[1]]
+                for e, (run, level, mode) in enumerate(op[2]):
+                    first_mode3 = self.write_pair(bits, ac, e == len(op[2]) - 1, run, level, mode, first_mode3,
+                                                  level_size, run_size)
+        self.used["level size"], self.used["run size"] = level_size, run_size
+        return bits.data()
+
+
+def rcv(structure, width, height, frames, keys=None):
+    """An RCV file (ST 421 Annex L): the sequence layer, then each frame 40 ms on, a key frame unless
+    `keys` says otherwise."""
     data = struct.pack("<I", 0xC5 << 24 | len(frames)) + struct.pack("<I", 4) + structure
     data += struct.pack("<III", height, width, 0xC) + struct.pack("<III", 0, 0, 0xFFFFFFFF)
     for index, frame in enumerate(frames):
-        data += struct.pack("<II", 1 << 31 | len(frame), 40 * index) + frame
+        key = keys is None or keys[index]
+        data += struct.pack("<II", int(key) << 31 | len(frame), 40 * index) + frame
     return data
+
+
+def moving(width, height, count, rng):
+    """`count` pictures cut from one drawn canvas at an offset that wanders an even number of samples
+    a step, each with a patch drawn anew, and each step's motion in quarter samples."""
+    margin = 24
+    canvas = draw(width + 2 * margin, height + 2 * margin, rng, calm=False)
+    chroma_width, chroma_height = (width + 1) // 2, (height + 1) // 2
+    x = y = margin
+    pictures, motions = [], []
+    for index in range(count):
+        motion = (0, 0)
+        if index:
+            nx = min(max(x + rng.randrange(-6, 7, 2), 0), 2 * margin)
+            ny = min(max(y + rng.randrange(-6, 7, 2), 0), 2 * margin)
+            motion, x, y = (4 * (nx - x), 4 * (ny - y)), nx, ny
+        planes = [[row[x:x + width] for row in canvas[0][y:y + height]]]
+        planes += [[row[x // 2:x // 2 + chroma_width] for row in plane[y // 2:y // 2 + chroma_height]]
+                   for plane in canvas[1:]]
+        for plane in planes:
+            h, w = len(plane), len(plane[0])
+            x0, y0 = rng.randrange(w), rng.randrange(h)
+            value = rng.choice([None, rng.randrange(256)])
+            for py in range(y0, min(h, y0 + rng.randint(2, 12))):
+                for px in range(x0, min(w, x0 + rng.randint(2, 12))):
+                    plane[py][px] = rng.randrange(256) if value is None else value
+        pictures.append(planes)
+        motions.append(motion)
+    return pictures, motions
+
+
+def decode(path, width, height, count):
+    """FFmpeg's pictures of the RCV file at `path`, as raw 4:2:0, checked to be `count` and to come
+    with no complaint."""
+    decoded = subprocess.run(
+        ["ffmpeg", "-nostdin", "-loglevel", "error", "-threads", "1", "-f", "vc1test", "-i", path,
+         "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"],
+        capture_output=True, check=True)
+    if decoded.stderr:
+        sys.exit(f"{path}: FFmpeg said {decoded.stderr.decode(errors='replace')}")
+    size = width * height + 2 * ((width + 1) // 2) * ((height + 1) // 2)
+    if len(decoded.stdout) != size * count:
+        sys.exit(f"{path}: FFmpeg gave {len(decoded.stdout) / size} pictures")
+    return decoded.stdout
+
+
+def planes_of(raw, width, height):
+    """A raw 4:2:0 picture as three planes of rows."""
+    chroma_width, chroma_height = (width + 1) // 2, (height + 1) // 2
+    luma = [list(raw[y * width:(y + 1) * width]) for y in range(height)]
+    start = width * height
+    planes = [luma]
+    for _ in range(2):
+        planes.append([list(raw[start + y * chroma_width:start + (y + 1) * chroma_width])
+                       for y in range(chroma_height)])
+        start += chroma_width * chroma_height
+    return planes
+
+
+def write_reference(name, raw):
+    compressor = zlib.compressobj(9, zlib.DEFLATED, -15)
+    with open(os.path.join(OUT, f"{name}.yuv.deflate"), "wb") as out:
+        out.write(compressor.compress(raw) + compressor.flush())
+
+
+def encode_p_fixture(codes, name, spec, reached):
+    """A P fixture: each P-picture predicted from FFmpeg's own decode of the pictures before it, so the
+    encoder's references are the decoder's."""
+    profile, width, height, loop_filter, quantizer, extended_mv, interpolation, vstransform, fastuvmc, plan = spec
+    sequence = (profile, width, height, loop_filter, quantizer, extended_mv, interpolation, None)
+    structure = structure_c(profile, loop_filter, quantizer, extended_mv, interpolation, vstransform, fastuvmc)
+    rng = random.Random(name)
+    drawn, motions = moving(width, height, len(plan), rng)
+    path = os.path.join(OUT, f"{name}.rcv")
+    size = width * height + 2 * ((width + 1) // 2) * ((height + 1) // 2)
+    frames, keys, used, rounding, raw = [], [], [], 1, b""
+    for index, (kind, pqindex) in enumerate(plan):
+        if kind == "I":
+            picture = Picture(codes, sequence, pqindex, rng, index)
+            frames.append(picture.encode(drawn[index]))
+            rounding = 1
+        else:
+            rounding ^= 1
+            reference = planes_of(raw[(index - 1) * size:index * size], width, height)
+            picture = PPicture(codes, sequence, (vstransform, fastuvmc), pqindex, kind, rng, index, rounding)
+            frames.append(picture.encode_p(drawn[index], reference, motions[index]))
+        keys.append(kind == "I")
+        used.append(picture.used)
+        stream = rcv(structure, width, height, frames, keys)
+        with open(path, "wb") as out:
+            out.write(stream)
+        raw = decode(path, width, height, len(frames))
+    for index, planes in enumerate(drawn):
+        luma = [v for row in planes[0] for v in row]
+        quality = psnr(luma, raw[index * size:index * size + width * height])
+        print(f"{name} {index}: {plan[index]}, {quality:.1f} dB, {used[index]}")
+        if quality < 14:
+            sys.exit(f"{name} {index}: FFmpeg's picture is not the one drawn")
+        if plan[index][0] != "I":
+            reached["P modes"].add(plan[index][0])
+            reached["planes"] |= set(used[index]["planes"])
+            reached["ranges"].add(used[index]["range"])
+            reached["types"] = [a + b for a, b in zip(reached["types"], used[index]["types"])]
+            for key in ["escapes", "hybrid", "zero levels", "MB-level"]:
+                reached[key] += used[index][key]
+            for key, count in used[index]["macroblocks"].items():
+                reached["P macroblocks"][key] = reached["P macroblocks"].get(key, 0) + count
+    write_reference(name, raw)
+    print(f"{name}: {len(stream)} bytes of stream, {len(plan)} pictures")
 
 
 def psnr(ours, theirs):
@@ -476,6 +1461,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     reached = {"sets": set(), "level sizes": set(), "run sizes": set(), "PQUANT": set(), "DC": set(),
                "uniform": set(), "modes": [0, 0, 0, 0], "dc escapes": 0}
+    p_reached = {"P modes": set(), "planes": set(), "ranges": set(), "types": [0] * 8, "escapes": 0,
+                 "hybrid": 0, "zero levels": 0, "MB-level": 0, "P macroblocks": {}}
     for name, sequence in FIXTURES.items():
         profile, width, height, loop_filter, quantizer, extended_mv, interpolation, steps = sequence
         rng = random.Random(name)
@@ -518,11 +1505,11 @@ def main():
             print(f"{name} {index}: PQINDEX {steps[index]}, {quality:.1f} dB, {used[index]}")
             if quality < 14:
                 sys.exit(f"{name} {index}: FFmpeg's picture is not the one drawn")
-        compressor = zlib.compressobj(9, zlib.DEFLATED, -15)
-        with open(os.path.join(OUT, f"{name}.yuv.deflate"), "wb") as out:
-            out.write(compressor.compress(decoded.stdout) + compressor.flush())
+        write_reference(name, decoded.stdout)
         print(f"{name}: {len(stream)} bytes of stream, {len(steps)} pictures")
-    for key, value in reached.items():
+    for name, spec in PFIXTURES.items():
+        encode_p_fixture(codes, name, spec, p_reached)
+    for key, value in list(reached.items()) + list(p_reached.items()):
         print(f"reached {key}: {sorted(value) if isinstance(value, set) else value}")
 
 

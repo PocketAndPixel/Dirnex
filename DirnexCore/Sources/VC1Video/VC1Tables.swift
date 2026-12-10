@@ -4,6 +4,7 @@
 //   vc1_vlc_data.h  SHA-256 6618ec3ff270513bf823192eab1d6737d642fab940d4adeb98eb76afa018fd1d
 //   vc1acdata.h  SHA-256 46e7fb081521691d42d25c2a1e99ba4a69e74a903caf957826de99733a8f6d75
 //   vc1data.c  SHA-256 d6512ecc5bf55386ee203a2fd92bb2bc2785c625386cce7b6537373a54693956
+//   wmv2data.c  SHA-256 30d538a651d27720e3f5ac1e07022170d29af10b27626ad30288343863f977c8
 
 extension VC1Tables {
     /// `ff_msmp4_mb_i_table`: the I-picture CBPCY code (ST 421 Table 168), symbol the six-bit value.

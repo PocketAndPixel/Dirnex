@@ -65,15 +65,28 @@ public struct ASFStream: Equatable, Sendable {
     }
 
     /// What a decoder needs for this stream, by the rules an AVI stream with the same format follows
-    /// (`AVIStream.sampleFormat(firstFrame:)`), or `nil` for a codec not handled there, WMV and WMA
-    /// among them, and for an encrypted stream.
+    /// (`AVIStream.sampleFormat(firstFrame:)`), or `nil` for a codec not handled there, WMV other than
+    /// WMV3 and WMA among them, and for an encrypted stream. WMV3 is the core's to decode
+    /// (`VC1VisualDecoder`, PLAN.md §M44 ▸ Slice 4), with its sequence header from the format.
     public func sampleFormat(firstFrame: Data?) -> MediaSampleFormat? {
-        guard !isEncrypted, let format = aviTwin.sampleFormat(firstFrame: firstFrame) else { return nil }
+        guard !isEncrypted, let format = aviTwin.sampleFormat(firstFrame: firstFrame) ?? wmv3Format
+        else { return nil }
         if case var .video(picture) = format, let pixelAspectRatio {
             picture.pixelAspectRatio = pixelAspectRatio
             return .video(picture)
         }
         return format
+    }
+
+    /// A WMV3 picture's format: its size, and the sequence header its format's extra bytes hold.
+    private var wmv3Format: MediaSampleFormat? {
+        guard let video, video.compression == "WMV3", !extraData.isEmpty else { return nil }
+        return .video(.init(
+            codec: VC1VisualDecoder.codec,
+            width: video.width,
+            height: video.height,
+            atoms: [VC1VisualDecoder.sequenceAtom: extraData]
+        ))
     }
 
     /// The format's codec, as the card names it.

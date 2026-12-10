@@ -3,11 +3,14 @@ import Testing
 
 @testable import VC1Video
 
-/// The VC-1 decoder against FFmpeg on minted streams (PLAN.md §M44 ▸ Slice 3). FFmpeg has no VC-1
-/// encoder, so `scripts/generate_vc1_fixtures.py` is one: it writes I-pictures that reach what the WMV
-/// sample on this Mac does not (PQUANT 1 and from 8 up, every quantizer and coding set, the DC escape,
-/// every escape-mode size, the simple profile, sizes of no whole macroblocks), and FFmpeg's decode of
-/// them is the reference.
+/// The VC-1 decoder against FFmpeg on minted streams (PLAN.md §M44 ▸ Slices 3 and 4). FFmpeg has no
+/// VC-1 encoder, so `scripts/generate_vc1_fixtures.py` is one, and FFmpeg's decode of what it writes is
+/// the reference. Its I-pictures reach what the WMV sample on this Mac does not: PQUANT 1 and from 8
+/// up, every quantizer and coding set, the DC escape, every escape-mode size, the simple profile, and
+/// sizes of no whole macroblocks. Its P-pictures (the `p-` streams) reach the half-sample bicubic
+/// mode, every vector range, FASTUVMC, every transform type at frame, macroblock and block level, every
+/// bitplane coding, the non-uniform quantizer's level 0, VSTRANSFORM off, and a picture one macroblock
+/// wide, none of which the sample asks for.
 @Suite("VC-1 decoder, minted streams")
 struct VC1DecoderTests {
     static let names = [
@@ -15,7 +18,12 @@ struct VC1DecoderTests {
         "main-high-steps",
         "simple-odd",
         "main-explicit-odd",
-        "main-nonuniform"
+        "main-nonuniform",
+        "p-main-modes",
+        "p-main-odd",
+        "p-simple",
+        "p-main-nonuniform",
+        "p-main-narrow"
     ]
 
     @Test("each picture matches FFmpeg's, byte for byte", arguments: names)
@@ -32,20 +40,22 @@ struct VC1DecoderTests {
         #expect(decoder.damagedPictures == 0)
     }
 
-    /// The negative control: the comparison above sees one bit.
-    @Test("a flipped bit changes the picture")
-    func flippedBit() throws {
-        let stream = try VC1Fixtures.stream("main-low-steps")
-        let reference = try VC1Fixtures.reference(
-            "main-low-steps",
-            width: stream.width,
-            height: stream.height
-        )
-        var frame = stream.frames[0]
-        frame[frame.count / 2] ^= 0x10
+    /// The negative control: the comparison above sees one bit, in an I-picture and in a P-picture.
+    @Test(
+        "a flipped bit changes the picture",
+        arguments: [("main-low-steps", 0), ("p-main-modes", 3)]
+    )
+    func flippedBit(name: String, index: Int) throws {
+        let stream = try VC1Fixtures.stream(name)
+        let reference = try VC1Fixtures.reference(name, width: stream.width, height: stream.height)
         let decoder = try #require(stream.decoder())
+        for frame in stream.frames.prefix(index) {
+            _ = decoder.decode(frame)
+        }
+        var frame = stream.frames[index]
+        frame[frame.count / 2] ^= 0x10
         let picture = try #require(decoder.decode(frame))
-        #expect(!VC1Difference(picture, reference[0]).isNone)
+        #expect(!VC1Difference(picture, reference[index]).isNone)
     }
 
     @Test("a picture cut short is counted damaged, and the next one decodes whole")
@@ -76,13 +86,48 @@ struct VC1DecoderTests {
         #expect(decoder.decode([]) == nil)
     }
 
-    @Test("a P-picture gives nothing yet")
-    func predicted() throws {
-        let stream = try VC1Fixtures.stream("main-high-steps")
+    @Test("a P-picture cut short is counted damaged, and the I-picture after it decodes whole")
+    func predictedCutShort() throws {
+        let stream = try VC1Fixtures.stream("p-simple")
+        let reference = try VC1Fixtures.reference(
+            "p-simple",
+            width: stream.width,
+            height: stream.height
+        )
         let decoder = try #require(stream.decoder())
-        _ = decoder.decode(stream.frames[0])
-        // FRMCNT 00, then PTYPE 1: a P-picture in a sequence without interpolation or B-pictures.
-        #expect(decoder.decode([0b0010_0000, 0xFF, 0xFF]) == nil)
+        for frame in stream.frames.prefix(3) {
+            _ = decoder.decode(frame)
+        }
+        #expect(decoder.decode(Array(stream.frames[3].prefix(stream.frames[3].count / 2))) != nil)
+        #expect(decoder.damagedPictures == 1)
+        // Frame 4 is an I-picture, and the P-picture after it predicts from it with RND set anew.
+        for index in 4..<6 {
+            let picture = try #require(decoder.decode(stream.frames[index]))
+            #expect(VC1Difference(picture, reference[index]).isNone, "picture \(index)")
+        }
+        #expect(decoder.damagedPictures == 1)
+    }
+
+    @Test("a P-picture with no picture before it gives nothing")
+    func predictedFirst() throws {
+        let stream = try VC1Fixtures.stream("p-main-modes")
+        let decoder = try #require(stream.decoder())
+        #expect(decoder.decode(stream.frames[1]) == nil)
+        #expect(decoder.damagedPictures == 0)
+    }
+
+    /// Intensity compensation (ST 421 §8.3.8) is refused: the WMV sample never asks for it, and FFmpeg
+    /// is no exact reference for it to test against.
+    @Test("a P-picture with intensity compensation repeats the one before and is counted damaged")
+    func intensityCompensation() throws {
+        let stream = try VC1Fixtures.stream("p-main-narrow")
+        let decoder = try #require(stream.decoder())
+        let first = try #require(decoder.decode(stream.frames[0]))
+        // FRMCNT 00, PTYPE 1, PQINDEX 9 (01001, PQUANT 6), MVRANGE 0, MVMODE 0001 (intensity
+        // compensation), then zeros: MVMODE2, LUMSCALE and LUMSHIFT, and raw bitplanes.
+        let packet: [UInt8] = [0b0010_1001, 0b0000_1000] + Array(repeating: 0, count: 8)
+        #expect(decoder.decode(packet) == first)
+        #expect(decoder.damagedPictures == 1)
     }
 
     @Test("bytes at random never read past a buffer, whatever they decode to")

@@ -83,3 +83,78 @@ enum VC1LoopFilter {
         }
     }
 }
+
+extension VC1LoopFilter {
+    // swiftlint:disable function_parameter_count
+    /// The P-picture loop filter over one plane of `columns` × `rows` blocks (§8.6.2, docs/VC1-VIDEO.md
+    /// ▸ The loop filter in P-pictures). `edges` holds each block's `VC1Edges` facts, and `vectors`
+    /// each block's vector, x then y. Every horizontal edge first, block edges before the edges inside
+    /// blocks, then every vertical edge the same way.
+    static func filterPredicted(
+        _ plane: UnsafeMutablePointer<UInt8>,
+        stride: Int,
+        columns: Int,
+        rows: Int,
+        edges: UnsafeMutablePointer<UInt8>,
+        vectors: UnsafeMutablePointer<Int32>,
+        quantizer: Int
+    ) {
+        let quantizer = Int32(quantizer)
+        func whole(_ first: Int, _ second: Int) -> Bool {
+            (edges[first] | edges[second]) & VC1Edges.intra != 0
+                || vectors[2 &* first] != vectors[2 &* second] || vectors[2 &* first &+ 1] != vectors[
+                    2 &* second &+ 1
+                ]
+        }
+        // Between blocks above and below: the left half when either's quarter beside it is coded, and
+        // so on, or the whole edge.
+        for row in 1..<max(rows, 1) {
+            for column in 0..<columns {
+                let top = (row &- 1) &* columns &+ column, bottom = top &+ columns
+                let edge = plane + (row &* 8 &* stride &+ column &* 8)
+                let all = whole(top, bottom)
+                if all || (edges[top] & VC1Edges.bottomLeft) | (edges[bottom] & VC1Edges.topLeft) != 0 {
+                    filterSegment(edge, across: stride, along: 1, quantizer: quantizer)
+                }
+                if all || (edges[top] & VC1Edges.bottomRight) | (edges[bottom] & VC1Edges.topRight) != 0 {
+                    filterSegment(edge + 4, across: stride, along: 1, quantizer: quantizer)
+                }
+            }
+        }
+        for index in 0..<rows &* columns where edges[index] & VC1Edges.horizontalInside != 0 {
+            let offset = ((index / columns) &* 8 &+ 4) &* stride &+ (index % columns) &* 8
+            let edge = plane + offset
+            if edges[index] & (VC1Edges.topLeft | VC1Edges.bottomLeft) != 0 {
+                filterSegment(edge, across: stride, along: 1, quantizer: quantizer)
+            }
+            if edges[index] & (VC1Edges.topRight | VC1Edges.bottomRight) != 0 {
+                filterSegment(edge + 4, across: stride, along: 1, quantizer: quantizer)
+            }
+        }
+        // Between blocks to the left and right, then down the middle of blocks.
+        for row in 0..<rows {
+            for column in 1..<max(columns, 1) {
+                let right = row &* columns &+ column, left = right &- 1
+                let edge = plane + (row &* 8 &* stride &+ column &* 8)
+                let all = whole(left, right)
+                if all || (edges[left] & VC1Edges.topRight) | (edges[right] & VC1Edges.topLeft) != 0 {
+                    filterSegment(edge, across: 1, along: stride, quantizer: quantizer)
+                }
+                if all || (edges[left] & VC1Edges.bottomRight) | (edges[right] & VC1Edges.bottomLeft) != 0 {
+                    filterSegment(edge + 4 &* stride, across: 1, along: stride, quantizer: quantizer)
+                }
+            }
+        }
+        for index in 0..<rows &* columns where edges[index] & VC1Edges.verticalInside != 0 {
+            let offset = (index / columns) &* 8 &* stride &+ (index % columns) &* 8 &+ 4
+            let edge = plane + offset
+            if edges[index] & (VC1Edges.topLeft | VC1Edges.topRight) != 0 {
+                filterSegment(edge, across: 1, along: stride, quantizer: quantizer)
+            }
+            if edges[index] & (VC1Edges.bottomLeft | VC1Edges.bottomRight) != 0 {
+                filterSegment(edge + 4 &* stride, across: 1, along: stride, quantizer: quantizer)
+            }
+        }
+    }
+    // swiftlint:enable function_parameter_count
+}

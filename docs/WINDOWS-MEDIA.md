@@ -1,8 +1,9 @@
 # Windows Media
 
-What `DirnexCore` does with Windows Media files (PLAN.md §M44): the ASF container, WMA versions 1
-and 2, and later WMV3. FFmpeg's demuxer and decoders are the reference. Their licence is the LGPL, so the core
-must not become a work based on their code (PLAN.md §M43 ▸ Decided 2026-12-08):
+What `DirnexCore` does with Windows Media files (PLAN.md §M44): the ASF container and WMA versions 1
+and 2. WMV3, the picture, is VC-1's simple and main profiles, written from SMPTE ST 421 in
+[VC1-VIDEO.md](VC1-VIDEO.md). FFmpeg's demuxer and decoders are the reference. Their licence is the
+LGPL, so the core must not become a work based on their code (PLAN.md §M43 ▸ Decided 2026-12-08):
 
 - FFmpeg's process is written down here first, in our own words, as behaviour, with no code.
 - The Swift is written from this file, not translated from FFmpeg's C.

@@ -13,12 +13,14 @@ public enum MediaSampleFormat: Equatable, Sendable {
     case audio(Audio)
 
     public struct Video: Equatable, Sendable {
-        /// The codec type: `avc1`, `hvc1`, `av01`, `vp09`, `vp08`, `mp1v`, `mp2v`, `mp4v`.
+        /// The codec type: `avc1`, `hvc1`, `av01`, `vp09`, `vp08`, `mp1v`, `mp2v`, `mp4v`, or `WMV3`, which
+        /// only the core decodes.
         public var codec: UInt32
         public var width: Int
         public var height: Int
         /// The sample description's extension atoms by their names (`avcC`, `hvcC`, `av1C`, `vpcC`,
-        /// `esds`), each the box's payload without its size and name.
+        /// `esds`), each the box's payload without its size and name, and WMV3's sequence header
+        /// (`VC1VisualDecoder.sequenceAtom`).
         public var atoms: [String: Data]
         /// How wide a pixel is shown against how tall, where the file says it is not square.
         public var pixelAspectRatio: PixelAspectRatio?

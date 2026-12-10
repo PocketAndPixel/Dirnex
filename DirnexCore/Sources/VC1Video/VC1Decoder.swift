@@ -1,14 +1,16 @@
 // Written from SMPTE ST 421:2013 (docs/VC1-VIDEO.md); nothing here is FFmpeg's.
 
-/// Decodes a WMV3 stream: VC-1's simple and main profiles (ST 421, docs/VC1-VIDEO.md). This slice
-/// decodes I-pictures (PLAN.md §M44 ▸ Slice 3); a P- or B-picture gives no picture yet, and the
-/// tools `VC1Sequence.unsupportedTool` names are not decoded.
+/// Decodes a WMV3 stream: VC-1's simple and main profiles (ST 421, docs/VC1-VIDEO.md), its I- and
+/// P-pictures (PLAN.md §M44 ▸ Slices 3 and 4). A B-picture gives no picture yet, and the tools
+/// `VC1Sequence.unsupportedTool` names are not decoded.
 public final class VC1Decoder {
     public let sequence: VC1Sequence
     private let buffers: VC1Buffers
     /// Which frame holds the latest reference picture, and whether there is one.
     private var reference = 0
     private var hasReference = false
+    /// RND (§8.3.7): 1 after a key picture, flipped by each P-picture.
+    private var rounding: Int32 = 1
     /// Pictures whose bits ran out or broke a code before their last macroblock.
     public private(set) var damagedPictures = 0
 
@@ -27,14 +29,19 @@ public final class VC1Decoder {
         VC1Sequence(width: width, height: height, configuration: configuration)?.unsupportedTool == nil
     }
 
-    /// Decodes one picture. Returns it, or nil for a picture this slice does not decode or a damaged
-    /// header. A picture of one byte or none is a skipped one (§7.1.1.4), which repeats the reference.
+    /// Decodes one picture. Returns it, or nil for a B-picture, a P-picture with no picture before it,
+    /// or a damaged header. A picture of one byte or none is a skipped one (§7.1.1.4), which repeats
+    /// the reference.
     public func decode(_ packet: [UInt8]) -> VC1Picture? {
         guard packet.count > 1 else { return hasReference ? picture(reference) : nil }
         return packet.withUnsafeBytes { raw -> VC1Picture? in
             var reader = VC1BitReader(raw)
             defer { reader.free() }
-            guard let header = VC1PictureHeader(&reader, sequence: sequence) else { return nil }
+            // PTYPE sets RND whether or not the rest of the header reads.
+            var peek = reader
+            peek.skip((sequence.frameInterpolation ? 1 : 0) + 2 + (sequence.rangeReduction ? 1 : 0))
+            if peek.readBit() { rounding ^= 1 } else { rounding = 1 }
+            guard let header = VC1PictureHeader(&reader, sequence: sequence, buffers: buffers) else { return nil }
             switch header.kind {
             case .intra:
                 let target = hasReference ? 1 - reference : reference
@@ -42,7 +49,27 @@ public final class VC1Decoder {
                 reference = target
                 hasReference = true
                 return picture(target)
-            case .bidirectionalIntra, .predicted, .bidirectional:
+            case .predicted:
+                guard hasReference, let inter = header.inter else { return nil }
+                if inter.intensityCompensation {
+                    damagedPictures += 1
+                    return picture(reference)
+                }
+                let target = 1 - reference
+                var picture = VC1PredictedPicture(
+                    buffers: buffers, frame: buffers.frames[target],
+                    reference: buffers.frames[reference],
+                    header: header, inter: inter, rounding: rounding,
+                    fastChroma: sequence.fastChromaMotion
+                )
+                if !picture.decode(&reader) { damagedPictures += 1 }
+                if sequence.loopFilter { buffers.frames[target].filterPredicted(
+                    buffers,
+                    quantizer: header.quantizer
+                ) }
+                reference = target
+                return self.picture(target)
+            case .bidirectionalIntra, .bidirectional:
                 return nil
             }
         }
@@ -129,6 +156,24 @@ struct VC1Frame {
     }
 }
 
+extension VC1Frame {
+    /// The P-picture loop filter over all three planes (§8.6.2), at PQUANT.
+    func filterPredicted(_ buffers: VC1Buffers, quantizer: Int) {
+        VC1LoopFilter.filterPredicted(
+            luma, stride: buffers.lumaStride, columns: 2 * buffers.columns, rows: 2 * buffers.rows,
+            edges: buffers.lumaEdges, vectors: buffers.vectors, quantizer: quantizer
+        )
+        let chroma = buffers.columns * buffers.rows
+        for (plane, samples) in [cb, cr].enumerated() {
+            VC1LoopFilter.filterPredicted(
+                samples, stride: buffers.chromaStride, columns: buffers.columns, rows: buffers.rows,
+                edges: buffers.chromaEdges + plane * chroma, vectors: buffers.chromaVectors,
+                quantizer: quantizer
+            )
+        }
+    }
+}
+
 /// The decoder's memory for one sequence, allocated once.
 final class VC1Buffers {
     let columns: Int
@@ -150,6 +195,20 @@ final class VC1Buffers {
     let block: UnsafeMutablePointer<Int32>
     /// The normal, horizontal and vertical intra scans (Tables 233 to 235), 64 each.
     let scans: UnsafeMutablePointer<UInt8>
+    /// The inter 8×8, 8×4, 4×8 and 4×4 scans (Tables 236 to 239), 64, 32, 32 and 16.
+    let interScans: UnsafeMutablePointer<UInt8>
+    /// A P-picture's bitplanes, a byte a macroblock: MVTYPEMB and SKIPMB.
+    let fourVector: UnsafeMutablePointer<UInt8>
+    let skipped: UnsafeMutablePointer<UInt8>
+    /// Each luma block's vector, x then y, `2·columns` blocks to a row, and each macroblock's chroma
+    /// vector before FASTUVMC (docs/VC1-VIDEO.md ▸ The loop filter in P-pictures).
+    let vectors: UnsafeMutablePointer<Int32>
+    let chromaVectors: UnsafeMutablePointer<Int32>
+    /// A P-picture's facts about each block, a byte a block (`VC1Edges`): per luma block, `2·columns`
+    /// to a row, then per Cb block and per Cr block, `columns` to a row.
+    let lumaEdges: UnsafeMutablePointer<UInt8>
+    let chromaEdges: UnsafeMutablePointer<UInt8>
+    let motion: VC1MotionScratch
     private let allocations: [UnsafeMutableRawPointer]
 
     init(sequence: VC1Sequence) {
@@ -184,6 +243,23 @@ final class VC1Buffers {
         scans.update(
             from: VC1Tables.intraNormalScan + VC1Tables.intraHorizontalScan + VC1Tables.intraVerticalScan,
             count: 192
+        )
+        interScans = allocate(144, UInt8(0))
+        interScans.update(
+            from: VC1Tables.interScan8x8 + VC1Tables.interScan8x4 + VC1Tables.interScan4x8
+                + VC1Tables.interScan4x4,
+            count: 144
+        )
+        let macroblocks = columns * rows
+        fourVector = allocate(macroblocks, UInt8(0))
+        skipped = allocate(macroblocks, UInt8(0))
+        vectors = allocate(2 * lumaBlocks, Int32(0))
+        chromaVectors = allocate(2 * macroblocks, Int32(0))
+        lumaEdges = allocate(lumaBlocks, UInt8(0))
+        chromaEdges = allocate(2 * macroblocks, UInt8(0))
+        motion = VC1MotionScratch(
+            window: allocate(19 * 19, UInt8(0)),
+            filtered: allocate(16 * 19, Int32(0))
         )
         self.allocations = allocations
     }

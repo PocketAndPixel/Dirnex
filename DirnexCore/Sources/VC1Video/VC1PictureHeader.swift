@@ -1,7 +1,7 @@
 // Written from SMPTE ST 421:2013 (docs/VC1-VIDEO.md ▸ The picture header); nothing here is FFmpeg's.
 
-/// A simple- or main-profile picture header (ST 421 §7.1.1, Tables 16 and 17), as far as an I- or
-/// BI-picture needs it. The header of a P- or B-picture is read only as far as its type.
+/// A simple- or main-profile picture header (ST 421 §7.1.1, Tables 16, 17 and 19), for an I-, BI- or
+/// P-picture. The header of a B-picture is read only as far as its type.
 struct VC1PictureHeader {
     enum Kind: Equatable {
         case intra
@@ -20,14 +20,18 @@ struct VC1PictureHeader {
     /// HALFQP: the step is PQUANT and a half.
     let halfStep: Bool
     let uniform: Bool
-    /// TRANSACFRM2, the coding set index for luma, and TRANSACFRM, for chroma: 0 to 2.
+    /// TRANSACFRM2, the coding set index for luma, and TRANSACFRM, for chroma: 0 to 2. A P-picture
+    /// has TRANSACFRM alone, for both.
     let lumaCodingSet: Int
     let chromaCodingSet: Int
     /// TRANSDCTAB: the high-motion DC tables rather than the low-motion ones.
     let highMotionDC: Bool
+    /// A P-picture's own fields.
+    let inter: VC1InterHeader?
 
-    /// Reads the header, leaving `reader` at the first macroblock, or nil for a reserved value.
-    init?(_ reader: inout VC1BitReader, sequence: VC1Sequence) {
+    /// Reads the header, leaving `reader` at the first macroblock, or nil for a reserved value or bits
+    /// no code holds. A P-picture's bitplanes go into `buffers`.
+    init?(_ reader: inout VC1BitReader, sequence: VC1Sequence, buffers: VC1Buffers) {
         if sequence.frameInterpolation { reader.skip(1) } // INTERPFRM
         reader.skip(2) // FRMCNT
         if sequence.rangeReduction { reader.skip(1) } // RANGEREDFRM
@@ -40,7 +44,7 @@ struct VC1PictureHeader {
             guard let fraction = VC1PictureHeader.readFraction(&reader) else { return nil }
             kind = fraction == 0 ? .bidirectionalIntra : .bidirectional
         }
-        guard kind == .intra || kind == .bidirectionalIntra else {
+        guard kind != .bidirectional else {
             quantizer = 0
             quantizerIndex = 0
             halfStep = false
@@ -48,9 +52,10 @@ struct VC1PictureHeader {
             lumaCodingSet = 0
             chromaCodingSet = 0
             highMotionDC = false
+            inter = nil
             return
         }
-        reader.skip(7) // BF
+        if kind != .predicted { reader.skip(7) } // BF
         let index = reader.read(5) // PQINDEX
         guard index > 0 else { return nil }
         quantizerIndex = index
@@ -62,10 +67,21 @@ struct VC1PictureHeader {
         case .nonUniform: uniform = false
         case .uniform: uniform = true
         }
-        if sequence.extendedMotionVectors { _ = reader.readOnes(limit: 3) } // MVRANGE, unused here
-        if sequence.multiresolution, kind == .intra { reader.skip(2) } // RESPIC
-        chromaCodingSet = VC1PictureHeader.readCodingSet(&reader) // TRANSACFRM
-        lumaCodingSet = VC1PictureHeader.readCodingSet(&reader) // TRANSACFRM2
+        let motionRange = sequence.extendedMotionVectors ? reader.readOnes(limit: 3) : 0 // MVRANGE
+        if sequence.multiresolution { reader.skip(2) } // RESPIC
+        if kind == .predicted {
+            guard let inter = VC1InterHeader(
+                &reader, sequence: sequence, buffers: buffers, quantizer: quantizer,
+                motionRange: motionRange
+            ) else { return nil }
+            self.inter = inter
+            chromaCodingSet = VC1PictureHeader.readCodingSet(&reader) // TRANSACFRM
+            lumaCodingSet = chromaCodingSet
+        } else {
+            inter = nil
+            chromaCodingSet = VC1PictureHeader.readCodingSet(&reader) // TRANSACFRM
+            lumaCodingSet = VC1PictureHeader.readCodingSet(&reader) // TRANSACFRM2
+        }
         highMotionDC = reader.readBit() // TRANSDCTAB
     }
 

@@ -166,7 +166,11 @@ struct VC1HeaderTests {
         bytes.withUnsafeBytes { raw in
             var reader = VC1BitReader(raw)
             defer { reader.free() }
-            let picture = VC1PictureHeader(&reader, sequence: sequence)
+            let picture = VC1PictureHeader(
+                &reader,
+                sequence: sequence,
+                buffers: VC1Buffers(sequence: sequence)
+            )
             return (picture, reader.position)
         }
     }
@@ -224,6 +228,110 @@ struct VC1RuleTests {
             }
         }
         return out
+    }
+
+    static let matrix4: [[Int32]] = [
+        [17, 17, 17, 17],
+        [22, 10, -10, -22],
+        [17, -17, -17, 17],
+        [10, -22, 22, -10]
+    ]
+
+    /// A part `width` × `height` (row × 8 + column in the 8 × 8 block) by Annex A's matrix products:
+    /// rows `(D · T + 4) >> 3`, then columns `(T' · E + 64) >> 7`, an 8-point column adding 1 in its
+    /// last four rows.
+    static func residual(_ input: [Int32], width: Int, height: Int) -> [Int32] {
+        let across = width == 8 ? matrix : matrix4, down = height == 8 ? matrix : matrix4
+        var rows = [Int32](repeating: 0, count: 64), out = rows
+        for row in 0..<height {
+            for output in 0..<width {
+                let sum = (0..<width).reduce(Int32(0)) { $0 + input[row * 8 + $1] * across[$1][
+                    output
+                ] }
+                rows[row * 8 + output] = (sum + 4) >> 3
+            }
+        }
+        for column in 0..<width {
+            for output in 0..<height {
+                let sum = (0..<height).reduce(Int32(0)) { $0 + down[$1][output] * rows[
+                    $1 * 8 + column
+                ] }
+                out[output * 8 + column] = (sum + (height == 8 && output >= 4 ? 1 : 0) + 64) >> 7
+            }
+        }
+        return out
+    }
+
+    @Test(
+        "each transform size gives Annex A's matrix product, added to the prediction and clamped",
+        arguments: [(8, 8), (8, 4), (4, 8), (4, 4)]
+    )
+    func residualTransforms(width: Int, height: Int) {
+        var generator = SeededGenerator(seed: 0x5643_3134 &+ UInt64(width * 8 + height))
+        let block = UnsafeMutablePointer<Int32>.allocate(capacity: 64)
+        let target = UnsafeMutablePointer<UInt8>.allocate(capacity: 64)
+        defer {
+            block.deallocate()
+            target.deallocate()
+        }
+        for trial in 0..<300 {
+            let size: Int32 = trial % 2 == 0 ? 12 : 60
+            let input = (0..<64).map { index -> Int32 in
+                index % 8 < width && index / 8 < height ? Int32.random(
+                    in: -size...size,
+                    using: &generator
+                ) : 0
+            }
+            block.update(from: input, count: 64)
+            target.initialize(repeating: 128, count: 64)
+            switch (width, height) {
+            case (8, 8): VC1Transform.add8x8(block, to: target, stride: 8)
+            case (8, 4): VC1Transform.add8x4(block, to: target, stride: 8)
+            case (4, 8): VC1Transform.add4x8(block, to: target, stride: 8)
+            default: VC1Transform.add4x4(block, to: target, stride: 8)
+            }
+            let expected = Self.residual(input, width: width, height: height).enumerated().map { index, value in
+                index % 8 < width && index / 8 < height ? UInt8(clamping: 128 + value) : 128
+            }
+            #expect(
+                Array(UnsafeBufferPointer(start: target, count: 64)) == expected,
+                "trial \(trial)"
+            )
+        }
+    }
+
+    /// Annex A gives the inverse transform 10 bits (above −512, at most 511), so a residual past 9 bits
+    /// is added whole. FFmpeg 9.1 on this Mac wraps one into 9 bits, so it is no reference here: its C
+    /// transform gives these same ±262, and its build on this Mac makes 2 + 262 into 0
+    /// (docs/VC1-VIDEO.md ▸ Tests).
+    @Test("a residual past 9 bits is added whole, as Annex A's 10 bits allow")
+    func tenBitResidual() {
+        // An inter block an encoder wrote for an edge of 0 to 255: its residual runs to ±262.
+        let coefficients: [(Int, Int32)] = [
+            (8, 918), (9, 702), (10, -126), (11, -162), (12, 90), (13, 72), (14, -54), (15, 36),
+            (24, -288), (25, -234), (26, 36), (27, 54), (28, -36), (29, -18), (30, 18),
+            (40, 252), (41, 198), (42, -36), (43, -36), (44, 18), (45, 18), (47, 18),
+            (56, -126), (57, -90), (58, 18), (59, 18), (60, -18), (61, -18)
+        ]
+        let block = UnsafeMutablePointer<Int32>.allocate(capacity: 64)
+        defer { block.deallocate() }
+        block.initialize(repeating: 0, count: 64)
+        for (index, value) in coefficients {
+            block[index] = value
+        }
+        var input = [Int32](repeating: 0, count: 64)
+        for (index, value) in coefficients {
+            input[index] = value
+        }
+        #expect(Self.residual(input, width: 8, height: 8)[17] == 262)
+        #expect(Self.residual(input, width: 8, height: 8)[41] == -262)
+        var prediction = [UInt8](repeating: 2, count: 64)
+        prediction.withUnsafeMutableBufferPointer { VC1Transform.add8x8(
+            block,
+            to: $0.baseAddress!,
+            stride: 8
+        ) }
+        #expect(prediction[17] == 255 && prediction[41] == 0)
     }
 
     /// Two blocks side by side, 100 on the left and 104 on the right, with `row` set apart.
