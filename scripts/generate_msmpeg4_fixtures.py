@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Writes the MS-MPEG-4 v3 decoder's test fixtures (PLAN.md §M45 ▸ Slice 1).
+"""Writes the MS-MPEG-4 v3 decoder's test fixtures (PLAN.md §M45 ▸ Slices 1 and 2).
 
 Two kinds, each an AVI file tagged `MP43` and the pictures FFmpeg's decoder makes of it, as raw 4:2:0
 compressed with DEFLATE (no zlib header), which `NSData.decompressed(using: .zlib)` reads:
 
-- `ffmpeg-*`: FFmpeg's own encoder over its `testsrc2` pattern, key pictures only. It reaches all
-  three escapes, the DC escape and run-level tables 0 to 2, but always DC table 1, one slice and no
-  AC prediction.
-- `minted-*`: this script's own encoder of key pictures, written from docs/MSMPEG4-VIDEO.md, over
-  pictures it draws itself. It reaches what neither FFmpeg's encoder nor the ASF sample on this Mac
-  does: AC prediction from the left and from above, up to five slices, both DC tables, every pair of
-  run-level tables, quantisers 1 to 31, and the end of a key picture with no extension and with too
-  many bits for one, beside the usual one with the flip-flop alternating.
+- `ffmpeg-*`: FFmpeg's own encoder over its `testsrc2` pattern, key pictures only, and `ffmpeg-p-*`
+  with P-pictures. They reach all three escapes, the DC escape and run-level tables 0 to 2, but
+  always DC table 1, one slice and no AC prediction, and in P-pictures always the skip bit and vector
+  table 1.
+- `minted-*`: this script's own encoder, written from docs/MSMPEG4-VIDEO.md, over pictures it draws
+  itself. It reaches what neither FFmpeg's encoder nor the ASF sample on this Mac does: AC prediction
+  from the left and from above, up to five slices, both DC tables, every pair of run-level tables,
+  quantisers 1 to 31, and the end of a key picture with no extension and with too many bits for one,
+  beside the usual one with the flip-flop alternating. In P-pictures, `minted-motion*` reach both
+  vector tables, vector escapes and wraps, vectors reaching past the edge, no skip bit, intra
+  macroblocks with AC prediction beside inter ones, bands below the first, and both roundings.
 
 Run from the repository's root:
 
@@ -43,18 +46,29 @@ VC1 = os.path.join("DirnexCore", "Sources", "VC1Video")
 MPEG4 = os.path.join("DirnexCore", "Sources", "MPEG4Video", "MPEG4Tables.swift")
 OUT = os.path.join("DirnexCore", "Tests", "DirnexCoreTests", "Fixtures", "MSMPEG4")
 
-# FFmpeg's encoder: name, size, quantiser and picture count.
+# FFmpeg's encoder: name, size, quantiser, picture count, pictures from one key picture to the next,
+# and the pattern's frame rate, which sets how far it moves between pictures.
 ENCODED = {
-    "ffmpeg-176x144-q8": (176, 144, 8, 4),
-    "ffmpeg-64x48-q2": (64, 48, 2, 4),
-    "ffmpeg-50x38-q31": (50, 38, 31, 4),
-    "ffmpeg-96x64-q1": (96, 64, 1, 3),
+    "ffmpeg-176x144-q8": (176, 144, 8, 4, 1, 25),
+    "ffmpeg-64x48-q2": (64, 48, 2, 4, 1, 25),
+    "ffmpeg-50x38-q31": (50, 38, 31, 4, 1, 25),
+    "ffmpeg-96x64-q1": (96, 64, 1, 3, 1, 25),
+    "ffmpeg-p-112x80-q4": (112, 80, 4, 12, 12, 25),
+    "ffmpeg-p-50x38-q9": (50, 38, 9, 10, 5, 5),
 }
+
+# FFmpeg's streams also written into ASF, for the player's ASF path. FFmpeg's pictures of the ASF have
+# to be its pictures of the AVI, so the two share the AVI's reference.
+IN_ASF = {"ffmpeg-p-112x80-q4"}
 
 # The minted streams: size, and per picture the quantiser, the slice count, the DC table, the luma
 # and chroma tables, how often a macroblock takes AC prediction, and how its key picture ends:
 # "flip 0" or "flip 1" for the extension with that flip-flop, "none" for no extension and "long"
 # for 32 bits more than one, whose flip-flop of 0 the decoder has to leave unread.
+#
+# A P-picture is "P", its quantiser, its skip flag, its run-level table, its DC table, its vector table,
+# and how often a macroblock is skipped, is intra, takes AC prediction when intra, and has a vector
+# chosen anywhere rather than near the picture's motion.
 MINTED = {
     "minted-slices": (80, 112, [
         (5, 1, 0, 0, 0, 1.0, "flip 1"),
@@ -73,6 +87,30 @@ MINTED = {
         (17, 2, 0, 0, 2, 1.0, "flip 1"),
         (2, 1, 1, 0, 0, 0.0, "flip 0"),
     ]),
+    "minted-motion": (80, 64, [
+        (5, 2, 0, 0, 0, 1.0, "flip 1"),
+        ("P", 5, 1, 0, 0, 0, 0.2, 0.15, 0.5, 0.3),
+        ("P", 8, 1, 1, 1, 1, 0.2, 0.15, 0.5, 0.3),
+        ("P", 3, 0, 2, 0, 0, 0.0, 0.2, 1.0, 0.3),
+        ("P", 12, 1, 2, 1, 1, 0.1, 0.1, 0.0, 0.5),
+        (8, 4, 1, 1, 2, 0.5, "flip 0"),
+        ("P", 4, 1, 1, 0, 0, 0.1, 0.3, 1.0, 0.3),
+        ("P", 20, 0, 0, 1, 1, 0.0, 0.1, 0.5, 0.3),
+        (6, 1, 0, 2, 1, 0.7, "none"),
+        ("P", 2, 1, 0, 1, 0, 0.2, 0.1, 1.0, 0.2),
+        (10, 1, 1, 0, 0, 1.0, "flip 1"),
+        (7, 3, 0, 1, 1, 0.5, "long"),
+        ("P", 6, 1, 1, 0, 1, 0.1, 0.2, 0.5, 0.3),
+        ("P", 9, 0, 2, 1, 0, 0.0, 0.2, 1.0, 0.3),
+        ("P", 31, 1, 0, 0, 1, 0.3, 0.1, 0.5, 0.3),
+    ]),
+    "minted-motion-odd": (42, 30, [
+        (4, 2, 0, 1, 0, 1.0, "flip 1"),
+        ("P", 4, 1, 1, 0, 0, 0.1, 0.1, 1.0, 0.8),
+        ("P", 6, 0, 0, 1, 1, 0.0, 0.2, 0.5, 0.8),
+        ("P", 2, 1, 2, 0, 1, 0.1, 0.1, 1.0, 0.8),
+        ("P", 10, 1, 1, 1, 0, 0.1, 0.1, 0.0, 0.8),
+    ]),
 }
 
 # FFmpeg's complaints about how a key picture ends, which the "none" and "long" ends ask for.
@@ -83,9 +121,12 @@ EXPECTED = {
 
 
 def tables():
-    """The decoder's tables, by name, as lists of integers."""
+    """The decoder's tables, by name, as lists of integers. VC-1's tables and MS-MPEG-4's share some
+    names in different enums (`motionVector0Codes`), so MS-MPEG-4's files are read last and win."""
     text = ""
-    for path in sorted(glob.glob(os.path.join(VC1, "*.swift"))):
+    paths = sorted(glob.glob(os.path.join(VC1, "*.swift")),
+                   key=lambda path: (os.path.basename(path).startswith("MSMPEG4"), path))
+    for path in paths:
         with open(path, encoding="utf-8") as source:
             text += source.read()
     found = {}
@@ -156,6 +197,19 @@ class Codes:
                     "deltaRun": {last: (t[f"{name}{prefix}DeltaRun"] + [0] * 256)[:256]
                                  for last, prefix in ((False, ""), (True, "Last"))},
                 })
+        # ▸ P-pictures ▸ The macroblock: by symbol, bit 6 set for inter, the pattern below it.
+        self.inter_macroblock = list(zip(t["interMacroblockCodes"], t["interMacroblockLengths"]))
+        # ▸ Vectors: each table's code by its pair x × 256 + y, and the escape's code.
+        self.vectors = []
+        for table in (0, 1):
+            entry = {"codes": {}, "escape": None}
+            for value, code, length in zip(t[f"motionVector{table}Symbols"], t[f"motionVector{table}Codes"],
+                                           t[f"motionVector{table}Lengths"]):
+                if value == 0:
+                    entry["escape"] = (code, length)
+                else:
+                    entry["codes"][value] = (code, length)
+            self.vectors.append(entry)
 
 
 def draw(width, height, rng):
@@ -212,32 +266,110 @@ def inverse(coefficients):
              for x in range(8)] for y in range(8)]
 
 
-class Picture:
-    """One key picture's choices, and the decoder's prediction state as the encoder keeps it."""
+def residual(coefficients):
+    """The samples the real inverse DCT makes of `coefficients`, rounded, for adding to a prediction."""
+    return [[round(sum(COSINES[v][y] * COSINES[u][x] * coefficients[v * 8 + u]
+                       for v in range(8) for u in range(8)) / 4)
+             for x in range(8)] for y in range(8)]
 
-    def __init__(self, codes, width, height, spec, rng):
+
+def moved(planes, motion, rng):
+    """`planes` moved by `motion` whole luma samples, half that in chroma, with a new patch of noise,
+    so a P-picture has motion to find and something it cannot."""
+    out = []
+    for index, plane in enumerate(planes):
+        h, w = len(plane), len(plane[0])
+        dx, dy = (motion[0], motion[1]) if index == 0 else (motion[0] // 2, motion[1] // 2)
+        rows = [[plane[min(max(y - dy, 0), h - 1)][min(max(x - dx, 0), w - 1)] for x in range(w)]
+                for y in range(h)]
+        x0, y0 = rng.randrange(w), rng.randrange(h)
+        for y in range(y0, min(h, y0 + rng.randint(2, 12))):
+            for x in range(x0, min(w, x0 + rng.randint(2, 12))):
+                rows[y][x] = rng.randrange(256)
+        out.append(rows)
+    return out
+
+
+def wrap(component):
+    """▸ Vectors ▸ The vector: −64 or less gains 64, 64 or more loses it."""
+    return component + 64 if component <= -64 else (component - 64 if component >= 64 else component)
+
+
+def chroma_vector(component):
+    """▸ Prediction ▸ Chroma: half the luma component, a half sample when it is not a multiple of 4."""
+    return component >> 1 if component & 3 == 0 else (component >> 1) | 1
+
+
+def half_sample(plane, x2, y2, rounding):
+    """The sample of `plane` at `(x2, y2)` in half samples, any read outside taking the nearest
+    sample inside (▸ Prediction ▸ Edges)."""
+    h, w = len(plane), len(plane[0])
+    x, y = x2 >> 1, y2 >> 1
+
+    def at(xx, yy):
+        return plane[min(max(yy, 0), h - 1)][min(max(xx, 0), w - 1)]
+
+    if x2 & 1 and y2 & 1:
+        return (at(x, y) + at(x + 1, y) + at(x, y + 1) + at(x + 1, y + 1) + rounding + 1) >> 2
+    if x2 & 1:
+        return (at(x, y) + at(x + 1, y) + rounding) >> 1
+    if y2 & 1:
+        return (at(x, y) + at(x, y + 1) + rounding) >> 1
+    return at(x, y)
+
+
+class Picture:
+    """One picture's choices, and the decoder's prediction state as the encoder keeps it. A P-picture
+    also takes `context`: the latest key picture's band, the picture before as the encoder decoded
+    it, whether it rounds, and the motion its picture was drawn with."""
+
+    def __init__(self, codes, width, height, spec, rng, context=None):
         self.codes, self.rng = codes, rng
         self.width, self.height = width, height
         self.columns, self.rows = (width + 15) // 16, (height + 15) // 16
-        (self.q, slices, self.dc_table, self.luma_table, self.chroma_table, self.ac_rate,
-         self.ending) = spec
-        self.slice_code = 22 + slices
-        self.band = self.rows // slices
-        if self.band == 0:
-            raise ValueError("more slices than rows")
+        self.kind = "P" if spec[0] == "P" else "I"
+        if self.kind == "P":
+            (_, self.q, self.skip_flag, self.luma_table, self.dc_table, self.vector_table,
+             self.skip_rate, self.intra_rate, self.ac_rate, self.far_rate) = spec
+            self.chroma_table = self.luma_table
+            self.band = context["band"]
+            self.reference, self.rounding = context["reference"], context["rounding"]
+            self.motion = context["motion"]
+            # Far values lean to one end, so the predictions climb until a vector wraps.
+            self.lean = rng.choice([range(0, 6), range(58, 64)])
+            self.ending = None
+        else:
+            (self.q, slices, self.dc_table, self.luma_table, self.chroma_table, self.ac_rate,
+             self.ending) = spec
+            self.slice_code = 22 + slices
+            self.band = self.rows // slices
+            if self.band == 0:
+                raise ValueError("more slices than rows")
         self.escape_rate = rng.choice([0.0, 0.2, 0.5])
         self.used = {"modes": [0, 0, 0, 0], "dc escapes": 0, "AC from left": 0, "AC from above": 0,
-                     "coded": 0, "not coded": 0}
+                     "coded": 0, "not coded": 0, "skipped": 0, "intra": 0, "inter": 0,
+                     "vector escapes": 0, "wraps": 0, "past the edge": 0, "half samples": set(),
+                     "band tops below the first": 0}
 
     def encode(self, planes):
         """The picture's bytes, and the encoder's own idea of the decoded picture as three planes."""
         width16, height16 = 16 * self.columns, 16 * self.rows
         luma = padded(planes[0], width16, height16)
         chroma = [padded(p, width16 // 2, height16 // 2) for p in planes[1:]]
-        self.dc, self.ac, self.coded = {}, {}, {}
+        self.dc, self.ac, self.coded, self.vectors = {}, {}, {}, {}
         self.out = [[[0] * width16 for _ in range(height16)]] + \
                    [[[0] * (width16 // 2) for _ in range(height16 // 2)] for _ in range(2)]
         bits = Bits()
+        if self.kind == "P":
+            self.write_predicted(bits, luma, chroma)
+        else:
+            self.write_key(bits, luma, chroma)
+        chroma_width, chroma_height = (self.width + 1) // 2, (self.height + 1) // 2
+        idea = [[row[:self.width] for row in self.out[0][:self.height]]]
+        idea += [[row[:chroma_width] for row in plane[:chroma_height]] for plane in self.out[1:]]
+        return bits.data(), idea
+
+    def write_key(self, bits, luma, chroma):
         bits.put(0, 2)
         bits.put(self.q, 5)
         bits.put(self.slice_code, 5)
@@ -257,10 +389,149 @@ class Picture:
             bits.put(200, 11)
             bits.put(0, 1)
             bits.put(0x5A5A5A5A, 32)
-        chroma_width, chroma_height = (self.width + 1) // 2, (self.height + 1) // 2
-        idea = [[row[:self.width] for row in self.out[0][:self.height]]]
-        idea += [[row[:chroma_width] for row in plane[:chroma_height]] for plane in self.out[1:]]
-        return bits.data(), idea
+
+    def write_predicted(self, bits, luma, chroma):
+        """▸ The picture header for a P-picture, then ▸ P-pictures ▸ The macroblock for each."""
+        bits.put(1, 2)
+        bits.put(self.q, 5)
+        bits.put(self.skip_flag, 1)
+        bits.put(*[(0, 1), (2, 2), (3, 2)][self.luma_table])
+        bits.put(self.dc_table, 1)
+        bits.put(self.vector_table, 1)
+        for row in range(self.rows):
+            for column in range(self.columns):
+                self.predicted_macroblock(bits, luma, chroma, row, column)
+
+    def predicted_macroblock(self, bits, luma, chroma, row, column):
+        rng = self.rng
+        band_top = row % self.band == 0
+        if band_top and row > 0:
+            self.used["band tops below the first"] += 1
+        if self.skip_flag:
+            skipped = rng.random() < self.skip_rate
+            bits.put(int(skipped), 1)
+            if skipped:
+                self.vectors[(row, column)] = (0, 0)
+                self.predict(row, column, (0, 0))
+                self.used["skipped"] += 1
+                return
+        if rng.random() < self.intra_rate:
+            self.vectors[(row, column)] = (0, 0)
+            ac_prediction = rng.random() < self.ac_rate
+            blocks = []
+            for component in range(6):
+                plane, x, y = self.place(component, row, column)
+                samples = luma if plane == 0 else chroma[plane - 1]
+                block = [samples[8 * y + j][8 * x:8 * x + 8] for j in range(8)]
+                blocks.append(self.plan_block(component, plane, x, y, block, band_top, ac_prediction))
+            pattern = sum(int(plan["coded"]) << (5 - component) for component, plan in enumerate(blocks))
+            bits.code(self.codes.inter_macroblock[pattern])
+            bits.put(int(ac_prediction), 1)
+            for component, plan in enumerate(blocks):
+                self.write_block(bits, component, plan)
+            self.used["intra"] += 1
+            return
+        predicted = self.predict_vector(row, column, band_top)
+        vector, value = self.choose_vector(predicted)
+        self.vectors[(row, column)] = vector
+        self.predict(row, column, vector)
+        blocks = []
+        for component in range(6):
+            plane, x, y = self.place(component, row, column)
+            samples = luma if plane == 0 else chroma[plane - 1]
+            blocks.append(self.plan_inter_block(plane, x, y, [samples[8 * y + j][8 * x:8 * x + 8]
+                                                              for j in range(8)]))
+        pattern = sum(int(any(levels)) << (5 - component) for component, levels in enumerate(blocks))
+        bits.code(self.codes.inter_macroblock[0x40 | pattern])
+        self.write_vector(bits, value)
+        for levels in blocks:
+            if any(levels):
+                self.write_levels(bits, self.codes.inter[self.luma_table], levels, self.codes.zigzag,
+                                  first=0, intra=False)
+        self.used["inter"] += 1
+
+    def predict_vector(self, row, column, band_top):
+        """▸ Vectors ▸ The prediction."""
+        if band_top:
+            return self.vectors[(row, column - 1)] if column > 0 else (0, 0)
+        left = self.vectors.get((row, column - 1), (0, 0))
+        above = self.vectors[(row - 1, column)]
+        right = self.vectors.get((row - 1, column + 1), (0, 0))
+        return tuple(sorted((left[axis], above[axis], right[axis]))[1] for axis in range(2))
+
+    def choose_vector(self, predicted):
+        """A vector and the value that codes it: near the picture's motion when the value reaches,
+        else anywhere the value reaches, half the time at the picture's lean."""
+        rng = self.rng
+        near = rng.random() >= self.far_rate
+        vector, value = [], []
+        for axis in range(2):
+            choices = list(range(64)) if near or rng.random() < 0.5 else list(self.lean)
+            if near:
+                want = 2 * self.motion[axis] + rng.randint(-1, 1)
+                fits = [d for d in choices if wrap(d + predicted[axis] - 32) == want]
+                choices = fits or choices
+            d = rng.choice(choices)
+            if not -64 < d + predicted[axis] - 32 < 64:
+                self.used["wraps"] += 1
+            value.append(d)
+            vector.append(wrap(d + predicted[axis] - 32))
+        return tuple(vector), tuple(value)
+
+    def write_vector(self, bits, value):
+        """▸ Vectors ▸ The code: the pair's code, or the escape and both values in 6 bits."""
+        table = self.codes.vectors[self.vector_table]
+        packed = value[0] << 8 | value[1]
+        if packed in table["codes"] and self.rng.random() >= 0.1:
+            bits.code(table["codes"][packed])
+        else:
+            bits.code(table["escape"])
+            bits.put(value[0], 6)
+            bits.put(value[1], 6)
+            self.used["vector escapes"] += 1
+
+    def predict(self, row, column, vector):
+        """▸ Prediction: the macroblock's samples from the picture before, moved by `vector`."""
+        vx, vy = vector
+        self.used["half samples"].add((vx & 1, vy & 1))
+        width16, height16 = 16 * self.columns, 16 * self.rows
+        left, top = 16 * column + (vx >> 1), 16 * row + (vy >> 1)
+        if left < 0 or top < 0 or left + 16 + (vx & 1) > width16 or top + 16 + (vy & 1) > height16:
+            self.used["past the edge"] += 1
+        for y in range(16):
+            for x in range(16):
+                self.out[0][16 * row + y][16 * column + x] = half_sample(
+                    self.reference[0], 2 * (16 * column + x) + vx, 2 * (16 * row + y) + vy, self.rounding)
+        cx, cy = chroma_vector(vx), chroma_vector(vy)
+        for plane in (1, 2):
+            for y in range(8):
+                for x in range(8):
+                    self.out[plane][8 * row + y][8 * column + x] = half_sample(
+                        self.reference[plane], 2 * (8 * column + x) + cx, 2 * (8 * row + y) + cy,
+                        self.rounding)
+
+    def plan_inter_block(self, plane, x, y, block):
+        """The block's levels against its prediction, already in the picture, which they are added to."""
+        q, rng = self.q, self.rng
+        target = self.out[plane]
+        prediction = [target[8 * y + j][8 * x:8 * x + 8] for j in range(8)]
+        coefficients = forward([[block[j][i] - prediction[j][i] for i in range(8)] for j in range(8)])
+        doubled, odd = 2 * q, (q - 1) | 1
+        levels = []
+        for value in coefficients:
+            size = max(0.0, abs(value) - odd) / doubled
+            magnitude = min(127, int(size + rng.choice([0.5, 0.3])))
+            levels.append(-magnitude if value < 0 else magnitude)
+        if any(levels):
+            self.used["coded"] += 1
+            dequantized = [0 if v == 0 else (v * doubled + odd if v > 0 else v * doubled - odd) for v in levels]
+            added = residual(dequantized)
+            for j in range(8):
+                for i in range(8):
+                    target[8 * y + j][8 * x + i] = min(255, max(0, prediction[j][i] + added[j][i]))
+        else:
+            self.used["not coded"] += 1
+        return levels
 
     def place(self, component, row, column):
         """The block's plane, 0 to 2, and its place in that plane counted in blocks."""
@@ -373,9 +644,13 @@ class Picture:
             return
         table = (self.codes.intra[self.luma_table] if plan["luma"]
                  else self.codes.inter[self.chroma_table])
+        self.write_levels(bits, table, plan["written"], plan["scan"], first=1, intra=True)
+
+    def write_levels(self, bits, table, levels, scan, first, intra):
+        """The block's events in `scan` from place `first`: 1 after an intra block's DC, 0 for inter."""
         events, run = [], 0
-        for place in range(1, 64):
-            level = plan["written"][plan["scan"][place]]
+        for place in range(first, 64):
+            level = levels[scan[place]]
             if level == 0:
                 run += 1
                 continue
@@ -383,11 +658,11 @@ class Picture:
             run = 0
         events[-1][0] = True
         for last, run, level in events:
-            self.write_pair(bits, table, last, run, level)
+            self.write_pair(bits, table, last, run, level, intra)
 
-    def write_pair(self, bits, table, last, run, level):
+    def write_pair(self, bits, table, last, run, level, intra):
         """▸ Coefficients ▸ Escapes: the event plainly when the code holds it, or by one of the
-        escapes that can carry it."""
+        escapes that can carry it. The run escape adds one more in an inter macroblock."""
         magnitude, sign = abs(level), int(level < 0)
         pairs = table["pairs"]
         options = []
@@ -396,7 +671,7 @@ class Picture:
         smaller = magnitude - table["deltaLevel"][last][run]
         if smaller >= 1 and (last, run, smaller) in pairs:
             options.append(("level", pairs[(last, run, smaller)]))
-        shorter = run - table["deltaRun"][last][magnitude]
+        shorter = run - table["deltaRun"][last][magnitude] - (0 if intra else 1)
         if shorter >= 0 and (last, shorter, magnitude) in pairs:
             options.append(("run", pairs[(last, shorter, magnitude)]))
         options.append(("fixed", None))
@@ -432,8 +707,9 @@ class Picture:
             self.used["modes"][3] += 1
 
 
-def avi(width, height, frames):
-    """A one-stream AVI file of `frames`, each a key picture, tagged `MP43`, with an `idx1` index."""
+def avi(width, height, frames, keys):
+    """A one-stream AVI file of `frames`, tagged `MP43`, with an `idx1` index marking the key pictures
+    `keys` says are."""
     def chunk(fourcc, data):
         return fourcc + struct.pack("<I", len(data)) + data + (b"\0" if len(data) % 2 else b"")
 
@@ -448,8 +724,8 @@ def avi(width, height, frames):
     headers = riff_list(b"hdrl", chunk(b"avih", main) + riff_list(b"strl", chunk(b"strh", header) +
                                                                    chunk(b"strf", bitmap)))
     movie, index, offset = b"", b"", 4
-    for frame in frames:
-        index += struct.pack("<4sIII", b"00dc", 0x10, offset, len(frame))
+    for frame, key in zip(frames, keys):
+        index += struct.pack("<4sIII", b"00dc", 0x10 if key else 0, offset, len(frame))
         piece = chunk(b"00dc", frame)
         movie += piece
         offset += len(piece)
@@ -480,43 +756,81 @@ def write_reference(name, raw):
 
 
 def encode_with_ffmpeg(name, spec):
-    width, height, quantiser, count = spec
-    path = os.path.join(OUT, f"{name}.avi")
-    subprocess.run(
-        ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
-         f"testsrc2=size={width}x{height}:rate=25", "-frames:v", str(count), "-c:v", "msmpeg4",
-         "-g", "1", "-qscale:v", str(quantiser), "-threads", "1", "-fflags", "+bitexact",
-         "-flags:v", "+bitexact", path],
-        check=True)
-    write_reference(name, decode(path, width, height, count))
-    print(f"{name}: {os.path.getsize(path)} bytes of AVI, {count} pictures")
+    width, height, quantiser, count, group, rate = spec
+    raw = None
+    for extension in ("avi", "asf") if name in IN_ASF else ("avi",):
+        path = os.path.join(OUT, f"{name}.{extension}")
+        subprocess.run(
+            ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+             f"testsrc2=size={width}x{height}:rate={rate}", "-frames:v", str(count), "-c:v",
+             "msmpeg4", "-g", str(group), "-qscale:v", str(quantiser), "-threads", "1", "-fflags",
+             "+bitexact", "-flags:v", "+bitexact", path],
+            check=True)
+        pictures = decode(path, width, height, count)
+        if raw is not None and pictures != raw:
+            sys.exit(f"{name}: FFmpeg's pictures of the ASF are not those of the AVI")
+        raw = pictures
+        print(f"{name}: {os.path.getsize(path)} bytes of {extension.upper()}, {count} pictures")
+    write_reference(name, raw)
 
 
 def encode_minted(codes, name, spec, reached):
     width, height, pictures = spec
     rng = random.Random(name)
-    frames, ideas, allowed = [], [], []
+    frames, keys, ideas, allowed, limits = [], [], [], [], []
+    # ▸ Prediction ▸ Rounding: a key picture turns rounding off for the turn, and its end sets the
+    # flip-flop, which a "long" end leaves as it was.
+    context, flip_flop, without_rounding, since_key = {}, False, True, 0
     for index, choices in enumerate(pictures):
-        picture = Picture(codes, width, height, choices, rng)
-        data, idea = picture.encode(draw(width, height, rng))
+        if choices[0] == "P":
+            without_rounding = (not without_rounding) if flip_flop else False
+            context["rounding"] = 0 if without_rounding else 1
+            context["motion"] = (rng.randint(-4, 4), rng.randint(-4, 4))
+            picture = Picture(codes, width, height, choices, rng, context)
+            source = moved(context["source"], context["motion"], rng)
+            since_key += 1
+        else:
+            picture = Picture(codes, width, height, choices, rng)
+            source = draw(width, height, rng)
+            without_rounding, since_key = True, 0
+        data, idea = picture.encode(source)
+        context.update(band=picture.band, reference=picture.out, source=source)
         frames.append(data)
+        keys.append(picture.kind == "I")
         ideas.append(idea)
-        if picture.ending in EXPECTED:
-            allowed.append(EXPECTED[picture.ending])
-        print(f"{name} {index}: Q {picture.q}, slice code {picture.slice_code}, DC table "
-              f"{picture.dc_table}, tables {picture.luma_table}/{picture.chroma_table}, "
-              f"{picture.ending}, {picture.used}")
+        # The encoder's transform is not FFmpeg's, and P-pictures add the difference up.
+        limits.append(2 + 2 * since_key)
+        used = picture.used
+        if picture.kind == "I":
+            if picture.ending in EXPECTED:
+                allowed.append(EXPECTED[picture.ending])
+            if picture.ending != "long":
+                flip_flop = picture.ending == "flip 1"
+            print(f"{name} {index}: I, Q {picture.q}, slice code {picture.slice_code}, DC table "
+                  f"{picture.dc_table}, tables {picture.luma_table}/{picture.chroma_table}, "
+                  f"{picture.ending}")
+            reached["slices"].add(picture.slice_code - 22)
+            reached["table pairs"].add((picture.luma_table, picture.chroma_table))
+            reached["endings"].add(picture.ending)
+        else:
+            print(f"{name} {index}: P, Q {picture.q}, skip flag {picture.skip_flag}, table "
+                  f"{picture.luma_table}, DC table {picture.dc_table}, vector table "
+                  f"{picture.vector_table}, rounding {picture.rounding}")
+            reached["vector tables"].add(picture.vector_table)
+            reached["skip flags"].add(picture.skip_flag)
+            reached["roundings"].add(picture.rounding)
+            reached["P tables"].add(picture.luma_table)
+            reached["half samples"] |= used["half samples"]
+        print(f"    {dict((k, v) for k, v in used.items() if k != 'half samples')}")
         reached["quantisers"].add(picture.q)
-        reached["slices"].add(picture.slice_code - 22)
         reached["DC tables"].add(picture.dc_table)
-        reached["table pairs"].add((picture.luma_table, picture.chroma_table))
-        reached["endings"].add(picture.ending)
-        for key in ("dc escapes", "AC from left", "AC from above", "not coded"):
-            reached[key] += picture.used[key]
-        reached["modes"] = [a + b for a, b in zip(reached["modes"], picture.used["modes"])]
+        for key in ("dc escapes", "AC from left", "AC from above", "not coded", "skipped", "intra",
+                    "inter", "vector escapes", "wraps", "past the edge", "band tops below the first"):
+            reached[key] += used[key]
+        reached["modes"] = [a + b for a, b in zip(reached["modes"], used["modes"])]
     path = os.path.join(OUT, f"{name}.avi")
     with open(path, "wb") as out:
-        out.write(avi(width, height, frames))
+        out.write(avi(width, height, frames, keys))
     raw = decode(path, width, height, len(frames), allowed)
     chroma_width, chroma_height = (width + 1) // 2, (height + 1) // 2
     size = width * height + 2 * chroma_width * chroma_height
@@ -524,8 +838,9 @@ def encode_minted(codes, name, spec, reached):
         mine = [v for plane in idea for row in plane for v in row]
         theirs = raw[index * size:(index + 1) * size]
         largest = max(abs(a - b) for a, b in zip(mine, theirs))
-        if largest > 2:
+        if largest > limits[index]:
             sys.exit(f"{name} {index}: FFmpeg's picture is not the encoder's, by up to {largest}")
+        print(f"{name} {index}: FFmpeg's picture is the encoder's within {largest}")
     write_reference(name, raw)
     print(f"{name}: {os.path.getsize(path)} bytes of AVI, {len(frames)} pictures")
 
@@ -541,7 +856,10 @@ def main():
             encode_with_ffmpeg(name, spec)
     reached = {"quantisers": set(), "slices": set(), "DC tables": set(), "table pairs": set(),
                "endings": set(), "dc escapes": 0, "AC from left": 0, "AC from above": 0,
-               "not coded": 0, "modes": [0, 0, 0, 0]}
+               "not coded": 0, "modes": [0, 0, 0, 0], "vector tables": set(), "skip flags": set(),
+               "roundings": set(), "P tables": set(), "half samples": set(), "skipped": 0,
+               "intra": 0, "inter": 0, "vector escapes": 0, "wraps": 0, "past the edge": 0,
+               "band tops below the first": 0}
     for name, spec in MINTED.items():
         if not only or name in only:
             encode_minted(codes, name, spec, reached)

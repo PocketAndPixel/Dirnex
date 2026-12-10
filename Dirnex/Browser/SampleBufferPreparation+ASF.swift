@@ -1,9 +1,9 @@
 import DirnexCore
 
 /// ASF in the core's player (PLAN.md §M44 ▸ Slice 1): a `.wmv`, `.wma` or `.asf` holding streams this
-/// Mac decodes, such as MPEG-4 Part 2 and MP3, or WMA versions 1 and 2 (Slice 2) and WMV3 (Slice 4),
-/// which the core decodes. Other Windows Media Video, and WMV3 with a tool the core does not decode,
-/// keep the card.
+/// Mac decodes, such as MPEG-4 Part 2 and MP3, or WMA versions 1 and 2 (Slice 2), WMV3 (Slice 4) and
+/// MS-MPEG-4 v3 (§M45 ▸ Slice 2), which the core decodes. Other Windows Media Video, and WMV3 with a
+/// tool the core does not decode, keep the card.
 extension SampleBufferPreparation {
     /// `file` ready to play, with the sound in `language` where it has one that decodes, or `nil` when
     /// it holds nothing this Mac decodes. Reads each picture and sound stream's first object from the

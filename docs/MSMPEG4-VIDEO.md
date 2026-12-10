@@ -205,8 +205,9 @@ A macroblock that is not intra, skipped or inter, makes its blocks absent for DC
   elsewhere. In any other row, each component is the median of the left, the above and the above-right
   macroblocks' components, a macroblock outside the picture counting as (0, 0).
 - **The code:** one of two tables of 1 100 symbols (▸ Tables), by the picture's vector table. Each
-  symbol is a pair of values from 0 to 63, x then y. Symbol 0 is the escape, after which x and y follow
-  in 6 bits each.
+  symbol is a pair of values from 0 to 63, x then y, but one: the escape, whose x and y follow in 6
+  bits each. The escape is the first symbol of table 0 and the 740th of table 1, and the table stores
+  it as the pair (0, 0), which no other symbol holds.
 - **The vector:** each component is the prediction, plus the value, less 32. A result of −64 or less
   has 64 added, and one of 64 or more has 64 taken away. FFmpeg notes that this is not quite a modulo.
 
@@ -223,6 +224,22 @@ A macroblock that is not intra, skipped or inter, makes its blocks absent for DC
   one. With the flip-flop off, every P-picture rounds. With it on, the P-pictures after a key picture
   take turns, the first rounding, the second not, and so on.
 
+## In a file
+
+VideoToolbox opens no session for it (−12906, probed 2026-12-10), so the core decodes it wherever the
+container is one the core reads (PLAN.md §M45 ▸ Slice 2):
+
+- **AVI** names it by the stream's compression code. FFmpeg reads `MP43`, `DIV3`, `DIV4`, `DIV5`,
+  `DIV6`, `MPG3`, `DVX3`, `AP41`, `COL0`, `COL1` and `3IVD` as version 3, in any case (probed
+  2026-12-11 with `ffprobe` on a file retagged with each), and Dirnex takes the same. `MP42` and `DIV2`
+  are version 2, `MP41` and `MPG4` version 1, and `DIVX` and `DIV1` MPEG-4 Part 2.
+- **A key picture** is one whose first two bits, the picture type, are 0. Dirnex goes by this for an
+  AVI with no index, whose chunks it walks.
+- **ASF** gives a picture stream a `BITMAPINFOHEADER` (docs/WINDOWS-MEDIA.md ▸ Stream properties), so
+  its compression code is read by the AVI rules.
+- **After a seek** the demuxer starts at the key picture before, and the decoder gives nothing for a
+  P-picture until a key picture has come.
+
 ## Damage
 
 FFmpeg conceals a damaged picture with its error resilience, from the neighbours and the picture
@@ -234,21 +251,33 @@ does not show a count; it is there for tests.
 
 The fixtures, and FFmpeg's decodes of them, come from `scripts/generate_msmpeg4_fixtures.py`:
 
-- **Files from FFmpeg's encoder.** They reach the three escapes, the DC escape and tables 0 to 2. It
-  writes one slice in each key picture (it refuses more), always DC table 1, and never sets AC
-  prediction.
+- **Files from FFmpeg's encoder.** They reach the three escapes, the DC escape and tables 0 to 2, in
+  key pictures and P-pictures. It writes one slice in each key picture (it refuses more), always DC
+  table 1, and never sets AC prediction. In P-pictures it always sets the skip flag and vector table
+  1, and turns the flip-flop on.
 - **Streams minted by the script**, whose own small encoder is written from this file, for what
   FFmpeg's encoder does not write: AC prediction from the left and from above, one to five slices,
   DC table 0, every pair of tables, quantisers from 1 to 31, and each way a key picture ends (the
   flip-flop on and off, no extension, and one too long to read). The script stops unless FFmpeg reads
   each picture with no complaint but those two endings' and its picture is within two levels of the
-  encoder's own.
-- **The ASF sample on this Mac**, read through the core's ASF reader, in a test that runs only where
-  the sample is. Its key pictures take one slice, DC table 1 and no AC prediction too.
+  encoder's own, or, in the P-pictures after a key picture, two more for each.
+- **P-pictures minted by the script**, for what neither FFmpeg's encoder nor the sample writes: vector
+  table 0, the skip flag off, DC table 0, vectors that wrap, bands below the first (from a key
+  picture of several slices), and the flip-flop off, so that P-pictures round in a row. They also
+  take escaped vectors, vectors reaching past the edge, every half-sample case, and intra
+  macroblocks with AC prediction beside inter and skipped ones.
+- **The ASF sample on this Mac**, read through the core's ASF reader, in tests that run only where
+  the sample is. Its key pictures take one slice, DC table 1 and no AC prediction too. Its
+  P-pictures take the skip flag, vector table 1 and DC table 1, round in turns, and hold intra
+  macroblocks and escaped vectors, but no vector wraps.
 
 FFmpeg's own inverse DCTs part on this footage by up to a few levels (PLAN.md §M45 ▸ Probed), so the
 decoder is held to FFmpeg in decibels, as MPEG-4's is (PLAN.md §M43): at least 50 dB in the worst
-plane, and no sample more than 3 apart.
+plane, and no sample more than 3 apart. P-pictures carry that difference forward to the next key
+picture: in the sample's groups of 12, the largest difference grows from 1 in the key picture to 4
+by the last P-picture, and FFmpeg's integer transform grows the same way against its default one.
+So the sample's every-picture test keeps the bar's 50 dB for every picture, and holds the largest
+difference to at most one more than that transform's.
 
 ## Tables
 

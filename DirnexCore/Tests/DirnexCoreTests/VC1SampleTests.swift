@@ -141,15 +141,25 @@ final class VC1Reference {
     private let width: Int
     private let height: Int
 
-    /// `filter: false` turns FFmpeg's loop filter off, for a negative control.
-    init(_ url: URL, width: Int, height: Int, filter: Bool = true, keyOnly: Bool = true) throws {
+    /// `filter: false` turns FFmpeg's loop filter off, for a negative control, and `idct` names one of
+    /// FFmpeg's inverse transforms (`-idct`), for MS-MPEG-4, whose transform is not exact.
+    init(
+        _ url: URL,
+        width: Int,
+        height: Int,
+        filter: Bool = true,
+        keyOnly: Bool = true,
+        idct: String? = nil
+    ) throws {
         self.width = width
         self.height = height
         process.executableURL = URL(fileURLWithPath: try #require(MPEG4Film.ffmpeg))
         process.arguments = [
             "-nostdin", "-loglevel", "error", "-threads", "1", "-skip_frame",
             keyOnly ? "nokey" : "default",
-            "-skip_loop_filter", filter ? "none" : "all", "-i", url.path,
+            "-skip_loop_filter", filter ? "none" : "all"
+        ] + (idct.map { ["-idct", $0] } ?? []) + [
+            "-i", url.path,
             "-map", "0:v:0", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "yuv420p",
             "-"
         ]

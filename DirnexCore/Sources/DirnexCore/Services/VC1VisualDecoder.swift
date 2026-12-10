@@ -74,9 +74,9 @@ public final class VC1VisualDecoder {
         return [UInt8](sequence)
     }
 
-    /// One decoded picture, in 4:2:0.
+    /// One decoded picture, in 4:2:0. MS-MPEG-4 v3's decoder gives the same (`MSMPEG4VisualDecoder`).
     public struct Picture: Sendable {
-        fileprivate let planes: VC1Picture
+        let planes: VC1Picture
 
         public var width: Int {
             planes.width

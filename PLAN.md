@@ -303,6 +303,82 @@ untouched.
   slice does not touch), with Oleg's release and `build/debug-dd` builds open. Both linters are
   clean, and the defaults domain was unchanged by content after the suite.
 
+**Slice 2, core pass (2026-12-11).** P-pictures decode in the core: skipped, inter and intra
+macroblocks, the two vector codes, the vector's prediction and wrap, and half-sample prediction
+rounded as the flip-flop says (`MSMPEG4PictureDecoder+Inter`, `MSMPEG4Codes`). The predictor is
+M43's, opened to the package as `HalfSamplePrediction`. The app is untouched.
+
+- **FFmpeg's sources settled what the doc had left open.** Prediction reads the macroblock area of
+  the picture before (`mpegvideo.c` sets the edge to the macroblocks' width), not the shown picture.
+  A vector's neighbour outside the picture counts as (0, 0), because FFmpeg reads padding it never
+  writes. A non-intra macroblock leaves its blocks absent for the DC and AC prediction of an intra one
+  beside it.
+- **The sample's 1 344 pictures all decode, none damaged,** 54.6 dB at worst. The largest difference
+  grows from 1 in a key picture to 4 by a group's last P-picture. FFmpeg's integer IDCT, against
+  FFmpeg's default one, shows the same 4 (52.1 dB at worst). So the sample's every-picture test holds
+  50 dB for every picture, and the largest difference to one more than that transform's. A probe
+  counted what its P-pictures use: the skip flag, vector table 1, DC table 1, tables 0 to 2, one band,
+  rounding in turns, 287 801 intra macroblocks and 15 488 escaped vectors, but no vector that wraps.
+- **Fixtures:** two more from FFmpeg's encoder, with P-pictures in groups of 12 and of 5. The
+  script's own encoder now writes P-pictures too, in two minted streams. They reach what neither
+  FFmpeg nor the sample writes: vector table 0, the skip flag off, DC table 0, wrapping vectors, bands
+  below the first, and the flip-flop off. They also reach escaped vectors, vectors past the edge, all
+  four half-sample cases, and intra macroblocks with AC prediction beside inter and skipped ones.
+  All four P streams are at 55.3 dB or better, with a largest difference of 2. The ten fixtures come to
+  492 KB.
+  - **Negative controls:** a flipped bit in a P-picture fails the bar. Twenty-one faults, put in one at
+    a time, each failed at least one fixture. They covered the vector's median, its prediction in a
+    band's first row and at the picture's sides, the wrap, the escape, the chroma vector, the
+    prediction's edges, both roundings and their turns, the inter run escape, where an inter block
+    starts, which neighbours count as absent, the vector an intra or skipped macroblock keeps, the
+    pattern's bit order, the P-picture's one table, and the bands a P-picture keeps.
+- **Speed:** 2.5 ms a picture over the whole sample at 1920 × 1280, 3.4 s for its 53.8 s.
+- **Checks:** `swift test` passed (6 382), and so did the sample's suite with `DIRNEX_ASF_SAMPLES`
+  set. Both linters are clean.
+
+**Slice 2, app pass (2026-12-11).** MS-MPEG-4 v3 plays in Quick View, from an ASF and from an AVI.
+
+- **The wiring:**
+  - AVI's codec table takes the eleven names FFmpeg reads as version 3 (`AVIVideoCodec.msmpeg4v3`),
+    probed with `ffprobe` on a fixture retagged with each, and gives their streams an `MP43` format.
+    The card names all eleven "MPEG-4 v3", where it named three.
+  - An ASF stream reaches the same format through the AVI rules, so ASF needed nothing.
+  - `MSMPEG4VisualDecoder` is the core's counterpart of `VC1VisualDecoder` and gives the same
+    pictures. `CoreDecodedPictures` takes it, and `MediaSampleBridge.canDecode` asks it, since
+    VideoToolbox opens no session for MS-MPEG-4.
+  - `AVIVideoReader` hands the packets on in order, as there are no B-pictures. For an AVI with no
+    index, a chunk is a key picture when its first two bits are 0.
+- **Tests:**
+  - **The fixture:** `ffmpeg-p-112x80-q4` is now also an `.asf`, FFmpeg's muxer over the same stream,
+    and the script checks that FFmpeg decodes the same pictures from both files.
+  - **Core (`MSMPEG4VisualDecoderTests`):** the eleven names, versions 1 and 2 and DivX left out,
+    what the decoder takes and refuses, and every picture of the AVI and of the ASF through the core's
+    demuxers within M43's bar, key flags in order. The key-picture guess agrees with the index's flags,
+    and a seek starts at the key picture before and goes on right.
+  - **App (`QuickViewMSMPEG4Tests`):** both files play in the core's player, reading
+    "112×80 · MPEG-4 v3". Every picture is within the bar, 40 ms apart, in a small picture's colours.
+  - **Negative control:** with `canDecode` not asking the decoder, all four app tests failed.
+- **Live, in `build/live-copy`:** the sample, and an AVI remuxed from it (`-c:v copy -r 25 -vtag
+  DIV3`, the sound made MP3), each played to its end, 53.76 s, autoplay starting it.
+  - **The renderer took all 1 344 pictures of each, none corrupted.** The film's clock kept to the
+    wall's: 52 s of film in 52 s for the ASF, 53 s in 53 s for the AVI.
+  - **It counted 2 dropped in the ASF and 3 in the AVI.** Each fell within a second of the probe's own
+    capture of the window, a PNG encoded on the main thread, or of a change in the window's
+    visibility. None fell elsewhere.
+  - **The captures at 30 s** showed the same clean picture from both files, letterboxed evenly,
+    headed "1920×1280 · MPEG-4 v3".
+  - **Not judged:** smoothness on screen, since the window was covered for most of the AVI's run. Not
+    heard: the sound.
+  - **The run's own state:** tccd logged no request from the copy, with cloud rows held off by an
+    environment-gated line and both tabs seeded at the fixture folder. `$TMPDIR/DirnexRemote` emptied
+    at launch, and its 43 files, copied aside first, went back. The copy's socket was removed, its
+    domain deleted, and the fixture folder's hard link to the sample removed.
+- **The card test moved to version 2.** `QuickViewAVITests`' example of an AVI that nothing here
+  decodes was a `DIV3` stream, which now opens the player. Its file is now `MP42`, which still gets
+  the card.
+- **Checks:** `swift test` passed (6 388), and `xcodebuild test` passed whole (2 893, one known
+  issue). Both linters are clean, and the defaults domain was unchanged by content after the suites.
+
 ### Still open
 
 Everything through M44 is shipped, and the record of it — the milestone checklists, the dated

@@ -6245,6 +6245,9 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
   VLC's plugin exports none of libavcodec's symbols: neither stands in for `ffmpeg`.
 - **FFmpeg's AVI muxer writes an empty chunk per tick of a DTS stream**, so a 0.25 s file came to 1.2 MB
   of chunk headers and index, which a sparse capture does not shrink.
+  - **So does a picture stream copied out of ASF, at ASF's millisecond.** Seen 2026-12-11 for PLAN.md
+    §M45 Slice 2: `-c:v copy` from a 25 fps ASF into AVI wrote 53 760 chunks for 1 344 pictures,
+    one for each millisecond of its 53.76 s. `-r 25` on the output gave one chunk a picture.
 - **`-pix_fmt gray` stretches video-range luma to full range**, so a byte-for-byte comparison of luma
   against VideoToolbox's read about 4 off on average (2026-12-08). Take the Y plane of `-pix_fmt yuv420p
   -f rawvideo` instead: there the two decoders agreed within 2 on every byte of an MPEG-2 picture.

@@ -3,9 +3,9 @@ import CoreVideo
 import DirnexCore
 
 /// The pictures of a track the core decodes where VideoToolbox opens no session: MPEG-4 Part 2 past the
-/// simple profile (`MPEG4VisualDecoder`, PLAN.md §M43 ▸ Slice 4) and WMV3 (`VC1VisualDecoder`, §M44 ▸
-/// Slice 4). They come in the buffers the display layer takes from VideoToolbox, so nothing after the
-/// decoder can tell them apart.
+/// simple profile (`MPEG4VisualDecoder`, PLAN.md §M43 ▸ Slice 4), WMV3 (`VC1VisualDecoder`, §M44 ▸
+/// Slice 4) and MS-MPEG-4 v3 (`MSMPEG4VisualDecoder`, §M45 ▸ Slice 2). They come in the buffers the
+/// display layer takes from VideoToolbox, so nothing after the decoder can tell them apart.
 ///
 /// Each picture is copied into a two-plane `420v` buffer from a pool, backed by an IOSurface Metal can
 /// read, as the deinterlacer reads VideoToolbox's (``PictureDeinterlacer``). Every buffer carries the
@@ -18,6 +18,7 @@ final class CoreDecodedPictures {
     private enum Decoder {
         case mpeg4(MPEG4VisualDecoder)
         case vc1(VC1VisualDecoder)
+        case msmpeg4(MSMPEG4VisualDecoder)
     }
 
     /// Where a picture is written: luma, its row bytes, chroma, its row bytes.
@@ -40,6 +41,9 @@ final class CoreDecodedPictures {
         } else if let decoder = VC1VisualDecoder(video) {
             self.decoder = .vc1(decoder)
             shown.colour = decoder.colour
+        } else if let decoder = MSMPEG4VisualDecoder(video) {
+            self.decoder = .msmpeg4(decoder)
+            shown.colour = decoder.colour
         } else {
             return nil
         }
@@ -55,6 +59,9 @@ final class CoreDecodedPictures {
         case let .vc1(decoder):
             guard let picture = decoder.decode(packet) else { return nil }
             return filled(width: picture.width, height: picture.height, by: picture.write)
+        case let .msmpeg4(decoder):
+            guard let picture = decoder.decode(packet) else { return nil }
+            return filled(width: picture.width, height: picture.height, by: picture.write)
         }
     }
 
@@ -63,6 +70,7 @@ final class CoreDecodedPictures {
         switch decoder {
         case let .mpeg4(decoder): decoder.reset()
         case let .vc1(decoder): decoder.reset()
+        case let .msmpeg4(decoder): decoder.reset()
         }
     }
 

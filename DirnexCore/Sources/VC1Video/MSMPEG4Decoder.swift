@@ -3,8 +3,8 @@
 // MSMPEG4Tables (NOTICE).
 
 /// A decoder of Microsoft's MPEG-4 version 3 (docs/MSMPEG4-VIDEO.md), the picture of ASF files tagged
-/// `MP43` and of AVI files tagged DivX 3. Key pictures only so far (PLAN.md §M45 ▸ Slice 1): a
-/// P-picture gives nil.
+/// `MP43` and of AVI files tagged DivX 3: key pictures and P-pictures, each given in the order it is
+/// stored, since there are no B-pictures.
 public final class MSMPEG4Decoder {
     public let width: Int
     public let height: Int
@@ -19,6 +19,9 @@ public final class MSMPEG4Decoder {
     private var bandRows: Int
     /// The rounding flip-flop from the end of the latest key picture (▸ The end of a key picture).
     private(set) var flipFlop = false
+    /// Whether the latest picture's prediction left out rounding (▸ P-pictures ▸ Prediction): a key
+    /// picture sets it, and each P-picture takes its turn from it.
+    private(set) var withoutRounding = true
 
     /// A decoder for pictures `width` × `height`, or nil for a size no file holds.
     public init?(width: Int, height: Int) {
@@ -30,24 +33,37 @@ public final class MSMPEG4Decoder {
     }
 
     /// Decodes one packet. Returns the picture, or nil for a packet too small to be one, a damaged
-    /// header, or a P-picture.
+    /// header, or a P-picture with no key picture before it.
     public func decode(_ packet: [UInt8]) -> VC1Picture? {
         // ▸ Pictures: a packet whose bits, times eight, are fewer than the macroblocks.
         guard packet.count &* 64 >= buffers.total else { return nil }
         return packet.withUnsafeBytes { raw -> VC1Picture? in
             var reader = VC1BitReader(raw)
             defer { reader.free() }
-            guard let header = MSMPEG4PictureHeader(&reader), header.kind == .key else { return nil }
-            bandRows = header.bandRows(rows: buffers.rows)
+            guard let header = MSMPEG4PictureHeader(&reader) else { return nil }
+            let key = header.kind == .key
+            if key {
+                bandRows = header.bandRows(rows: buffers.rows)
+                withoutRounding = true
+            } else {
+                // ▸ Prediction ▸ Rounding: each P-picture's header takes its turn.
+                withoutRounding = flipFlop ? !withoutRounding : false
+                guard hasPicture else { return nil }
+            }
             let current = 1 &- latest
             var picture = MSMPEG4PictureDecoder(
                 buffers: buffers, frame: buffers.frames[current], header: header, reader: reader,
                 bandRows: bandRows
             )
-            let failed = picture.decodeKeyPicture()
+            let failed = key
+                ? picture.decodeKeyPicture()
+                : picture.decodePredictedPicture(
+                    from: buffers.frames[latest],
+                    rounding: withoutRounding ? 0 : 1
+                )
             if let failed { conceal(from: failed, into: current) }
             if failed != nil || picture.damaged { damagedPictures += 1 }
-            readEnding(&picture.reader)
+            if key { readEnding(&picture.reader) }
             latest = current
             hasPicture = true
             return output(buffers.frames[current])
@@ -59,6 +75,7 @@ public final class MSMPEG4Decoder {
         hasPicture = false
         bandRows = buffers.rows
         flipFlop = false
+        withoutRounding = true
     }
 
     /// ▸ The end of a key picture: the bits after the last macroblock.
@@ -150,6 +167,8 @@ final class MSMPEG4Buffers {
     let ac: UnsafeMutablePointer<Int16>
     /// Per luma block: its pattern bit after prediction, for key pictures.
     let coded: UnsafeMutablePointer<UInt8>
+    /// Per macroblock: its vector's x and y in half samples, (0, 0) when it has none.
+    let vectors: UnsafeMutablePointer<Int16>
     /// One block's coefficients, and the transform's output.
     let block: UnsafeMutablePointer<Int16>
     let scratch: UnsafeMutablePointer<Int32>
@@ -181,6 +200,7 @@ final class MSMPEG4Buffers {
         dc = allocate(6 * total, Int32(1024))
         ac = allocate(14 * 6 * total, Int16(0))
         coded = allocate(4 * total, UInt8(0))
+        vectors = allocate(2 * total, Int16(0))
         block = allocate(64, Int16(0))
         scratch = allocate(64, Int32(0))
         self.allocations = allocations
