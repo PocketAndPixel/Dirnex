@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Writes the VC-1 decoder's test fixtures (PLAN.md §M44 ▸ Slices 3 to 5).
 
-FFmpeg has no VC-1 encoder, so this script is one: a small encoder of simple- and main-profile I- and
-P-pictures, written from SMPTE ST 421:2013 (docs/VC1-VIDEO.md ▸ Tests), over pictures it draws
+FFmpeg has no VC-1 encoder, so this script is one: a small encoder of simple- and main-profile I-, P-,
+B- and BI-pictures, written from SMPTE ST 421:2013 (docs/VC1-VIDEO.md ▸ Tests), over pictures it draws
 itself. Each fixture is an RCV file (ST 421 Annex L), which FFmpeg's `vc1test` demuxer reads, and the
 pictures FFmpeg's decoder makes of it, as raw 4:2:0 compressed with DEFLATE (no zlib header), which
 `NSData.decompressed(using: .zlib)` reads. Run from the repository's root:
@@ -15,8 +15,10 @@ The encoder reads its codes from the decoder's own tables (`DirnexCore/Sources/V
 numbers are FFmpeg's (NOTICE). It does not have to be right about anything but the syntax: the test
 holds the decoder to what FFmpeg makes of the same bits, and this script checks that FFmpeg reads
 every picture without an error and that what it makes is close to the picture drawn, which a stream
-FFmpeg read differently from the encoder's intent would not be. A P-picture is predicted from
-FFmpeg's own pictures of the ones before it, so the encoder's reference is the decoder's.
+FFmpeg read differently from the encoder's intent would not be. A P- or B-picture is predicted from
+FFmpeg's own pictures of the anchors, so the encoder's references are the decoder's. Where no loop
+filter runs, a B-picture's macroblocks with no residual must also equal FFmpeg's picture exactly, or
+the script stops.
 
 The encoder chooses at random, from a seed per fixture, among the codings the standard allows, so the
 fixtures reach what the WMV sample on this Mac does not (PLAN.md §M44 ▸ Slices 3 and 4). In
@@ -27,15 +29,19 @@ four motion modes, every bitplane coding, the four vector ranges, every transfor
 macroblock and block levels, escaped vector differences, HYBRIDPRED, four-vector macroblocks with
 intra blocks, skipped macroblocks of both kinds, and a picture one macroblock wide. And Slice 5's
 tools (docs/VC1-VIDEO.md ▸ Main-profile tools): overlap smoothing, every VOPDQUANT profile and edge
-with MQDIFF and ABSMQ under DQUANT 1 and DQUANT 2, range reduction, and intensity compensation. It
-prints what each picture reached.
+with MQDIFF and ABSMQ under DQUANT 1 and DQUANT 2, range reduction, intensity compensation, and B-
+and BI-pictures: every BFRACTION, both B modes, every bitplane coding for DIRECTMB and SKIPMB, and
+direct, forward, backward, interpolated and intra macroblocks, skipped and not. It prints what each
+picture reached.
 
 It keeps clear of what FFmpeg 9.1 on this Mac decodes otherwise than ST 421 (docs/VC1-VIDEO.md ▸
 Tests and ▸ Main-profile tools): an inter residual past 9 bits; a four-vector macroblock with inter
 chroma in a picture 32 samples wide or less; range reduction under the loop filter, after a
-range-reduced P-picture, or in a P-picture with intra blocks; and DQUANT 2, whose pictures FFmpeg
-decodes from the stream's twin under DQUANT 1 with all four edges. The pictures depend on the FFmpeg
-that decodes them: 9.1 wrote the checked-in ones.
+range-reduced P-picture, or in a P-picture with intra blocks; DQUANT 2, whose pictures FFmpeg
+decodes from the stream's twin under DQUANT 1 with all four edges; and in B-pictures, an anchor's
+vector that Figure 68 would pull back, an odd backward chroma vector under FASTUVMC in a direct or
+interpolated macroblock, and range reduction (docs/VC1-VIDEO.md ▸ B-pictures). The pictures depend on
+the FFmpeg that decodes them: 9.1 wrote the checked-in ones.
 """
 
 import glob
@@ -171,6 +177,58 @@ PFIXTURES = {
                        ("1mv", 16), ("mixed", 8)]),
 }
 
+# Each B fixture: a P fixture's fields, its plan in the order the pictures are coded, and the
+# sequence's tools, MAXBFRAMES among them (encode_b_fixture). A B-picture names its MVMODE and its
+# BFRACTION, an index into BFRACTIONS; the five reach all 21.
+def B(mode, pqindex, fraction, **tools):
+    return "B", pqindex, dict(tools, mode=mode, fraction=fraction)
+
+
+BFIXTURES = {
+    # Both MVMODEs at PQUANT 1 to 31, two and three B-pictures between anchors, an anchor of four-vector
+    # macroblocks, the vector ranges, INTERPFRM, and a B-picture before an I-picture, whose direct mode
+    # takes no vectors.
+    "b-main-modes": ("main", 96, 64, True, 0, True, True, True, True,
+                     [("I", 5), ("1mv", 4), B("1mv", 4, 0), B("1mv", 6, 1), ("mixed", 6), B("bilinear", 8, 2),
+                      B("1mv", 10, 3), B("1mv", 14, 4), ("half", 12), B("bilinear", 18, 5), ("bilinear", 9),
+                      B("1mv", 24, 6), ("I", 8), B("bilinear", 31, 7), ("1mv", 3), B("1mv", 2, 0)],
+                     {"maxb": 3}),
+    # 77 × 59 under the explicit quantizer, no loop filter and no FASTUVMC, with intensity compensation
+    # in two anchors, which remaps the forward reference of the B-pictures after them too.
+    "b-main-odd": ("main", 77, 59, False, 1, True, False, True, False,
+                   [("I", 4), ("mixed", 3), B("1mv", 3, 8), B("bilinear", 5, 9), ("1mv", 6, {"ic": (40, 5)}),
+                    B("1mv", 7, 10), ("half", 9), B("bilinear", 10, 11), B("1mv", 12, 12),
+                    ("mixed", 14, {"ic": (36, 10)}), B("1mv", 16, 13), ("bilinear", 20), B("bilinear", 22, 14),
+                    B("1mv", 26, 0)],
+                   {"maxb": 2}),
+    # DQUANT 1 in B-pictures: every DQPROFILE, DQBILEVEL both ways, PQDIFF and ABSPQ, MQDIFF and
+    # ABSMQ, with intra macroblocks to rescale predictors for, some with nothing coded, whose MQDIFF
+    # comes before ACPRED.
+    "b-main-dquant": ("main", 64, 48, True, 0, True, True, True, True,
+                      [("I", 4), ("1mv", 3, {"dq": ("all", 0)}), B("1mv", 4, 15, dq=("all", 0), intra=0.4),
+                       ("mixed", 7, {"dq": ("four", 7, 30)}), B("bilinear", 7, 16, dq=("all", 1, 2, 0), intra=0.4),
+                       ("half", 12, {"dq": ("off",)}), B("1mv", 12, 17, dq=("four", 7, 30), intra=0.3),
+                       ("1mv", 5, {"dq": ("double", 1, 0, 0)}), B("1mv", 5, 18, dq=("double", 2, 0, 0), intra=0.4),
+                       ("bilinear", 20, {"dq": ("single", 3, 4, 0)}),
+                       B("bilinear", 20, 19, dq=("single", 0, 3, 0), intra=0.4), ("1mv", 9, {"dq": ("off",)}),
+                       B("1mv", 9, 20, dq=("off",), intra=0.3), B("1mv", 11, 1, dq=("all", 1, 7, 7), intra=0.5),
+                       ("1mv", 14, {"dq": ("all", 0)}), B("1mv", 31, 2, dq=("all", 0), intra=0.9)],
+                      {"maxb": 1, "dquant": 1}),
+    # BI-pictures under overlap smoothing, from PQUANT 9 and below it, and B-pictures thick with intra
+    # macroblocks, which are not smoothed; RANGERED, with every RANGEREDFRM 0; MAXBFRAMES 7.
+    "b-main-bi": ("main", 64, 48, True, 0, False, False, True, True,
+                  [("I", 12), ("1mv", 10), ("BI", 14), B("1mv", 10, 2, intra=0.5), ("BI", 6), ("half", 16),
+                   B("bilinear", 18, 4, intra=0.5), ("BI", 20), ("mixed", 9), B("1mv", 9, 6, intra=0.6),
+                   B("bilinear", 25, 9, intra=0.4), ("I", 24), ("BI", 31), B("1mv", 11, 12), ("1mv", 4),
+                   B("1mv", 4, 16, intra=0.5)],
+                  {"maxb": 7, "overlap": True, "rangered": True}),
+    # One macroblock wide, so a B-picture's vectors are predicted from the macroblock above alone, under
+    # the non-uniform quantizer with VSTRANSFORM off and no loop filter.
+    "b-main-narrow": ("main", 16, 48, False, 2, False, False, False, False,
+                      [("I", 6), ("1mv", 3), B("1mv", 3, 3), ("half", 6), B("bilinear", 6, 7), ("mixed", 9),
+                       B("1mv", 12, 11), ("bilinear", 14), B("bilinear", 20, 15), ("1mv", 8), B("1mv", 8, 19)],
+                      {"maxb": 1}),
+}
 
 def tables():
     """The decoder's tables, by name, as lists of integers."""
@@ -246,7 +304,7 @@ class Codes:
 
 
 def structure_c(profile, loop_filter, quantizer, extended_mv, interpolation, vstransform=True, fastuvmc=True,
-                dquant=0, overlap=False, rangered=False):
+                dquant=0, overlap=False, rangered=False, maximum_b=0):
     """STRUCT_C (ST 421 Annex J.2, Table 263) for a sequence without the tools the decoder refuses."""
     fields = [
         (0 if profile == "simple" else 4, 4),  # PROFILE
@@ -256,7 +314,7 @@ def structure_c(profile, loop_filter, quantizer, extended_mv, interpolation, vst
         (int(fastuvmc), 1), (int(extended_mv), 1),  # FASTUVMC, EXTENDED_MV
         (dquant, 2), (int(vstransform), 1), (0, 1),  # DQUANT, VSTRANSFORM, reserved
         (int(overlap), 1), (0, 1), (int(rangered), 1),  # OVERLAP, SYNCMARKER, RANGERED
-        (0, 3), (quantizer, 2), (int(interpolation), 1), (1, 1),  # MAXBFRAMES, QUANTIZER, FINTERPFLAG
+        (maximum_b, 3), (quantizer, 2), (int(interpolation), 1), (1, 1),  # MAXBFRAMES, QUANTIZER, FINTERPFLAG
     ]
     value = 0
     for field, width in fields:
@@ -350,6 +408,8 @@ class Picture:
         self.rangered, self.range_reduced = tools.get("rangered", False), tools.get("rr", 0)
         self.overlapped = tools.get("overlap", False) and self.pquant >= 9
         self.dquant = tools.get("dquant", 0)
+        # MAXBFRAMES, which gives PTYPE its second bit, and whether this I-picture is a BI-picture.
+        self.maximum_b, self.bi = tools.get("maxb", 0), tools.get("bi", False)
         # ESCLVLSZ's table: the conservative one below PQUANT 8, or where the quantizer may vary in
         # the picture, which reaches 11 bits.
         self.conservative = self.pquant < 8
@@ -509,7 +569,13 @@ class Picture:
         bits.put(self.rng.randrange(4), 2)  # FRMCNT
         if self.rangered:
             bits.put(self.range_reduced, 1)  # RANGEREDFRM
-        bits.put(0, 1)  # PTYPE: I, with no B-pictures in the sequence (Table 33)
+        if self.bi:
+            bits.put(0, 2)  # PTYPE: B or BI (Table 34)
+            bits.put(127, 7)  # BFRACTION 1111111b: BI (Table 40)
+        elif self.maximum_b:
+            bits.put(1, 2)  # PTYPE: I, with B-pictures in the sequence (Table 34)
+        else:
+            bits.put(0, 1)  # PTYPE: I, with no B-pictures in the sequence (Table 33)
         bits.put(self.rng.randrange(128), 7)  # BF
         bits.put(self.pqindex, 5)
         if self.pqindex <= 8:
@@ -734,6 +800,8 @@ class PPicture(Picture):
         self.choose_vopdquant(tools.get("dq"))
         self.mode, self.rounding = mode, rounding
         self.quarter = mode in ("1mv", "mixed")
+        # An anchor a B-picture follows keeps its vectors inside Figure 68's bounds (direct_fit).
+        self.anchor = tools.get("anchor", False)
         self.mvrange = rng.randrange(4) if self.extended_mv else 0
         self.kx = self.mvrange + 9 + (self.mvrange >> 1)
         self.ky = self.mvrange + 8
@@ -828,6 +896,8 @@ class PPicture(Picture):
             Plane(padded(p, width16 // 2, height16 // 2)) for p in reference[1:]]
         self.motion = motion
         self.vectors, self.intra = {}, {}
+        # Each macroblock's vector as a B-picture's direct mode buffers it (§8.4.5.4).
+        self.direct = {}
         self.dc = {"luma": {}, "cb": {}, "cr": {}}
         self.ac = {"luma": {}, "cb": {}, "cr": {}}
         cols, rows = self.columns, self.rows
@@ -874,7 +944,7 @@ class PPicture(Picture):
         ops.append(("put", self.rng.randrange(4), 2))  # FRMCNT
         if self.rangered:
             ops.append(("put", self.range_reduced, 1))  # RANGEREDFRM
-        ops.append(("put", 1, 1))  # PTYPE: P (Table 33)
+        ops.append(("put", 1, 1))  # PTYPE: P (Tables 33 and 34)
         ops.append(("put", self.pqindex, 5))
         if self.pqindex <= 8:
             ops.append(("put", int(self.halfqp), 1))
@@ -1329,7 +1399,21 @@ class PPicture(Picture):
             error += distance(predicted)
             vectors.append(predicted)
             self.store(row, column, [block] if four else range(4), predicted)
-        return (vectors, bits) if error <= 6 * 256 else None
+        fits = all(self.direct_fit(row, column, v) == v for v in vectors)
+        return (vectors, bits) if error <= 6 * 256 and fits else None
+
+    def direct_fit(self, row, column, vector):
+        """In an anchor a B-picture follows, `vector` moved inside the bounds of Figure 68's pullback,
+        which FFmpeg 9.1 leaves out (docs/VC1-VIDEO.md ▸ B-pictures): 8 × the macroblock's place plus the
+        whole samples, −8 to 8 × the macroblocks across or down. A median or mean of vectors inside them
+        is inside them too."""
+        if not self.anchor:
+            return vector
+        fitted = []
+        for value, place, count in ((vector[0], column, self.columns), (vector[1], row, self.rows)):
+            value = min(max(value, 4 * (-8 - 8 * place)), 4 * (8 * count - 8 * place) + 3)
+            fitted.append(value if self.quarter else value - (value & 1))
+        return tuple(fitted)
 
     def plan_p_macroblock(self, row, column, ops):
         four = self.four[row][column]
@@ -1347,6 +1431,10 @@ class PPicture(Picture):
         if skip is not None:
             ops.extend(skip[1])
             self.count("four vectors skipped" if four else "skipped")
+            vectors = skip[0]
+            self.direct[(column, row)] = vectors[0] if len(vectors) == 1 else tuple(
+                halve_toward_zero(sum(v[k] for v in vectors) - min(v[k] for v in vectors)
+                                  - max(v[k] for v in vectors)) for k in range(2))
         elif four:
             self.plan_four(row, column, ops)
         elif self.rng.random() < self.intra_rate:
@@ -1356,6 +1444,7 @@ class PPicture(Picture):
 
     def plan_one_intra(self, row, column, ops):
         self.store(row, column, range(4), (0, 0))
+        self.direct[(column, row)] = (0, 0)
         self.mark(row, column, range(6), True)
         plans = [self.plan_intra(row, column, block) for block in range(6)]
         prediction = self.choose_prediction(plans)
@@ -1372,12 +1461,14 @@ class PPicture(Picture):
         for block_ops, _ in blocks:
             ops.extend(block_ops)
         self.used["AC prediction"] += int(prediction)
-        self.count("intra")
+        self.count("intra" if more else "intra, nothing coded")
 
     def plan_one(self, row, column, ops):
         hybrid = []
         predicted, target = self.vector_for(row, column, 0, True, hybrid)
+        target = self.direct_fit(row, column, target)
         self.store(row, column, range(4), target)
+        self.direct[(column, row)] = target
         prediction = self.predict_macroblock(row, column, [target], target)
         residuals = [self.residual(row, column, k, prediction[k]) for k in range(6)]
         shapes, level = self.choose_shapes(6)
@@ -1428,6 +1519,7 @@ class PPicture(Picture):
             predicted, target = self.vector_for(row, column, block, False, hybrid)
             if self.rng.random() < 0.3:
                 target = predicted
+            target = self.direct_fit(row, column, target)
             self.store(row, column, [block], target)
             luma_vectors.append(target)
             vector_ops.append(("inter", block, predicted, target, hybrid))
@@ -1444,6 +1536,7 @@ class PPicture(Picture):
                 source = tuple(median3(*(v[k] for v in inter)) for k in range(2))
             else:
                 source = tuple(halve_toward_zero(inter[0][k] + inter[1][k]) for k in range(2))
+        self.direct[(column, row)] = source or (0, 0)
         prediction = self.predict_macroblock(row, column, luma_vectors, source)
         residuals = [self.residual(row, column, k, prediction[k]) for k in range(6)]
         if self.rng.random() < 0.15:  # at times the vectors alone, so no ACPRED and no TTMB
@@ -1531,14 +1624,340 @@ class PPicture(Picture):
         return bits.data()
 
 
-def rcv(structure, width, height, frames, keys=None):
-    """An RCV file (ST 421 Annex L): the sequence layer, then each frame 40 ms on, a key frame unless
-    `keys` says otherwise."""
+# BFRACTION (Table 40 and Figure 70): each fraction's code, its length, its numerator and denominator.
+BFRACTIONS = [(code, 3, n, d) for code, (n, d) in enumerate(
+    [(1, 2), (1, 3), (2, 3), (1, 4), (3, 4), (1, 5), (2, 5)])] + [
+    (112 + k, 7, n, d) for k, (n, d) in enumerate(
+        [(3, 5), (4, 5), (1, 6), (5, 6), (1, 7), (2, 7), (3, 7), (4, 7), (5, 7), (6, 7), (1, 8), (3, 8), (5, 8),
+         (7, 8)])]
+INVERSE = [256, 128, 85, 64, 51, 43, 37, 32]
+
+
+class BPicture(PPicture):
+    """One B-picture's choices (docs/VC1-VIDEO.md ▸ B-pictures): its macroblocks direct, forward,
+    backward, interpolated or intra, skipped or not, each vector predicted from its own context.
+
+    It keeps clear of what FFmpeg 9.1 decodes otherwise than ST 421: under FASTUVMC, a backward vector
+    of a direct or interpolated macroblock whose chroma vector is odd, which FFmpeg rounds away from 0
+    where the standard rounds toward it."""
+
+    def __init__(self, codes, sequence, extras, pqindex, mode, rng, index, rounding, fraction, tools=None):
+        super().__init__(codes, sequence, extras, pqindex, mode, rng, index, rounding, tools)
+        tools = tools or {}
+        self.fraction = fraction
+        _, _, numerator, denominator = BFRACTIONS[fraction]
+        self.scale_factor = numerator * INVERSE[denominator - 1]
+        self.direct_rate = tools.get("direct", rng.choice([0.2, 0.4]))
+        self.used.update({"fraction": f"{numerator}/{denominator}", "exact": 0})
+
+    def encode_b(self, planes, forward, backward, motions, direct):
+        """The picture predicted from `forward` and `backward`, the anchors before and after it, whose
+        motions to it are `motions`; `direct` is each macroblock's vector buffered from `backward`."""
+        width16, height16 = 16 * self.columns, 16 * self.rows
+        self.target = [padded(planes[0], width16, height16)] + [
+            padded(p, width16 // 2, height16 // 2) for p in planes[1:]]
+        self.references = [[Plane(padded(reference[0], width16, height16))] + [
+            Plane(padded(p, width16 // 2, height16 // 2)) for p in reference[1:]]
+            for reference in (forward, backward)]
+        self.motions, self.buffered = motions, direct
+        self.contexts, self.intra = [{}, {}], {}
+        # P-picture state that intra macroblocks write and nothing here reads.
+        self.vectors, self.direct = {}, {}
+        self.dc = {"luma": {}, "cb": {}, "cr": {}}
+        self.ac = {"luma": {}, "cb": {}, "cr": {}}
+        # The prediction of each macroblock that has no residual, which FFmpeg's picture must equal
+        # where no loop filter runs, unless it reads past the picture (`reads_inside`).
+        self.exact = {}
+        cols, rows = self.columns, self.rows
+        self.direct_plane = [[0] * cols for _ in range(rows)]
+        self.skip = [[0] * cols for _ in range(rows)]
+        codings = ["raw", "norm2", "norm6", "rowskip", "colskip", "diff2", "diff6"]
+        direct_coding, skip_coding = self.rng.choice(codings), self.rng.choice(codings)
+        self.direct_raw, self.skip_raw = direct_coding == "raw", skip_coding == "raw"
+        operations = []
+        for row in range(rows):
+            for column in range(cols):
+                self.plan_b_macroblock(row, column, operations)
+        header = []
+        self.write_b_header(header)
+        self.write_bitplane(header, self.direct_plane, direct_coding)
+        self.write_bitplane(header, self.skip, skip_coding)
+        header.append(("put", self.mvtab, 2))
+        header.append(("put", self.cbptab, 2))
+        self.vopdquant_at = sum(op[2] if op[0] == "put" else op[1][1] for op in header)
+        header.extend(self.vopdquant)
+        if self.vstransform:
+            header.append(("put", int(self.ttmbf), 1))
+            if self.ttmbf:
+                header.append(("put", SHAPES.index(self.ttfrm), 2))
+        header.append(("put", *[(0, 1), (2, 2), (3, 2)][self.chroma_set]))  # TRANSACFRM
+        header.append(("put", int(self.high_dc), 1))  # TRANSDCTAB
+        self.used["sets"] = {SETS[self.set_index(True)], SETS[self.set_index(False)]}
+        return self.write_operations(header + operations)
+
+    def write_b_header(self, ops):
+        if self.interpolation:
+            ops.append(("put", self.rng.randrange(2), 1))  # INTERPFRM
+        ops.append(("put", self.rng.randrange(4), 2))  # FRMCNT
+        if self.rangered:
+            ops.append(("put", self.range_reduced, 1))  # RANGEREDFRM
+        ops.append(("put", 0, 2))  # PTYPE: B or BI (Table 34)
+        code, length, _, _ = BFRACTIONS[self.fraction]
+        ops.append(("put", code, length))  # BFRACTION (Table 40)
+        ops.append(("put", self.pqindex, 5))
+        if self.pqindex <= 8:
+            ops.append(("put", int(self.halfqp), 1))
+        if self.explicit:
+            ops.append(("put", int(self.uniform), 1))  # PQUANTIZER
+        if self.extended_mv:
+            ops.append(("put", *[(0, 1), (2, 2), (6, 3), (7, 3)][self.mvrange]))  # MVRANGE
+        ops.append(("put", int(self.quarter), 1))  # MVMODE: 1 quarter-sample bicubic, 0 half-sample bilinear
+
+    # Vectors.
+
+    def direct_vectors(self, row, column):
+        """Figure 69: the buffered vector scaled by the fraction toward each anchor, then pulled back."""
+        buffered, factor = self.buffered.get((column, row), (0, 0)), self.scale_factor
+        if self.quarter:
+            forward = [(v * factor + 128) >> 8 for v in buffered]
+            backward = [(v * (factor - 256) + 128) >> 8 for v in buffered]
+        else:
+            forward = [2 * ((v * factor + 255) >> 9) for v in buffered]
+            backward = [2 * ((v * (factor - 256) + 255) >> 9) for v in buffered]
+        places, limits = (64 * column, 64 * row), (64 * self.columns - 4, 64 * self.rows - 4)
+        for vector in (forward, backward):
+            for k in range(2):
+                vector[k] = min(max(places[k] + vector[k], -60), limits[k]) - places[k]
+        return tuple(forward), tuple(backward)
+
+    def predict_b_vector(self, row, column, direction):
+        """§8.4.5.7: a 1-MV P-picture's prediction from context `direction` (0 forward, 1 backward), no
+        HYBRIDPRED, and §8.4.5.8's main-profile pullback, in half the macroblock's quarter samples."""
+        context = self.contexts[direction]
+        a_valid, c_valid = row > 0, column > 0
+        b_valid = a_valid and self.columns > 1
+        offset = -1 if column == self.columns - 1 else 1
+        zero = (0, 0)
+        a = context[(column, row - 1)] if a_valid else zero
+        b = context[(column + offset, row - 1)] if b_valid else zero
+        c = context[(column - 1, row)] if c_valid else zero
+        if a_valid + b_valid + c_valid > 1:
+            predicted = [median3(a[0], b[0], c[0]), median3(a[1], b[1], c[1])]
+        else:
+            predicted = list(a if a_valid else c if c_valid else b)
+        places, limits = (32 * column, 32 * row), (32 * self.columns - 4, 32 * self.rows - 4)
+        for k in range(2):
+            predicted[k] = min(max(places[k] + predicted[k], -28), limits[k]) - places[k]
+        return tuple(predicted)
+
+    def even_chroma(self, vector):
+        """Whether FFmpeg's chroma for `vector` as a direct or interpolated backward vector is the standard's."""
+        return not self.fastuvmc or all(v & 3 != 2 for v in vector)
+
+    def choose_b_target(self, direction, averaged):
+        """A vector toward anchor `direction`: as the backward vector of an averaged prediction, one of
+        an even chroma vector."""
+        self.motion = self.motions[direction]
+        vector = list(self.choose_target())
+        for k, limit in enumerate((self.rx, self.ry)):
+            if averaged and direction == 1 and self.fastuvmc and vector[k] & 3 == 2:
+                vector[k] = wrap(vector[k] + 2, limit)
+        return tuple(vector)
+
+    def store_b(self, row, column, forward, backward):
+        self.contexts[0][(column, row)] = forward
+        self.contexts[1][(column, row)] = backward
+
+    # Prediction.
+
+    def predict_b(self, row, column, forward, backward):
+        """The six blocks predicted from the forward anchor at `forward`, the backward at `backward`, or
+        both averaged, rounded up (§8.4.5.3), where both are given."""
+        bilinear = self.mode == "bilinear"
+        predictions = []
+        for direction, vector in enumerate((forward, backward)):
+            if vector is None:
+                continue
+            planes = self.references[direction]
+            whole = predict_luma(planes[0], 16 * column, 16 * row, vector, 16, bilinear, self.rounding)
+            blocks = [[line[(k & 1) * 8:(k & 1) * 8 + 8] for line in whole[(k >> 1) * 8:(k >> 1) * 8 + 8]]
+                      for k in range(4)]
+            chroma = self.chroma_vector(vector)
+            blocks += [predict_chroma(planes[p], 8 * column, 8 * row, chroma, self.rounding) for p in (1, 2)]
+            predictions.append(blocks)
+        if len(predictions) == 1:
+            return predictions[0]
+        return [[[(a + b + 1) >> 1 for a, b in zip(first, second)] for first, second in zip(one, two)]
+                for one, two in zip(*predictions)]
+
+    def reads_inside(self, row, column, forward, backward):
+        """Whether the prediction reads no anchor sample past the picture's right or bottom where the
+        picture is not whole macroblocks: there the anchors hold samples decoded past it, which
+        FFmpeg's pictures leave out, where the encoder repeats the edge."""
+        for vector in (forward, backward):
+            if vector is None:
+                continue
+            chroma = self.chroma_vector(vector)
+            for x, y, v, size, width, height, low in (
+                    (16 * column, 16 * row, vector, 16, self.width, self.height, -16),
+                    (8 * column, 8 * row, chroma, 8, (self.width + 1) // 2, (self.height + 1) // 2, -8)):
+                whole = (size * self.columns, size * self.rows)
+                for k, (start, place, visible) in enumerate(((x, v[0], width), (y, v[1], height))):
+                    if visible < whole[k] and min(max(start + (place >> 2), low), whole[k]) + size + 2 >= visible:
+                        return False
+        return True
+
+    def keep_exact(self, row, column, forward, backward, prediction):
+        if self.reads_inside(row, column, forward, backward):
+            self.exact[(column, row)] = prediction
+
+    def close(self, row, column, prediction):
+        error = sum(abs(self.samples(row, column, k)[r][c] - prediction[k][r][c])
+                    for k in range(4) for r in range(8) for c in range(8))
+        return error <= 6 * 256
+
+    # Macroblocks.
+
+    def bmvtype_ops(self, kind):
+        """BMVTYPE (Table 57): 0b names backward from a fraction of 1/2 on and forward below it, 10b the
+        other, and 11b interpolated."""
+        if kind == "interpolated":
+            return [("put", 3, 2)]
+        short = "backward" if self.scale_factor >= 128 else "forward"
+        return [("put", 0, 1)] if kind == short else [("put", 2, 2)]
+
+    def plan_b_macroblock(self, row, column, ops):
+        quant, derived, self.mqdiff = self.macroblock_quant(row, column)
+        self.quantize_at(quant, derived)
+        self.mark(row, column, range(6), False)
+        direct = self.direct_vectors(row, column)
+        direct_fits = self.even_chroma(direct[1])
+        roll = self.rng.random()
+        if roll < self.intra_rate:
+            kind = "intra"
+        elif direct_fits and roll < self.intra_rate + self.direct_rate:
+            kind = "direct"
+        else:
+            kind = self.rng.choice(["forward", "backward", "interpolated"])
+        body = []
+        is_direct, skipped = kind == "direct", False
+        if kind == "intra":
+            self.plan_one_intra(row, column, body)
+            self.store_b(row, column, (0, 0), (0, 0))
+        elif kind == "direct":
+            skipped = self.plan_direct(row, column, direct, body)
+        else:
+            skipped = self.plan_vectors(row, column, kind, direct, body)
+        self.direct_plane[row][column], self.skip[row][column] = int(is_direct), int(skipped)
+        if self.direct_raw:
+            ops.append(("put", int(is_direct), 1))  # DIRECTBBIT
+        if self.skip_raw:
+            ops.append(("put", int(skipped), 1))  # SKIPMBBIT
+        ops.extend(body)
+
+    def plan_residual(self, row, column, prediction, ops, more_ops, reads_transform):
+        """CBPCY, MQDIFF, TTMB when `reads_transform` and the picture has no TTFRM, and the blocks, after
+        `more_ops`; or, with nothing coded, `more_ops(False)` alone. Returns whether a residual follows."""
+        residuals = [self.residual(row, column, k, prediction[k]) for k in range(6)]
+        shapes, level = self.choose_shapes(6)
+        planned = self.plan_inter(residuals, shapes)
+        pattern = sum(int(p is not None) << (5 - k) for k, p in enumerate(planned))
+        more = pattern != 0 or self.rng.random() < 0.1
+        ops.extend(more_ops(more))
+        if not more:
+            return False
+        ops.append(("code", self.codes.inter_pattern[self.cbptab][pattern]))
+        self.write_mqdiff(ops)
+        if reads_transform:
+            ops.extend(self.transform_ops(planned, level, True))
+        first = True
+        for plan in planned:
+            if plan is not None:
+                ops.extend(self.inter_block_ops(plan, level, first))
+                first = False
+        return True
+
+    def plan_direct(self, row, column, direct, ops):
+        """A direct macroblock: skipped, or CBPCY, MQDIFF, TTMB and its blocks. FFmpeg reads TTMB even
+        where CBPCY codes no block, which the standard leaves open (docs/VC1-VIDEO.md ▸ B-pictures)."""
+        self.store_b(row, column, *direct)
+        prediction = self.predict_b(row, column, *direct)
+        if self.rng.random() < self.skip_rate and self.close(row, column, prediction):
+            self.keep_exact(row, column, *direct, prediction)
+            self.count("direct skipped")
+            return True
+        residuals = [self.residual(row, column, k, prediction[k]) for k in range(6)]
+        if self.rng.random() < 0.3 and self.close(row, column, prediction):
+            residuals = [None] * 6
+        shapes, level = self.choose_shapes(6)
+        planned = self.plan_inter(residuals, shapes)
+        pattern = sum(int(p is not None) << (5 - k) for k, p in enumerate(planned))
+        if pattern == 0:
+            self.keep_exact(row, column, *direct, prediction)
+        ops.append(("code", self.codes.inter_pattern[self.cbptab][pattern]))
+        self.write_mqdiff(ops)
+        if not self.ttmbf:
+            ops.extend(self.transform_ops(planned, level, True))
+        first = True
+        for plan in planned:
+            if plan is not None:
+                ops.extend(self.inter_block_ops(plan, level, first))
+                first = False
+        self.count("direct" if pattern else "direct, nothing coded")
+        return False
+
+    def plan_vectors(self, row, column, kind, direct, ops):
+        """A forward, backward or interpolated macroblock: skipped with its predicted vectors, or BMV1,
+        BMVTYPE, BMV2 when interpolated, and a residual when the last of them says one follows."""
+        predicted = [self.predict_b_vector(row, column, d) for d in (0, 1)]
+        directions = {"forward": [0], "backward": [1], "interpolated": [0, 1]}[kind]
+        averaged = len(directions) == 2
+        fits = not averaged or self.even_chroma(predicted[1])
+        if fits and self.rng.random() < self.skip_rate:
+            vectors = [predicted[d] if d in directions else None for d in (0, 1)]
+            prediction = self.predict_b(row, column, *vectors)
+            if self.close(row, column, prediction):
+                self.store_b(row, column, *[predicted[d] if d in directions else direct[d] for d in (0, 1)])
+                ops.extend(self.bmvtype_ops(kind))
+                self.keep_exact(row, column, *vectors, prediction)
+                self.count(kind + " skipped")
+                return True
+        targets = [self.choose_b_target(d, averaged) if d in directions else None for d in (0, 1)]
+        # Interpolated: BMV1 with nothing more leaves BMV2 unread, its difference 0.
+        alone = averaged and self.rng.random() < 0.15
+        if alone:
+            targets[0] = predicted[0]
+        self.store_b(row, column, *[targets[d] if d in directions else direct[d] for d in (0, 1)])
+        prediction = self.predict_b(row, column, *targets)
+        first = 1 if averaged else directions[0]  # BMV1: backward when interpolated
+
+        def vector_ops(more):
+            if averaged:
+                ops_ = self.difference_ops(predicted[1], targets[1], not alone)
+                ops_ += self.bmvtype_ops(kind)
+                if not alone:
+                    ops_ += self.difference_ops(predicted[0], targets[0], more)
+                return ops_
+            return self.difference_ops(predicted[first], targets[first], more) + self.bmvtype_ops(kind)
+        if alone:
+            ops.extend(vector_ops(False))
+            coded = False
+        else:
+            coded = self.plan_residual(row, column, prediction, ops, vector_ops, True)
+        if not coded:
+            self.keep_exact(row, column, *targets, prediction)
+        self.count(kind + ("" if coded else ", nothing coded"))
+        return False
+
+
+def rcv(structure, width, height, frames, keys=None, times=None):
+    """An RCV file (ST 421 Annex L): the sequence layer, then each frame 40 ms on or at `times`, a key
+    frame unless `keys` says otherwise."""
     data = struct.pack("<I", 0xC5 << 24 | len(frames)) + struct.pack("<I", 4) + structure
     data += struct.pack("<III", height, width, 0xC) + struct.pack("<III", 0, 0, 0xFFFFFFFF)
     for index, frame in enumerate(frames):
         key = keys is None or keys[index]
-        data += struct.pack("<II", int(key) << 31 | len(frame), 40 * index) + frame
+        data += struct.pack("<II", int(key) << 31 | len(frame), 40 * index if times is None else times[index]) + frame
     return data
 
 
@@ -1757,6 +2176,128 @@ def encode_p_fixture(codes, name, spec, reached):
     print(f"{name}: {len(stream)} bytes of stream, {len(plan)} pictures")
 
 
+def display_order(kinds):
+    """The coded pictures' indexes in the order they are shown: a B- or BI-picture at once, an anchor
+    when the next anchor arrives, and the last anchor at the end."""
+    order, held = [], None
+    for index, kind in enumerate(kinds):
+        if kind in ("B", "BI"):
+            order.append(index)
+            continue
+        if held is not None:
+            order.append(held)
+        held = index
+    return order + ([held] if held is not None else [])
+
+
+def encode_b_fixture(codes, name, spec, reached):
+    """A fixture with B-pictures: its plan in the order the pictures are coded, each B-picture after
+    the two anchors it lies between, and each BI-picture an I-picture no picture predicts from. The
+    pictures are drawn in the order they are shown, and each picture is coded against FFmpeg's own
+    decode of the ones before it.
+
+    An entry is a kind (I, BI, B, or a P-picture's MVMODE), PQINDEX and the picture's tools; a
+    B-picture's name its MVMODE ("1mv" or "bilinear") and BFRACTION (an index into BFRACTIONS). Every
+    anchor keeps its vectors inside Figure 68's bounds (PPicture.direct_fit). Without the loop filter,
+    each B-picture's macroblocks with no residual are checked to be FFmpeg's samples exactly."""
+    profile, width, height, loop_filter, quantizer, extended_mv, interpolation, vstransform, fastuvmc, plan, \
+        sequence_tools = spec
+    maximum_b = sequence_tools.get("maxb", 1)
+    sequence = (profile, width, height, loop_filter, quantizer, extended_mv, interpolation, None)
+    structure = structure_c(profile, loop_filter, quantizer, extended_mv, interpolation, vstransform, fastuvmc,
+                            sequence_tools.get("dquant", 0), sequence_tools.get("overlap", False),
+                            sequence_tools.get("rangered", False), maximum_b)
+    kinds = [entry[0] if entry[0] in ("I", "BI", "B") else "P" for entry in plan]
+    order = display_order(kinds)
+    shown_at = {index: position for position, index in enumerate(order)}
+    rng = random.Random(name)
+    drawn, motions = moving(width, height, len(plan), rng)
+    offsets = [(0, 0)]
+    for motion in motions[1:]:
+        offsets.append((offsets[-1][0] + motion[0], offsets[-1][1] + motion[1]))
+
+    def motion(to, source):
+        """The vector that predicts the picture shown at `to` from the one shown at `source`."""
+        return (offsets[to][0] - offsets[source][0], offsets[to][1] - offsets[source][1])
+    path = os.path.join(OUT, f"{name}.rcv")
+    size = width * height + 2 * ((width + 1) // 2) * ((height + 1) // 2)
+    chroma_width, chroma_height = (width + 1) // 2, (height + 1) // 2
+    frames, used, rounding = [], [], 1
+    states, anchors, buffered = {}, [], {}
+    for index, entry in enumerate(plan):
+        kind, pqindex = entry[:2]
+        tools = dict(sequence_tools, maxb=maximum_b, **(entry[2] if len(entry) > 2 else {}))
+        position = shown_at[index]
+        if tools.get("ic") is not None:
+            drawn[position] = mapped(drawn[position], intensity_tables(*tools["ic"]))
+        target = drawn[position]
+        picture = None
+        if kind in ("I", "BI"):
+            picture = Picture(codes, sequence, pqindex, rng, index, dict(tools, bi=kind == "BI"))
+            frames.append(picture.encode(target))
+            rounding = 1
+        elif kind == "B":
+            forward, backward = anchors[-2], anchors[-1]
+            picture = BPicture(codes, sequence, (vstransform, fastuvmc), pqindex, tools["mode"], rng, index,
+                               rounding, tools["fraction"], tools)
+            frames.append(picture.encode_b(
+                target, states[forward], states[backward],
+                (motion(position, shown_at[forward]), motion(position, shown_at[backward])),
+                buffered.get(backward, {})))
+        else:
+            rounding ^= 1
+            previous = anchors[-1]
+            if tools.get("ic") is not None:
+                # Intensity compensation remaps the reference in place, for the B-pictures after it too.
+                states[previous] = mapped(states[previous], intensity_tables(*tools["ic"]))
+            picture = PPicture(codes, sequence, (vstransform, fastuvmc), pqindex, kind, rng, index, rounding,
+                               dict(tools, anchor=True))
+            frames.append(picture.encode_p(target, states[previous], motion(position, shown_at[previous])))
+            buffered[index] = picture.direct
+        used.append(picture.used)
+        times = [40 * shown_at[k] for k in range(len(frames))]
+        stream = rcv(structure, width, height, frames, [kind == "I" for kind in kinds[:len(frames)]], times)
+        with open(path, "wb") as out:
+            out.write(stream)
+        raw = decode(path, width, height, len(frames))
+        prefix = display_order(kinds[:len(frames)])
+        start = prefix.index(index) * size
+        theirs = planes_of(raw[start:start + size], width, height)
+        if kinds[index] in ("I", "P"):
+            states[index] = theirs
+            anchors.append(index)
+        if kind == "B" and not loop_filter:
+            for (column, row), blocks in picture.exact.items():
+                for block, samples in enumerate(blocks):
+                    plane = 0 if block < 4 else block - 3
+                    x = 16 * column + (block & 1) * 8 if block < 4 else 8 * column
+                    y = 16 * row + (block >> 1) * 8 if block < 4 else 8 * row
+                    limit = (width, height) if block < 4 else (chroma_width, chroma_height)
+                    for r in range(8):
+                        for c in range(8):
+                            if x + c < limit[0] and y + r < limit[1] and theirs[plane][y + r][x + c] != samples[r][c]:
+                                sys.exit(f"{name} {index}: macroblock {column}, {row} block {block} at {c}, {r} is "
+                                         f"{theirs[plane][y + r][x + c]} in FFmpeg's picture, predicted "
+                                         f"{samples[r][c]}")
+                picture.used["exact"] += 1
+    for index in order:
+        position = shown_at[index]
+        luma = [v for row in drawn[position][0] for v in row]
+        quality = psnr(luma, raw[position * size:position * size + width * height])
+        print(f"{name} {index} (shown {position}): {plan[index]}, {quality:.1f} dB, {used[index]}")
+        if quality < 14:
+            sys.exit(f"{name} {index}: FFmpeg's picture is not the one drawn")
+        if kinds[index] == "B":
+            reached["fractions"].add(used[index]["fraction"])
+            reached["B modes"].add(plan[index][2]["mode"])
+            reached["B planes"] |= set(used[index]["planes"])
+            for key, count in used[index]["macroblocks"].items():
+                reached["B macroblocks"][key] = reached["B macroblocks"].get(key, 0) + count
+            reached["exact"] += used[index]["exact"]
+    write_reference(name, raw)
+    print(f"{name}: {len(stream)} bytes of stream, {len(plan)} pictures")
+
+
 def psnr(ours, theirs):
     error = sum((a - b) ** 2 for a, b in zip(ours, theirs)) / len(ours)
     return 99.0 if error == 0 else 10 * math.log10(255 * 255 / error)
@@ -1821,7 +2362,11 @@ def main():
     for name, spec in PFIXTURES.items():
         if not only or name in only:
             encode_p_fixture(codes, name, spec, p_reached)
-    for key, value in list(reached.items()) + list(p_reached.items()):
+    b_reached = {"fractions": set(), "B modes": set(), "B planes": set(), "B macroblocks": {}, "exact": 0}
+    for name, spec in BFIXTURES.items():
+        if not only or name in only:
+            encode_b_fixture(codes, name, spec, b_reached)
+    for key, value in list(reached.items()) + list(p_reached.items()) + list(b_reached.items()):
         print(f"reached {key}: {sorted(value) if isinstance(value, set) else value}")
 
 

@@ -61,6 +61,22 @@ extension VC1PredictedPicture {
         }
     }
 
+    /// Keeps `vector` as the one a B-picture's direct mode takes for the macroblock (§8.4.5.4), pulled
+    /// back first by Figure 68: its whole samples plus 8 × the macroblock's column, or row, moved to
+    /// within −8 and 8 × the macroblocks across, or down, its fraction kept.
+    func bufferDirect(_ vector: VC1Vector, _ place: VC1MacroblockPlace) {
+        buffers.direct[2 * place.index] = VC1BidirectionalPicture.pullBuffered(
+            vector.x,
+            at: place.column,
+            count: buffers.columns
+        )
+        buffers.direct[2 * place.index + 1] = VC1BidirectionalPicture.pullBuffered(
+            vector.y,
+            at: place.row,
+            count: buffers.rows
+        )
+    }
+
     /// The vector of an inter macroblock (block 0 with `oneVector`) or luma block (§8.3.5.3): the
     /// prediction from the neighbours, pulled back toward the picture, chosen again by HYBRIDPRED
     /// when it asks, plus `difference`, wrapped into the vector range.

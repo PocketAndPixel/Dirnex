@@ -597,6 +597,42 @@ Multires and sync markers stay refused.
   and the defaults domain was unchanged by content after the suite, once `SULastCheckTime` was put
   back.
 
+**Slice 5, core pass, B-pictures (2026-12-10).** B- and BI-pictures decode in the core
+(`VC1BidirectionalPicture`, its `+Vectors`, and the frames moved into `VC1Buffers`), written from
+ST 421:2013 through [docs/VC1-VIDEO.md](docs/VC1-VIDEO.md) ▸ B-pictures. The decoder gives each picture
+as it decodes it, so a B-picture comes after the anchor it is shown before. `VC1VisualDecoder` still
+refuses a sequence with MAXBFRAMES above 0, so the player keeps the card until the app pass puts the
+pictures in showing order. Multires and sync markers stay refused.
+
+- **Five minted streams,** 290 KB with FFmpeg's pictures: 36 B- and 4 BI-pictures among 33 anchors.
+  All 73 pictures match, put in order by each RCV frame's time.
+  - **What they reach:** all 21 BFRACTIONs, both B modes, one to three B-pictures between anchors,
+    every bitplane coding for DIRECTMB and SKIPMB, and every macroblock type, skipped and coded. Also
+    B-pictures before an I-picture, four-vector macroblocks and intensity compensation in the anchors,
+    DQUANT 1 in B-pictures, BI-pictures under overlap, and sizes of 77 × 59 and 16 × 48.
+- **FFmpeg 9.1 is no reference in three more places,** and the decoder follows the standard (docs ▸
+  B-pictures):
+  - it leaves out Figure 68's pull-back of the anchors' vectors;
+  - under FASTUVMC it moves an odd backward chroma vector away from 0 in direct and interpolated
+    macroblocks;
+  - it halves both anchors of a range-reduced B-picture.
+
+  The fixtures keep clear of all three, and `VC1BidirectionalTests` holds them to the standard's rules,
+  worked by hand. Where the standard is silent, a direct macroblock with nothing coded reads TTMB, as
+  FFmpeg does.
+- **The encoder's model is no reference past a picture of no whole macroblocks.** It repeats the
+  picture's edge there, where both decoders keep the samples decoded past it. Such macroblocks are
+  checked against FFmpeg only by the test.
+- **Negative controls:** 25 faults put in one at a time each failed a test.
+  - Two survived at first. One was an intra macroblock's MQDIFF read after ACPRED, until
+    `b-main-dquant` gained a B-picture with an intra macroblock coding nothing under three-bit MQDIFF.
+    The other was Figure 68 left out, until a test drove a P-picture's own buffering.
+  - Making chroma from the vector before Figure 73's pull-back changes no picture, so it is no fault.
+- **Checks:** `swift test` passed (6 363), and all 1 344 of the sample's pictures still match in a
+  release build (16 s). The generator rewrites every fixture byte for byte. `xcodebuild test` passed
+  whole (2 886, one known issue). Both linters are clean, and the defaults domain was unchanged by
+  content after the suite.
+
 ### Still open
 
 Everything through M43 is shipped, and the record of it — the milestone checklists, the dated

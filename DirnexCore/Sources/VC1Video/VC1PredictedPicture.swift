@@ -95,22 +95,14 @@ struct VC1PredictedPicture {
             place.index
         ] != 0
         let skipped = inter.skipCoding == .raw ? reader.readBit() : buffers.skipped[place.index] != 0
-        // Every block starts inter, uncoded and with a DC of 0, as its neighbours see it.
-        let chroma = buffers.columns * buffers.rows
-        for block in 0..<4 {
-            buffers.lumaEdges[place.luma(block)] = 0
-            buffers.lumaDC[place.luma(block)] = 0
-        }
-        for plane in 0..<2 {
-            buffers.chromaEdges[plane * chroma + place.index] = 0
-            buffers.chromaDC[plane * chroma + place.index] = 0
-        }
+        clear(place)
         if fourVectors {
             return skipped ? skipFourVectors(&reader, place) : decodeFourVectors(&reader, place)
         }
         if skipped {
             let vector = predictVector(&reader, place, block: 0, oneVector: true, .zero)
             storeVector(vector, place, blocks: 0..<4)
+            bufferDirect(vector, place)
             compensateLuma(place, block: nil, vector: vector)
             compensateChroma(place, vector: vector)
             return true
@@ -130,6 +122,7 @@ struct VC1PredictedPicture {
             difference
         )
         storeVector(vector, place, blocks: 0..<4)
+        bufferDirect(vector, place)
         var acPrediction = false, pattern = 0
         if intra, !difference.more {
             guard readQuantizer(&reader, place) else { return false } // MQDIFF
@@ -234,6 +227,19 @@ struct VC1PredictedPicture {
 
 /// Skipped macroblocks and the intra marks, apart from the struct's body for its length.
 extension VC1PredictedPicture {
+    /// Starts every block of the macroblock inter, uncoded and with a DC of 0, as its neighbours see it.
+    func clear(_ place: VC1MacroblockPlace) {
+        let chroma = buffers.columns * buffers.rows
+        for block in 0..<4 {
+            buffers.lumaEdges[place.luma(block)] = 0
+            buffers.lumaDC[place.luma(block)] = 0
+        }
+        for plane in 0..<2 {
+            buffers.chromaEdges[plane * chroma + place.index] = 0
+            buffers.chromaDC[plane * chroma + place.index] = 0
+        }
+    }
+
     /// A skipped macroblock of four vectors: each luma block's predicted vector, no residual.
     private mutating func skipFourVectors(_ reader: inout VC1BitReader, _ place: VC1MacroblockPlace) -> Bool {
         for block in 0..<4 {
@@ -241,17 +247,23 @@ extension VC1PredictedPicture {
             storeVector(vector, place, blocks: block..<block + 1)
             compensateLuma(place, block: block, vector: vector)
         }
-        compensateChroma(place, vector: chromaSource(place, intra: 0))
+        let source = chromaSource(place, intra: 0)
+        compensateChroma(place, vector: source)
+        bufferDirect(source, place)
         return true
     }
 
     /// A four-vector macroblock's chroma: intra when three luma blocks or more are, which gives 0x30
-    /// for its intra blocks, else predicted from the luma blocks' vectors, which gives 0.
+    /// for its intra blocks, else predicted from the luma blocks' vectors, which gives 0. The vector it
+    /// is predicted from is the one direct mode takes (§8.4.5.4), 0 when it is intra.
     private mutating func fourVectorChroma(_ place: VC1MacroblockPlace, intra: Int, intraCount: Int) -> Int {
         guard intraCount >= 3 else {
-            compensateChroma(place, vector: chromaSource(place, intra: intra))
+            let source = chromaSource(place, intra: intra)
+            compensateChroma(place, vector: source)
+            bufferDirect(source, place)
             return 0
         }
+        bufferDirect(.zero, place)
         markIntra(place, blocks: 0x30)
         buffers.chromaVectors[2 * place.index] = 0
         buffers.chromaVectors[2 * place.index + 1] = 0
@@ -259,7 +271,7 @@ extension VC1PredictedPicture {
     }
 
     /// Marks the blocks in `blocks` (bit n for block n) intra, for their neighbours.
-    private func markIntra(_ place: VC1MacroblockPlace, blocks: Int) {
+    func markIntra(_ place: VC1MacroblockPlace, blocks: Int) {
         for block in 0..<4 where blocks >> block & 1 != 0 {
             buffers.lumaEdges[place.luma(block)] = VC1Edges.intra
         }
@@ -297,6 +309,7 @@ extension VC1PredictedPicture {
             buffers.chromaEdges[chroma + macroblock] = 0
             buffers.chromaVectors[2 * macroblock] = 0
             buffers.chromaVectors[2 * macroblock + 1] = 0
+            bufferDirect(.zero, place)
             compensateLuma(place, block: nil, vector: .zero)
             compensateChroma(place, vector: .zero)
         }

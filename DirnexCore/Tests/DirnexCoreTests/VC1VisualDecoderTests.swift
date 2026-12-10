@@ -46,7 +46,16 @@ struct VC1VisualDecoderTests {
         var fields = VC1HeaderFields()
         fields.multiresolution = true
         multiresolution.atoms = ["WMV3": Data(fields.bytes)]
-        for refused in [other, bare, sizeless, multiresolution] {
+        // The core decodes B-pictures, and the player keeps the card until it puts them in order.
+        let bidirectional = Self.format(try VC1Fixtures.stream("b-main-modes"))
+        #expect(bidirectional.atoms["WMV3"].map {
+            VC1Decoder.supports(
+                width: bidirectional.width,
+                height: bidirectional.height,
+                configuration: [UInt8]($0)
+            )
+        } == true)
+        for refused in [other, bare, sizeless, multiresolution, bidirectional] {
             #expect(!VC1VisualDecoder.decodes(refused))
             #expect(VC1VisualDecoder(refused) == nil)
         }

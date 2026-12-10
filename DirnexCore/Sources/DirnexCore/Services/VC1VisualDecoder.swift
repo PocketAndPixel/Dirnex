@@ -5,8 +5,9 @@ import VC1Video
 /// profiles, as Windows Media Video 9 wrote them. VideoToolbox opens no session for any VC-1 (§M44 ▸
 /// Probed 2026-12-09), so the player asks it first only to find that out.
 ///
-/// It takes the packets in the file's order and gives out each picture as it decodes it. These
-/// profiles hold no B-picture the core decodes, so that is the order they are shown in.
+/// It takes the packets in the file's order and gives out each picture as it decodes it, which is the
+/// order they are shown in: a sequence that may hold B-pictures, which the core decodes but this
+/// player does not yet put in showing order, keeps the card (PLAN.md §M44 ▸ Slice 5).
 ///
 /// Not `Sendable`: the decoder keeps its reference picture, so it is used on one queue.
 public final class VC1VisualDecoder {
@@ -21,9 +22,9 @@ public final class VC1VisualDecoder {
     public static let sequenceAtom = "WMV3"
 
     /// A decoder for `format`, or `nil` when it is not `WMV3` with a sequence header, or the header
-    /// names a tool the core does not decode (`decodes(_:)`).
+    /// names a tool the core does not decode or B-pictures (`decodes(_:)`).
     public init?(_ format: MediaSampleFormat.Video) {
-        guard let configuration = Self.configuration(format),
+        guard Self.decodes(format), let configuration = Self.configuration(format),
               let decoder = VC1Decoder(
                   width: format.width,
                   height: format.height,
@@ -35,15 +36,21 @@ public final class VC1VisualDecoder {
             ?? .init(primaries: 1, transfer: 1, matrix: 1)
     }
 
-    /// Whether the core decodes `format`: `WMV3` whose sequence uses only the tools the core reads.
+    /// Whether the core decodes `format`: `WMV3` whose sequence uses only the tools the core reads, and
+    /// no B-pictures.
     public static func decodes(_ format: MediaSampleFormat.Video) -> Bool {
-        configuration(format).map {
-            VC1Decoder.supports(width: format.width, height: format.height, configuration: $0)
-        } ?? false
+        guard let configuration = configuration(format),
+              let sequence = VC1Sequence(
+                  width: format.width,
+                  height: format.height,
+                  configuration: configuration
+              )
+        else { return false }
+        return sequence.unsupportedTool == nil && sequence.maximumBFrames == 0
     }
 
     /// The picture `packet` makes, or `nil` for one that makes none: a P-picture with no picture before
-    /// it, as after a seek that lands off a key picture, a B-picture, or a header that does not read.
+    /// it, as after a seek that lands off a key picture, or a header that does not read.
     public func decode(_ packet: MediaPacket) -> Picture? {
         decoder.decode([UInt8](packet.data)).map(Picture.init)
     }

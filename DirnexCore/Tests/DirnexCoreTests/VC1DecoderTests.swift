@@ -11,7 +11,8 @@ import Testing
 /// mode, every vector range, FASTUVMC, every transform type at frame, macroblock and block level, every
 /// bitplane coding, the non-uniform quantizer's level 0, VSTRANSFORM off, and a picture one macroblock
 /// wide, none of which the sample asks for. The rest take Slice 5's tools: overlap smoothing, DQUANT 1
-/// and 2, range reduction and intensity compensation (docs/VC1-VIDEO.md ▸ Main-profile tools).
+/// and 2, range reduction and intensity compensation (docs/VC1-VIDEO.md ▸ Main-profile tools), and the
+/// `b-` streams B- and BI-pictures (▸ B-pictures).
 @Suite("VC-1 decoder, minted streams")
 struct VC1DecoderTests {
     static let names = [
@@ -31,7 +32,12 @@ struct VC1DecoderTests {
         "p-main-dquant-edges",
         "p-main-dquant2",
         "p-main-range",
-        "p-main-intensity"
+        "p-main-intensity",
+        "b-main-modes",
+        "b-main-odd",
+        "b-main-dquant",
+        "b-main-bi",
+        "b-main-narrow"
     ]
 
     @Test("each picture matches FFmpeg's, byte for byte", arguments: names)
@@ -40,10 +46,14 @@ struct VC1DecoderTests {
         let reference = try VC1Fixtures.reference(name, width: stream.width, height: stream.height)
         let decoder = try #require(stream.decoder())
         #expect(stream.frames.count >= 8 && reference.count == stream.frames.count)
-        for (index, (frame, theirs)) in zip(stream.frames, reference).enumerated() {
-            let picture = try #require(decoder.decode(frame), "picture \(index) decoded nothing")
-            let report = VC1Difference(picture, theirs)
-            #expect(report.isNone, "picture \(index): \(report)")
+        // The decoder gives the pictures in decode order, and FFmpeg in showing order, the frames' times.
+        let pictures = try stream.frames.enumerated().map { index, frame in
+            try #require(decoder.decode(frame), "picture \(index) decoded nothing")
+        }
+        let shown = stream.times.indices.sorted { (stream.times[$0], $0) < (stream.times[$1], $1) }
+        for (place, (index, theirs)) in zip(shown, reference).enumerated() {
+            let report = VC1Difference(pictures[index], theirs)
+            #expect(report.isNone, "picture \(index), shown \(place): \(report)")
         }
         #expect(decoder.damagedPictures == 0)
     }
@@ -153,7 +163,9 @@ struct VC1DecoderTests {
             "p-main-overlap",
             "p-main-dquant",
             "p-main-dquant2",
-            "p-main-range"
+            "p-main-range",
+            "b-main-modes",
+            "b-main-bi"
         ]
     )
     func noise(name: String) throws {
@@ -169,12 +181,14 @@ struct VC1DecoderTests {
     }
 }
 
-/// An RCV file (ST 421 Annex L): the sequence's STRUCT_C and size, then each frame's bytes.
+/// An RCV file (ST 421 Annex L): the sequence's STRUCT_C and size, then each frame's bytes and time.
 struct VC1RCVStream {
     let configuration: [UInt8]
     let width: Int
     let height: Int
     let frames: [[UInt8]]
+    /// Each frame's time in milliseconds, when it is shown.
+    let times: [Int]
 
     init(_ bytes: [UInt8]) throws {
         func word(_ offset: Int) -> Int {
@@ -185,16 +199,18 @@ struct VC1RCVStream {
         configuration = Array(bytes[8..<12])
         height = word(12)
         width = word(16)
-        var frames: [[UInt8]] = []
+        var frames: [[UInt8]] = [], times: [Int] = []
         var offset = 36
         while offset + 8 <= bytes.count {
             let size = word(offset) & 0xFF_FFFF
             try #require(offset + 8 + size <= bytes.count)
             frames.append(Array(bytes[offset + 8..<offset + 8 + size]))
+            times.append(word(offset + 4))
             offset += 8 + size
         }
         try #require(frames.count == word(0) & 0xFF_FFFF)
         self.frames = frames
+        self.times = times
     }
 
     func decoder() -> VC1Decoder? {

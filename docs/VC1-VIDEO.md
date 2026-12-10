@@ -20,7 +20,7 @@ Section numbers below are ST 421:2013's. Its PDF pages run 20 ahead of the docum
 ## Key pictures
 
 PLAN.md §M44 ▸ Slice 3: the sequence and picture headers, intra macroblocks, the transform and the
-loop filter. P-pictures follow (▸ P-pictures); B-pictures give no picture yet.
+loop filter. P-pictures follow (▸ P-pictures), and B-pictures after them (▸ B-pictures).
 
 ### The sequence
 
@@ -445,7 +445,7 @@ leaves RND as it was.
 
 ## Main-profile tools
 
-PLAN.md §M44 ▸ Slice 5: what the WMV sample on this Mac never asks for. B-pictures follow.
+PLAN.md §M44 ▸ Slice 5: what the WMV sample on this Mac never asks for, B-pictures last.
 Multiresolution and sync markers stay refused (▸ The sequence).
 
 ### Macroblock quantizers
@@ -561,6 +561,101 @@ it, after any range scaling:
   predicts from the same frame would see it remapped, as §8.3.8 asks.
 - FFmpeg maps each block as it fetches it, which gives the same predictions. The fixture matches,
   LUMSCALE 0 and LUMSHIFT above 31 among its pictures.
+
+### B-pictures
+
+§8.4, with §8.6.3 for the loop filter. A B-picture predicts from two anchors, the I- and P-pictures
+around it: the one before the latest, forward, and the latest, backward, which it is shown before. It
+is no reference. The decoder gives each picture as it decodes it, so a B-picture comes after the
+anchor it is shown before, and the caller puts the pictures in order by their times. It keeps three
+frames: the two anchors, and one for B- and BI-pictures.
+
+- **The header** (Table 21): INTERPFRM, FRMCNT, RANGEREDFRM, PTYPE 00 and BFRACTION; then PQINDEX,
+  HALFQP, PQUANTIZER and MVRANGE as for a P-picture, and no RESPIC. MVMODE is one bit: 1 for quarter
+  samples, bicubic, and 0 for half samples, bilinear. DIRECTMB and SKIPMB are bitplanes (▸ Bitplanes).
+  MVTAB, CBPTAB, VOPDQUANT, TTMBF and TTFRM, TRANSACFRM and TRANSDCTAB follow as in a P-picture. There
+  is no intensity compensation.
+- **ScaleFactor** (Figure 70) is BFRACTION's numerator times 256, 128, 85, 64, 51, 43, 37 or 32 for a
+  denominator of 1 to 8: 128 for 1/2, 85 for 1/3, 224 for 7/8.
+- **A BI-picture** is BFRACTION 1111111 followed by an I-picture's header from BF on, and an
+  I-picture's macroblocks, overlap and loop filter. It goes into the B-pictures' frame, so neither
+  anchor changes.
+- **RND** (§8.3.7) is 1 after an I- or BI-picture, flipped by each P-picture, and kept by a B-picture.
+  FFmpeg agrees, a B-picture after a BI-picture included.
+- **A B-picture without two anchors before it gives nothing,** at the start or after a seek, as FFmpeg
+  skips one. A BI-picture needs none.
+
+**The macroblock** (Table 30):
+
+- DIRECTBBIT and SKIPMBBIT come first, when their planes are raw.
+- **A direct macroblock** ends there when skipped. Otherwise CBPCY, MQDIFF, TTMB when TTMBF is 0, and
+  its coded blocks follow.
+- **Any other** reads BMV1 unless skipped. BMV1's intra index (▸ The vector difference) makes it intra,
+  read as an intra macroblock of a P-picture is (▸ Intra blocks in P-pictures). Otherwise BMVTYPE
+  follows (Table 57), skipped or not: 0 is backward when ScaleFactor is 128 or more, and forward below
+  it; 10 is the other one; 11 is interpolated. A skipped macroblock ends there.
+- **Interpolated:** BMV1 is the backward vector's difference. When it says more follows, BMV2 does, the
+  forward one's; else the forward difference is 0 and nothing follows. The last of the two says
+  whether a residual does.
+- **The residual** is a one-vector P macroblock's: CBPCY, MQDIFF, TTMB when TTMBF is 0, and the coded
+  blocks.
+
+**The vectors:**
+
+- **Direct mode** (§8.4.5.4) takes the latest anchor's vector at the macroblock's place: a P-picture's
+  one vector, or a four-vector macroblock's luma vectors combined as for its chroma (▸ Chroma vectors);
+  0 for an intra macroblock, one with three or four intra blocks, and every macroblock of an
+  I-picture. **In the main profile Figure 68 pulls it back before it is kept:** its whole samples plus
+  8 × the macroblock's column are held within −8 and 8 × the macroblocks across, its fraction kept,
+  and the same down the rows. The standard's bound is in eighths of a macroblock, as written.
+- **Figure 69 scales it toward each anchor:** forward by ScaleFactor, backward by ScaleFactor − 256,
+  as `(v · s + 128) >> 8` in quarter samples and `2 · ((v · s + 255) >> 9)` in half samples. Each is
+  then pulled back to keep the macroblock within −60 and 64 × the macroblocks across − 4, in quarter
+  samples, less 64 × its column; the same down the rows.
+- **A decoded vector** is predicted as a one-vector P-picture's is (▸ Motion vectors), with no
+  HYBRIDPRED, from one of two contexts, forward and backward. In the main profile the prediction is
+  pulled back (§8.4.5.8) to −28 through 32 × the macroblocks across − 4, less 32 × the column, in half
+  the quarter samples. The difference is added, doubled in half samples, and wrapped into the range.
+- **What each macroblock leaves in the contexts:** a direct one both direct vectors; a forward one its
+  vector and the direct backward vector; a backward one the reverse; an interpolated one both decoded
+  vectors; an intra one 0 in both.
+
+**The prediction:**
+
+- **Figure 73 pulls each vector back before it is used:** its whole samples plus 16 × the column are
+  held within −16 and 16 × the macroblocks across, its fraction kept. Chroma comes from the pulled-back
+  vector by Figure 72: halved, a quarter of 3 rounded up, and under FASTUVMC an odd value moved toward
+  0. It has no pull-back of its own.
+- **Direct and interpolated macroblocks average the two predictions,** `(a + b + 1) >> 1`, before the
+  residual is added.
+- **Range reduction** (§8.4.4.14): a B-picture's RANGEREDFRM is the backward anchor's, so only the
+  forward anchor may need scaling, in place as a P-picture's reference is (▸ Range reduction). When the
+  backward anchor is a P-picture, it scaled the forward one already; only an I-picture leaves them
+  apart.
+- **Intensity compensation:** a P-picture remaps its reference in place, so the B-pictures before that
+  P-picture predict from the forward anchor remapped, as §5.6 (informative) has it.
+- **No overlap smoothing,** and the I-picture's loop filter at PQUANT (§8.6.3), which FFmpeg runs too.
+
+FFmpeg 9.1 departs from the standard in three ways, found 2026-12-10 with minted streams, and the
+fixtures keep clear of each:
+
+- **It leaves Figure 68 out.** On an anchor whose vectors Figure 68 would pull back, FFmpeg's direct
+  predictions matched the encoder's model without the pull-back and not with it. The decoder follows
+  the standard, and the fixtures' anchors keep their vectors within the bound.
+- **Under FASTUVMC it moves an odd backward chroma vector away from 0** in a direct or interpolated
+  macroblock: a chroma sample came out 1 off. Its forward chroma, and a backward macroblock's, move
+  toward 0. The fixtures give such macroblocks no backward vector with a quarter of 2, which is what
+  makes the chroma odd.
+- **It halves both anchors of a range-reduced B-picture.** The fixtures' B-pictures are never reduced,
+  and `VC1BidirectionalTests` holds the standard's rule.
+
+Two more places where the standard leaves a choice or the two look apart:
+
+- **TTMB in a direct macroblock whose CBPCY codes no block.** FFmpeg reads it, and so does the decoder,
+  so the bits line up with streams FFmpeg reads.
+- **Chroma from the vector before Figure 73's pull-back.** FFmpeg makes chroma from the vector as
+  decoded and clamps its place, but past the edge both read samples repeated from it: three macroblocks
+  pulled back matched exactly.
 
 ## Tables
 
@@ -687,6 +782,45 @@ Checks:
     chroma as their mean; chroma intra at two intra blocks; Table 68's codes swapped; Diff's predictor
     from the left alone; a level of 0 dequantized to 0; the horizontal range a bit short at MVRANGE 2 and 3; RND kept over an
     I-picture; the loop filter blind to vectors; and the edge inside a block taken in its left half only.
+- **Minted B-pictures** (`VC1DecoderTests`): five more RCV files, 290 KB with FFmpeg's pictures, of
+  73 pictures in all: 36 B-pictures and 4 BI-pictures among 7 I-pictures and 26 P-pictures. The
+  B-pictures are drawn in the order they are shown, between their anchors, and written in the order
+  they are decoded, with each frame's time in its RCV header; the test puts the decoder's pictures in
+  order by those times. They reach:
+  - all 21 BFRACTIONs, both B modes, and one to three B-pictures between anchors;
+  - every bitplane coding for DIRECTMB and SKIPMB;
+  - direct, forward, backward and interpolated macroblocks, each skipped, with nothing coded and with a
+    residual, and intra ones;
+  - anchors of four-vector macroblocks, and B-pictures before an I-picture, whose direct mode takes 0
+    (`b-main-modes`), and intensity compensation in the anchors (`b-main-odd`);
+  - DQUANT 1's every profile in B-pictures, and an intra macroblock with nothing coded under three-bit
+    MQDIFF (`b-main-dquant`);
+  - BI-pictures under overlap smoothing, from PQUANT 9 and below it, a B-picture after a BI-picture,
+    and RANGERED with every RANGEREDFRM 0 (`b-main-bi`);
+  - the loop filter on and off, the explicit and non-uniform quantizers, VSTRANSFORM on and off,
+    FASTUVMC on and off, INTERPFRM, the vector ranges, and 77 × 59 and one macroblock wide, 16 × 48.
+
+  FFmpeg reads each without a message, and its B- and BI-pictures are 18 to 54 dB from those drawn.
+  Where no loop filter runs, the encoder also holds each B-picture macroblock with no residual to
+  FFmpeg's picture exactly. In a picture of no whole macroblocks it skips one whose prediction reads
+  past the right or bottom: its model repeats the picture's edge there, while both decoders keep the
+  samples decoded past it. Every picture matches.
+  - **Faults put in on purpose,** one at a time, each failed at least one test: RND kept over a
+    BI-picture, and flipped by a B-picture; BMVTYPE's codes not by the fraction; an interpolated
+    macroblock's BMV1 taken as forward; TTMB read only when CBPCY codes a block; an intra macroblock's
+    MQDIFF after ACPRED; the average rounded down; direct vectors kept from before an I-picture; a
+    one-vector P macroblock buffering nothing, and a four-vector one buffering block 0's vector;
+    Figure 68 left out, and its bound one off; Figure 69's pull-back left out; half-sample direct
+    vectors scaled as quarter; §8.4.5.8's pull-back left out; Figure 73's right edge not pulled back;
+    FASTUVMC away from 0; no loop filter; the forward anchor not scaled; a forward macroblock leaving 0
+    as its backward context, and an intra one leaving its contexts; B in the last column taken from
+    beyond it; a BI-picture decoded into an anchor's frame; ScaleFactor's 1/6 one off; and a skipped
+    macroblock reading no BMVTYPE. One survived at first, the MQDIFF order, until `b-main-dquant`
+    gained its nothing-coded intra macroblock; and Figure 68 left out failed nothing until a test
+    called the P-picture's own buffering.
+  - **One change is no fault:** chroma made from the vector before Figure 73's pull-back. The pull-back
+    moves luma by whole macroblocks, so chroma's fraction is the same, and every sample it reads either
+    way past the edge repeats the edge's.
 - **Where FFmpeg 9.1 on this Mac is no reference,** the minted streams keep clear:
   - **A residual past 9 bits.** Annex A gives the inverse transform's output 10 bits (above −512, at
     most 511), and §8.3.6.2 adds it to the prediction and clamps. FFmpeg gives what a residual wrapped
@@ -701,6 +835,8 @@ Checks:
     came out wrong from the second row of a block on, by about 137, and its Cr right. One-vector
     chroma takes another path, so the narrow fixture's four-vector macroblocks all have intra chroma.
   - **Range reduction, and DQUANT 2's edges** (▸ Range reduction, ▸ Macroblock quantizers).
+  - **In B-pictures,** Figure 68, an odd backward chroma vector under FASTUVMC in a direct or
+    interpolated macroblock, and range reduction (▸ B-pictures).
 - **Rules** (`VC1RuleTests`): the headers field by field, what is refused, the four transform sizes
   against Annex A's matrix products, a residual past 9 bits, the loop filter worked by hand from
   Figure 82, and the code reader.
@@ -710,10 +846,16 @@ Checks:
   `VC1RangeTests` holds range reduction where FFmpeg cannot: hand-built P-pictures of nothing but
   skipped macroblocks, reduced and not, in every order after an I-picture each way, and a reduced
   I-picture under the loop filter, whose shown picture is the plain one filtered, then scaled up.
+- **B-pictures' rules** (`VC1BidirectionalTests`): BFRACTION's every code and its ScaleFactor, BMVTYPE
+  both sides of 1/2, Figures 68, 69, 72 and 73 and §8.4.5.8's pull-back worked by hand, a P-picture's
+  own buffering through Figure 68 and a B-picture's direct vectors from it, and range reduction where
+  FFmpeg cannot be the reference: B-pictures of nothing but direct, skipped macroblocks, which average
+  the two anchors, after anchors whose RANGEREDFRMs differ each way and agree.
 - **Damage** (`VC1DecoderTests`): a P-picture cut short is counted, and the I-picture after it decodes
   whole; an I-picture cut short under overlap keeps its frame's samples past the break; a P-picture
-  with no picture before it gives nothing. Bytes at random, over five fixtures' headers, never read
-  past a buffer.
+  with no picture before it gives nothing; a B-picture cut short is counted, and the next decodes
+  whole; a B-picture with fewer than two anchors before it gives nothing. Bytes at random, over seven
+  fixtures' headers, two with B-pictures, never read past a buffer.
 
 ## Speed
 

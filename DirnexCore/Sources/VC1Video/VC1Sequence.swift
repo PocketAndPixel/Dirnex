@@ -78,7 +78,6 @@ public struct VC1Sequence: Sendable, Equatable {
     /// uses neither, so nothing here could check them.
     public var unsupportedTool: String? {
         if multiresolution { return "multiresolution" }
-        if maximumBFrames > 0 { return "B-pictures" }
         if syncMarkers { return "sync markers" }
         return nil
     }

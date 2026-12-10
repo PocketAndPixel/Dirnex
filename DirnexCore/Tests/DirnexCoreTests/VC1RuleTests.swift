@@ -110,7 +110,6 @@ struct VC1HeaderTests {
     func unsupported() {
         let cases: [(String, (inout VC1HeaderFields) -> Void)] = [
             ("multiresolution", { $0.multiresolution = true }),
-            ("B-pictures", { $0.bFrames = 1 }),
             ("sync markers", { $0.syncMarkers = true })
         ]
         for (name, change) in cases {
@@ -123,10 +122,10 @@ struct VC1HeaderTests {
             #expect(VC1Decoder(width: 64, height: 48, configuration: fields.bytes) == nil)
         }
         #expect(VC1Decoder.supports(width: 64, height: 48, configuration: VC1HeaderFields().bytes))
-        // Slice 5's tools are decoded: overlap smoothing, range reduction and DQUANT 1 and 2.
+        // Slice 5's tools are decoded: overlap smoothing, range reduction, DQUANT 1 and 2, and B-pictures.
         let decoded: [(inout VC1HeaderFields) -> Void] = [
             { $0.overlap = true }, { $0.rangeReduction = true }, { $0.macroblockQuantizer = 1 },
-            { $0.macroblockQuantizer = 2 }
+            { $0.macroblockQuantizer = 2 }, { $0.bFrames = 1 }, { $0.bFrames = 7 }
         ]
         for change in decoded {
             var fields = VC1HeaderFields()
