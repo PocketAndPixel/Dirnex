@@ -15,7 +15,7 @@
 //   vop.cpp  SHA-256 7a4efa9cb71af387210e83ae407ded6c87e722fbefffe7905ab477b574c5c36b
 
 /// The decoder's fixed tables (NOTICE).
-enum MPEG4Tables {
+package enum MPEG4Tables {
     /// `PV_TMNMVtab0`. Each entry is `value << 8 | length`, so `>> 8` gives the value with its sign.
     static let motionVector0: [Int32] = [
         772, -764, 515, 515, -509, -509, 258, 258, 258, 258, -254, -254, -254, -254
@@ -244,7 +244,7 @@ enum MPEG4Tables {
     ]
 
     /// `zigzag_inv`: the zigzag scan, then the alternate vertical and alternate horizontal ones.
-    static let scans: [Int32] = [
+    package static let scans: [Int32] = [
         0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27,
         20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51,
         58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63, 0, 8, 16, 24, 1, 9, 2, 10,

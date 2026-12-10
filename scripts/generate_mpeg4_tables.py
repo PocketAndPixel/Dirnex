@@ -57,7 +57,7 @@ def quads(values):
     return packed
 
 
-def swift_array(name, swift_type, values, doc, hexadecimal=False):
+def swift_array(name, swift_type, values, doc, hexadecimal=False, access='static'):
     items = [f'0x{v:08X}' if hexadecimal else str(v) for v in values]
     lines, line = [], '       '
     for item in items:
@@ -68,7 +68,7 @@ def swift_array(name, swift_type, values, doc, hexadecimal=False):
     # SwiftFormat's `trailingCommas` takes the last comma away.
     lines.append(line.rstrip().removesuffix(','))
     text = ''.join(f'    /// {d}\n' for d in doc)
-    text += f'    static let {name}: [{swift_type}] = [\n'
+    text += f'    {access} let {name}: [{swift_type}] = [\n'
     text += '\n'.join(lines) + '\n'
     text += '    ]\n'
     return text
@@ -123,8 +123,10 @@ def main():
     scans = table(sources['zigzag_tab.cpp'], 'zigzag_inv')
     if len(scans) != 192:
         sys.exit(f'zigzag_inv has {len(scans)} entries')
+    # MS-MPEG-4 v3's decoder in VC1Video reads the scans too (docs/MSMPEG4-VIDEO.md ▸ Tables).
     blocks.append(swift_array('scans', 'Int32', scans, [
-        '`zigzag_inv`: the zigzag scan, then the alternate vertical and alternate horizontal ones.']))
+        '`zigzag_inv`: the zigzag scan, then the alternate vertical and alternate horizontal ones.'],
+        access='package static'))
     scale = table(sources['scaling_tab.cpp'], 'scale')
     if len(scale) != 63:
         sys.exit(f'scale has {len(scale)} entries')
@@ -152,7 +154,7 @@ def main():
         *digests,
         '',
         '/// The decoder\'s fixed tables (NOTICE).',
-        'enum MPEG4Tables {',
+        'package enum MPEG4Tables {',
     ])
     with open(OUTPUT, 'w') as out:
         out.write(header + '\n' + '\n'.join(blocks) + '}\n')

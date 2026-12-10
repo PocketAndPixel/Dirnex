@@ -136,7 +136,12 @@ struct MPEG4DecoderTests {
         var largest = 0
 
         init(_ lhs: MPEG4Picture, _ rhs: MPEG4Picture) {
-            for (left, right) in [(lhs.luma, rhs.luma), (lhs.cb, rhs.cb), (lhs.cr, rhs.cr)] {
+            self.init(planes: [(lhs.luma, rhs.luma), (lhs.cb, rhs.cb), (lhs.cr, rhs.cr)])
+        }
+
+        /// Over each pair of planes, ours and theirs.
+        init(planes: [([UInt8], [UInt8])]) {
+            for (left, right) in planes {
                 guard let (sum, peak) = Self.differences(left, right) else {
                     (decibels, largest) = (0, 255)
                     return

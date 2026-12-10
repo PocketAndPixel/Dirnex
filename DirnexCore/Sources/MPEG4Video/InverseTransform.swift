@@ -4,7 +4,7 @@
 /// cosines scaled by 2^13. It meets IEEE 1180's accuracy in all six of its runs (PLAN.md §M43 ▸
 /// P0), which is what MPEG-4 asks of a decoder's IDCT. Android's decoder has a variable-complexity
 /// one of its own, which this replaces.
-enum InverseTransform {
+package enum InverseTransform {
     /// Transforms `block` into `output`, rows then columns. A row of zeros stays zeros.
     @inline(__always)
     static func transform(_ block: UnsafePointer<Int16>, into output: UnsafeMutablePointer<Int32>) {
@@ -66,7 +66,7 @@ enum InverseTransform {
     }
 
     /// An intra block: the transform, clamped to 0…255, written at `destination`.
-    static func put(
+    package static func put(
         _ block: UnsafePointer<Int16>,
         _ scratch: UnsafeMutablePointer<Int32>,
         into destination: UnsafeMutablePointer<UInt8>,
@@ -88,7 +88,7 @@ enum InverseTransform {
 
     // swiftlint:disable function_parameter_count
     /// An inter block: the transform added to the prediction, clamped, written at `destination`.
-    static func add(
+    package static func add(
         _ block: UnsafePointer<Int16>,
         _ scratch: UnsafeMutablePointer<Int32>,
         prediction: UnsafePointer<UInt8>,

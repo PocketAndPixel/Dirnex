@@ -155,7 +155,7 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 ### Next
 
-**No milestone is open.** M44 (Windows Media in Quick View), asked 2026-12-09, closed 2026-12-10. It
+**M45 is open** (below). M44 (Windows Media in Quick View), asked 2026-12-09, closed 2026-12-10. It
 is archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M43 and the 2026-11-24 pass over what the
 update to macOS 27.2 broke.
 
@@ -166,6 +166,142 @@ stays open source, fully usable without paying, and it never asks a server wheth
 real. Before the store opens (the private repo's C12), the licensing switch goes on for stable, and
 two small changes are proposed: Help ▸ Release Notes opening the website's changelog, and a "Lost
 your key?" link in Settings ▸ License.
+
+#### M45 — MS-MPEG-4 v3, WMV1 and subtitles in Quick View (L)
+
+**Asked 2026-12-10 (Oleg):** which of what M44 left undone is the most useful for the least effort.
+MS-MPEG-4 v3, then WMV1, was the answer, and he asked for subtitles in the same milestone, which M42
+left undone. Opened the same day with its probes: the corpus, FFmpeg's encoders and tables, the
+sources and patents, and what each player does with subtitles today.
+
+**Why none of it plays.**
+
+- **MS-MPEG-4 v3 and WMV1.** The ASF and AVI readers both read the file, but VideoToolbox opens no
+  session for `MP43` (§M44 ▸ Probed) and the core has no decoder, so the card reads "MPEG-4 v3".
+  WMV1 is the same.
+- **Subtitles.** The Matroska reader knows a subtitle track's kind (`MatroskaTrack`) and nothing reads
+  its blocks, so the core's player draws none. AVKit's player is given an MP4's text tracks, but the
+  header offers no choice of them and nothing decides which shows.
+
+**Probed 2026-12-10** (P0, nothing shipped):
+
+- **The corpus.**
+  - **MS-MPEG-4 v3 is the ASF sample alone:** 1920×1280 at 25 fps, 53.8 s and 7.3 Mb/s, with WMA v2
+    at 48 kHz in stereo beside it, which M44 decodes. It holds 112 I- and 1 232 P-pictures, a key
+    picture every 12. Every key picture is one slice, and the pictures take three of the six
+    run-level table choices.
+  - **No file here holds WMV1 or DivX 3.** The nine AVIs on this Mac and both shares are eight Xvid
+    and one H.264. So WMV1 has FFmpeg's encoder and nothing else.
+  - **Subtitles are inside the files.** Of 628 video files on this Mac and both shares (526 Matroska,
+    50 MP4, 39 MOV), 442 Matroska files and 4 MP4s carry subtitles:
+    - 1 931 SubRip tracks, 499 PGS (pictures), 12 ASS, and 26 `mov_text` in the MP4s;
+    - 440 of the 446 have a text track, and 6 have pictures only;
+    - most carry 2 to 5 text tracks, Russian (1 329) and English (892) far ahead of the rest;
+    - 184 mark a text track default, and 66 carry a forced one;
+    - no subtitle file sits beside any of them (`.srt`, `.ass`, `.ssa`, `.sub`, `.idx`, `.sup`, `.vtt`).
+  - **One film's English SubRip track:** 1 750 cues of one or two lines, 30 with italics and no other
+    markup.
+- **FFmpeg.**
+  - It decodes the sample's picture at 1 110 pictures a second on one thread.
+  - **Its encoders write both:** `msmpeg4` (v3, tagged `MP43`) and `wmv1`, into AVI and ASF. Their
+    pictures take the sample's header choices: key pictures of one slice, DC table 1, vector table 1,
+    run-level tables 0 to 2. So the fixtures come from FFmpeg, as M43's did, and none needs minting.
+    (Some did: neither FFmpeg's encoder nor the sample ever sets AC prediction, ▸ Slice 1, core pass.)
+  - **No byte-for-byte bar.** Neither codec defines its inverse transform in integers, and FFmpeg's own
+    IDCTs part on the sample's first 10 s: simple against int by 64 dB on average and 53 at worst,
+    simple against faani by 68 and 59. So the bar is M43's kind, relations in decibels with FFmpeg's
+    IDCTs.
+- **Tables.**
+  - **MS-MPEG-4's six run-level tables are already here.** Four are its own, and they are VC-1's low-
+    and high-motion coding sets code for code (checked against `VC1CoefficientCodes`). The other two
+    are MPEG-4's intra and H.263's inter tables, which `MPEG4Video` holds. (They are VC-1's mid-rate
+    sets too, ▸ Slice 1, core pass.)
+  - The intra macroblock code, the DC codes and WMV1's four scans already come into `VC1Video` from
+    `msmpeg4_vc1_data.c`.
+  - **New:** the inter macroblock code (128 entries), two motion vector tables of 1 100 codes, and
+    WMV1's DC scales.
+- **Speed is no risk.** M43's decoder runs the share's 704×528 film at 4 000 I- and P-pictures a second,
+  which scales to about 600 at the sample's size, against a bar of 50. VC-1's larger sample already
+  plays at 8.2 ms a picture.
+- **Sources.** Neither codec has a published specification. FFmpeg's MS-MPEG-4 files are LGPL 2.1 or
+  later, by the headers of `msmpeg4data.c`, `msmpeg4_vc1_data.c`, `wmv2data.c` and `mpegvideo.c` (read
+  2026-12-10); `msmpeg4dec.c` was not read yet. That allows M44's route for WMA: a description in our
+  own words, Swift written from it, and tables as numbers from a script that records each source's
+  SHA-256.
+- **Patents.** None was found naming either codec. Wikipedia dates WMV 7 to 1999, built on Microsoft's
+  MPEG-4 v3, so a US patent on what shipped then was filed by about then and ran out around 2019–2020.
+  Continuations filed later were not looked for.
+- **Subtitles in the two players.**
+  - **AVFoundation** (an MP4 made here with two `mov_text` tracks): it lists each track twice, as itself
+    and as "Forced", allows no selection, and selects "English Forced" by default, which shows forced
+    lines only. Whether AVKit's inline controls offer the tracks in its own menu was not seen.
+  - **The core's player:** Matroska's SubRip (`S_TEXT/UTF8`) and ASS (`S_TEXT/ASS`) blocks carry text
+    with a duration (`BlockDuration`), and nothing reads them. PGS carries pictures.
+  - **Keys:** ⌥⌘ is bound to `[`, `]`, F, H, P, S and V. ⌥⌘T is free.
+
+**Proposed:**
+
+- **The shape is M43's.** MS-MPEG-4 v3 and WMV1 get a decoder of the core's own beside MPEG-4 Part 2's
+  in `MPEG4Video`, built `-O`, sharing its inverse transform, prediction and planes. (It went into
+  `VC1Video` instead, ▸ Slice 1, core pass.) `CoreDecodedPictures`
+  takes it, `MediaSampleBridge.canDecode` asks it, and the ASF and AVI readers map the codec tags
+  FFmpeg maps to each.
+- **MS-MPEG-4 v3 and WMV1 only.** Versions 1 and 2 (`MPG4`, `MP42`) and WMV2 keep the card.
+- **Subtitles are text, drawn by Dirnex:**
+  - SubRip and ASS in Matroska, over the core's player's picture. Italics, bold and underline are kept,
+    and ASS's override tags and styles are dropped.
+  - An MP4's or MOV's text tracks through AVFoundation, which draws them once one is selected.
+  - A menu in the header beside the sound menu, with Off, and a key that steps the tracks with Off
+    after the last.
+- **Slices:**
+  1. **MS-MPEG-4 v3 key pictures** (core): a description of FFmpeg's decoder in our own words, the
+     picture header, intra macroblocks with DC and AC prediction, and the new tables. Fixtures from
+     FFmpeg's encoder, and the sample's 112 key pictures against FFmpeg's.
+  2. **MS-MPEG-4 v3 P-pictures** (core, then app): skipped and inter macroblocks, the vector tables
+     and half-pel prediction. The ASF sample plays, and so does an AVI.
+  3. **WMV1** (core, then app): what it changes from v3, which the description lists. Fixtures from
+     FFmpeg's encoder alone.
+  4. **Subtitles in Matroska** (core, then app): the reader gives each text cue its time and duration,
+     and the core's player draws them, with the menu and the key.
+  5. **Subtitles in MP4 and MOV** (app): the menu and the key drive AVFoundation's text tracks.
+
+**Decided 2026-12-10 (Oleg):**
+
+- **Go ahead** with MS-MPEG-4 v3 and WMV1 on the probe as it stands.
+- **At open, the file's forced subtitle shows.** When the sound playing is not in the app's language,
+  the subtitle track in the app's language shows instead. Anything else waits for the menu or the key.
+- **⌥⌘T** steps the subtitle tracks, with Off after the last.
+- **PGS and subtitle files beside the movie come later.** M45 leaves both out.
+
+**Slice 1, core pass (2026-12-10).** MS-MPEG-4 v3 key pictures decode in the core (`MSMPEG4Decoder`,
+`MSMPEG4PictureHeader`, `MSMPEG4PictureDecoder`), written from
+[docs/MSMPEG4-VIDEO.md](docs/MSMPEG4-VIDEO.md), which describes FFmpeg 9.1's decoder in our own
+words. Its new tables are numbers from `scripts/generate_msmpeg4_tables.py`, which records
+`msmpeg4data.c`'s SHA-256; NOTICE credits it. A P-picture gives no picture yet, and the app is
+untouched.
+
+- **It went into `VC1Video`, not `MPEG4Video`.** `VC1Video` already holds nearly every code
+  MS-MPEG-4 reads, with their escape tables, and the reader for them. From `MPEG4Video` it takes the
+  inverse transform and the three scans, now `package`, so `VC1Video` depends on `MPEG4Video`.
+  - **MS-MPEG-4's other two run-level tables are VC-1's mid-rate sets,** so all six are VC-1's. The
+    fixtures hold that to FFmpeg: table 2 is the one FFmpeg's encoder takes most.
+- **The sample's 112 key pictures are within one level of FFmpeg's,** read through M44's ASF reader,
+  54.6 dB in the worst plane at worst. A temporary probe counted what they use: one slice, DC table
+  1, tables 2 and 1, all three escapes and one DC escape, and never AC prediction.
+- **So the fixtures are partly minted.** FFmpeg's encoder never sets AC prediction either, and
+  writes one slice and DC table 1. `scripts/generate_msmpeg4_fixtures.py` writes four AVIs from it
+  and two of its own encoder's, a small one written from the doc: 23 pictures, 240 KB with FFmpeg's
+  pictures deflated. The minted ones reach AC prediction from both sides, one to five slices, DC
+  table 0, all nine pairs of tables, quantisers 1 to 31, and the four ways a key picture ends. Every
+  picture is within one level of FFmpeg's, 54.6 dB at worst, against M43's bar of 50 dB and 3.
+  - **Negative controls:** a flipped bit fails the bar in both kinds of fixture. Twelve faults put
+    in one at a time: eleven failed at least one fixture, and the twelfth, the block pattern's
+    prediction written the other way round, is the same function for single bits, as it was in M44.
+- **Speed:** 6.5 ms for a key picture of the sample, 1920 × 1280.
+- **Checks:** `swift test` passed (6 379), and so did the sample's suite with `DIRNEX_ASF_SAMPLES`
+  set. `xcodebuild test` passed whole (2 891, one known issue; the live suites skipped, which this
+  slice does not touch), with Oleg's release and `build/debug-dd` builds open. Both linters are
+  clean, and the defaults domain was unchanged by content after the suite.
 
 ### Still open
 

@@ -1,0 +1,174 @@
+import DirnexCore
+import Foundation
+import Testing
+
+@testable import VC1Video
+
+/// The MS-MPEG-4 v3 decoder against FFmpeg (PLAN.md §M45 ▸ Slice 1), on the key pictures
+/// `scripts/generate_msmpeg4_fixtures.py` writes. The `ffmpeg-` streams are FFmpeg's own encoder's,
+/// and reach the three escapes, the DC escape and run-level tables 0 to 2. The `minted-` streams are
+/// the script's encoder's, and reach what FFmpeg's encoder never writes: AC prediction from the left and
+/// from above, up to five slices, DC table 0, every pair of tables, quantisers 1 to 31, and every way a
+/// key picture can end. FFmpeg's inverse transform is not the decoder's, so the pictures are held to
+/// M43's bar (`MPEG4DecoderTests.Distance`) rather than to every byte.
+@Suite("MS-MPEG-4 decoder, key pictures")
+struct MSMPEG4DecoderTests {
+    static let names = [
+        "ffmpeg-176x144-q8",
+        "ffmpeg-64x48-q2",
+        "ffmpeg-50x38-q31",
+        "ffmpeg-96x64-q1",
+        "minted-slices",
+        "minted-odd"
+    ]
+
+    @Test("each picture is within M43's bar of FFmpeg's", arguments: names)
+    func fixture(name: String) throws {
+        let stream = try MSMPEG4Stream(name)
+        let reference = try stream.reference()
+        let decoder = try #require(MSMPEG4Decoder(width: stream.width, height: stream.height))
+        #expect(stream.packets.count >= 3 && reference.count == stream.packets.count)
+        for (index, (packet, theirs)) in zip(stream.packets, reference).enumerated() {
+            let picture = try #require(decoder.decode(packet), "picture \(index) decoded nothing")
+            let distance = MPEG4DecoderTests.Distance(picture, theirs)
+            #expect(
+                distance.decibels >= 50 && distance.largest <= 3,
+                "picture \(index): \(distance.decibels) dB, \(distance.largest)"
+            )
+        }
+        #expect(decoder.damagedPictures == 0)
+    }
+
+    /// ▸ The end of a key picture: the flip-flop after each of `minted-slices`' pictures, whose ends are
+    /// on, off, on, no extension, on, an extension too long to read (with a flip-flop of 0), off, on, off.
+    @Test("the flip-flop follows each key picture's end")
+    func flipFlop() throws {
+        let stream = try MSMPEG4Stream("minted-slices")
+        let decoder = try #require(MSMPEG4Decoder(width: stream.width, height: stream.height))
+        let flips = stream.packets.map { packet in
+            _ = decoder.decode(packet)
+            return decoder.flipFlop
+        }
+        #expect(flips == [true, false, true, false, true, true, false, true, false])
+        decoder.reset()
+        #expect(!decoder.flipFlop)
+    }
+
+    /// The negative control: the comparison above sees one bit.
+    @Test(
+        "a flipped bit takes the picture past the bar",
+        arguments: ["ffmpeg-176x144-q8", "minted-slices"]
+    )
+    func flippedBit(name: String) throws {
+        let stream = try MSMPEG4Stream(name)
+        let reference = try stream.reference()
+        let decoder = try #require(MSMPEG4Decoder(width: stream.width, height: stream.height))
+        var packet = stream.packets[0]
+        packet[packet.count / 3] ^= 0x10
+        let picture = try #require(decoder.decode(packet))
+        let distance = MPEG4DecoderTests.Distance(picture, reference[0])
+        #expect(distance.decibels < 50 || distance.largest > 3)
+    }
+
+    @Test("a picture cut short is counted damaged, and the next one decodes whole")
+    func cutShort() throws {
+        let stream = try MSMPEG4Stream("ffmpeg-176x144-q8")
+        let reference = try stream.reference()
+        let decoder = try #require(MSMPEG4Decoder(width: stream.width, height: stream.height))
+        let cut = Array(stream.packets[0].prefix(stream.packets[0].count / 2))
+        let damaged = try #require(decoder.decode(cut))
+        #expect(decoder.damagedPictures == 1)
+        let before = MPEG4DecoderTests.Distance(damaged, reference[0])
+        #expect(before.decibels < 50)
+        let next = try #require(decoder.decode(stream.packets[1]))
+        let distance = MPEG4DecoderTests.Distance(next, reference[1])
+        #expect(distance.decibels >= 50 && distance.largest <= 3)
+        #expect(decoder.damagedPictures == 1)
+    }
+
+    /// ▸ Pictures and ▸ The picture header: what gives no picture, each followed by zeros to 64 bytes.
+    /// A P-picture gives none until Slice 2.
+    static let refusals: [[UInt8]] = [
+        // Kind 2.
+        [0x80],
+        // A key picture of quantiser 0.
+        [0x00],
+        // A key picture of quantiser 8 and slice code 22.
+        [0x11, 0x60],
+        // A P-picture of quantiser 8.
+        [0x50]
+    ]
+
+    @Test("a packet too small gives nil")
+    func tooSmall() throws {
+        let decoder = try #require(MSMPEG4Decoder(width: 176, height: 144))
+        #expect(decoder.decode([0]) == nil)
+    }
+
+    @Test("a refused header or a P-picture gives nil", arguments: refusals)
+    func refused(start: [UInt8]) throws {
+        let packet = start + [UInt8](repeating: 0, count: 64 - start.count)
+        let decoder = try #require(MSMPEG4Decoder(width: 176, height: 144))
+        #expect(decoder.decode(packet) == nil)
+        #expect(decoder.damagedPictures == 0)
+    }
+
+    @Test("a size no file holds is refused")
+    func sizes() {
+        #expect(MSMPEG4Decoder(width: 0, height: 144) == nil)
+        #expect(MSMPEG4Decoder(width: 176, height: 8193) == nil)
+        #expect(MSMPEG4Decoder(width: 1, height: 1) != nil)
+    }
+}
+
+/// A fixture's AVI: its picture size and its packets, through the core's AVI reader.
+struct MSMPEG4Stream {
+    let name: String
+    let width: Int
+    let height: Int
+    let packets: [[UInt8]]
+
+    init(_ name: String) throws {
+        self.name = name
+        let url = try #require(
+            Bundle.module.url(
+                forResource: name,
+                withExtension: "avi",
+                subdirectory: "Fixtures/MSMPEG4"
+            )
+        )
+        let file = try AVIFile(source: FileByteSource(url: url))
+        let stream = try #require(file.streams.first { $0.kind == .video })
+        let video = try #require(stream.video)
+        #expect(video.compression == "MP43")
+        width = video.width
+        height = abs(video.height)
+        packets = try file.index().entries(stream.number).map { [UInt8](try file.read($0)) }
+    }
+
+    /// FFmpeg's pictures, in order.
+    func reference() throws -> [VC1Picture] {
+        let url = try #require(
+            Bundle.module.url(
+                forResource: name,
+                withExtension: "yuv.deflate",
+                subdirectory: "Fixtures/MSMPEG4"
+            )
+        )
+        let raw = try (Data(contentsOf: url) as NSData).decompressed(using: .zlib) as Data
+        let chromaWidth = (width + 1) / 2, chromaHeight = (height + 1) / 2
+        let lumaSize = width * height, chromaSize = chromaWidth * chromaHeight
+        let size = lumaSize + 2 * chromaSize
+        try #require(raw.count % size == 0)
+        let bytes = [UInt8](raw)
+        return stride(from: 0, to: bytes.count, by: size).map { start in
+            VC1Picture(
+                width: width,
+                height: height,
+                luma: Array(bytes[start..<start + lumaSize]),
+                cb: Array(bytes[start + lumaSize..<start + lumaSize + chromaSize]),
+                cr: Array(bytes[start + lumaSize + chromaSize..<start + size])
+            )
+        }
+    }
+}
