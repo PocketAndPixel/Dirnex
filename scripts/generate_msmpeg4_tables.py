@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Generate MS-MPEG-4 v3's tables from FFmpeg's copy of them (docs/MSMPEG4-VIDEO.md ▸ Tables).
+"""Generate MS-MPEG-4 v3's and WMV1's tables from FFmpeg's copy of them (docs/MSMPEG4-VIDEO.md ▸
+Tables).
 
 Usage:
     curl -fsSLO https://raw.githubusercontent.com/FFmpeg/FFmpeg/n9.1/libavcodec/msmpeg4data.c
@@ -8,7 +9,9 @@ Usage:
 The decoding process is written from docs/MSMPEG4-VIDEO.md, which describes FFmpeg's decoder in our
 own words. FFmpeg licenses `msmpeg4data.c` under the LGPL, so only its numbers come over (NOTICE):
 
-- the DC steps, `ff_old_ff_y_dc_scale_table` for luma and `ff_wmv1_c_dc_scale_table` for chroma;
+- the DC steps, `ff_old_ff_y_dc_scale_table` for luma and `ff_wmv1_c_dc_scale_table` for chroma,
+  and WMV1's for luma, `ff_wmv1_y_dc_scale_table`;
+- WMV1's inter-intra direction code, `ff_table_inter_intra`: a code and a length for each of 4;
 - the P-picture macroblock code, `ff_table_mb_non_intra`: a code and a length for each symbol;
 - the two vector codes, `ff_msmp4_mv_table0` and `1`, with their lengths: a symbol and a length for
   each entry, and no codes. Each entry's code comes from the lengths in the table's order: the first
@@ -17,8 +20,8 @@ own words. FFmpeg licenses `msmpeg4data.c` under the LGPL, so only its numbers c
 
 The block pattern, DC and coefficient codes are VC-1's (`scripts/generate_vc1_tables.py`), and the
 scans MPEG-4's. The script stops unless every code is prefix-free with no code longer than its
-length, and unless the macroblock and vector codes are complete (their lengths' Kraft sums are
-exactly 1), each vector code's entries are 1 100 different symbols, one of them the escape, 0, and
+length, and unless the macroblock, direction and vector codes are complete (their lengths' Kraft
+sums are exactly 1), each vector code's entries are 1 100 different symbols, one of them the escape, 0, and
 each DC step table is 32 entries with steps from 8 up.
 """
 
@@ -115,12 +118,24 @@ def main():
     blocks, vectors = [], [[], []]
 
     for name, swift, part in [('ff_old_ff_y_dc_scale_table', 'lumaDCStep', 'luma'),
-                              ('ff_wmv1_c_dc_scale_table', 'chromaDCStep', 'chroma')]:
+                              ('ff_wmv1_c_dc_scale_table', 'chromaDCStep', 'chroma'),
+                              ('ff_wmv1_y_dc_scale_table', 'wmv1LumaDCStep', 'WMV1 luma')]:
         steps = integers(source, name)
         if len(steps) != 32 or steps[0] != 0 or min(steps[1:]) != 8:
             sys.exit(f'{name} is not 32 steps from 8 up')
         blocks.append(swift_array(swift, 'UInt8', [str(v) for v in steps], [
             f'`{name}`: the {part} DC step for each quantiser, 1 to 31.']))
+
+    pairs = integers(source, 'ff_table_inter_intra')
+    directions = list(zip(pairs[0::2], pairs[1::2]))
+    if len(directions) != 4:
+        sys.exit('the inter-intra direction code is not 4 symbols')
+    check_code(directions, 'the inter-intra direction code')
+    blocks.append(swift_array('interIntraCodes', 'UInt32', [f'0x{c:X}' for c, _ in directions], [
+        '`ff_table_inter_intra`: WMV1\'s inter-intra direction code, symbol the direction, 0 to 3.',
+        'Its lengths are `interIntraLengths`.']))
+    blocks.append(swift_array('interIntraLengths', 'UInt8', [str(n) for _, n in directions], [
+        'The length of each of `interIntraCodes`.']))
 
     pairs = integers(source, 'ff_table_mb_non_intra')
     macroblock = list(zip(pairs[0::2], pairs[1::2]))
@@ -165,8 +180,8 @@ def main():
 
     files = [
         ('MSMPEG4Tables.swift', header(
-            'MS-MPEG-4 v3\'s DC steps and P-picture macroblock code',
-            ['/// MS-MPEG-4 v3\'s tables beyond VC-1\'s (docs/MSMPEG4-VIDEO.md ▸ Tables).',
+            'MS-MPEG-4 v3\'s and WMV1\'s DC steps and macroblock codes',
+            ['/// MS-MPEG-4 v3\'s and WMV1\'s tables beyond VC-1\'s (docs/MSMPEG4-VIDEO.md ▸ Tables).',
              'enum MSMPEG4Tables {']), blocks),
     ] + [
         (f'MSMPEG4VectorCode{index}.swift', header(

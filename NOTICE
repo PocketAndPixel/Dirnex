@@ -100,12 +100,13 @@ VC1Tables.swift, VC1CoefficientCodes0.swift, VC1CoefficientCodes1.swift and
 VC1InterTables.swift by scripts/generate_vc1_tables.py, which records each
 source file's SHA-256.
 
-MS-MPEG-4 v3 video tables. Dirnex's MS-MPEG-4 v3 decoder (DirnexCore,
-Sources/VC1Video, MSMPEG4*.swift) is its own, written from docs/MSMPEG4-VIDEO.md,
-which describes FFmpeg's decoder in Dirnex's own words; the format has no
-published specification. It reads the VC-1 codes above and the MPEG-4 scans
-above. Its DC steps, P-picture macroblock code and vector codes, and nothing
-else, are numbers taken from FFmpeg (https://ffmpeg.org) at tag n9.1:
+MS-MPEG-4 v3 and WMV1 video tables. Dirnex's MS-MPEG-4 v3 and WMV1 decoder
+(DirnexCore, Sources/VC1Video, MSMPEG4*.swift) is its own, written from
+docs/MSMPEG4-VIDEO.md, which describes FFmpeg's decoder in Dirnex's own words;
+the formats have no published specification. It reads the VC-1 codes and scans
+above and the MPEG-4 scans above. Its DC steps, P-picture macroblock code,
+inter-intra direction code and vector codes, and nothing else, are numbers
+taken from FFmpeg (https://ffmpeg.org) at tag n9.1:
 libavcodec/msmpeg4data.c, copyright (c) 2001 Fabrice Bellard, copyright (c)
 2002-2004 Michael Niedermayer. FFmpeg licenses it under the GNU Lesser General
 Public License, version 2.1 or later. They are generated into

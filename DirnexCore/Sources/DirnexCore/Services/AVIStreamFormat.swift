@@ -8,7 +8,9 @@ public enum AVIVideoCodec: Equatable, Sendable {
     /// Microsoft's MPEG-4 version 3, DivX 3 among its names, which the core decodes
     /// (`MSMPEG4VisualDecoder`, PLAN.md §M45 ▸ Slice 2).
     case msmpeg4v3
-    /// Anything else, which plays nowhere here: MS-MPEG-4 versions 1 and 2, WMV, Cinepak,
+    /// Windows Media Video 7, which the same decoder reads (PLAN.md §M45 ▸ Slice 3).
+    case wmv1
+    /// Anything else, which plays nowhere here: MS-MPEG-4 versions 1 and 2, WMV2 and later, Cinepak,
     /// uncompressed.
     case other
 
@@ -22,6 +24,8 @@ public enum AVIVideoCodec: Equatable, Sendable {
         // The names FFmpeg reads as MS-MPEG-4 v3 (probed with `ffprobe` on retagged files, 2026-12-11).
         case "MP43", "DIV3", "DIV4", "DIV5", "DIV6", "MPG3", "DVX3", "AP41", "COL0", "COL1", "3IVD":
             self = .msmpeg4v3
+        // The one name FFmpeg reads as WMV1 (`riff.c`, n9.1).
+        case "WMV1": self = .wmv1
         default: self = .other
         }
     }
@@ -91,6 +95,8 @@ extension AVIStream {
             return format("jpeg")
         case .msmpeg4v3:
             return format(MSMPEG4VisualDecoder.codecName)
+        case .wmv1:
+            return format(MSMPEG4VisualDecoder.wmv1CodecName)
         case .other:
             return nil
         }
@@ -205,8 +211,8 @@ extension AVIStream {
     /// Whether a picture chunk starting with `prefix` is one a decoder can start from, for an index
     /// made by walking the chunks, which says nothing of key frames: H.264 with an IDR slice or the
     /// parameter sets that come before one, MPEG-4 with an intra plane or the headers before one,
-    /// MS-MPEG-4 v3 with a key picture (its first two bits 0, docs/MSMPEG4-VIDEO.md ▸ The picture
-    /// header), and every Motion JPEG frame.
+    /// MS-MPEG-4 v3 and WMV1 with a key picture (its first two bits 0, docs/MSMPEG4-VIDEO.md ▸ The
+    /// picture header), and every Motion JPEG frame.
     func looksLikeKeyframe(_ prefix: Data) -> Bool {
         switch videoCodec {
         case .h264:
@@ -220,7 +226,7 @@ extension AVIStream {
                         start + 4
                     ] >> 6 == 0
             }
-        case .msmpeg4v3:
+        case .msmpeg4v3, .wmv1:
             return prefix.first.map { $0 >> 6 == 0 } ?? false
         case .motionJPEG, .other:
             return true

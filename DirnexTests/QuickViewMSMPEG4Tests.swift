@@ -6,25 +6,33 @@ import Testing
 
 @testable import Dirnex
 
-/// MS-MPEG-4 v3 in Quick View (PLAN.md §M45 ▸ Slice 2): VideoToolbox opens no session for it, so the
-/// core decodes it and the player shows its pictures as it shows VideoToolbox's. The files are the
-/// core's `ffmpeg-p-112x80-q4` fixture, one stream FFmpeg's encoder wrote into an AVI and an ASF
-/// (`scripts/generate_msmpeg4_fixtures.py`), a key picture and eleven P-pictures. FFmpeg's inverse
-/// transform is not the core's, so each picture is held to M43's bar against FFmpeg's decode: 50 dB in
-/// the worst plane, and no sample more than 3 apart.
-@Suite("Quick View MS-MPEG-4 v3")
+/// MS-MPEG-4 v3 and WMV1 in Quick View (PLAN.md §M45 ▸ Slices 2 and 3): VideoToolbox opens no session
+/// for either, so the core decodes them and the player shows their pictures as it shows VideoToolbox's.
+/// The files are the core's `ffmpeg-p-112x80-q4` and `wmv1-ffmpeg-p-112x80-q4` fixtures, each one
+/// stream FFmpeg's encoder wrote into an AVI and an ASF (`scripts/generate_msmpeg4_fixtures.py`), a key
+/// picture and eleven P-pictures; the WMV1 one takes WMV1's header, scans, DC steps and escapes, which
+/// v3's reading would miss. FFmpeg's inverse transform is not the core's, so each picture is held to
+/// M43's bar against FFmpeg's decode: 50 dB in the worst plane, and no sample more than 3 apart.
+@Suite("Quick View MS-MPEG-4 v3 and WMV1")
 @MainActor
 struct QuickViewMSMPEG4Tests {
     nonisolated private static let fixtures = URL(filePath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().appending(
             path: "DirnexCore/Tests/DirnexCoreTests/Fixtures/MSMPEG4"
         )
-    nonisolated private static let name = "ffmpeg-p-112x80-q4"
     nonisolated private static let width = 112
     nonisolated private static let height = 80
+    /// Each fixture, and the facts the header gives it.
+    nonisolated private static let names = [
+        "ffmpeg-p-112x80-q4": "112×80 · MPEG-4 v3",
+        "wmv1-ffmpeg-p-112x80-q4": "112×80 · Windows Media Video"
+    ]
 
     /// The fixture's preparation in `container`, read as Quick View reads it.
-    nonisolated private static func preparation(_ container: String) throws -> SampleBufferPreparation? {
+    nonisolated private static func preparation(
+        _ name: String,
+        _ container: String
+    ) throws -> SampleBufferPreparation? {
         let source = try FileByteSource(url: fixtures.appending(path: "\(name).\(container)"))
         if container == "avi" {
             return SampleBufferPreparation.prepare(try AVIFile(source: source), language: nil)
@@ -33,7 +41,7 @@ struct QuickViewMSMPEG4Tests {
     }
 
     /// FFmpeg's pictures of the stream, each as Y, then Cb and Cr.
-    nonisolated private static func reference() throws -> [[UInt8]] {
+    nonisolated private static func reference(_ name: String) throws -> [[UInt8]] {
         let url = fixtures.appending(path: "\(name).yuv.deflate")
         let raw = try (Data(contentsOf: url) as NSData).decompressed(using: .zlib) as Data
         let size = width * height + 2 * ((width + 1) / 2) * ((height + 1) / 2)
@@ -63,14 +71,14 @@ struct QuickViewMSMPEG4Tests {
 
     @Test(
         "it plays in the core's player rather than getting the card",
-        arguments: ["avi", "asf"]
+        arguments: ["ffmpeg-p-112x80-q4", "wmv1-ffmpeg-p-112x80-q4"], ["avi", "asf"]
     )
-    func plays(container: String) async throws {
+    func plays(name: String, container: String) async throws {
         let tree = try TempDirectory()
         defer { tree.cleanup() }
         let url = tree.root.appendingPathComponent("clip.\(container)")
         try FileManager.default.copyItem(
-            at: Self.fixtures.appending(path: "\(Self.name).\(container)"),
+            at: Self.fixtures.appending(path: "\(name).\(container)"),
             to: url
         )
         let view = QuickViewPreviewView(
@@ -86,7 +94,7 @@ struct QuickViewMSMPEG4Tests {
         let media = try #require(view.mediaView)
         let player = try #require(media.sampleBufferPlayer, "the core's player, not the card")
         #expect(player.displayLayer != nil && !media.showsCard)
-        #expect(view.headerView?.caption?.media?.facts == "112×80 · MPEG-4 v3")
+        #expect(view.headerView?.caption?.media?.facts == Self.names[name])
         media.togglePlayback()
         try await settleUntil(within: .seconds(60)) { player.currentSeconds > 0.2 }
         if player.isPlaying {
@@ -104,21 +112,21 @@ struct QuickViewMSMPEG4Tests {
 
     @Test(
         "every picture is within M43's bar of FFmpeg's, a frame apart, in a small picture's colours",
-        arguments: ["avi", "asf"]
+        arguments: ["ffmpeg-p-112x80-q4", "wmv1-ffmpeg-p-112x80-q4"], ["avi", "asf"]
     )
-    func everyPicture(container: String) throws {
-        let preparation = try #require(try Self.preparation(container))
+    func everyPicture(name: String, container: String) throws {
+        let preparation = try #require(try Self.preparation(name, container))
         let video = try #require(preparation.video)
         let format = try #require(video.video)
         #expect(MediaSampleBridge.canDecode(.video(format)))
         let stream = try #require(SampleBufferPictureStream(video))
-        #expect(stream.decodesInCore, "VideoToolbox opens no session for MS-MPEG-4 v3")
+        #expect(stream.decodesInCore, "VideoToolbox opens no session for MS-MPEG-4 v3 or WMV1")
         var demuxer = preparation.demuxer
         var shown: [CMSampleBuffer] = []
         while let sample = stream.next(reading: { try? demuxer.next(track: video.number) }) {
             shown.append(sample)
         }
-        let reference = try Self.reference()
+        let reference = try Self.reference(name)
         try #require(shown.count == reference.count, "every picture is shown")
         let start = CMSampleBufferGetPresentationTimeStamp(shown[0]).seconds
         for (index, (sample, expected)) in zip(shown, reference).enumerated() {

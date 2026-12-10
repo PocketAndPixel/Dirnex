@@ -1,5 +1,5 @@
-// Written from docs/MSMPEG4-VIDEO.md ▸ Slices, ▸ The macroblock in a key picture and ▸ DC, which
-// describe FFmpeg's decoder in our own words. Nothing here is translated from FFmpeg's code.
+// Written from docs/MSMPEG4-VIDEO.md ▸ Slices, ▸ The macroblock in a key picture, ▸ DC and ▸ WMV1,
+// which describe FFmpeg's decoder in our own words. Nothing here is translated from FFmpeg's code.
 
 import MPEG4Video
 
@@ -12,18 +12,28 @@ struct MSMPEG4PictureDecoder {
     var reader: VC1BitReader
     let bandRows: Int
     let columns: Int
+    /// Whether the picture is WMV1's (▸ WMV1).
+    let wmv1: Bool
     /// The DC steps for luma and chroma, and the quantiser's two inverse-quantisation numbers
     /// (▸ Inverse quantisation).
     let lumaStep: Int
     let chromaStep: Int
     let doubled: Int
     let odd: Int
-    let lumaSet: VC1CodingSet
-    let chromaSet: VC1CodingSet
+    /// The coding sets for intra luma blocks and for chroma and inter blocks, which a WMV1 macroblock
+    /// can name for itself (▸ WMV1 ▸ Its coefficients).
+    var lumaSet: VC1CodingSet
+    var chromaSet: VC1CodingSet
     let lumaDC: VC1Code
     let chromaDC: VC1Code
     /// Whether a coefficient landed past a block's end (▸ Coefficients).
     var damaged = false
+    /// The lengths of a WMV1 `00` escape's level and run, 0 until the picture's first one gives them
+    /// (▸ WMV1 ▸ Its coefficients).
+    var escapeLevelBits = 0
+    var escapeRunBits = 0
+    /// The inter-intra direction of the macroblock being decoded, 0 to 3 (▸ WMV1 ▸ Its DC).
+    var direction = 0
     /// The macroblock being decoded, and whether its row is its band's first.
     var row = 0
     var column = 0
@@ -42,7 +52,10 @@ struct MSMPEG4PictureDecoder {
         self.reader = reader
         self.bandRows = bandRows
         columns = buffers.columns
-        lumaStep = Int(MSMPEG4Tables.lumaDCStep[header.quantiser])
+        wmv1 = buffers.version == .wmv1
+        lumaStep = Int(
+            (wmv1 ? MSMPEG4Tables.wmv1LumaDCStep : MSMPEG4Tables.lumaDCStep)[header.quantiser]
+        )
         chromaStep = Int(MSMPEG4Tables.chromaDCStep[header.quantiser])
         doubled = 2 &* header.quantiser
         odd = (header.quantiser &- 1) | 1
@@ -92,6 +105,8 @@ struct MSMPEG4PictureDecoder {
             }
         }
         let acPrediction = reader.readBit()
+        if header.interIntra { direction = MSMPEG4Codes.interIntra.read(&reader) }
+        if header.macroblockTables, pattern != 0 { readMacroblockTable() }
         buffers.intra[row &* columns &+ column] = 1
         for component in 0..<6 {
             let coded = (pattern >> (5 &- component)) & 1 != 0
@@ -139,14 +154,29 @@ struct MSMPEG4PictureDecoder {
         return (component == 4 ? 4 : 5) &* buffers.total &+ ny &* columns &+ nx
     }
 
+    /// ▸ WMV1 ▸ Its coefficients: the table a macroblock names, for its luma and chroma alike.
+    mutating func readMacroblockTable() {
+        let table = MSMPEG4PictureHeader.readTable(&reader)
+        lumaSet = Self.set(table, intra: true)
+        chromaSet = Self.set(table, intra: false)
+    }
+
+    /// Whether the block above `component` lies across a band's top, which version 3 cuts and WMV1
+    /// does not (▸ Slices, ▸ WMV1 ▸ Its DC).
+    func cutAbove(_ component: Int) -> Bool {
+        !wmv1 && bandTop && (component >= 4 || component < 2)
+    }
+
     /// ▸ DC ▸ The prediction: the predicted level and whether it came from the left.
     func predictDC(_ component: Int, _ place: MSMPEG4BlockPlace, step: Int) -> (
         level: Int,
         fromLeft: Bool
     ) {
+        if header.interIntra, component != 3 {
+            return predictInterIntraDC(component, place, step: step)
+        }
         // At a band's first row, the blocks along the macroblock's top take B and C as absent.
-        let topBlock = component >= 4 || component < 2
-        let cutAbove = bandTop && topBlock
+        let cutAbove = cutAbove(component)
         func kept(_ dx: Int, _ dy: Int) -> Int {
             if dy < 0, cutAbove { return 1024 }
             guard let index = neighbour(component, place, dx: dx, dy: dy) else { return 1024 }
@@ -156,10 +186,11 @@ struct MSMPEG4PictureDecoder {
         let left = (kept(-1, 0) &+ half) / step
         let aboveLeft = (kept(-1, -1) &+ half) / step
         let above = (kept(0, -1) &+ half) / step
-        if abs(left &- aboveLeft) <= abs(aboveLeft &- above) {
-            return (above, false)
-        }
-        return (left, true)
+        // ▸ WMV1 ▸ Its DC: a tie goes left.
+        let fromAbove = wmv1
+            ? abs(left &- aboveLeft) < abs(aboveLeft &- above)
+            : abs(left &- aboveLeft) <= abs(aboveLeft &- above)
+        return fromAbove ? (above, false) : (left, true)
     }
 }
 

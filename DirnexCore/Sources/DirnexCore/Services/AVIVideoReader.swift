@@ -28,7 +28,8 @@ struct AVIVideoReader: Sendable {
         case h264(H264State)
         case mpeg4(MPEG4Order)
         case motionJPEG
-        case msmpeg4v3
+        /// MS-MPEG-4 v3 or WMV1, whose packets go on as they are.
+        case msmpeg4
     }
 
     /// H.264's picture order. `lengthSize` is `nil` for frames behind start codes, else the bytes of
@@ -90,8 +91,8 @@ struct AVIVideoReader: Sendable {
         case .motionJPEG:
             codec = .motionJPEG
             window = PresentationReorder(depth: 0)
-        case .msmpeg4v3:
-            codec = .msmpeg4v3
+        case .msmpeg4v3, .wmv1:
+            codec = .msmpeg4
             window = PresentationReorder(depth: 0)
         case .other:
             return nil
@@ -142,7 +143,7 @@ struct AVIVideoReader: Sendable {
             codec = .mpeg4(
                 MPEG4Order(timeIncrementBits: state.timeIncrementBits, anchorsSinceSeek: 0)
             )
-        case .motionJPEG, .msmpeg4v3:
+        case .motionJPEG, .msmpeg4:
             break
         }
     }
@@ -179,7 +180,7 @@ struct AVIVideoReader: Sendable {
                 tick: tick,
                 Pending(data: MotionJPEG.withStandardTables(data), isKeyframe: true)
             )
-        case .msmpeg4v3:
+        case .msmpeg4:
             // A P-picture after a seek that missed a key picture makes no picture in the decoder,
             // which reads the picture's own kind, so nothing is held back here by the index's flag.
             guard !data.isEmpty else { return }

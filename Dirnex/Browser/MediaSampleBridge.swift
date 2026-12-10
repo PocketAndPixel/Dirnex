@@ -100,7 +100,7 @@ enum MediaSampleBridge {
 
     /// Whether this Mac decodes `format`: for a picture, a VideoToolbox session that opens, or else the
     /// core's own decoder (`MPEG4VisualDecoder`, PLAN.md §M43 ▸ Slice 4; `VC1VisualDecoder`, §M44 ▸
-    /// Slice 4; `MSMPEG4VisualDecoder`, §M45 ▸ Slice 2); for a sound, a format
+    /// Slice 4; `MSMPEG4VisualDecoder`, §M45 ▸ Slices 2 and 3); for a sound, a format
     /// AudioToolbox lists among those it decodes. Measured 2026-11-20 (P1): `vp08` fails the first
     /// with -12906, and `dtsc` is missing from the second, which is why DTS reaches here already
     /// decoded by the core, as PCM (`SampleBufferPreparation.decodingDTS`).

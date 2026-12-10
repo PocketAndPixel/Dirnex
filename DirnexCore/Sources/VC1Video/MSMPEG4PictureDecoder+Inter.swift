@@ -40,6 +40,7 @@ extension MSMPEG4PictureDecoder {
             return decodeIntraMacroblock(pattern: pattern)
         }
         buffers.intra[number] = 0
+        if header.macroblockTables, pattern != 0 { readMacroblockTable() }
         let predicted = predictVector(number)
         guard let moved = readVector(predicted) else { return false }
         vector[0] = Int16(truncatingIfNeeded: moved.x)
@@ -48,7 +49,7 @@ extension MSMPEG4PictureDecoder {
         let block = buffers.block
         for component in 0..<6 where (pattern >> (5 &- component)) & 1 != 0 {
             block.update(repeating: 0, count: 64)
-            guard readCoefficients(chromaSet, intra: false, scan: 0) else { return false }
+            guard readCoefficients(chromaSet, intra: false, scan: 192) else { return false }
             let (target, stride) = destination(component)
             InverseTransform.add(
                 block,

@@ -4,8 +4,9 @@ import DirnexCore
 
 /// The pictures of a track the core decodes where VideoToolbox opens no session: MPEG-4 Part 2 past the
 /// simple profile (`MPEG4VisualDecoder`, PLAN.md §M43 ▸ Slice 4), WMV3 (`VC1VisualDecoder`, §M44 ▸
-/// Slice 4) and MS-MPEG-4 v3 (`MSMPEG4VisualDecoder`, §M45 ▸ Slice 2). They come in the buffers the
-/// display layer takes from VideoToolbox, so nothing after the decoder can tell them apart.
+/// Slice 4), and MS-MPEG-4 v3 and WMV1 (`MSMPEG4VisualDecoder`, §M45 ▸ Slices 2 and 3). They come in
+/// the buffers the display layer takes from VideoToolbox, so nothing after the decoder can tell them
+/// apart.
 ///
 /// Each picture is copied into a two-plane `420v` buffer from a pool, backed by an IOSurface Metal can
 /// read, as the deinterlacer reads VideoToolbox's (``PictureDeinterlacer``). Every buffer carries the

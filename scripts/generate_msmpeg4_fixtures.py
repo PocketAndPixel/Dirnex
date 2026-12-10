@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Writes the MS-MPEG-4 v3 decoder's test fixtures (PLAN.md §M45 ▸ Slices 1 and 2).
+"""Writes the MS-MPEG-4 v3 and WMV1 decoder's test fixtures (PLAN.md §M45 ▸ Slices 1 to 3).
 
-Two kinds, each an AVI file tagged `MP43` and the pictures FFmpeg's decoder makes of it, as raw 4:2:0
-compressed with DEFLATE (no zlib header), which `NSData.decompressed(using: .zlib)` reads:
+Two kinds, each an AVI file tagged `MP43` or `WMV1` and the pictures FFmpeg's decoder makes of it, as
+raw 4:2:0 compressed with DEFLATE (no zlib header), which `NSData.decompressed(using: .zlib)` reads:
 
 - `ffmpeg-*`: FFmpeg's own encoder over its `testsrc2` pattern, key pictures only, and `ffmpeg-p-*`
   with P-pictures. They reach all three escapes, the DC escape and run-level tables 0 to 2, but
@@ -15,6 +15,12 @@ compressed with DEFLATE (no zlib header), which `NSData.decompressed(using: .zli
   beside the usual one with the flip-flop alternating. In P-pictures, `minted-motion*` reach both
   vector tables, vector escapes and wraps, vectors reaching past the edge, no skip bit, intra
   macroblocks with AC prediction beside inter ones, bands below the first, and both roundings.
+- `wmv1-*`: the same two kinds for WMV1 (docs/MSMPEG4-VIDEO.md ▸ WMV1). FFmpeg's encoder writes them at
+  three bit rates, which turn the bit for each macroblock's own table and inter-intra prediction on
+  and off, but it never sets that bit, takes only direction 0 and writes the `00` escape's lengths as
+  8 and 6. The minted ones reach each macroblock's own table in key pictures and P-pictures, all four
+  directions, every length the `00` escape can name, AC prediction, and several slices, across whose
+  tops WMV1 predicts.
 
 Run from the repository's root:
 
@@ -57,9 +63,24 @@ ENCODED = {
     "ffmpeg-p-50x38-q9": (50, 38, 9, 10, 5, 5),
 }
 
+# FFmpeg's WMV1 encoder: the same, and the bit rate in bits a second, which the key pictures carry in
+# KiB: 39 leaves out the bit for each macroblock's own table and turns inter-intra prediction on, 97
+# writes that bit with it on, 195 writes the bit with it off. 320 × 240 is too large for it at any rate.
+WMV1_ENCODED = {
+    "wmv1-ffmpeg-176x144-q8": (176, 144, 8, 4, 1, 25, 200000),
+    "wmv1-ffmpeg-50x38-q3": (50, 38, 3, 3, 1, 25, 40000),
+    "wmv1-ffmpeg-p-112x80-q4": (112, 80, 4, 12, 12, 25, 40000),
+    "wmv1-ffmpeg-p-50x38-q9": (50, 38, 9, 10, 5, 5, 100000),
+    "wmv1-ffmpeg-p-96x64-q6": (96, 64, 6, 8, 8, 25, 200000),
+    "wmv1-ffmpeg-p-320x240-q12": (320, 240, 12, 3, 3, 25, 40000),
+    # At one picture a second the pattern moves far enough for the encoder to code intra macroblocks
+    # in P-pictures, which inter-intra prediction reaches only there.
+    "wmv1-ffmpeg-p-112x80-q6": (112, 80, 6, 8, 8, 1, 40000),
+}
+
 # FFmpeg's streams also written into ASF, for the player's ASF path. FFmpeg's pictures of the ASF have
 # to be its pictures of the AVI, so the two share the AVI's reference.
-IN_ASF = {"ffmpeg-p-112x80-q4"}
+IN_ASF = {"ffmpeg-p-112x80-q4", "wmv1-ffmpeg-p-112x80-q4"}
 
 # The minted streams: size, and per picture the quantiser, the slice count, the DC table, the luma
 # and chroma tables, how often a macroblock takes AC prediction, and how its key picture ends:
@@ -110,6 +131,48 @@ MINTED = {
         ("P", 6, 0, 0, 1, 1, 0.0, 0.2, 0.5, 0.8),
         ("P", 2, 1, 2, 0, 1, 0.1, 0.1, 1.0, 0.8),
         ("P", 10, 1, 1, 1, 0, 0.1, 0.1, 0.0, 0.8),
+    ]),
+}
+
+# The minted WMV1 streams. A key picture is its quantiser, slice count, DC table, luma and chroma
+# tables, AC prediction rate, then its bit rate in KiB, its flip-flop, and whether each macroblock
+# names its own table, which a bit rate of 50 or less cannot say. A P-picture is as in version 3, then
+# whether each macroblock names its own table. The P-pictures predict intra DC from the picture itself
+# when the latest key picture's bit rate is 128 or less, these pictures all being small enough.
+WMV1_MINTED = {
+    "wmv1-minted-slices": (80, 112, [
+        (5, 3, 0, 0, 0, 1.0, 50, 1, False),
+        (9, 2, 1, 1, 2, 0.5, 97, 0, True),
+        (3, 5, 0, 2, 1, 1.0, 200, 1, False),
+        (13, 4, 1, 0, 2, 0.7, 60, 0, True),
+        (1, 1, 0, 1, 0, 1.0, 51, 1, False),
+        (31, 2, 1, 2, 0, 0.5, 2047, 0, True),
+        (7, 3, 0, 1, 1, 1.0, 120, 1, True),
+        (2, 5, 1, 0, 1, 1.0, 10, 0, False),
+    ]),
+    "wmv1-minted-motion": (80, 64, [
+        (5, 2, 0, 0, 0, 1.0, 40, 1, False),
+        ("P", 5, 1, 0, 0, 0, 0.2, 0.3, 0.5, 0.3, False),
+        ("P", 8, 1, 1, 1, 1, 0.2, 0.3, 0.5, 0.3, False),
+        ("P", 3, 0, 2, 0, 0, 0.0, 0.4, 1.0, 0.3, False),
+        (8, 3, 1, 1, 2, 0.5, 128, 1, True),
+        ("P", 4, 1, 1, 0, 0, 0.1, 0.3, 1.0, 0.3, True),
+        ("P", 12, 0, 0, 1, 1, 0.0, 0.3, 0.5, 0.3, False),
+        ("P", 2, 1, 2, 1, 0, 0.1, 0.3, 0.0, 0.3, True),
+        (6, 1, 0, 2, 1, 0.7, 200, 0, True),
+        ("P", 6, 1, 1, 0, 1, 0.1, 0.3, 0.5, 0.3, True),
+        ("P", 9, 0, 2, 1, 0, 0.0, 0.3, 1.0, 0.3, False),
+        (10, 2, 1, 0, 0, 1.0, 129, 1, False),
+        ("P", 7, 1, 0, 0, 1, 0.2, 0.3, 0.5, 0.3, True),
+        ("P", 31, 1, 2, 1, 1, 0.1, 0.3, 1.0, 0.3, False),
+    ]),
+    "wmv1-minted-motion-odd": (42, 30, [
+        (4, 2, 0, 1, 0, 1.0, 50, 1, False),
+        ("P", 4, 1, 1, 0, 0, 0.1, 0.4, 1.0, 0.8, False),
+        ("P", 10, 0, 0, 1, 1, 0.0, 0.4, 0.5, 0.8, False),
+        (6, 1, 1, 2, 2, 1.0, 64, 0, True),
+        ("P", 2, 1, 2, 0, 1, 0.1, 0.4, 1.0, 0.8, True),
+        ("P", 15, 1, 1, 1, 0, 0.1, 0.4, 0.0, 0.8, True),
     ]),
 }
 
@@ -199,6 +262,14 @@ class Codes:
                 })
         # ▸ P-pictures ▸ The macroblock: by symbol, bit 6 set for inter, the pattern below it.
         self.inter_macroblock = list(zip(t["interMacroblockCodes"], t["interMacroblockLengths"]))
+        # ▸ WMV1: its luma DC steps, its four scans and its inter-intra direction code.
+        self.wmv1_luma_step = t["wmv1LumaDCStep"]
+        self.wmv1_scans = {"plain": t["intraNormalScan"], "left": t["intraVerticalScan"],
+                           "above": t["intraHorizontalScan"], "inter": t["interScan8x8"]}
+        for scan in self.wmv1_scans.values():
+            if sorted(scan) != list(range(64)):
+                sys.exit("a WMV1 scan is not a permutation of 0 to 63")
+        self.inter_intra = list(zip(t["interIntraCodes"], t["interIntraLengths"]))
         # ▸ Vectors: each table's code by its pair x × 256 + y, and the escape's code.
         self.vectors = []
         for table in (0, 1):
@@ -318,16 +389,31 @@ def half_sample(plane, x2, y2, rounding):
     return at(x, y)
 
 
+class Retry(Exception):
+    """A WMV1 picture met a coefficient only the `00` escape can carry, past the lengths it chose."""
+
+
 class Picture:
     """One picture's choices, and the decoder's prediction state as the encoder keeps it. A P-picture
     also takes `context`: the latest key picture's band, the picture before as the encoder decoded
     it, whether it rounds, and the motion its picture was drawn with."""
 
-    def __init__(self, codes, width, height, spec, rng, context=None):
-        self.codes, self.rng = codes, rng
+    def __init__(self, codes, width, height, spec, rng, context=None, wmv1=False):
+        self.codes, self.rng, self.wmv1 = codes, rng, wmv1
         self.width, self.height = width, height
         self.columns, self.rows = (width + 15) // 16, (height + 15) // 16
         self.kind = "P" if spec[0] == "P" else "I"
+        # ▸ WMV1 ▸ Its header: each macroblock's own table, and inter-intra prediction.
+        self.per_macroblock, self.inter_intra = False, False
+        if wmv1:
+            if self.kind == "P":
+                self.rate = context["rate"]
+                spec, self.per_macroblock = spec[:-1], spec[-1] and self.rate > 50
+                self.inter_intra = width * height < 320 * 240 and self.rate <= 128
+            else:
+                spec, (self.rate, self.flip, self.per_macroblock) = spec[:-3] + (None,), spec[-3:]
+                if self.per_macroblock and self.rate <= 50:
+                    raise ValueError("a bit rate of 50 or less cannot name each macroblock's table")
         if self.kind == "P":
             (_, self.q, self.skip_flag, self.luma_table, self.dc_table, self.vector_table,
              self.skip_rate, self.intra_rate, self.ac_rate, self.far_rate) = spec
@@ -346,10 +432,21 @@ class Picture:
             if self.band == 0:
                 raise ValueError("more slices than rows")
         self.escape_rate = rng.choice([0.0, 0.2, 0.5])
+        self.tables = (self.luma_table, self.chroma_table)
+        self.luma_steps = codes.wmv1_luma_step if wmv1 else codes.luma_step
+        self.largest = 127
+        self.lengths = None
+        if wmv1:
+            # ▸ WMV1 ▸ Its coefficients ▸ The `00` escape: lengths the picture names at its first one.
+            self.level_bits = rng.choice(range(1, 10) if self.q < 8 else range(2, 9))
+            self.run_bits = rng.randint(3, 6)
+            self.largest = min(127, (1 << self.level_bits) - 1)
+            self.direction = 0
         self.used = {"modes": [0, 0, 0, 0], "dc escapes": 0, "AC from left": 0, "AC from above": 0,
                      "coded": 0, "not coded": 0, "skipped": 0, "intra": 0, "inter": 0,
                      "vector escapes": 0, "wraps": 0, "past the edge": 0, "half samples": set(),
-                     "band tops below the first": 0}
+                     "band tops below the first": 0, "own tables": 0, "directions": set(),
+                     "escape lengths": None}
 
     def encode(self, planes):
         """The picture's bytes, and the encoder's own idea of the decoded picture as three planes."""
@@ -373,12 +470,21 @@ class Picture:
         bits.put(0, 2)
         bits.put(self.q, 5)
         bits.put(self.slice_code, 5)
-        for table in (self.chroma_table, self.luma_table):
-            bits.put(*[(0, 1), (2, 2), (3, 2)][table])
+        if self.wmv1:
+            bits.put(25, 5)
+            bits.put(self.rate, 11)
+            bits.put(self.flip, 1)
+            if self.rate > 50:
+                bits.put(int(self.per_macroblock), 1)
+        if not self.per_macroblock:
+            for table in (self.chroma_table, self.luma_table):
+                bits.put(*[(0, 1), (2, 2), (3, 2)][table])
         bits.put(self.dc_table, 1)
         for row in range(self.rows):
             for column in range(self.columns):
                 self.macroblock(bits, luma, chroma, row, column)
+        if self.wmv1:
+            return
         if self.ending.startswith("flip"):
             bits.put(25, 5)
             bits.put(200, 11)
@@ -395,7 +501,10 @@ class Picture:
         bits.put(1, 2)
         bits.put(self.q, 5)
         bits.put(self.skip_flag, 1)
-        bits.put(*[(0, 1), (2, 2), (3, 2)][self.luma_table])
+        if self.wmv1 and self.rate > 50:
+            bits.put(int(self.per_macroblock), 1)
+        if not self.per_macroblock:
+            bits.put(*[(0, 1), (2, 2), (3, 2)][self.luma_table])
         bits.put(self.dc_table, 1)
         bits.put(self.vector_table, 1)
         for row in range(self.rows):
@@ -415,7 +524,15 @@ class Picture:
                 self.predict(row, column, (0, 0))
                 self.used["skipped"] += 1
                 return
-        if rng.random() < self.intra_rate:
+        intra = rng.random() < self.intra_rate
+        if intra and self.inter_intra:
+            # ▸ WMV1 ▸ Its DC: a direction whose sample means lie clear of a step's edge, so that
+            # FFmpeg's transform and this script's make the same prediction; else no intra here.
+            directions = [d for d in rng.sample(range(4), 4) if self.inter_intra_clear(row, column, d)]
+            intra = bool(directions)
+            if intra:
+                self.direction = directions[0]
+        if intra:
             self.vectors[(row, column)] = (0, 0)
             ac_prediction = rng.random() < self.ac_rate
             blocks = []
@@ -427,6 +544,10 @@ class Picture:
             pattern = sum(int(plan["coded"]) << (5 - component) for component, plan in enumerate(blocks))
             bits.code(self.codes.inter_macroblock[pattern])
             bits.put(int(ac_prediction), 1)
+            if self.inter_intra:
+                bits.code(self.codes.inter_intra[self.direction])
+                self.used["directions"].add(self.direction)
+            self.own_table(bits, pattern)
             for component, plan in enumerate(blocks):
                 self.write_block(bits, component, plan)
             self.used["intra"] += 1
@@ -443,11 +564,13 @@ class Picture:
                                                               for j in range(8)]))
         pattern = sum(int(any(levels)) << (5 - component) for component, levels in enumerate(blocks))
         bits.code(self.codes.inter_macroblock[0x40 | pattern])
+        self.own_table(bits, pattern)
         self.write_vector(bits, value)
+        scan = self.codes.wmv1_scans["inter"] if self.wmv1 else self.codes.zigzag
         for levels in blocks:
             if any(levels):
-                self.write_levels(bits, self.codes.inter[self.luma_table], levels, self.codes.zigzag,
-                                  first=0, intra=False)
+                self.write_levels(bits, self.codes.inter[self.tables[1]], levels, scan, first=0,
+                                  intra=False)
         self.used["inter"] += 1
 
     def predict_vector(self, row, column, band_top):
@@ -520,7 +643,7 @@ class Picture:
         levels = []
         for value in coefficients:
             size = max(0.0, abs(value) - odd) / doubled
-            magnitude = min(127, int(size + rng.choice([0.5, 0.3])))
+            magnitude = min(self.largest, int(size + rng.choice([0.5, 0.3])))
             levels.append(-magnitude if value < 0 else magnitude)
         if any(levels):
             self.used["coded"] += 1
@@ -561,27 +684,82 @@ class Picture:
             symbol |= bit << (5 - component)
         bits.code(self.codes.pattern[symbol])
         bits.put(int(ac_prediction), 1)
+        self.own_table(bits, sum(int(plan["coded"]) << (5 - component)
+                                 for component, plan in enumerate(blocks)))
         for component, plan in enumerate(blocks):
             self.write_block(bits, component, plan)
+
+    def own_table(self, bits, pattern):
+        """▸ WMV1 ▸ Its coefficients: a macroblock with coefficients names its table, when the picture
+        says each does."""
+        if self.per_macroblock and pattern:
+            table = self.rng.randrange(3)
+            bits.put(*[(0, 1), (2, 2), (3, 2)][table])
+            self.tables = (table, table)
+            self.used["own tables"] += 1
+
+    def inter_intra_clear(self, row, column, direction):
+        """Whether the sample means a WMV1 macroblock's blocks 0, 4 and 5 take in `direction` lie at
+        least 12 from a step's edge (▸ WMV1 ▸ Its DC)."""
+        for component in (0, 4, 5):
+            plane, x, y = self.place(component, row, column)
+            step = (self.luma_steps if plane == 0 else self.codes.chroma_step)[self.q]
+            from_left = [True, component != 0, component == 0, False][direction]
+            if (column if from_left else row) == 0:
+                continue
+            rows = self.out[plane]
+            if from_left:
+                total = sum(rows[8 * y + j][8 * x - 8 + i] for j in range(8) for i in range(8))
+            else:
+                total = sum(rows[8 * y - 8 + j][8 * x + i] for j in range(8) for i in range(8))
+            remainder = (total + 4 * step) % (8 * step)
+            if remainder < 12 or remainder >= 8 * step - 12:
+                return False
+        return True
+
+    def inter_intra_dc(self, component, plane, x, y, step):
+        """▸ WMV1 ▸ Its DC ▸ Inter-intra prediction for every block but 3: the predicted level, and
+        whether it came from the left."""
+        half = step // 2
+        if component in (1, 2):
+            dx, dy = (-1, 0) if component == 1 else (0, -1)
+            return (self.dc[(plane, x + dx, y + dy)] + half) // step, component == 1
+        column, row = (x // 2, y // 2) if plane == 0 else (x, y)
+        from_left = [True, component != 0, component == 0, False][self.direction]
+        if (column if from_left else row) == 0:
+            return (1024 + half) // step, from_left
+        rows = self.out[plane]
+        if from_left:
+            total = sum(rows[8 * y + j][8 * x - 8 + i] for j in range(8) for i in range(8))
+        else:
+            total = sum(rows[8 * y - 8 + j][8 * x + i] for j in range(8) for i in range(8))
+        return (total + 4 * step) // (8 * step), from_left
 
     def plan_block(self, component, plane, x, y, block, band_top, ac_prediction):
         """The block's DC and levels as written, and its state kept as the decoder keeps it."""
         q, rng = self.q, self.rng
-        step = (self.codes.luma_step if plane == 0 else self.codes.chroma_step)[q]
+        step = (self.luma_steps if plane == 0 else self.codes.chroma_step)[q]
         coefficients = forward(block)
-        # ▸ DC ▸ The prediction, from what the blocks to the left, above-left and above kept.
+        # ▸ DC ▸ The prediction, from what the blocks to the left, above-left and above kept. WMV1
+        # cuts nothing at a band's top and sends a tie left (▸ WMV1 ▸ Its DC).
         top_block = component >= 4 or component < 2
-        cut = band_top and top_block
+        cut = band_top and top_block and not self.wmv1
 
         def kept(dx, dy):
             if dy < 0 and cut:
                 return 1024
             return self.dc.get((plane, x + dx, y + dy), 1024)
 
-        left, above_left, above = ((kept(dx, dy) + step // 2) // step
-                                   for dx, dy in ((-1, 0), (-1, -1), (0, -1)))
-        from_left = abs(left - above_left) > abs(above_left - above)
-        predicted = left if from_left else above
+        if self.inter_intra and component != 3:
+            predicted, from_left = self.inter_intra_dc(component, plane, x, y, step)
+        else:
+            left, above_left, above = ((kept(dx, dy) + step // 2) // step
+                                       for dx, dy in ((-1, 0), (-1, -1), (0, -1)))
+            if self.wmv1:
+                from_left = not abs(left - above_left) < abs(above_left - above)
+            else:
+                from_left = abs(left - above_left) > abs(above_left - above)
+            predicted = left if from_left else above
         level = max(0, min(255, round(coefficients[0] / step)))
         difference = level - predicted
         self.dc[(plane, x, y)] = level * step
@@ -591,7 +769,7 @@ class Picture:
         for position in range(1, 64):
             value = coefficients[position]
             size = max(0.0, abs(value) - odd) / doubled
-            magnitude = min(127, int(size + rng.choice([0.5, 0.3])))
+            magnitude = min(self.largest, int(size + rng.choice([0.5, 0.3])))
             levels[position] = -magnitude if value < 0 else magnitude
         neighbour = [0] * 64
         if ac_prediction:
@@ -609,7 +787,7 @@ class Picture:
                     self.used["AC from above"] += 1
         written = [0] * 64
         for position in range(1, 64):
-            change = max(-127, min(127, levels[position] - neighbour[position]))
+            change = max(-self.largest, min(self.largest, levels[position] - neighbour[position]))
             written[position] = change
             levels[position] = neighbour[position] + change
         self.ac[(plane, x, y)] = ([levels[8 * k] for k in range(1, 8)], [levels[k] for k in range(1, 8)])
@@ -620,9 +798,15 @@ class Picture:
         target = self.out[plane]
         for j in range(8):
             target[8 * y + j][8 * x:8 * x + 8] = samples[j]
-        scan = self.codes.zigzag
-        if ac_prediction:
-            scan = self.codes.vertical if from_left else self.codes.horizontal
+        if self.wmv1:
+            scans = self.codes.wmv1_scans
+            scan = scans["plain"]
+            if ac_prediction:
+                scan = scans["left"] if from_left else scans["above"]
+        else:
+            scan = self.codes.zigzag
+            if ac_prediction:
+                scan = self.codes.vertical if from_left else self.codes.horizontal
         coded = any(written[1:])
         self.used["coded" if coded else "not coded"] += 1
         return {"difference": difference, "luma": plane == 0, "written": written, "scan": scan,
@@ -642,8 +826,8 @@ class Picture:
                 bits.put(int(difference < 0), 1)
         if not plan["coded"]:
             return
-        table = (self.codes.intra[self.luma_table] if plan["luma"]
-                 else self.codes.inter[self.chroma_table])
+        table = (self.codes.intra[self.tables[0]] if plan["luma"]
+                 else self.codes.inter[self.tables[1]])
         self.write_levels(bits, table, plan["written"], plan["scan"], first=1, intra=True)
 
     def write_levels(self, bits, table, levels, scan, first, intra):
@@ -671,14 +855,17 @@ class Picture:
         smaller = magnitude - table["deltaLevel"][last][run]
         if smaller >= 1 and (last, run, smaller) in pairs:
             options.append(("level", pairs[(last, run, smaller)]))
-        shorter = run - table["deltaRun"][last][magnitude] - (0 if intra else 1)
+        shorter = run - table["deltaRun"][last][magnitude] - (0 if intra and not self.wmv1 else 1)
         if shorter >= 0 and (last, shorter, magnitude) in pairs:
             options.append(("run", pairs[(last, shorter, magnitude)]))
-        options.append(("fixed", None))
-        if options[0][0] == "plain" and self.rng.random() >= self.escape_rate:
+        if not self.wmv1 or (magnitude < 1 << self.level_bits and run < 1 << self.run_bits):
+            options.append(("fixed", None))
+        if not options:
+            raise Retry()
+        escapes = [option for option in options if option[0] != "plain"]
+        if options[0][0] == "plain" and (not escapes or self.rng.random() >= self.escape_rate):
             choice = options[0]
         else:
-            escapes = [option for option in options if option[0] != "plain"]
             choice = self.rng.choice(escapes)
         kind, symbol = choice
         codes = table["codes"]
@@ -698,6 +885,27 @@ class Picture:
             bits.code(codes[symbol])
             bits.put(sign, 1)
             self.used["modes"][2] += 1
+        elif self.wmv1:
+            bits.code(codes[table["escape"]])
+            bits.put(0, 2)
+            bits.put(int(last), 1)
+            if self.lengths is None:
+                # ▸ WMV1 ▸ Its coefficients ▸ The `00` escape's lengths, at the picture's first.
+                self.lengths = (self.level_bits, self.run_bits)
+                self.used["escape lengths"] = self.lengths
+                if self.q < 8:
+                    bits.put(self.level_bits if self.level_bits < 8 else 0, 3)
+                    if self.level_bits >= 8:
+                        bits.put(self.level_bits - 8, 1)
+                else:
+                    bits.put(0, self.level_bits - 2)
+                    if self.level_bits < 8:
+                        bits.put(1, 1)
+                bits.put(self.run_bits - 3, 2)
+            bits.put(run, self.run_bits)
+            bits.put(sign, 1)
+            bits.put(magnitude, self.level_bits)
+            self.used["modes"][3] += 1
         else:
             bits.code(codes[table["escape"]])
             bits.put(0, 2)
@@ -707,8 +915,8 @@ class Picture:
             self.used["modes"][3] += 1
 
 
-def avi(width, height, frames, keys):
-    """A one-stream AVI file of `frames`, tagged `MP43`, with an `idx1` index marking the key pictures
+def avi(width, height, frames, keys, tag=b"MP43"):
+    """A one-stream AVI file of `frames`, tagged `tag`, with an `idx1` index marking the key pictures
     `keys` says are."""
     def chunk(fourcc, data):
         return fourcc + struct.pack("<I", len(data)) + data + (b"\0" if len(data) % 2 else b"")
@@ -718,9 +926,9 @@ def avi(width, height, frames, keys):
 
     largest = max(len(f) for f in frames)
     main = struct.pack("<10I4I", 40000, 0, 0, 0x10, len(frames), 0, 1, largest, width, height, 0, 0, 0, 0)
-    header = struct.pack("<4s4sIHHIIIIIIIIhhhh", b"vids", b"MP43", 0, 0, 0, 0, 1, 25, 0, len(frames),
+    header = struct.pack("<4s4sIHHIIIIIIIIhhhh", b"vids", tag, 0, 0, 0, 0, 1, 25, 0, len(frames),
                          largest, 0xFFFFFFFF, 0, 0, 0, width, height)
-    bitmap = struct.pack("<IiiHH4sIiiII", 40, width, height, 1, 24, b"MP43", width * height * 3, 0, 0, 0, 0)
+    bitmap = struct.pack("<IiiHH4sIiiII", 40, width, height, 1, 24, tag, width * height * 3, 0, 0, 0, 0)
     headers = riff_list(b"hdrl", chunk(b"avih", main) + riff_list(b"strl", chunk(b"strh", header) +
                                                                    chunk(b"strf", bitmap)))
     movie, index, offset = b"", b"", 4
@@ -756,14 +964,16 @@ def write_reference(name, raw):
 
 
 def encode_with_ffmpeg(name, spec):
-    width, height, quantiser, count, group, rate = spec
+    width, height, quantiser, count, group, rate = spec[:6]
+    # A WMV1 stream's bit rate, which its key pictures carry.
+    codec = ["-c:v", "wmv1", "-b:v", str(spec[6])] if len(spec) > 6 else ["-c:v", "msmpeg4"]
     raw = None
     for extension in ("avi", "asf") if name in IN_ASF else ("avi",):
         path = os.path.join(OUT, f"{name}.{extension}")
         subprocess.run(
             ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
-             f"testsrc2=size={width}x{height}:rate={rate}", "-frames:v", str(count), "-c:v",
-             "msmpeg4", "-g", str(group), "-qscale:v", str(quantiser), "-threads", "1", "-fflags",
+             f"testsrc2=size={width}x{height}:rate={rate}", "-frames:v", str(count), *codec,
+             "-g", str(group), "-qscale:v", str(quantiser), "-threads", "1", "-fflags",
              "+bitexact", "-flags:v", "+bitexact", path],
             check=True)
         pictures = decode(path, width, height, count)
@@ -774,7 +984,7 @@ def encode_with_ffmpeg(name, spec):
     write_reference(name, raw)
 
 
-def encode_minted(codes, name, spec, reached):
+def encode_minted(codes, name, spec, reached, wmv1=False):
     width, height, pictures = spec
     rng = random.Random(name)
     frames, keys, ideas, allowed, limits = [], [], [], [], []
@@ -786,14 +996,23 @@ def encode_minted(codes, name, spec, reached):
             without_rounding = (not without_rounding) if flip_flop else False
             context["rounding"] = 0 if without_rounding else 1
             context["motion"] = (rng.randint(-4, 4), rng.randint(-4, 4))
-            picture = Picture(codes, width, height, choices, rng, context)
+            picture = Picture(codes, width, height, choices, rng, context, wmv1)
             source = moved(context["source"], context["motion"], rng)
             since_key += 1
         else:
-            picture = Picture(codes, width, height, choices, rng)
+            picture = Picture(codes, width, height, choices, rng, wmv1=wmv1)
             source = draw(width, height, rng)
             without_rounding, since_key = True, 0
-        data, idea = picture.encode(source)
+        # A WMV1 picture whose `00` escape lengths cannot carry a coefficient is made again with new
+        # ones, from the same source.
+        while True:
+            try:
+                data, idea = picture.encode(source)
+                break
+            except Retry:
+                print(f"{name} {index}: lengths {picture.level_bits}/{picture.run_bits} too short, again")
+                picture = Picture(codes, width, height, choices, rng,
+                                  context if choices[0] == "P" else None, wmv1)
         context.update(band=picture.band, reference=picture.out, source=source)
         frames.append(data)
         keys.append(picture.kind == "I")
@@ -801,7 +1020,15 @@ def encode_minted(codes, name, spec, reached):
         # The encoder's transform is not FFmpeg's, and P-pictures add the difference up.
         limits.append(2 + 2 * since_key)
         used = picture.used
-        if picture.kind == "I":
+        if picture.kind == "I" and wmv1:
+            flip_flop = bool(picture.flip)
+            context["rate"] = picture.rate
+            print(f"{name} {index}: I, Q {picture.q}, slice code {picture.slice_code}, DC table "
+                  f"{picture.dc_table}, tables {picture.luma_table}/{picture.chroma_table}, rate "
+                  f"{picture.rate}, flip-flop {picture.flip}, own tables {picture.per_macroblock}")
+            reached["slices"].add(picture.slice_code - 22)
+            reached["table pairs"].add((picture.luma_table, picture.chroma_table))
+        elif picture.kind == "I":
             if picture.ending in EXPECTED:
                 allowed.append(EXPECTED[picture.ending])
             if picture.ending != "long":
@@ -815,7 +1042,9 @@ def encode_minted(codes, name, spec, reached):
         else:
             print(f"{name} {index}: P, Q {picture.q}, skip flag {picture.skip_flag}, table "
                   f"{picture.luma_table}, DC table {picture.dc_table}, vector table "
-                  f"{picture.vector_table}, rounding {picture.rounding}")
+                  f"{picture.vector_table}, rounding {picture.rounding}"
+                  + (f", own tables {picture.per_macroblock}, inter-intra {picture.inter_intra}"
+                     if wmv1 else ""))
             reached["vector tables"].add(picture.vector_table)
             reached["skip flags"].add(picture.skip_flag)
             reached["roundings"].add(picture.rounding)
@@ -828,9 +1057,14 @@ def encode_minted(codes, name, spec, reached):
                     "inter", "vector escapes", "wraps", "past the edge", "band tops below the first"):
             reached[key] += used[key]
         reached["modes"] = [a + b for a, b in zip(reached["modes"], used["modes"])]
+        if wmv1:
+            reached["own tables"] += used["own tables"]
+            reached["directions"] |= used["directions"]
+            if used["escape lengths"]:
+                reached["escape lengths"].add((picture.q < 8,) + used["escape lengths"])
     path = os.path.join(OUT, f"{name}.avi")
     with open(path, "wb") as out:
-        out.write(avi(width, height, frames, keys))
+        out.write(avi(width, height, frames, keys, b"WMV1" if wmv1 else b"MP43"))
     raw = decode(path, width, height, len(frames), allowed)
     chroma_width, chroma_height = (width + 1) // 2, (height + 1) // 2
     size = width * height + 2 * chroma_width * chroma_height
@@ -851,7 +1085,7 @@ def main():
     codes = Codes(tables())
     os.makedirs(OUT, exist_ok=True)
     only = set(sys.argv[1:])
-    for name, spec in ENCODED.items():
+    for name, spec in list(ENCODED.items()) + list(WMV1_ENCODED.items()):
         if not only or name in only:
             encode_with_ffmpeg(name, spec)
     reached = {"quantisers": set(), "slices": set(), "DC tables": set(), "table pairs": set(),
@@ -865,6 +1099,14 @@ def main():
             encode_minted(codes, name, spec, reached)
     for key, value in reached.items():
         print(f"reached {key}: {sorted(value) if isinstance(value, set) else value}")
+    reached = {key: type(value)() for key, value in reached.items()}
+    reached["modes"] = [0, 0, 0, 0]
+    reached.update({"own tables": 0, "directions": set(), "escape lengths": set()})
+    for name, spec in WMV1_MINTED.items():
+        if not only or name in only:
+            encode_minted(codes, name, spec, reached, wmv1=True)
+    for key, value in reached.items():
+        print(f"WMV1 reached {key}: {sorted(value) if isinstance(value, set) else value}")
 
 
 if __name__ == "__main__":

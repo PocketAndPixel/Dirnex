@@ -1,7 +1,8 @@
-# MS-MPEG-4 v3
+# MS-MPEG-4 v3 and WMV1
 
 What `DirnexCore` does with Microsoft's MPEG-4 version 3 (PLAN.md §M45), the picture in many ASF files
-and in AVI files tagged DivX 3. It is H.263 and early MPEG-4 Part 2 with codes of its own, and VC-1
+and in AVI files tagged DivX 3, and with WMV1, Windows Media Video 7, which is version 3 with the
+changes [▸ WMV1](#wmv1) lists. It is H.263 and early MPEG-4 Part 2 with codes of its own, and VC-1
 inherited most of those codes (PLAN.md §M45 ▸ Probed). It has no published specification. FFmpeg's
 decoder is the reference, and its licence is the LGPL, so the core must not become a work based on its
 code (PLAN.md §M43 ▸ Decided 2026-12-08):
@@ -14,9 +15,10 @@ code (PLAN.md §M43 ▸ Decided 2026-12-08):
 Read 2026-12-10 in FFmpeg 9.1 (tag `n9.1`): `libavcodec/msmpeg4dec.c`, `msmpeg4.c`, `msmpeg4data.c`,
 `h263dec.c`, `h263.c`, `h263.h`, `mpeg4video.c`, `mpegvideo.c`, `mpegvideo_dec.c`,
 `mpegvideo_motion.c`, `mpegvideo_unquantize.c`, and `ff_mpeg4_pred_ac` in `mpeg4videodec.c`. FFmpeg
-registers the decoder as `msmpeg4`, "MPEG-4 part 2 Microsoft variant version 3". Versions 1 and 2 and
-WMV1 share its code, and are not described here. Where Dirnex does something other than FFmpeg, the
-entry says so.
+registers the decoder as `msmpeg4`, "MPEG-4 part 2 Microsoft variant version 3", and WMV1 as `wmv1`,
+"Windows Media Video 7", from the same code; WMV1 was read 2026-12-11 in the same files. Versions 1 and
+2 share it too, and are not described here. Where Dirnex does something other than FFmpeg, the entry
+says so.
 
 The bits are read from the top of each byte down. A packet holds one picture, with no start code and
 no marker anywhere in it, and the container gives the picture's width and height.
@@ -240,6 +242,73 @@ container is one the core reads (PLAN.md §M45 ▸ Slice 2):
 - **After a seek** the demuxer starts at the key picture before, and the decoder gives nothing for a
   P-picture until a key picture has come.
 
+## WMV1
+
+Everything above holds for WMV1 except what this section lists (PLAN.md §M45 ▸ Slice 3). The decoder
+takes the version when it is made, since nothing in a picture says which it is.
+
+### Its header
+
+- **A key picture** has, straight after the slice code, the three values version 3 keeps for its
+  end: the frame rate (5 bits, not used), **the bit rate** in KiB a second (11 bits) and **the
+  flip-flop** (1 bit). Nothing is read after its last macroblock.
+- **Then, when that bit rate is above 50,** one bit says whether **each macroblock names its own
+  table** (▸ Its coefficients). When it does, the header holds no tables; otherwise the chroma and the
+  luma table follow as in version 3. Then the DC table.
+- **A P-picture** has the skip flag, then that same bit when the latest key picture's bit rate is above
+  50, then its table unless each macroblock names its own, then the DC table and the vector table.
+- **Inter-intra prediction** (▸ Its DC) is on in a P-picture whose width times height is under
+  76 800 (320 × 240) when the latest key picture's bit rate is 128 or less. It is never on in a key
+  picture.
+
+### Its coefficients
+
+- **A macroblock's own table:** when the picture says so, a macroblock whose block pattern is not all
+  zeros names one table, 0, 1 or 2 coded as in the header, for its luma and chroma blocks alike. An
+  intra macroblock names it after its AC prediction flag and any inter-intra direction, an inter one
+  before its vector.
+- **The `01` escape** adds the one more in intra blocks too.
+- **The `00` escape:** a last bit; then, at the picture's first `00` escape only, two lengths; then
+  the run in the run length's bits, a sign bit (1 negative) and the level's magnitude in the level
+  length's bits. The lengths hold for the rest of the picture.
+  - **The level length:** with a quantiser under 8, 3 bits, which are the length from 1 to 7, and
+    where they are 0 one more bit follows: 8 when it is 0, 9 when 1. With a quantiser of 8 or more,
+    2 plus the zero bits before a one bit, read up to six: six zeros make 8, with no one bit after
+    them.
+  - **The run length:** 2 bits, plus 3.
+- **The scans** are WMV1's own four (▸ Tables): one for intra blocks without AC prediction, one for
+  intra blocks predicted from the left, one for those predicted from above, and one for inter blocks.
+
+### Its DC
+
+- **The steps:** luma takes WMV1's own table, chroma version 3's.
+- **A band cuts nothing:** its first row predicts DC and AC from the blocks above, as any other row
+  does. Vector prediction still takes a band's first row as the picture's first.
+- **A tie goes left:** the prediction is from above only when the distance from A to B is less than
+  the distance from B to C.
+- **Inter-intra prediction**, in the intra macroblocks of a P-picture that has it on:
+  - After the AC prediction flag comes a direction, `0`, `10`, `110` or `111` for 0 to 3.
+  - Block 1 is predicted from the left, block 0, and block 2 from above, block 0, whatever the
+    distances. Block 3 chooses as any block does, from blocks 2, 0 and 1.
+  - Block 0 and the two chroma blocks are predicted from the picture being decoded. A is the mean of
+    the 8 × 8 samples to the left of the block and C the mean of those above it, each the 64 samples'
+    sum plus four times the step, divided by eight times the step and rounded down. At the picture's
+    left edge A, and at its top C, is 1024 divided by the step, adding half the step first.
+  - The direction says where each of those three takes its prediction: 0 from the left for all
+    three, 1 from above for block 0 and from the left for chroma, 2 from the left for block 0 and from
+    above for chroma, 3 from above for all three.
+  - A DC level below 0 is decoded as 0, though the block keeps its level times the step for the
+    blocks after it, and the limit of 256 times the step refuses nothing.
+  - The samples a prediction reads are decoded with Dirnex's inverse DCT, not FFmpeg's (▸ Inverse
+    quantisation and the transform), so a mean lying close to a step's edge can fall on the other side
+    of it, and the block's DC then parts by a whole step. Nothing in the stream settles which side is
+    right: the encoder's own transform is neither (▸ Tests).
+
+### In a file
+
+VideoToolbox opens no session for WMV1 either (−12906, probed 2026-12-11). AVI and ASF name it
+`WMV1`, the one code FFmpeg reads as it. A key picture's first two bits are 0, as in version 3.
+
 ## Damage
 
 FFmpeg conceals a damaged picture with its error resilience, from the neighbours and the picture
@@ -271,6 +340,28 @@ The fixtures, and FFmpeg's decodes of them, come from `scripts/generate_msmpeg4_
   P-pictures take the skip flag, vector table 1 and DC table 1, round in turns, and hold intra
   macroblocks and escaped vectors, but no vector wraps.
 
+For WMV1:
+
+- **Files from FFmpeg's WMV1 encoder.** Its key pictures' bit rate is the one it is given, in bits a
+  second over 1024 and rounded down, so that rate decides which header bits and which prediction a
+  stream has. It
+  never has a macroblock name its own table, always writes direction 0, and gives the `00` escape's
+  lengths as 8 and 6, in both of their codings. The one at a picture a second
+  (`wmv1-ffmpeg-p-112x80-q6`) is the one whose P-pictures hold intra macroblocks with inter-intra
+  prediction on.
+- **Streams minted by the script** for the rest: rates on both sides of 50 and 128, each macroblock
+  naming its own table, the four directions, and the `00` escape's other lengths, all but a level
+  length of 7 under a quantiser below 8, which its random choice missed. The minted encoder
+  keeps each mean's 64-sample sum at least 12 from a step's edge, so that FFmpeg and Dirnex take the
+  level the encoder meant; one of `wmv1-minted-motion`'s 54 still falls on the other side in
+  FFmpeg's samples, because P-pictures carry the transforms' difference forward.
+- **Inter-intra means against FFmpeg's**, measured 2026-12-11 by computing each mean again from
+  FFmpeg's decoded samples: in `wmv1-ffmpeg-p-112x80-q6`, 9 of 177 fall on the other side of a step's
+  edge from Dirnex's. Decoding with FFmpeg's means in their place took the worst picture from
+  54.6 dB, 3 apart, to 56.1 dB, 2 apart. Over groups of 60 pictures at 112 × 80 and 176 × 144, Dirnex
+  parts from FFmpeg's default transform by 51.1 to 53.9 dB in the worst picture, at most 4 or 5 apart,
+  and FFmpeg's integer transform from its default one by 50.7 to 55.6 dB, also 4 or 5 apart.
+
 FFmpeg's own inverse DCTs part on this footage by up to a few levels (PLAN.md §M45 ▸ Probed), so the
 decoder is held to FFmpeg in decibels, as MPEG-4's is (PLAN.md §M43): at least 50 dB in the worst
 plane, and no sample more than 3 apart. P-pictures carry that difference forward to the next key
@@ -293,5 +384,12 @@ recording its SHA-256:
   zeros at its length, and each next one the code after the one before, at its own length (as WMA's
   high-gain code, [WINDOWS-MEDIA.md](WINDOWS-MEDIA.md) ▸ Tables).
 
-The block pattern, DC and coefficient codes are VC-1's, already in `VC1Tables`. The zigzag and the two
-alternate scans are MPEG-4's, already in `MPEG4Tables`.
+- **WMV1's luma DC steps:** `ff_wmv1_y_dc_scale_table`, 32 entries indexed by the quantiser.
+- **WMV1's inter-intra direction code:** `ff_table_inter_intra`, a code and a length for each of the 4
+  directions.
+
+The block pattern, DC and coefficient codes are VC-1's, already in `VC1Tables`. Version 3's zigzag
+and two alternate scans are MPEG-4's, already in `MPEG4Tables`. WMV1's four scans are VC-1's
+(`ff_wmv1_scantable` in `msmpeg4_vc1_data.c`), already in `VC1Tables` and `VC1InterTables`: entry 0
+is the inter scan, 1 the intra scan without AC prediction, 2 the one predicted from above and 3 the
+one predicted from the left.

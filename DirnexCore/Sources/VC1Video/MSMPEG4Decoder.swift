@@ -2,12 +2,15 @@
 // here is translated from FFmpeg's code; the numbers behind it are FFmpeg's, in VC1Tables and
 // MSMPEG4Tables (NOTICE).
 
+import MPEG4Video
+
 /// A decoder of Microsoft's MPEG-4 version 3 (docs/MSMPEG4-VIDEO.md), the picture of ASF files tagged
-/// `MP43` and of AVI files tagged DivX 3: key pictures and P-pictures, each given in the order it is
-/// stored, since there are no B-pictures.
+/// `MP43` and of AVI files tagged DivX 3, or of WMV1 (▸ WMV1): key pictures and P-pictures, each given
+/// in the order it is stored, since there are no B-pictures.
 public final class MSMPEG4Decoder {
     public let width: Int
     public let height: Int
+    public let version: MSMPEG4Version
     /// Pictures with a macroblock that could not be decoded or a coefficient past a block's end
     /// (docs/MSMPEG4-VIDEO.md ▸ Damage), over every picture this decoder has made.
     public private(set) var damagedPictures = 0
@@ -17,18 +20,22 @@ public final class MSMPEG4Decoder {
     private var hasPicture = false
     /// The rows in each band, from the latest key picture (▸ Slices).
     private var bandRows: Int
-    /// The rounding flip-flop from the end of the latest key picture (▸ The end of a key picture).
+    /// The rounding flip-flop from the end of the latest key picture (▸ The end of a key picture), or
+    /// from its header in WMV1.
     private(set) var flipFlop = false
+    /// The bit rate the latest WMV1 key picture's header gave (▸ WMV1 ▸ Its header).
+    private var bitRate = 0
     /// Whether the latest picture's prediction left out rounding (▸ P-pictures ▸ Prediction): a key
     /// picture sets it, and each P-picture takes its turn from it.
     private(set) var withoutRounding = true
 
-    /// A decoder for pictures `width` × `height`, or nil for a size no file holds.
-    public init?(width: Int, height: Int) {
+    /// A decoder of `version` for pictures `width` × `height`, or nil for a size no file holds.
+    public init?(width: Int, height: Int, version: MSMPEG4Version = .v3) {
         guard (1...8192).contains(width), (1...8192).contains(height) else { return nil }
         self.width = width
         self.height = height
-        buffers = MSMPEG4Buffers(width: width, height: height)
+        self.version = version
+        buffers = MSMPEG4Buffers(width: width, height: height, version: version)
         bandRows = buffers.rows
     }
 
@@ -40,11 +47,20 @@ public final class MSMPEG4Decoder {
         return packet.withUnsafeBytes { raw -> VC1Picture? in
             var reader = VC1BitReader(raw)
             defer { reader.free() }
-            guard let header = MSMPEG4PictureHeader(&reader) else { return nil }
+            guard let header = MSMPEG4PictureHeader(
+                &reader,
+                version: version,
+                bitRate: bitRate,
+                area: width &* height
+            ) else { return nil }
             let key = header.kind == .key
             if key {
                 bandRows = header.bandRows(rows: buffers.rows)
                 withoutRounding = true
+                if version == .wmv1 {
+                    bitRate = header.bitRate
+                    flipFlop = header.flipFlop
+                }
             } else {
                 // ▸ Prediction ▸ Rounding: each P-picture's header takes its turn.
                 withoutRounding = flipFlop ? !withoutRounding : false
@@ -63,7 +79,7 @@ public final class MSMPEG4Decoder {
                 )
             if let failed { conceal(from: failed, into: current) }
             if failed != nil || picture.damaged { damagedPictures += 1 }
-            if key { readEnding(&picture.reader) }
+            if key, version == .v3 { readEnding(&picture.reader) }
             latest = current
             hasPicture = true
             return output(buffers.frames[current])
@@ -75,6 +91,7 @@ public final class MSMPEG4Decoder {
         hasPicture = false
         bandRows = buffers.rows
         flipFlop = false
+        bitRate = 0
         withoutRounding = true
     }
 
@@ -153,6 +170,7 @@ struct MSMPEG4Frame {
 /// Blocks are numbered in one run: the luma blocks row by row, two to a macroblock each way, then the
 /// Cb blocks and the Cr blocks, one to a macroblock (▸ DC, ▸ AC prediction).
 final class MSMPEG4Buffers {
+    let version: MSMPEG4Version
     let columns: Int
     let rows: Int
     let total: Int
@@ -169,12 +187,17 @@ final class MSMPEG4Buffers {
     let coded: UnsafeMutablePointer<UInt8>
     /// Per macroblock: its vector's x and y in half samples, (0, 0) when it has none.
     let vectors: UnsafeMutablePointer<Int16>
+    /// The four scans, 64 places each, as the version takes them: an intra block's without AC
+    /// prediction, one predicted from the left, one predicted from above, and an inter block's
+    /// (▸ AC prediction, ▸ WMV1 ▸ Its coefficients).
+    let scans: UnsafeMutablePointer<Int32>
     /// One block's coefficients, and the transform's output.
     let block: UnsafeMutablePointer<Int16>
     let scratch: UnsafeMutablePointer<Int32>
     private let allocations: [UnsafeMutableRawPointer]
 
-    init(width: Int, height: Int) {
+    init(width: Int, height: Int, version: MSMPEG4Version) {
+        self.version = version
         columns = (width + 15) / 16
         rows = (height + 15) / 16
         total = columns * rows
@@ -201,6 +224,16 @@ final class MSMPEG4Buffers {
         ac = allocate(14 * 6 * total, Int16(0))
         coded = allocate(4 * total, UInt8(0))
         vectors = allocate(2 * total, Int16(0))
+        scans = allocate(256, Int32(0))
+        switch version {
+        case .v3:
+            // The zigzag, the alternate vertical and the alternate horizontal scan, then the zigzag.
+            scans.update(from: MPEG4Tables.scans + MPEG4Tables.scans[0..<64], count: 256)
+        case .wmv1:
+            let wmv1 = VC1Tables.intraNormalScan + VC1Tables.intraVerticalScan
+                + VC1Tables.intraHorizontalScan + VC1Tables.interScan8x8
+            scans.update(from: wmv1.map(Int32.init), count: 256)
+        }
         block = allocate(64, Int16(0))
         scratch = allocate(64, Int32(0))
         self.allocations = allocations

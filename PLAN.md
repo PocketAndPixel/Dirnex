@@ -379,6 +379,97 @@ M43's, opened to the package as `HalfSamplePrediction`. The app is untouched.
 - **Checks:** `swift test` passed (6 388), and `xcodebuild test` passed whole (2 893, one known
   issue). Both linters are clean, and the defaults domain was unchanged by content after the suites.
 
+**Slice 3, core pass (2026-12-11).** WMV1 decodes in the core, key pictures and P-pictures, by the same
+decoder told the version when it is made (`MSMPEG4Version`, `MSMPEG4PictureDecoder+WMV1`).
+[docs/MSMPEG4-VIDEO.md ▸ WMV1](docs/MSMPEG4-VIDEO.md#wmv1) describes what changes, read in FFmpeg 9.1.
+Its two new tables, WMV1's luma DC steps and the inter-intra direction code, come from
+`msmpeg4data.c` through the same script, and NOTICE credits them.
+
+- **What WMV1 changes:**
+  - Its key picture carries the bit rate and the flip-flop up front, and nothing after its last
+    macroblock.
+  - Above 50 KiB/s each macroblock can name its own table.
+  - In small, slow streams, inter-intra prediction takes an intra macroblock's DC from the picture's
+    own samples.
+  - The `00` escape gives its two lengths once a picture.
+  - It has four scans of its own, which are VC-1's and were already here, and luma DC steps of its own.
+  - No band cuts prediction, and a tie goes left.
+- **VideoToolbox opens no session for `WMV1` either** (−12906, probed 2026-12-11). `MP43` and `WMV3`
+  gave the same in that probe, and `avc1` opened one.
+- **Fixtures:** seven streams from FFmpeg's WMV1 encoder, one also written as an ASF, and three minted
+  by the script's encoder, now taught WMV1. They come to 21 files and 599 KB. Regenerating v3's minted
+  fixtures gave the same bytes.
+  - FFmpeg's encoder never has a macroblock name its own table, always writes direction 0, and always
+    gives the escape lengths as 8 and 6. The minted streams reach the rest: rates on both sides of 50
+    and 128, 265 macroblocks with their own table, all four directions, and level lengths 1 to 9.
+    The one length they miss is 7 under a quantiser below 8.
+  - Every picture is within M43's bar: 52.4 dB in the worst plane at worst, with a largest difference
+    of 3.
+- **Inter-intra parts from FFmpeg where a transform does.** Each mean was computed again from
+  FFmpeg's decoded samples. In the one FFmpeg stream whose P-pictures hold intra macroblocks, 9 of 177
+  fall on the other side of a step's edge from Dirnex's. Given FFmpeg's means instead, its worst
+  picture went from 54.6 dB and 3 apart to 56.1 dB and 2 apart.
+  - Over groups of 60 pictures, Dirnex parts from FFmpeg by 51.1 to 53.9 dB at worst, up to 4 or 5
+    apart. FFmpeg's integer IDCT parts from its default one by 50.7 to 55.6 dB, also 4 or 5 apart. So
+    this is the transform's drift that v3's sample shows, not a fault in the prediction.
+- **Negative controls:**
+  - A flipped bit in a WMV1 key picture or P-picture fails the bar.
+  - Each of four streams, read as the other version, misses it.
+  - Thirty-two faults were put in one at a time, and each failed at least one fixture. Three were
+    missed at first. The per-macroblock bit read in a P-picture at a rate of exactly 50 was caught once
+    a minted stream's first key picture gave that rate. The left edge's value without its half step,
+    and the mean without its rounding, were caught once FFmpeg's stream at a picture a second joined
+    the fixtures.
+- **Checks:** `swift test` passed (6 391). The sample's suite, with `DIRNEX_ASF_SAMPLES` set, gave
+  Slice 2's numbers: 1 344 pictures, 54.6 dB at worst, largest 4. Both linters are clean.
+
+**Slice 3, app pass (2026-12-11).** WMV1 plays in Quick View, from an ASF and from an AVI.
+
+- **The wiring:**
+  - AVI's codec table takes `WMV1`, the one name FFmpeg reads as it (`riff.c`), as
+    `AVIVideoCodec.wmv1`, and gives its streams a `WMV1` format. It went to the card before.
+  - An ASF stream reaches the same format through the AVI rules, so ASF needed nothing.
+  - `MSMPEG4VisualDecoder` takes `WMV1` as well as `MP43`, and makes its decoder for the version
+    the format names. `CoreDecodedPictures` and `MediaSampleBridge` needed nothing new.
+  - An AVI with no index guesses WMV1's key pictures by their first two bits, as for v3.
+- **Tests:**
+  - **The fixture:** `wmv1-ffmpeg-p-112x80-q4` is also an `.asf`, and the script checks that FFmpeg
+    decodes the same pictures from both files.
+  - **Core (`MSMPEG4VisualDecoderTests`):** `WMV1` in either case makes a WMV1 decoder, and WMV2 and
+    WMV3 do not. Every picture of the AVI and of the ASF comes through the core's demuxers within the
+    bar, with its key flags in order. The key-picture guess agrees with the index, and a seek starts
+    at the key picture before.
+  - **App (`QuickViewMSMPEG4Tests`):** both WMV1 files play in the core's player, reading
+    "112×80 · Windows Media Video". Every picture is within the bar, 40 ms apart, in a small
+    picture's colours.
+  - **Negative control:** with `MSMPEG4VisualDecoder` not taking `WMV1`, all four WMV1 app tests
+    failed, and the four v3 ones passed.
+- **Live, in `build/live-copy`:** two files FFmpeg's WMV1 encoder made from the v3 sample, each
+  played to its end, 53.76 s, autoplay starting it.
+  - **The files:** a 1920 × 1280 ASF with the sample's WMA, whose rate field is 2047 KiB/s, and a
+    312 × 208 AVI with MP3 sound at 97 KiB/s. The second has inter-intra prediction on, and 922 intra
+    macroblocks in its P-pictures.
+  - **In the core first:** all 1 344 pictures of the small file decode, none damaged, at 57.3 dB at
+    worst and up to 4 apart. FFmpeg's integer IDCT gives 59.2 dB and 4 against its default one. The
+    large file decodes at 1.9 ms a picture.
+  - **The renderer took all 1 344 pictures of each, none corrupted,** and the film's clock kept to the
+    wall's: 53 s of film in 53 s for each.
+  - **It counted 4 dropped in the ASF and 2 in the AVI.** Each fell within a second of the probe's own
+    capture of the window or of a change in the window's visibility. None fell elsewhere.
+  - **The captures at 30 s** showed the same clean picture from both files, letterboxed evenly, headed
+    "1920×1280 · Windows Media Video" and "312×208 · Windows Media Video".
+  - **Not judged:** smoothness on screen, since the window was covered for most of both runs. Not
+    heard: the sound.
+  - **The front:** opening Quick View left Chrome in front, and the `reveal` that moved the cursor to
+    the AVI brought the copy forward for about 6 s, until `open -b` put Chrome back.
+  - **The run's own state:** tccd logged no request from the copy, with cloud rows held off by an
+    environment-gated line and both tabs seeded at the files' folder. `$TMPDIR/DirnexRemote` emptied
+    at launch, and its 175 files, copied aside first, went back. The copy's socket was removed and its
+    domain deleted. The two files stay in the git-ignored `build/m45-wmv1`.
+- **Checks:** `swift test` passed (6 391), and `xcodebuild test` passed whole (2 893, one known
+  issue), with Oleg's release and `build/debug-dd` builds open. Both linters are clean, and the
+  defaults domain was unchanged by content after the suites and the live run.
+
 ### Still open
 
 Everything through M44 is shipped, and the record of it — the milestone checklists, the dated

@@ -1,6 +1,6 @@
-// Written from docs/MSMPEG4-VIDEO.md ▸ DC, ▸ Coefficients, ▸ AC prediction and ▸ Inverse
-// quantisation and the transform, which describe FFmpeg's decoder in our own words. Nothing here is
-// translated from FFmpeg's code.
+// Written from docs/MSMPEG4-VIDEO.md ▸ DC, ▸ Coefficients, ▸ AC prediction, ▸ Inverse
+// quantisation and the transform and ▸ WMV1, which describe FFmpeg's decoder in our own words.
+// Nothing here is translated from FFmpeg's code.
 
 import MPEG4Video
 
@@ -22,11 +22,13 @@ extension MSMPEG4PictureDecoder {
         }
         let prediction = predictDC(component, place, step: step)
         let level = prediction.level &+ difference
-        guard level <= 256 &* step else { return false }
+        // ▸ WMV1 ▸ Its DC: with inter-intra prediction the limit refuses nothing, and a level below 0
+        // is decoded as 0.
+        guard level <= 256 &* step || header.interIntra else { return false }
         buffers.dc[place.index] = Int32(truncatingIfNeeded: level &* step)
         let block = buffers.block
         block.update(repeating: 0, count: 64)
-        block[0] = Int16(truncatingIfNeeded: level)
+        block[0] = Int16(truncatingIfNeeded: header.interIntra ? max(0, level) : level)
         if coded {
             // ▸ AC prediction: from the left the alternate vertical scan, from above the horizontal.
             let scan = acPrediction ? (prediction.fromLeft ? 64 : 128) : 0
@@ -52,9 +54,9 @@ extension MSMPEG4PictureDecoder {
         return ((component == 4 ? frame.cb : frame.cr) + (row &* 8 &* stride &+ column &* 8), stride)
     }
 
-    /// Reads a block's symbols into `buffers.block` through the scan at `scan` in
-    /// `MPEG4Tables.scans`: an intra block's raw levels from place 1, an inter block's dequantised
-    /// ones from place 0 (▸ Coefficients). False for bits no code holds.
+    /// Reads a block's symbols into `buffers.block` through the scan at `scan` in `buffers.scans`: an
+    /// intra block's raw levels from place 1, an inter block's dequantised ones from place 0
+    /// (▸ Coefficients). False for bits no code holds.
     mutating func readCoefficients(_ set: VC1CodingSet, intra: Bool, scan: Int) -> Bool {
         let block = buffers.block
         var place = intra ? 0 : -1
@@ -66,7 +68,7 @@ extension MSMPEG4PictureDecoder {
                 damaged = true
                 return true
             }
-            let position = Int(MPEG4Tables.scans[scan &+ place])
+            let position = Int(buffers.scans[scan &+ place])
             block[position] = Int16(
                 truncatingIfNeeded: intra ? event.level : dequantizeInter(event.level)
             )
@@ -98,15 +100,16 @@ extension MSMPEG4PictureDecoder {
         }
         if reader.readBit() {
             // `01`: the run grows by the largest its level has in the set, and by one more in an
-            // inter block.
+            // inter block or in WMV1.
             let second = set.code.read(&reader)
             guard second >= 0, second != set.escape else { return nil }
             let entry = Int(set.runLevel[second])
             let level = entry & 0xFF, last = second >= set.firstLast
-            let more = intra ? 0 : 1
+            let more = intra && !wmv1 ? 0 : 1
             let run = (entry >> 8) &+ Int((last ? set.lastDeltaRun : set.deltaRun)[level]) &+ more
             return MSMPEG4Event(run: run, level: reader.readBit() ? -level : level, last: last)
         }
+        if wmv1 { return readFixedEscape() }
         // `00`: a last bit, a 6-bit run and an 8-bit level in two's complement.
         let last = reader.readBit()
         let run = reader.read(6)
@@ -132,8 +135,7 @@ extension MSMPEG4PictureDecoder {
                         block[offset &* 8] = block[offset &* 8] &+ kept[offset &- 1]
                     }
                 }
-            } else if !(bandTop && (component >= 4 || component < 2)),
-                      let above = neighbour(component, place, dx: 0, dy: -1) {
+            } else if !cutAbove(component), let above = neighbour(component, place, dx: 0, dy: -1) {
                 let kept = buffers.ac + (above &* 14 &+ 7)
                 for offset in 1..<8 {
                     block[offset] = block[offset] &+ kept[offset &- 1]
