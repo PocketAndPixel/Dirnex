@@ -655,6 +655,17 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
 
 ### Waits, run loops and timing
 
+- **In a full run a run-loop timer can go seconds without a turn, so a test cannot count on catching
+  a short state while playing.** Seen 2026-12-11 (M45 Slice 5) on `drawnAsTheClockMoves`: the
+  player's 20 Hz `.common`-mode timer told the overlay nothing at all over 4.5 s of play. That test
+  failed in 3 of 5 full runs, and alone it always passed. A longer wait cannot help when the line
+  shows for 2 s. The fix makes the state outlast the stall: a 20 s film whose line shows from 2 s to
+  the end, waited for. The test records whether the film was playing at each tell, so a tell after
+  the end does not count. A fault that froze the poll while playing still failed it.
+  - **A pixel loop on the main actor is one such stall.** `NSBitmapImageRep.colorAt` over a 1280×720
+    view at 2× took 5 s alone and 57 s in a full run. Reading only the drawn strip as bytes took
+    0.03 s. That was not the whole cause above: the test failed once more after the fix.
+
 - **A test's "passed after" includes its wait for the main actor, so a slow figure is not a slow
   child.** Seen 2026-11-18 (M40 Slice 4): the `@MainActor` tests that run an `osascript` took 30–47 s
   in full runs against well under a second alone, and each pair finished within 10 ms of each other.

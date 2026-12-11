@@ -35,16 +35,24 @@ extension MatroskaFixtures {
     }
 
     /// An H.264 Matroska file `seconds` long with `sounds` beside it, numbered from 2 in order, each of
-    /// silence (PLAN.md §M42 ▸ Sound tracks), and `subtitles` after them.
+    /// silence (PLAN.md §M42 ▸ Sound tracks), and `subtitles` after them. With `indexed`, there are two
+    /// pictures a second, so the feed reads only a few seconds ahead, each a key frame, and the file's
+    /// index names each and each subtitle block, as mkvmerge writes it (PLAN.md §M45 ▸ Slice 5).
     nonisolated static func writeFilm(
         to url: URL,
         seconds: Int = 1,
         sounds: [Sound],
-        subtitles: [Subtitle] = []
+        subtitles: [Subtitle] = [],
+        indexed: Bool = false
     ) async throws {
         let mp4 = url.deletingPathExtension().appendingPathExtension("source.mp4")
         defer { try? FileManager.default.removeItem(at: mp4) }
-        try await QuickViewMediaFixtures.writeMovie(to: mp4, seconds: seconds)
+        try await QuickViewMediaFixtures.writeMovie(
+            to: mp4,
+            seconds: seconds,
+            frames: indexed ? 2 * seconds : 10,
+            everyFrameKey: indexed
+        )
         var tracks = [try await h264Track(from: mp4)]
         for (offset, sound) in sounds.enumerated() {
             var track = try soundTrack(sound.codecID, number: UInt64(2 + offset), seconds: seconds)
@@ -73,7 +81,7 @@ extension MatroskaFixtures {
             track.isForced = subtitle.isForced
             tracks.append(track)
         }
-        try write(tracks, duration: Double(seconds), to: url)
+        try write(tracks, duration: Double(seconds), indexed: indexed, to: url)
     }
 
     /// A track of silence in `codecID`: AAC or Opus as AudioToolbox encodes them, or DTS with no

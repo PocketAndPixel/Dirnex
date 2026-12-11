@@ -138,6 +138,9 @@ public struct MatroskaDemuxer: Sendable {
     /// for `keyTrack` (the picture, whose key frames the cues mark), or, with no cues, the last cluster
     /// at or before it holding one of `keyTrack`'s key frames. Pictures before the target come back as
     /// preroll, and sound that ends before it does not come back at all.
+    ///
+    /// A subtitle line still showing at the target whose block lies before that cluster is read from
+    /// where the cues say it is, and waits first in its track (`queueLinesShowing`).
     public mutating func seek(to nanoseconds: Int64, cues: [MatroskaCuePoint], keyTrack: UInt64?) throws {
         let target = max(0, nanoseconds)
         let scale = Int64(clamping: max(1, file.info.timestampScale))
@@ -154,6 +157,9 @@ public struct MatroskaDemuxer: Sendable {
             states[number]!.head = 0
             states[number]!.previousBlock = nil
             states[number]!.awaitsKeyframe = states[number]!.track.kind == .video
+        }
+        if !cues.isEmpty, let start = nextCluster {
+            queueLinesShowing(at: ticks, before: start, cues: cues)
         }
     }
 
@@ -188,18 +194,23 @@ public struct MatroskaDemuxer: Sendable {
                 state.awaitsKeyframe = false
             }
             for index in block.frames.indices {
-                guard let packet = try packet(index, of: block, in: loaded, state: &state) else { continue }
+                guard let packet = try packet(index, of: block, state: &state, data: {
+                    try file.frame(index, of: block, in: loaded)
+                }) else { continue }
                 state.queue.append(packet)
             }
             states[block.track] = state
         }
     }
 
+    /// Frame `index` of `block` as a packet, its bytes from `data`, which is not asked for a frame
+    /// whose time is unknown; `nil` for that frame, and for sound or a subtitle that ends before the
+    /// target.
     private func packet(
         _ index: Int,
         of block: MatroskaBlock,
-        in loaded: MatroskaLoadedCluster,
-        state: inout TrackState
+        state: inout TrackState,
+        data: () throws -> Data
     ) throws -> MediaPacket? {
         let start = file.nanoseconds(ticks: block.timestamp)
         let time: Int64
@@ -210,7 +221,7 @@ public struct MatroskaDemuxer: Sendable {
         } else {
             return nil
         }
-        let data = try file.frame(index, of: block, in: loaded)
+        let data = try data()
         var frameCount: Int?
         if let counter = state.counter, let counted = counter.frames(
             in: data,
@@ -239,6 +250,41 @@ public struct MatroskaDemuxer: Sendable {
             frameCount: frameCount,
             isPreroll: isPreroll
         )
+    }
+}
+
+extension MatroskaDemuxer {
+    /// Queue the lines of each subtitle track showing at `ticks` whose blocks lie before `start`, where
+    /// reading starts, so that reading never meets them (PLAN.md §M45 ▸ Slice 5). They are read in the
+    /// file's order, which keeps the lines of several tracks in one window (`MatroskaIndexedBlockReader`).
+    /// A line that cannot be read is left out, and the picture and the sound go on as they did before.
+    private mutating func queueLinesShowing(
+        at ticks: Int64,
+        before start: UInt64,
+        cues: [MatroskaCuePoint]
+    ) {
+        var wanted: [(track: UInt64, position: MatroskaCuePoint.Position)] = []
+        for number in states.keys where states[number]!.track.kind == .subtitle {
+            for (_, position) in MatroskaFile.positions(showingAt: ticks, track: number, in: cues)
+                where position.clusterOffset < start {
+                wanted.append((number, position))
+            }
+        }
+        wanted.sort {
+            ($0.position.clusterOffset, $0.position.relativePosition ?? 0)
+                < ($1.position.clusterOffset, $1.position.relativePosition ?? 0)
+        }
+        var reader = MatroskaIndexedBlockReader(file: file)
+        for (number, position) in wanted {
+            guard let (block, frames) = try? reader.block(at: position) else { continue }
+            var state = states[number]!
+            for (index, data) in frames.enumerated() {
+                if let packet = try? packet(index, of: block, state: &state, data: { data }) {
+                    state.queue.append(packet)
+                }
+            }
+            states[number] = state
+        }
     }
 }
 

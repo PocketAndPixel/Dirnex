@@ -16,6 +16,9 @@ public struct MatroskaCuePoint: Equatable, Sendable {
         public let relativePosition: UInt64?
         /// Which block of the cluster it is, counting from 1, when the muxer wrote it.
         public let blockNumber: UInt64?
+        /// How long the block lasts, in ticks, when the muxer wrote it (`CueDuration`): mkvmerge and
+        /// FFmpeg do for every subtitle block (PLAN.md §M45 ▸ Slice 5).
+        public let duration: UInt64?
     }
 
     /// The time, in ticks.
@@ -61,20 +64,24 @@ extension MatroskaFile {
         in cues: [MatroskaCuePoint]
     ) -> (time: UInt64, position: MatroskaCuePoint.Position)? {
         guard ticks >= 0 else { return nil }
-        let target = UInt64(ticks)
-        // The first cue after the target, by halving.
-        var low = 0
-        var high = cues.count
-        while low < high {
-            let middle = (low + high) / 2
-            if cues[middle].time <= target { low = middle + 1 } else { high = middle }
-        }
-        for cue in cues[..<low].reversed() {
+        for cue in cues[..<count(atOrBefore: UInt64(ticks), in: cues)].reversed() {
             if let position = cue.positions.first(where: { $0.track == track }) {
                 return (cue.time, position)
             }
         }
         return nil
+    }
+
+    /// How many of `cues`, which are in time order, are at or before `ticks`: where the first after it
+    /// is, found by halving.
+    static func count(atOrBefore ticks: UInt64, in cues: [MatroskaCuePoint]) -> Int {
+        var low = 0
+        var high = cues.count
+        while low < high {
+            let middle = (low + high) / 2
+            if cues[middle].time <= ticks { low = middle + 1 } else { high = middle }
+        }
+        return low
     }
 
     private func readCuePoint(_ point: EBMLElement, with reader: inout EBMLReader) throws -> MatroskaCuePoint? {
@@ -101,12 +108,14 @@ extension MatroskaFile {
         var cluster: UInt64?
         var relative: UInt64?
         var number: UInt64?
+        var duration: UInt64?
         for child in try reader.children(of: element) {
             switch child.id {
             case 0xF7: track = try reader.unsigned(child)
             case 0xF1: cluster = try reader.unsigned(child) ?? 0
             case 0xF0: relative = try reader.unsigned(child)
             case 0x5378: number = try reader.unsigned(child)
+            case 0xB2: duration = try reader.unsigned(child)
             default: break
             }
         }
@@ -117,7 +126,8 @@ extension MatroskaFile {
             track: track,
             clusterOffset: offset,
             relativePosition: relative,
-            blockNumber: number
+            blockNumber: number,
+            duration: duration
         )
     }
 }

@@ -145,7 +145,7 @@ extension MatroskaFile {
     }
 
     /// How the frames of `block`'s track are stored, when this reader can undo it.
-    private func frameEncoding(of block: MatroskaBlock) throws -> MatroskaFrameEncoding {
+    func frameEncoding(of block: MatroskaBlock) throws -> MatroskaFrameEncoding {
         let encoding = track(number: block.track)?.frameEncoding ?? .none
         guard encoding.isReadable else { throw MatroskaError.unreadableFrames(track: block.track) }
         return encoding
@@ -259,7 +259,7 @@ struct MatroskaClusterReader {
         }
     }
 
-    private static func readBlockGroup(_ group: EBMLElement, with reader: inout EBMLReader) throws -> RelativeBlock {
+    static func readBlockGroup(_ group: EBMLElement, with reader: inout EBMLReader) throws -> RelativeBlock {
         var blockElement: EBMLElement?
         var duration: UInt64?
         var hasReference = false
@@ -282,7 +282,7 @@ struct MatroskaClusterReader {
     }
 
     /// A block's header and the frames its lacing divides it into.
-    private static func readBlock(
+    static func readBlock(
         _ element: EBMLElement,
         isSimple: Bool,
         with reader: inout EBMLReader

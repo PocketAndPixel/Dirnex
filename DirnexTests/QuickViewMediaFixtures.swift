@@ -5,19 +5,26 @@ import Foundation
 /// Files for Quick View's player tests (PLAN.md §M42), written by the system's own encoders so nothing
 /// binary is checked in, and small enough to make in a test's time.
 enum QuickViewMediaFixtures {
-    /// An H.264 movie `seconds` long, 64 × 64 in ten frames, each frame a different grey so a decoder
-    /// has something to decode. One second unless a test needs playback to outlast a slow poll: under
-    /// a full run the main actor has been seen to wait past ten seconds for its turn.
-    nonisolated static func writeMovie(to url: URL, seconds: Int = 1) async throws {
+    /// An H.264 movie `seconds` long, 64 × 64 in `frames` frames, each frame a different grey so a decoder
+    /// has something to decode, and each a key frame with `everyFrameKey`. One second unless a test
+    /// needs playback to outlast a slow poll: under a full run the main actor has been seen to wait past
+    /// ten seconds for its turn.
+    nonisolated static func writeMovie(
+        to url: URL,
+        seconds: Int = 1,
+        frames: Int = 10,
+        everyFrameKey: Bool = false
+    ) async throws {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-        let input = AVAssetWriterInput(
-            mediaType: .video,
-            outputSettings: [
-                AVVideoCodecKey: AVVideoCodecType.h264,
-                AVVideoWidthKey: 64,
-                AVVideoHeightKey: 64
-            ]
-        )
+        var settings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: 64,
+            AVVideoHeightKey: 64
+        ]
+        if everyFrameKey {
+            settings[AVVideoCompressionPropertiesKey] = [AVVideoMaxKeyFrameIntervalKey: 1]
+        }
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         input.expectsMediaDataInRealTime = false
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(
             assetWriterInput: input,
@@ -28,18 +35,18 @@ enum QuickViewMediaFixtures {
         writer.add(input)
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         writer.startSession(atSourceTime: .zero)
-        for frame in 0..<10 {
+        for frame in 0..<frames {
             while !input.isReadyForMoreMediaData {
                 try await Task.sleep(for: .milliseconds(5))
             }
-            let buffer = try pixelBuffer(grey: UInt8(40 + frame * 20))
-            let time = CMTime(value: CMTimeValue(frame * seconds), timescale: 10)
+            let buffer = try pixelBuffer(grey: UInt8(40 + frame % 10 * 20))
+            let time = CMTime(value: CMTimeValue(frame * seconds), timescale: CMTimeScale(frames))
             guard adaptor.append(buffer, withPresentationTime: time) else {
                 throw writer.error ?? CocoaError(.fileWriteUnknown)
             }
         }
         input.markAsFinished()
-        writer.endSession(atSourceTime: CMTime(value: CMTimeValue(10 * seconds), timescale: 10))
+        writer.endSession(atSourceTime: CMTime(value: CMTimeValue(seconds), timescale: 1))
         await writer.finishWriting()
         guard writer.status == .completed else {
             throw writer.error ?? CocoaError(.fileWriteUnknown)

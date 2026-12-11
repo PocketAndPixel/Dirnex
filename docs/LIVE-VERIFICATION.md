@@ -162,6 +162,10 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
       `app_batch` and put Oleg's app back after each batch rather than after each press.
     - **So did a background click on the Matroska timeline**, which the tool sends as an `AXValue`
       write on the slider (2026-11-21).
+      - **The value it writes follows the coordinate in a straight line, and a fraction of a point
+        counts.** Seen 2026-12-11 on a 53 min episode, where a whole point was 6 s: two clicks gave the
+        slope, and x 1056.04 wrote 1857.63 for a target of 1857.6. A click on the knob itself went as
+        raw input and moved nothing, so move it away first.
 - **A check that needs another language or a fresh account runs in a clone of the CI VM, driven from
   inside it.** Done 2026-11-19 for M40 Slice 6: `tart clone dirnex-ci-base <name>`, `tart set` to 4
   CPUs and 8 GB, `tart run --no-graphics --no-audio`. The base never loads the runner, so the clone
@@ -767,6 +771,11 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     element "no longer names what is at its position", and the pane was already connected. The
     server's log held the pinned requests only that button sends. The alert had closed before the
     tool's check ran. Read the server or the screen before pressing again.
+  - **A pop-up button can answer `cannotComplete` with its menu open, and the menu holds the front.**
+    Seen 2026-12-11 on Quick View's subtitle button in `build/live-copy`: `app_click` by element index
+    came back `AXError: cannotComplete`, and the next screenshot showed the menu up, with `lsappinfo
+    front` naming the copy. Its items were in the capture, and one pressed by element index chose it
+    and closed the menu. Choose at once, then put Oleg's app back.
 - **A key a window takes with a local key monitor cannot be sent from the background.** Seen
   2026-10-25 on the compare window's ⌥⌘→: `app_key` reported the key delivered, and the probe in
   `handleKey` logged nothing. The monitor is installed in `windowDidBecomeKey` and removed when the

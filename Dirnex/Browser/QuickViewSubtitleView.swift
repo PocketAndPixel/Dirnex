@@ -6,10 +6,12 @@ import DirnexCore
 /// near the bottom of the picture rather than of the view, so a wide film's lines sit on it and not on
 /// the black bar under it.
 ///
-/// White on a black outline and shadow, which reads over any picture, in a size that follows the
-/// picture's height as Quick View changes size. Italics, bold and underline are the cue's own; nothing
-/// else of a cue's styling is kept (`SubtitleText`). Drawn here rather than by a text field, whose
-/// insets would move the lines off the place worked out for them, and it takes no clicks.
+/// White on a black outline with a shadow, which reads over any picture, in a size that follows the
+/// picture's height as Quick View changes size. The outline and its shadow are drawn first and the
+/// letters over them: drawn in one go, the shadow lay over every letter and greyed it, so a line had
+/// no pure white in it at all (PLAN.md §M45 ▸ Slice 5). Italics, bold and underline are the cue's own;
+/// nothing else of a cue's styling is kept (`SubtitleText`). Drawn here rather than by a text field,
+/// whose insets would move the lines off the place worked out for them, and it takes no clicks.
 @MainActor
 final class QuickViewSubtitleView: NSView {
     /// The cues drawn, earliest first.
@@ -56,11 +58,19 @@ final class QuickViewSubtitleView: NSView {
         return AVMakeRect(aspectRatio: pictureSize, insideRect: bounds)
     }
 
-    /// The cues as drawn now, and where. Internal, for the tests.
-    var drawing: (text: NSAttributedString, rect: NSRect)? {
+    /// The cues as drawn: the letters, their outline drawn under them, and where.
+    struct Drawing {
+        let text: NSAttributedString
+        let outline: NSAttributedString
+        let rect: NSRect
+    }
+
+    /// The cues as drawn now. Internal, for the tests.
+    var drawing: Drawing? {
         guard !cues.isEmpty else { return nil }
         let picture = pictureRect
-        let text = Self.attributed(cues, fontSize: Self.fontSize(forPictureHeight: picture.height))
+        let fontSize = Self.fontSize(forPictureHeight: picture.height)
+        let text = Self.attributed(cues, fontSize: fontSize)
         let width = picture.width * 0.9
         let bounding = text.boundingRect(
             with: NSSize(width: width, height: .greatestFiniteMagnitude),
@@ -73,15 +83,21 @@ final class QuickViewSubtitleView: NSView {
             width: size.width,
             height: size.height
         )
-        return (text, rect)
+        return Drawing(
+            text: text,
+            outline: Self.attributed(cues, fontSize: fontSize, outline: true),
+            rect: rect
+        )
     }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let drawing else { return }
-        drawing.text.draw(
-            with: drawing.rect.insetBy(dx: 2, dy: 2),
-            options: [.usesLineFragmentOrigin, .usesFontLeading]
-        )
+        for text in [drawing.outline, drawing.text] {
+            text.draw(
+                with: drawing.rect.insetBy(dx: 2, dy: 2),
+                options: [.usesLineFragmentOrigin, .usesFontLeading]
+            )
+        }
     }
 
     /// About a twentieth of the picture's height, as a television's subtitles take, and never below 12.
@@ -89,28 +105,34 @@ final class QuickViewSubtitleView: NSView {
         max(12, (height * 0.045).rounded())
     }
 
-    /// `cues`' lines, each cue's below the one before, centred, in `fontSize` with their styles.
-    static func attributed(_ cues: [SubtitleCue], fontSize: CGFloat) -> NSAttributedString {
+    /// `cues`' lines, each cue's below the one before, centred, in `fontSize` with their styles: in white,
+    /// or with `outline` as the black outline and shadow drawn under them, laid out the same.
+    static func attributed(_ cues: [SubtitleCue], fontSize: CGFloat, outline: Bool = false) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.lineBreakMode = .byWordWrapping
-        let shadow = NSShadow()
-        shadow.shadowColor = .black
-        shadow.shadowBlurRadius = max(2, fontSize / 10)
-        shadow.shadowOffset = NSSize(width: 0, height: -1)
+        var look: [NSAttributedString.Key: Any] = [.foregroundColor: NSColor.white]
+        if outline {
+            let shadow = NSShadow()
+            shadow.shadowColor = .black
+            shadow.shadowBlurRadius = max(2, fontSize / 10)
+            shadow.shadowOffset = NSSize(width: 0, height: -1)
+            // Negative fills the glyphs as well as outlining them, by this percent of the size; half of
+            // it lies outside the letters drawn over it. 12 closed up the gaps between letters.
+            look = [
+                .foregroundColor: NSColor.black,
+                .strokeColor: NSColor.black,
+                .strokeWidth: -8.0,
+                .shadow: shadow
+            ]
+        }
         let text = NSMutableAttributedString()
         for line in cues.flatMap(\.lines) {
             if text.length > 0 { text.append(NSAttributedString(string: "\n")) }
             for run in line {
-                var attributes: [NSAttributedString.Key: Any] = [
-                    .font: font(run.style, size: fontSize),
-                    .foregroundColor: NSColor.white,
-                    .strokeColor: NSColor.black,
-                    // Negative fills the glyphs as well as outlining them, by this percent of the size.
-                    .strokeWidth: -3.0,
-                    .shadow: shadow,
-                    .paragraphStyle: paragraph
-                ]
+                var attributes = look
+                attributes[.font] = font(run.style, size: fontSize)
+                attributes[.paragraphStyle] = paragraph
                 if run.style.contains(.underline) {
                     attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
                 }

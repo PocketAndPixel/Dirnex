@@ -40,18 +40,19 @@ struct QuickViewSubtitleTests {
 
     /// An English film, its sounds numbered from 2, then four subtitle tracks: an English SubRip one
     /// forced by its name, a full Russian SubRip one, a full English ASS one, and a Russian PGS one,
-    /// which cannot show. The Russian track's second line shows from 2 to 4 s. `late` puts one more
-    /// Russian line near the end of a six-second film.
+    /// which cannot show. The Russian track's second line shows from 2 s to `secondEnd`. `late` puts
+    /// one more Russian line near the end of a six-second film.
     private func film(
         in tree: TempDirectory,
         seconds: Int = 3,
         sounds: [MatroskaFixtures.Sound] = [
             MatroskaFixtures.Sound(codecID: "A_AAC", language: "eng")
         ],
-        late: Bool = false
+        late: Bool = false,
+        secondEnd: Int = 4000
     ) async throws -> URL {
         let url = tree.root.appendingPathComponent("film.mkv")
-        var russian = [Cue(200, 1800, "<i>Русская</i> строка"), Cue(2000, 4000, "Вторая")]
+        var russian = [Cue(200, 1800, "<i>Русская</i> строка"), Cue(2000, secondEnd, "Вторая")]
         if late { russian.append(Cue(5000, 5800, "Поздняя")) }
         try await MatroskaFixtures.writeFilm(to: url, seconds: seconds, sounds: sounds, subtitles: [
             MatroskaFixtures.Subtitle(
@@ -159,13 +160,17 @@ struct QuickViewSubtitleTests {
     /// What the player told the overlay, in order: each change of the cues showing, as their text.
     private final class Told {
         var texts: [[String]] = []
+        /// Whether the film was playing at each.
+        var playing: [Bool] = []
     }
 
     @Test("a cue is drawn at a place sought while paused, and the next as the film plays")
     func drawnAsTheClockMoves() async throws {
         let tree = try TempDirectory()
         defer { tree.cleanup() }
-        let media = try await show(try film(in: tree, seconds: 5), on: surface(language: "ru"))
+        // The second line shows from 2 s to the end of a 20 s film, so playing passes through it for 18 s.
+        let url = try await film(in: tree, seconds: 20, secondEnd: 60000)
+        let media = try await show(url, on: surface(language: "ru"))
         let player = try #require(media.sampleBufferPlayer)
         player.seek(to: 0.5)
         try await settleUntil(within: Self.budget) { !media.sampleBufferView.subtitleView.cues.isEmpty }
@@ -179,19 +184,19 @@ struct QuickViewSubtitleTests {
         let picture = subtitles.pictureRect
         #expect(drawing.rect.minY >= picture.minY && drawing.rect.maxY <= picture.midY)
         #expect(abs(drawing.rect.midX - picture.midX) < 1)
-        // Played to its end rather than watched for the second line: with the suite's tests in parallel
-        // the main thread can be busy for longer than a line shows, and a wait for it would never end.
+        // Waited for over a long line rather than caught in a short one: with the suite's tests in
+        // parallel the main run loop has gone 4.5 s without a turn for the player's timer.
         let told = Told()
-        let draw = player.onSubtitles
-        player.onSubtitles = { cues in
+        player.onSubtitles = { [draw = player.onSubtitles] cues in
             draw?(cues)
             told.texts.append(cues.flatMap(\.lines).map { $0.map(\.text).joined() })
+            told.playing.append(player.isPlaying)
         }
         media.togglePlayback()
-        try await settleUntil(within: Self.budget) { !media.isPlaying }
-        #expect(told.texts.contains(["Вторая"]), "told \(told.texts), at \(player.currentSeconds) s")
-        #expect(told.texts.last == [], "told \(told.texts)")
-        #expect(subtitles.isHidden)
+        try await settleUntil(within: Self.budget) { told.texts.last == ["Вторая"] }
+        #expect(told.playing.last == true, "told while playing, at \(player.currentSeconds) s")
+        #expect(drawn(media) == ["Вторая"], "the first line left as the clock passed its end")
+        #expect(!subtitles.isHidden)
         media.stop()
     }
 

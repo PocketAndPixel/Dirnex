@@ -180,18 +180,22 @@ enum MatroskaFixtures {
         }
         throw CocoaError(.fileReadCorruptFile)
     }
+}
 
-    // MARK: - Writing EBML
+// MARK: - Writing EBML
 
+extension MatroskaFixtures {
     /// A Matroska file of `tracks`, their packets interleaved by time into one cluster a second. With
     /// `inFileOrder`, the packets stay in the order given, as a track with B-frames stores them, and a
     /// cluster starts at each key frame, its later blocks' times relative to it, negative for a
-    /// B-frame shown before it.
+    /// B-frame shown before it. With `indexed`, a `SeekHead` names `Cues` after the clusters, which
+    /// give each key picture's and each subtitle block's place and each subtitle's duration.
     nonisolated static func write(
         _ tracks: [Track],
         duration: Double,
         docType: String = "matroska",
         inFileOrder: Bool = false,
+        indexed: Bool = false,
         to url: URL
     ) throws {
         let header = element(0x1A45DFA3, [
@@ -199,31 +203,57 @@ enum MatroskaFixtures {
             element(0x4282, Array(docType.utf8)), uint(0x4287, 4), uint(0x4285, 2)
         ].flatMap(\.self))
         let info = element(0x1549A966, uint(0x2AD7B1, 1_000_000) + float(0x4489, duration * 1000))
-        let entries = tracks.map(trackEntry)
+        let head = info + element(0x1654AE6B, tracks.map(trackEntry).flatMap(\.self))
         let given = tracks.flatMap { track in track.packets.map { (track.number, $0) } }
-        var clusters: [UInt8] = []
+        var groups: [(milliseconds: Int, packets: [(UInt64, Packet)])] = []
         if inFileOrder {
-            var groups: [[(UInt64, Packet)]] = []
             for item in given {
-                if item.1.isKeyframe || groups.isEmpty { groups.append([]) }
-                groups[groups.count - 1].append(item)
-            }
-            for group in groups {
-                clusters += cluster(at: group[0].1.milliseconds, group)
+                if item.1.isKeyframe || groups.isEmpty { groups.append((item.1.milliseconds, [])) }
+                groups[groups.count - 1].packets.append(item)
             }
         } else {
             let all = given.sorted { $0.1.milliseconds < $1.1.milliseconds }
             for second in 0...Int(duration.rounded(.up)) {
                 let inCluster = all.filter { $0.1.milliseconds / 1000 == second }
                 guard !inCluster.isEmpty else { continue }
-                clusters += cluster(at: second * 1000, inCluster)
+                groups.append((second * 1000, inCluster))
             }
         }
-        let segment = element(
-            0x18538067,
-            info + element(0x1654AE6B, entries.flatMap(\.self)) + clusters
+        let indexedTracks = Set(tracks.filter { $0.isVideo || $0.isSubtitle }.map(\.number))
+        // Positions count from the segment's data, where the `SeekHead` comes first.
+        var at = indexed ? seekHead(cues: 0).count + head.count : 0
+        var clusters: [UInt8] = []
+        var points: [[UInt8]] = []
+        for group in groups {
+            let written = cluster(at: group.milliseconds, group.packets)
+            for ((track, packet), relative) in zip(group.packets, written.relative)
+                where indexedTracks.contains(track) && (packet.isKeyframe || packet.duration != nil) {
+                var position = uint(0xF7, track) + uint(0xF1, UInt64(at)) + uint(
+                    0xF0,
+                    UInt64(relative)
+                )
+                if let length = packet.duration { position += uint(0xB2, UInt64(length)) }
+                points.append(
+                    element(0xBB, uint(0xB3, UInt64(packet.milliseconds)) + element(0xB7, position))
+                )
+            }
+            clusters += written.bytes
+            at += written.bytes.count
+        }
+        var body = head + clusters
+        if indexed { body = seekHead(cues: UInt64(at)) + body + element(
+            0x1C53BB6B,
+            points.flatMap(\.self)
+        ) }
+        try Data(header + element(0x18538067, body)).write(to: url)
+    }
+
+    /// A `SeekHead` naming `Cues` at `position`, its size the same whatever the position.
+    nonisolated private static func seekHead(cues position: UInt64) -> [UInt8] {
+        element(
+            0x114D9B74,
+            element(0x4DBB, element(0x53AB, [0x1C, 0x53, 0xBB, 0x6B]) + uint(0x53AC, position))
         )
-        try Data(header + segment).write(to: url)
     }
 
     /// `track`'s `TrackEntry`.
@@ -274,12 +304,16 @@ enum MatroskaFixtures {
 }
 
 extension MatroskaFixtures {
-    /// A cluster at `milliseconds` of `packets`, each a simple block timed relative to it.
-    nonisolated fileprivate static func cluster(at milliseconds: Int, _ packets: [(UInt64, Packet)]) -> [
-        UInt8
-    ] {
+    /// A cluster at `milliseconds` of `packets`, each a simple block timed relative to it, and where each
+    /// block starts in the cluster's data, as an index gives it.
+    nonisolated fileprivate static func cluster(at milliseconds: Int, _ packets: [(UInt64, Packet)]) -> (
+        bytes: [UInt8],
+        relative: [Int]
+    ) {
         var body = uint(0xE7, UInt64(milliseconds))
+        var relative: [Int] = []
         for (track, packet) in packets {
+            relative.append(body.count)
             let relative = Int16(packet.milliseconds - milliseconds)
             var block = variableInteger(track)
             block += [
@@ -298,7 +332,7 @@ extension MatroskaFixtures {
                 element(0xA1, block + [UInt8](packet.data)) + uint(0x9B, UInt64(duration))
             )
         }
-        return element(0x1F43B675, body)
+        return (element(0x1F43B675, body), relative)
     }
 }
 

@@ -263,9 +263,9 @@ sources and patents, and what each player does with subtitles today.
      FFmpeg's encoder alone.
   4. **Subtitles in Matroska** (core, then app): the reader gives each text cue its time and duration,
      and the core's player draws them, with the menu and the key.
-  5. **The line on screen after a seek** (core, then app): a seek also reads the line each text track
-     has on screen at the target, which began before the key picture the reading starts from. Added
-     2026-12-11 (▸ below).
+  5. **The line on screen after a seek, and lines that read** (core, then app): a seek also reads the
+     line each text track has on screen at the target, which began before the key picture the reading
+     starts from; and the lines are drawn solid white on their outline. Added 2026-12-11 (▸ below).
   6. **Subtitles in MP4 and MOV** (app): the menu and the key drive AVFoundation's text tracks.
   7. **PGS in Matroska** (core, then app): the reader undoes the tracks' zlib, and the core decodes
      each display set into a picture the player draws over the movie. Added 2026-12-11 (▸ below).
@@ -294,8 +294,23 @@ sources and patents, and what each player does with subtitles today.
   - **Left as it is:** a file whose index lists no text block, such as the one here, a 2010 mkvmerge
     file that indexes only its video. Reading back through the video to find the line costs the
     video's bytes.
-  - **To probe:** whether `CueDuration` is written, which could spare a read for a line that has
-    ended; and how many lines a track can have on screen at once, since a seek would need each.
+  - **Probed 2026-12-11**, over the 138 files here with text tracks, reading every text block the index
+    names straight from its place:
+    - **`CueDuration` is written for every text position**: all 317 057 of them, in 137 files from
+      five mkvmerge versions, and FFmpeg's muxer writes it too. So the index alone says whether a line
+      is still showing, and a seek reads only the lines that are: none for the 40 % of targets with
+      nothing on screen.
+    - **Every position read back the block it names**, at the time the index gives, once one quirk is
+      allowed for. 8 files (libmatroska 1.4.0) point at the `Block` inside its `BlockGroup` rather than
+      at the group, so the group's `BlockDuration` is out of reach there and the index's duration
+      stands in.
+    - **Two lines of one track rarely show at once:** 7 lines of 302 061 overlap the one before. Taking
+      the last line at or before the target alone would miss the earlier of two at 29 of 729 451
+      seconds that show a line, so a seek looks back over the track's last few positions.
+- **The lines read as grey, not white** (Oleg, 2026-12-11, beside VLC's). The outline is drawn after
+  the fill with the shadow on both, so the shadow's blur lies over every letter. Drawn as Slice 4 draws
+  it, a line has no pure white pixel at all (0 of 16 013 in a probe over mid grey). The outline and its
+  shadow go first, and the white fill over them, which gives as much pure white as plain text does.
 - **Slice 7, PGS in Matroska.** "PGS comes later" (2026-12-10) is changed for PGS alone.
   - **Why it matters:** 101 files here carry a PGS track named "Forced", and 48 of them have no forced
     text track, so their forced lines show only as pictures. The episode is one: its Russian forced
@@ -609,14 +624,83 @@ over the core's player's picture, with a menu in the header and ⌥⌘T.
     launch, and its 262 files, copied aside first, went back. The copy's socket was removed, its
     domain deleted, and the folder with the link and the cut removed.
 - **Found live: a seek can miss the line on screen** (Slice 5's subject). After a seek, the reader
-  starts at the key picture before the target, so a line that began before that picture is not read. It stays missing
-  until the next line, and for good while paused. In the episode a line shows at 57 to 62 % of seek
-  targets, and 20 % of those lines began before the key picture, which come 3.5 s apart at the
-  median. 137 of the 138 files here with text tracks index every subtitle block, with its place in
-  the cluster (`CueRelativePosition`), so a seek could read that line directly.
+  starts at the key picture before the target, so a line that began before that picture is not
+  read. It stays missing until the next line, and for good while paused. In the episode a line shows
+  at 57 to 62 % of seek targets, and 20 % of those lines began before the key picture, which come
+  3.5 s apart at the median. 137 of the 138 files here with text tracks index every subtitle block,
+  with its place in the cluster (`CueRelativePosition`), so a seek could read that line directly.
 - **Checks:** `swift test` passed (6 418), and `xcodebuild test` passed whole (2 902, one known
   issue). Both linters are clean, and the defaults domain was unchanged by content after the suites
   and the live run.
+
+**Slice 5, core pass (2026-12-11).** A seek with an index reads the lines on screen at its target
+that began before the key picture where reading starts (`MatroskaIndexedLines.swift`).
+
+- **The index:** `MatroskaCuePoint.Position` reads `CueDuration`. `MatroskaFile.positions(showingAt:)`
+  looks at a track's last 8 positions at or before the target and keeps those whose duration reaches
+  past it, earliest first. A track whose index gives no durations has its last position read and
+  judged by its block.
+- **The read** (`MatroskaIndexedBlockReader`): the cluster's head, for its time, then the element at
+  `CueRelativePosition`, through one 4 KiB window. It takes a `BlockGroup`, a `SimpleBlock`, or the
+  `Block` inside a group as libmatroska 1.4.0 points. The index's duration stands in when the block has
+  none, and a stripped head is put back. A place that holds no block of the track, or lies outside its
+  cluster, reads nothing.
+- **The seek:** `MatroskaDemuxer.seek` queues these lines for each subtitle track played, only from
+  clusters before the one where reading starts, so no line comes twice. It reads them in the file's
+  order through one reader, which reads each cluster's head once. A line that cannot be read is left
+  out, and the picture and sound go on as before. The packet filter that was there drops a line that
+  has ended by the target.
+- **Measured on the episode:** 437 seeks, 7.3 s apart, with all four text tracks played. 797 lines
+  were on screen at the targets, and 797 came, none missing and none extra. 162 of them came from the
+  index, in 61 seeks. A reader for each line made 324 reads (1.3 MB). The shared reader made 126
+  (516 KB), about two for each seek that needed a line, and nothing for the rest.
+- **Tests (`MatroskaIndexedLinesTests`, 7):** FFmpeg's file, seeking into a line from a cluster
+  before. Two lines of a track at once, beside lines of three more tracks, costing two reads. No read
+  when no line shows or no subtitle track plays. The three places a position can point. An index with
+  no durations. A stale index. The look back's limits.
+- **Negative controls:** 14 faults put in one at a time, then 10 after the reads were shared (three
+  on the sharing, seven repeated on the moved code). Every one failed a test.
+- **Checks:** `swift test` passed (6 425). Both linters are clean.
+
+**Slice 5, app pass (2026-12-11).** The line on screen shows after a seek, and the letters read white.
+
+- **The seek needed no app change:** the feed takes every text track's cues after each fill
+  (`SampleBufferSubtitles`), and the core now hands it the line.
+- **The drawing** (`QuickViewSubtitleView`): two passes. The black outline (stroke width −8) goes
+  first with the shadow, then the white letters over it with no shadow. Over mid grey that gave 4 571
+  pure white pixels, as many as plain text, against 0 of 16 013 before. Widths 6, 8 and 12 were drawn
+  side by side; 12 closed up the gaps between the letters.
+- **Fixtures:** `MatroskaFixtures.write(indexed:)` writes a `SeekHead` first and `Cues` after the
+  clusters, with each position's place and duration. `writeMovie` can make every picture a key one.
+- **Tests (`QuickViewSubtitleSeekTests`, 2):**
+  - A paused seek into a line that began 2 s before the target draws it, with no other line.
+  - The outline and the letters hold the same text, the shadow is on the outline only, and white and
+    black pixels are both there. It reads only the line's strip, as bytes: a pixel at a time over the
+    whole view held the main thread for 5 s alone and 57 s in a full run.
+  - **The first seek test proved nothing:** with a sound, the feed had read all 30 s of the film at
+    open, so the line was there before the seek. The film has no sound and two key pictures a second,
+    which stops the read at open at about 9 s. The test now requires no line read at open.
+  - **Negative controls:** 4 faults (no lines queued at a seek, the outline drawn over the letters, no
+    outline, a shadow on the letters), each failing a test. The three drawing faults were run again
+    on the strip, and each still failed it.
+  - **Slice 4's line drawn while playing failed 3 of 5 full runs.** The player's timer told the
+    overlay nothing over 4.5 s of play, so a 2 s line could pass unseen. The test now plays a 20 s film
+    whose second line lasts to the end, waits for it, and requires that it was told while playing
+    (NOTES.md ▸ Testing). A poll frozen while playing and a poll that never runs each failed it.
+- **Live, in `build/live-copy`:** the episode from Slice 4, hard-linked into a git-ignored folder, on
+  its full English track.
+  - **A paused seek to 30:57.6 drew the line that began at 30:55.9**, the one Slice 4's run missed at
+    this place. At 31:03 the track's "_" was drawn, read as before.
+  - **The letters were solid white with a clean black edge**, as VLC draws them.
+  - **The subtitle menu**, out of reach in Slice 4's run, opened this time: Off, the four PGS tracks
+    greyed with "— can't show", and the four SubRip ones, the forced English one ticked.
+  - **Not seen:** the old build at the same seek; Slice 4's run is the before.
+  - **The run's own state:** tccd logged no request from the copy. `$TMPDIR/DirnexRemote` emptied at
+    launch, and its 86 files, copied aside first, went back. The copy's socket was removed, its domain
+    deleted, the link removed, and the temporary cloud gate taken out.
+- **Checks:** `swift test` passed (6 425), and `xcodebuild test` passed whole twice running (2 904,
+  one known issue) after Slice 4's test was reworked. Both linters are clean, and the defaults domain
+  was unchanged by content after the suites and the live run.
 
 ### Still open
 
