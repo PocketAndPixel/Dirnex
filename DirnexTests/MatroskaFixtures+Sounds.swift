@@ -11,9 +11,37 @@ extension MatroskaFixtures {
         var isDefault = false
     }
 
+    /// A subtitle track: its codec, language, name and flag, and its cues as start and end in
+    /// milliseconds with the block's text (PLAN.md §M45 ▸ Slice 4).
+    struct Subtitle {
+        let codecID: String
+        let language: String
+        var name: String?
+        var isForced = false
+        var cues: [Cue] = []
+    }
+
+    /// A subtitle block: its start and end in milliseconds, and its text.
+    struct Cue {
+        let start: Int
+        let end: Int
+        let text: String
+
+        init(_ start: Int, _ end: Int, _ text: String) {
+            self.start = start
+            self.end = end
+            self.text = text
+        }
+    }
+
     /// An H.264 Matroska file `seconds` long with `sounds` beside it, numbered from 2 in order, each of
-    /// silence (PLAN.md §M42 ▸ Sound tracks).
-    nonisolated static func writeFilm(to url: URL, seconds: Int = 1, sounds: [Sound]) async throws {
+    /// silence (PLAN.md §M42 ▸ Sound tracks), and `subtitles` after them.
+    nonisolated static func writeFilm(
+        to url: URL,
+        seconds: Int = 1,
+        sounds: [Sound],
+        subtitles: [Subtitle] = []
+    ) async throws {
         let mp4 = url.deletingPathExtension().appendingPathExtension("source.mp4")
         defer { try? FileManager.default.removeItem(at: mp4) }
         try await QuickViewMediaFixtures.writeMovie(to: mp4, seconds: seconds)
@@ -22,6 +50,27 @@ extension MatroskaFixtures {
             var track = try soundTrack(sound.codecID, number: UInt64(2 + offset), seconds: seconds)
             track.language = sound.language
             track.isDefault = sound.isDefault
+            tracks.append(track)
+        }
+        for (offset, subtitle) in subtitles.enumerated() {
+            var track = Track(
+                number: UInt64(2 + sounds.count + offset),
+                isVideo: false,
+                codecID: subtitle.codecID,
+                codecPrivate: nil,
+                packets: subtitle.cues.map { cue in
+                    Packet(
+                        data: Data(cue.text.utf8),
+                        milliseconds: cue.start,
+                        duration: cue.end - cue.start
+                    )
+                }
+            )
+            track.isSubtitle = true
+            track.language = subtitle.language
+            track.isDefault = false
+            track.name = subtitle.name
+            track.isForced = subtitle.isForced
             tracks.append(track)
         }
         try write(tracks, duration: Double(seconds), to: url)

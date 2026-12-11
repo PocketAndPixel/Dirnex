@@ -30,6 +30,9 @@ final class SampleBufferFeed: @unchecked Sendable {
     private var lastEnd: Double = 0
     /// The sound being played, which a switch changes; behind `progress` with the two above.
     private var audioTrack: SampleBufferPreparation.Track?
+    /// The subtitle cues read so far, taken from the demuxer each time a renderer has been fed (PLAN.md
+    /// §M45 ▸ Slice 4).
+    let subtitles: SampleBufferSubtitles
 
     /// How far before a seek's target pictures start to be shown. A seek to a file's very end would
     /// otherwise make every picture preroll and show none; with this the last frame before the target
@@ -43,6 +46,7 @@ final class SampleBufferFeed: @unchecked Sendable {
         audioRenderer?.isMuted = AppSound.isMuted
         audioTrack = preparation.audio
         demuxer = preparation.demuxer
+        subtitles = SampleBufferSubtitles(formats: preparation.subtitleFormats)
         pictures = self.videoRenderer == nil ? nil : preparation.video.flatMap(
             SampleBufferPictureStream.init
         )
@@ -143,9 +147,11 @@ final class SampleBufferFeed: @unchecked Sendable {
         videoRenderer?.stopRequestingMediaData()
         audioRenderer?.stopRequestingMediaData()
         let target = Int64((seconds * 1_000_000_000).rounded())
+        // The sound is the key for a file with no picture, as it was before subtitles joined the
+        // demuxer: left to it, the demuxer would take the lowest number, which may be a subtitle's.
         try? demuxer.seek(
             to: max(0, target - Self.displayLead),
-            keyTrack: preparation.video?.number
+            keyTrack: preparation.video?.number ?? progress.withLock { audioTrack?.number }
         )
         progress.withLock {
             finishedTracks = []
@@ -169,6 +175,7 @@ final class SampleBufferFeed: @unchecked Sendable {
 
     private func feedVideo() {
         guard let renderer = videoRenderer, let track = preparation.video else { return }
+        defer { subtitles.collect(from: &demuxer) }
         guard let pictures else {
             feed(renderer, track: track)
             return
@@ -179,6 +186,7 @@ final class SampleBufferFeed: @unchecked Sendable {
     private func feedAudio() {
         guard let renderer = audioRenderer, let track = progress.withLock({ audioTrack }) else { return }
         feed(renderer, track: track)
+        subtitles.collect(from: &demuxer)
     }
 
     /// Hand `renderer` the pictures of `track` from `pictures`, which decodes them, while it has room,
@@ -249,6 +257,14 @@ final class SampleBufferPlayer {
     var onChange: (() -> Void)?
     /// The number of the sound playing, which `selectSound` changes, or `nil` with none.
     private(set) var playingSound: UInt64?
+    /// The number of the subtitle track showing, which `selectSubtitle` changes, or `nil` with none
+    /// (PLAN.md §M45 ▸ Slice 4, `+Subtitles`).
+    var showingSubtitle: UInt64?
+    /// Told the cues to draw whenever they change.
+    var onSubtitles: (([SubtitleCue]) -> Void)?
+    /// The cues last told, and the check of which show, running while a track is picked.
+    var shownCues: [SubtitleCue] = []
+    var subtitleTimer: Timer?
 
     init(_ preparation: SampleBufferPreparation) {
         self.preparation = preparation
@@ -264,7 +280,12 @@ final class SampleBufferPlayer {
             MainActor.assumeIsolated { self?.tick() }
         }
         feed.start()
+        showingSubtitle = preparation.subtitle
+        watchSubtitles()
     }
+
+    /// The cues read so far, for `+Subtitles`.
+    var subtitleCues: SampleBufferSubtitles { feed.subtitles }
 
     /// The length the file states, or where its data was seen to end once it has all been read.
     var duration: Double? {
@@ -355,8 +376,11 @@ final class SampleBufferPlayer {
         isPlaying = false
         if let timeObserver { feed.synchronizer.removeTimeObserver(timeObserver) }
         timeObserver = nil
+        subtitleTimer?.invalidate()
+        subtitleTimer = nil
         feed.stop()
         onChange = nil
+        onSubtitles = nil
     }
 
     /// Whether the sound renderer refused the sound it was given.

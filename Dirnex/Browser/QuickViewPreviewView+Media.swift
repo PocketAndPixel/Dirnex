@@ -220,6 +220,13 @@ extension QuickViewPreviewView {
         revealFloatingHeader()
     }
 
+    /// ⌥⌘T: the next subtitle track, or none after the last, with a faded full-screen header brought
+    /// back to name it.
+    func selectNextMediaSubtitle() {
+        mediaView?.selectNextSubtitle()
+        revealFloatingHeader()
+    }
+
     /// Stand the player down unless `url` is a file it will be asked to show, which is called from
     /// `show` for every file: the one funnel, so no backend has to remember the player, and a sound
     /// never goes on under the next file whatever draws it.
@@ -260,6 +267,7 @@ extension QuickViewPreviewView {
         view.onReadoutChange = { [weak self] in self?.refreshCaption() }
         headerView?.onTogglePlayback = { [weak self] in self?.mediaView?.togglePlayback() }
         headerView?.onPickSound = { [weak self] id in self?.mediaView?.selectSound(id) }
+        headerView?.onPickSubtitle = { [weak self] id in self?.mediaView?.selectSubtitle(id) }
         mediaView = view
     }
 

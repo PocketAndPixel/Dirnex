@@ -37,6 +37,12 @@ struct SampleBufferPreparation: @unchecked Sendable {
     /// A demuxer at the file's start reading the picture and the sound numbered as given, for a switch
     /// of sound; `nil` when it cannot be made.
     let makeDemuxer: @Sendable (UInt64) -> (any MediaDemuxing)?
+    /// Every subtitle track, for the header's menu (PLAN.md §M45 ▸ Slice 4); a Matroska file's alone.
+    var subtitles: [QuickViewSubtitleTrack] = []
+    /// The text tracks both demuxers read beside the picture and the sound, by number, with their formats.
+    var subtitleFormats: [UInt64: SubtitleFormat] = [:]
+    /// The text track that shows as the file opens (`SubtitleChoice.atOpen`), or `nil` for none.
+    var subtitle: UInt64?
 
     /// `file` ready to play, with the sound in `language` where it has one that decodes, or `nil` when
     /// it holds nothing this Mac decodes, which the card then says.
@@ -62,6 +68,8 @@ struct SampleBufferPreparation: @unchecked Sendable {
             formats[$0]
         }
         let picture = plan.video
+        // Read beside the picture and the sound, whichever shows (`SampleBufferSubtitles`).
+        let texts = file.tracks.filter { $0.showableSubtitleFormat != nil }
         return SampleBufferPreparation(
             video: picture.flatMap { track($0.number, formats[$0.number]) },
             audio: plan.audio.flatMap { audioTracks[$0.number] },
@@ -71,7 +79,7 @@ struct SampleBufferPreparation: @unchecked Sendable {
             demuxer: decoding(
                 MatroskaDemuxer(
                     file: file,
-                    tracks: [picture, plan.audio].compactMap(\.self),
+                    tracks: [picture, plan.audio].compactMap(\.self) + texts,
                     readingAhead: true
                 ),
                 decoded
@@ -80,12 +88,17 @@ struct SampleBufferPreparation: @unchecked Sendable {
                 decoding(
                     MatroskaDemuxer(
                         file: file,
-                        tracks: [picture, file.track(number: number)].compactMap(\.self),
+                        tracks: [picture, file.track(number: number)].compactMap(\.self) + texts,
                         readingAhead: true
                     ),
                     decoded
                 )
-            }
+            },
+            subtitles: QuickViewSubtitleTrack.tracks(of: file),
+            subtitleFormats: Dictionary(uniqueKeysWithValues: texts.compactMap { text in
+                text.showableSubtitleFormat.map { (text.number, $0) }
+            }),
+            subtitle: SubtitleChoice.atOpen(texts, sound: plan.audio?.language, language: language)?.number
         )
     }
 

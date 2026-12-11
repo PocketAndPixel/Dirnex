@@ -84,10 +84,13 @@ public struct MatroskaDemuxer: Sendable {
                 if case let .audio(audio) = format { return audio }
                 return nil
             } : nil
+            // A subtitle lasts what its block says, which a track's default duration does not
+            // override (Matroska's specification, `BlockDuration`).
+            let step = track.kind == .subtitle ? nil : track.defaultDuration
             states[track.number] = TrackState(
                 track: track,
                 counter: MediaFrameCounter(track),
-                step: track.defaultDuration.map { Int64(clamping: $0) } ?? audio?.packetDuration,
+                step: step.map { Int64(clamping: $0) } ?? audio?.packetDuration,
                 sampleRate: audio?.sampleRate
             )
         }
@@ -112,6 +115,16 @@ public struct MatroskaDemuxer: Sendable {
             states[track]!.head = 0
         }
         return packet
+    }
+
+    /// The packets of `track` waiting here from the clusters read so far, taken; nothing more is read
+    /// (`MediaDemuxing.takeRead(track:)`).
+    public mutating func takeRead(track: UInt64) -> [MediaPacket] {
+        guard let state = states[track], state.head < state.queue.count else { return [] }
+        let taken = Array(state.queue[state.head...])
+        states[track]!.queue = []
+        states[track]!.head = 0
+        return taken
     }
 
     /// Start again at `nanoseconds`, reading the file's cues the first time (`seek(to:cues:keyTrack:)`).

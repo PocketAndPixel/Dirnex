@@ -20,7 +20,8 @@ import DirnexCore
 /// can decode, which plays in `sampleBufferView` instead (Slices 4 and 5).
 ///
 /// A file with several sounds opens on the first in the app's language, and the header's menu or ⌥⌘P
-/// plays another (▸ Sound tracks, `QuickViewMediaView+Sound`).
+/// plays another (▸ Sound tracks, `QuickViewMediaView+Sound`). A Matroska file's subtitles show over
+/// its picture, and the header's menu or ⌥⌘T picks them (§M45 ▸ Slice 4, `+Subtitles`).
 @MainActor
 final class QuickViewMediaView: NSView {
     let playerView = AVPlayerView()
@@ -169,6 +170,7 @@ final class QuickViewMediaView: NSView {
             sampleBufferView.update(seconds: playing.currentSeconds, duration: playing.duration)
             onReadoutChange?()
         }
+        playing.onSubtitles = { [weak self] cues in self?.sampleBufferView.subtitleView.show(cues) }
         sampleBufferView.show(playing, icon: icon)
         sampleBufferView.isHidden = false
         onReadoutChange?()
@@ -215,11 +217,11 @@ final class QuickViewMediaView: NSView {
         let time = sampleBufferPlayer.map {
             MediaTimecode.readout(at: $0.currentSeconds, of: $0.duration)
         } ?? MediaTimecode.readout(at: player.currentTime().seconds, of: summary?.duration)
-        return withSounds(QuickViewMediaReadout(
+        return withSubtitles(withSounds(QuickViewMediaReadout(
             isPlaying: isPlaying,
             time: time,
             facts: summary?.facts ?? ""
-        ))
+        )))
     }
 
     /// Ask for the readout again every `readoutInterval` of playback. AVFoundation also calls the block

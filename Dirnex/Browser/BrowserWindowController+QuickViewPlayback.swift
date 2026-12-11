@@ -1,8 +1,9 @@
 import AppKit
 
 /// View ▸ Play/Pause (⌘P) on a movie or a sound in Quick View (PLAN.md §M42 ▸ Slice 1), View ▸
-/// Next Audio Track (⌥⌘P) for a movie with several sounds (▸ Sound tracks), and the movie carried
-/// over when Quick View changes size (▸ Changing size).
+/// Next Audio Track (⌥⌘P) for a movie with several sounds (▸ Sound tracks), View ▸ Next Subtitle Track
+/// (⌥⌘T) for one with subtitles (§M45 ▸ Slice 4), and the movie carried over when Quick View changes
+/// size (§M42 ▸ Changing size).
 ///
 /// The window's rather than a pane's, for the reason every Quick View command is: at full size the
 /// preview is a sibling of the panes, so a pane-hosted selector finds no target once somebody clicks
@@ -21,11 +22,23 @@ extension BrowserWindowController {
         visibleQuickViewSurface?.selectNextMediaSound()
     }
 
-    /// Play/Pause is enabled with a file up, and Next Audio Track with more than one sound in it to
-    /// play. One case in `validateMenuItem` for both, for its cyclomatic complexity (docs/NOTES.md).
+    /// View ▸ Next Subtitle Track (⌥⌘T): the next subtitle track of a movie that has one to show, none
+    /// after the last (PLAN.md §M45 ▸ Slice 4).
+    @objc func nextQuickViewSubtitle(_ sender: Any?) {
+        guard playableQuickViewMedia?.canShowSubtitles == true else { return }
+        visibleQuickViewSurface?.selectNextMediaSubtitle()
+    }
+
+    /// Play/Pause is enabled with a file up, Next Audio Track with more than one sound in it to play,
+    /// and Next Subtitle Track with a subtitle track to show. One case in `validateMenuItem` for the
+    /// three, for its cyclomatic complexity (docs/NOTES.md).
     func validateQuickViewMediaItem(_ menuItem: NSMenuItem) -> Bool {
         guard let media = playableQuickViewMedia else { return false }
-        return menuItem.action != #selector(nextQuickViewAudioTrack(_:)) || media.canSwitchSound
+        switch menuItem.action {
+        case #selector(nextQuickViewAudioTrack(_:)): return media.canSwitchSound
+        case #selector(nextQuickViewSubtitle(_:)): return media.canShowSubtitles
+        default: return true
+        }
     }
 
     /// The player on the surface the user is looking at, when it holds a file. The one question the

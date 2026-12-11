@@ -121,4 +121,8 @@ public struct WMADecodingDemuxer: MediaDemuxing {
         try base.seek(to: nanoseconds, keyTrack: keyTrack)
         for number in tracks.keys { tracks[number]?.reset() }
     }
+
+    public mutating func takeRead(track: UInt64) -> [MediaPacket] {
+        base.takeRead(track: track)
+    }
 }

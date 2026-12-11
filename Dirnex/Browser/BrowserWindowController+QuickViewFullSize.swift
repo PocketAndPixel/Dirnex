@@ -380,7 +380,8 @@ extension BrowserWindowController: NSMenuItemValidation {
             return canPerformQuickViewZoom(menuItem.action)
         case #selector(filterQuickViewTable(_:)):
             return validateQuickViewFilterItem(menuItem)
-        case #selector(toggleQuickViewPlayback(_:)), #selector(nextQuickViewAudioTrack(_:)):
+        case #selector(toggleQuickViewPlayback(_:)), #selector(nextQuickViewAudioTrack(_:)),
+             #selector(nextQuickViewSubtitle(_:)):
             return validateQuickViewMediaItem(menuItem)
         default:
             break

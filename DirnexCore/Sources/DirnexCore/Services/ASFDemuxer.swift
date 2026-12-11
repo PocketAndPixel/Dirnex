@@ -362,4 +362,7 @@ extension ASFDemuxer {
     }
 }
 
-extension ASFDemuxer: MediaDemuxing {}
+extension ASFDemuxer: MediaDemuxing {
+    /// ASF's subtitles are not read.
+    public mutating func takeRead(track _: UInt64) -> [MediaPacket] { [] }
+}

@@ -263,7 +263,12 @@ sources and patents, and what each player does with subtitles today.
      FFmpeg's encoder alone.
   4. **Subtitles in Matroska** (core, then app): the reader gives each text cue its time and duration,
      and the core's player draws them, with the menu and the key.
-  5. **Subtitles in MP4 and MOV** (app): the menu and the key drive AVFoundation's text tracks.
+  5. **The line on screen after a seek** (core, then app): a seek also reads the line each text track
+     has on screen at the target, which began before the key picture the reading starts from. Added
+     2026-12-11 (▸ below).
+  6. **Subtitles in MP4 and MOV** (app): the menu and the key drive AVFoundation's text tracks.
+  7. **PGS in Matroska** (core, then app): the reader undoes the tracks' zlib, and the core decodes
+     each display set into a picture the player draws over the movie. Added 2026-12-11 (▸ below).
 
 **Decided 2026-12-10 (Oleg):**
 
@@ -271,7 +276,50 @@ sources and patents, and what each player does with subtitles today.
 - **At open, the file's forced subtitle shows.** When the sound playing is not in the app's language,
   the subtitle track in the app's language shows instead. Anything else waits for the menu or the key.
 - **⌥⌘T** steps the subtitle tracks, with Off after the last.
-- **PGS and subtitle files beside the movie come later.** M45 leaves both out.
+- **PGS and subtitle files beside the movie come later.** M45 leaves both out. (PGS joined M45 on
+  2026-12-11, ▸ Slice 7. Files beside the movie still come later.)
+
+**Added 2026-12-11 (Oleg):** two slices, after Slice 4's live run.
+
+- **Slice 5, the line on screen after a seek.** Found live in Slice 4 (▸ Slice 4, app pass).
+  - **Why it is missed:** a seek starts reading at the key picture before its target, so a line that
+    began before that picture is never read. It shows nothing until the next line, and for good
+    while paused. In the episode, 20 % of the lines on screen at a seek target began before that
+    picture.
+  - **The way in:** 137 of the 138 files here with text tracks list every subtitle block in their
+    index, with its place in the cluster (`CueRelativePosition`). FFmpeg's muxer does too, so the
+    fixtures can come from it. So a seek reads, for each text track, the last block the index lists
+    at or before the target, straight from its place, and keeps it when its duration reaches past
+    the target. That is about four small reads a seek, which counts over a share.
+  - **Left as it is:** a file whose index lists no text block, such as the one here, a 2010 mkvmerge
+    file that indexes only its video. Reading back through the video to find the line costs the
+    video's bytes.
+  - **To probe:** whether `CueDuration` is written, which could spare a read for a line that has
+    ended; and how many lines a track can have on screen at once, since a seek would need each.
+- **Slice 7, PGS in Matroska.** "PGS comes later" (2026-12-10) is changed for PGS alone.
+  - **Why it matters:** 101 files here carry a PGS track named "Forced", and 48 of them have no forced
+    text track, so their forced lines show only as pictures. The episode is one: its Russian forced
+    track is PGS, so a Russian sound opens with nothing shown.
+  - **What the corpus says:** all 499 PGS tracks are zlib-compressed, by mkvmerge's empty
+    `ContentCompression` (`MatroskaFrameEncoding`, seen 2026-11-20), and none sets `FlagForced`. So
+    forced comes from the name, as it does for text.
+  - **What it needs:**
+    - The reader undoes zlib for these tracks, which it refuses today (`MatroskaFrameEncoding`).
+    - A decoder in the core for a display set: its composition, windows, palette and run-length
+      objects, an object split over several segments, and the size and place of each on the movie's
+      own frame. A set with no object clears the screen.
+    - The player draws a picture as well as text, scaled from the movie's frame onto the picture.
+    - The choice at open, the menu and ⌥⌘T take PGS tracks as they take text ones.
+  - **Sources:** Blu-ray's specification is not public. FFmpeg's decoder (`pgssubdec.c`) is the
+    reference, and its license header is still to read. If it is LGPL, as the MS-MPEG-4 files were,
+    M44's route holds: a description in our own words, and Swift written from it.
+  - **Fixtures:** FFmpeg has no PGS encoder, so they are minted by a script, as Slice 1's were, and
+    the corpus's tracks are compared with FFmpeg's decode of them.
+  - **To probe:**
+    - Whether a block carries its duration, or a line ends only at the next display set. Today's
+      cap of 5 s on a line with no end would cut a long one.
+    - Whether a full track marks its forced lines with the composition's own flag.
+    - Which colour matrix the palettes use.
 
 **Slice 1, core pass (2026-12-10).** MS-MPEG-4 v3 key pictures decode in the core (`MSMPEG4Decoder`,
 `MSMPEG4PictureHeader`, `MSMPEG4PictureDecoder`), written from
@@ -469,6 +517,106 @@ Its two new tables, WMV1's luma DC steps and the inter-intra direction code, com
 - **Checks:** `swift test` passed (6 391), and `xcodebuild test` passed whole (2 893, one known
   issue), with Oleg's release and `build/debug-dd` builds open. Both linters are clean, and the
   defaults domain was unchanged by content after the suites and the live run.
+
+**Slice 4, core pass (2026-12-11).** Matroska's text subtitles become cues in the core
+(`SubtitleText`, `SubtitleCues`), read with the clusters the picture and sound come from.
+
+- **Probed** over the 526 Matroska files:
+  - **The text is plain.** No text track is compressed, and every subtitle block is a `BlockGroup`
+    with its own `BlockDuration`, one cue a block. In 25 160 SubRip blocks of the 138 files on this
+    Mac, `<i>` opens 2 086, `{\an8}` (the top of the picture) 343, `<b>` 72 and `<font color>` 51.
+    The three ASS tracks read, of the twelve on the share, use `\N` and nothing else.
+  - **Forced is a name more than a flag.** 68 text tracks set `FlagForced`, and 416 are named
+    "Forced". 244 are named "SDH". A file often carries a forced track for each language it is
+    dubbed in.
+- **The reader:**
+  - `MediaDemuxing.takeRead(track:)` takes what a demuxer has queued for a track while reading the
+    others, and reads nothing more. Matroska's gives each text track's blocks their own duration,
+    never the track's default. The DTS and WMA wrappers pass it on, and AVI and ASF give nothing.
+  - `MatroskaTrack` reads `FlagHearingImpaired`, and `showableSubtitleFormat` names the tracks that
+    can show: SubRip, ASS and SSA, enabled and not compressed.
+- **The text:** a cue is lines of runs, each italic, bold or underlined.
+  - SubRip keeps `<i>`, `<b>` and `<u>`, and drops `<font>`, `<s>` and `{\…}` overrides.
+  - ASS takes the text after the event's eight fields. `\N` breaks the line, `\n` is a space and `\h`
+    a no-break space. Of the override tags it keeps `\i`, `\b` (1 or a weight over 400) and `\u`,
+    `\r` clears them, and a drawing (`\p1`) is left out. Placement, such as `{\an8}`, is dropped, as
+    decided.
+- **The cues:** `SubtitleCueList` keeps a track's cues in order, once each, since a seek reads some
+  again. It answers which show at a time, a cue with no end showing until the next and 5 s at most.
+- **The choice at open** (`SubtitleChoice.atOpen`), as decided, made precise:
+  - A sound in another language than the app's shows the app's language's full track, one not named
+    "SDH" first, then the default.
+  - Otherwise the forced track in the sound's language shows, by its flag or its name, and in the
+    app's language when the sound's is not known. A forced track in another language is left off,
+    since a file dubbed twice carries one for each.
+  - `SubtitleChoice.next` is ⌥⌘T's step, with none after the last. The command is
+    `view.quickViewNextSubtitle`, next to Next Audio Track.
+- **The fixture:** `lavf-subtitles.mkv`, 5 052 bytes from `scripts/generate_subtitle_fixtures.py`
+  with FFmpeg 9.1. It holds 12 s of a black picture and four text tracks of made-up lines: SubRip,
+  ASS, a SubRip one named "Forced" and one marked for the hard of hearing.
+- **Negative controls:** 25 faults put in one at a time, and every one failed a test. They covered
+  each tag and escape, the event's fields, empty lines, the dedup, a cue's end and the look back, each
+  step of the choice, the flags read, compressed and disabled tracks, the duration's source,
+  `takeRead` leaving its queue, and both wrappers.
+- **Checks:** `swift test` passed (6 418). Both linters are clean.
+
+**Slice 4, app pass (2026-12-11).** A Matroska file's SubRip and ASS subtitles show in Quick View
+over the core's player's picture, with a menu in the header and ⌥⌘T.
+
+- **The wiring:**
+  - `SampleBufferPreparation` hands every demuxer it makes the file's text tracks beside the picture
+    and the sound, the one a change of sound makes included. It picks the track at open from the
+    sound playing and the app's language.
+  - The feed takes every text track's cues after each fill of either renderer
+    (`SampleBufferSubtitles`), so a track picked mid-film shows the line already on screen. A file
+    with no picture seeks by its sound, as it did before the text tracks joined its demuxer.
+  - While a track is picked, the player asks which cues show 20 times a second
+    (`SampleBufferPlayer+Subtitles`). The timer runs in `.common` mode, because the synchronizer's
+    observer stops while paused. The player tells the overlay only when the cues change.
+  - `QuickViewSubtitleView` draws the lines inside the picture rather than the view: centered near
+    its foot, white with a dark edge and a shadow, at about a twenty-second of its height and 12 pt at
+    least. Italics, bold and underline are kept. It takes no clicks, and VoiceOver reads its text.
+  - The header's button after the sound's names the track showing, or Off. Its menu lists Off and
+    every track, and a track of pictures is greyed, "— can't show". It is the first of the header's
+    controls to give way.
+  - ⌥⌘T is View ▸ Next Subtitle Track (`view.quickViewNextSubtitle`). It steps over picture tracks,
+    and is enabled while a track can show. The five new strings are in all 14 languages.
+- **Tests (`QuickViewSubtitleTests`, 9):**
+  - The track at open, in three app languages and for a file with no forced track. The menu, and a
+    pick from it. ⌥⌘T past the PGS track to Off and round again.
+  - A line drawn at a place sought while paused, and the next while playing. Off, and a track picked
+    mid-film. A change of sound, a film with no sound, an MP4 with no button, and where the overlay
+    puts its lines. `MatroskaFixtures` now writes subtitle tracks, as `BlockGroup`s with a duration.
+  - **The whole suite missed a line that showed for 0.8 s.** Its tests run in parallel, and the main
+    thread was busy for longer than that, so a wait for the line never ended. The test now records
+    what the overlay was told and plays to the end, with a line of 2 s.
+  - **Negative controls:** nine faults put in one at a time, and each failed a test. One, cues taken
+    only beside the sound, passed at first, and failed once the test of a film with no sound joined.
+- **Live, in `build/live-copy`:** an episode on this Mac, with three Russian sounds, one English one
+  and eight subtitle tracks (four SubRip, four PGS), hard-linked into a git-ignored folder. Beside it
+  was a 90 s cut with the English sound and one Russian SubRip track.
+  - **In English**, the episode opened on its English sound and its English "Forced" track, which is
+    forced by its name alone. At 31:03 the line was drawn at the foot of the picture, centered.
+  - **⌥⌘T** went to the full English track, which drew a lone "_": the file puts one in that track
+    where the forced track translates. The next press gave Off, and the next the first Russian track,
+    whose line showed.
+  - **In Russian**, the cut opened on its Russian track under the English sound. The line showed at
+    0:12 while paused, and the next at 0:16 while playing.
+  - **The header:** with Quick View about 560 pt wide, the subtitle button shortened to "Eng…", while
+    the sound's stayed whole.
+  - **Not seen:** the menu itself, which background computer use cannot open; the tests cover it.
+  - **The run's own state:** tccd logged no request from the copy. `$TMPDIR/DirnexRemote` emptied at
+    launch, and its 262 files, copied aside first, went back. The copy's socket was removed, its
+    domain deleted, and the folder with the link and the cut removed.
+- **Found live: a seek can miss the line on screen** (Slice 5's subject). After a seek, the reader
+  starts at the key picture before the target, so a line that began before that picture is not read. It stays missing
+  until the next line, and for good while paused. In the episode a line shows at 57 to 62 % of seek
+  targets, and 20 % of those lines began before the key picture, which come 3.5 s apart at the
+  median. 137 of the 138 files here with text tracks index every subtitle block, with its place in
+  the cluster (`CueRelativePosition`), so a seek could read that line directly.
+- **Checks:** `swift test` passed (6 418), and `xcodebuild test` passed whole (2 902, one known
+  issue). Both linters are clean, and the defaults domain was unchanged by content after the suites
+  and the live run.
 
 ### Still open
 

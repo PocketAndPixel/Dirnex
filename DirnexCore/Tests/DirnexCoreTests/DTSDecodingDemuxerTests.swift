@@ -12,6 +12,8 @@ struct DTSDecodingDemuxerTests {
         var packets: [UInt64: [MediaPacket]]
         var positions: [UInt64: Int] = [:]
         var seeks: [Int64] = []
+        /// What `takeRead(track:)` hands over, by track.
+        var read: [UInt64: [MediaPacket]] = [:]
 
         mutating func next(track: UInt64) throws -> MediaPacket? {
             let position = positions[track, default: 0]
@@ -23,6 +25,11 @@ struct DTSDecodingDemuxerTests {
         mutating func seek(to nanoseconds: Int64, keyTrack _: UInt64?) throws {
             seeks.append(nanoseconds)
             positions = [:]
+        }
+
+        mutating func takeRead(track: UInt64) -> [MediaPacket] {
+            defer { read[track] = nil }
+            return read[track] ?? []
         }
     }
 

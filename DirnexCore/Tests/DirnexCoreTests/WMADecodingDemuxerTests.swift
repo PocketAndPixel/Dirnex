@@ -165,6 +165,10 @@ private struct SpoilingDemuxer: MediaDemuxing {
     mutating func seek(to nanoseconds: Int64, keyTrack: UInt64?) throws {
         try base.seek(to: nanoseconds, keyTrack: keyTrack)
     }
+
+    mutating func takeRead(track: UInt64) -> [MediaPacket] {
+        base.takeRead(track: track)
+    }
 }
 
 /// Where the two Windows Media samples are, from `DIRNEX_ASF_SAMPLES`: a folder holding

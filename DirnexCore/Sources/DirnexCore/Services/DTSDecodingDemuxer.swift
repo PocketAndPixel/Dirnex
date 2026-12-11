@@ -102,6 +102,10 @@ public struct DTSDecodingDemuxer: MediaDemuxing {
         for track in decoders.keys { decoders[track]?.reset() }
         clocks = [:]
     }
+
+    public mutating func takeRead(track: UInt64) -> [MediaPacket] {
+        base.takeRead(track: track)
+    }
 }
 
 /// Times a run of sound by its samples: each packet starts where the one before ended, to the

@@ -6,10 +6,12 @@ import Foundation
 /// checked in, and the bytes the player decodes are bytes a real encoder produced.
 enum MatroskaFixtures {
     /// One encoded packet: its bytes, its time in milliseconds, and whether a picture starts there.
+    /// With a duration, in milliseconds, it is written as a `BlockGroup` carrying it, as a subtitle is.
     struct Packet {
         let data: Data
         let milliseconds: Int
         var isKeyframe = true
+        var duration: Int?
     }
 
     /// An H.264 Matroska file `seconds` long with ten frames, and, when `sound` is set, a sound of
@@ -197,30 +199,7 @@ enum MatroskaFixtures {
             element(0x4282, Array(docType.utf8)), uint(0x4287, 4), uint(0x4285, 2)
         ].flatMap(\.self))
         let info = element(0x1549A966, uint(0x2AD7B1, 1_000_000) + float(0x4489, duration * 1000))
-        let entries = tracks.map { track -> [UInt8] in
-            var body = uint(0xD7, track.number) + uint(0x73C5, track.number) + uint(
-                0x83,
-                track.isVideo ? 1 : 2
-            )
-            body += element(0x86, Array(track.codecID.utf8))
-            if let language = track.language { body += element(0x22B59C, Array(language.utf8)) }
-            if !track.isDefault { body += uint(0x88, 0) }
-            if let codecPrivate = track.codecPrivate { body += element(0x63A2, [UInt8](codecPrivate)) }
-            if let length = track.defaultDuration { body += uint(0x23E383, length) }
-            if track.isVideo {
-                var video = uint(0xB0, UInt64(track.width)) + uint(0xBA, UInt64(track.height))
-                if track.isInterlaced { video += uint(0x9A, 1) }
-                if let shown = track.displayWidth { video += uint(0x54B0, UInt64(shown)) }
-                if let shown = track.displayHeight { video += uint(0x54BA, UInt64(shown)) }
-                body += element(0xE0, video)
-            } else {
-                body += element(
-                    0xE1,
-                    float(0xB5, track.sampleRate) + uint(0x9F, UInt64(track.channels))
-                )
-            }
-            return element(0xAE, body)
-        }
+        let entries = tracks.map(trackEntry)
         let given = tracks.flatMap { track in track.packets.map { (track.number, $0) } }
         var clusters: [UInt8] = []
         if inFileOrder {
@@ -245,6 +224,29 @@ enum MatroskaFixtures {
             info + element(0x1654AE6B, entries.flatMap(\.self)) + clusters
         )
         try Data(header + segment).write(to: url)
+    }
+
+    /// `track`'s `TrackEntry`.
+    nonisolated private static func trackEntry(_ track: Track) -> [UInt8] {
+        let type: UInt64 = track.isVideo ? 1 : track.isSubtitle ? 17 : 2
+        var body = uint(0xD7, track.number) + uint(0x73C5, track.number) + uint(0x83, type)
+        body += element(0x86, Array(track.codecID.utf8))
+        if let language = track.language { body += element(0x22B59C, Array(language.utf8)) }
+        if !track.isDefault { body += uint(0x88, 0) }
+        if track.isForced { body += uint(0x55AA, 1) }
+        if let name = track.name { body += element(0x536E, Array(name.utf8)) }
+        if let codecPrivate = track.codecPrivate { body += element(0x63A2, [UInt8](codecPrivate)) }
+        if let length = track.defaultDuration { body += uint(0x23E383, length) }
+        if track.isVideo {
+            var video = uint(0xB0, UInt64(track.width)) + uint(0xBA, UInt64(track.height))
+            if track.isInterlaced { video += uint(0x9A, 1) }
+            if let shown = track.displayWidth { video += uint(0x54B0, UInt64(shown)) }
+            if let shown = track.displayHeight { video += uint(0x54BA, UInt64(shown)) }
+            body += element(0xE0, video)
+        } else if !track.isSubtitle {
+            body += element(0xE1, float(0xB5, track.sampleRate) + uint(0x9F, UInt64(track.channels)))
+        }
+        return element(0xAE, body)
     }
 
     nonisolated private static func element(_ id: UInt32, _ body: [UInt8]) -> [UInt8] {
@@ -284,8 +286,17 @@ extension MatroskaFixtures {
                 UInt8(truncatingIfNeeded: relative >> 8),
                 UInt8(truncatingIfNeeded: relative)
             ]
-            block.append(packet.isKeyframe ? 0x80 : 0)
-            body += element(0xA3, block + [UInt8](packet.data))
+            guard let duration = packet.duration else {
+                block.append(packet.isKeyframe ? 0x80 : 0)
+                body += element(0xA3, block + [UInt8](packet.data))
+                continue
+            }
+            // A `Block`'s flags carry no key-frame bit; a group with no reference is one.
+            block.append(0)
+            body += element(
+                0xA0,
+                element(0xA1, block + [UInt8](packet.data)) + uint(0x9B, UInt64(duration))
+            )
         }
         return element(0x1F43B675, body)
     }
@@ -320,5 +331,9 @@ extension MatroskaFixtures {
         var language: String?
         /// Written only when off, as mkvmerge leaves it out when on.
         var isDefault = true
+        /// A subtitle track (type 17), with no sound element; its name and `FlagForced`, written when set.
+        var isSubtitle = false
+        var name: String?
+        var isForced = false
     }
 }

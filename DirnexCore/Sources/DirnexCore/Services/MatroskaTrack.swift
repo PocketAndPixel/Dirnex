@@ -148,6 +148,9 @@ public struct MatroskaTrack: Equatable, Sendable {
     public var isCommentary = false
     /// `FlagVisualImpaired`: a sound describing the picture for the blind, passed over the same way.
     public var isVisualImpaired = false
+    /// `FlagHearingImpaired`: subtitles that describe the sound too, which a language passes over
+    /// while it has plain ones (`SubtitleChoice`).
+    public var isHearingImpaired = false
     /// How long each frame lasts, in nanoseconds, when every frame lasts the same.
     public var defaultDuration: UInt64?
     /// Nanoseconds of decoded sound to drop from the start (Opus's pre-skip).
@@ -220,6 +223,7 @@ extension MatroskaTrack {
         case 0xB9: isEnabled = try (reader.unsigned(child) ?? 1) != 0
         case 0x88: isDefault = try (reader.unsigned(child) ?? 1) != 0
         case 0x55AA: isForced = try (reader.unsigned(child) ?? 0) != 0
+        case 0x55AB: isHearingImpaired = try (reader.unsigned(child) ?? 0) != 0
         case 0x55AC: isVisualImpaired = try (reader.unsigned(child) ?? 0) != 0
         case 0x55AF: isCommentary = try (reader.unsigned(child) ?? 0) != 0
         default: return false

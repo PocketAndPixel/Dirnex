@@ -98,6 +98,7 @@ enum CommandBinding {
         "view.quickViewNextAudioTrack": #selector(
             BrowserWindowController.nextQuickViewAudioTrack(_:)
         ),
+        "view.quickViewNextSubtitle": #selector(BrowserWindowController.nextQuickViewSubtitle(_:)),
         // The window controller for the same reason as the sizes above: at full size the preview
         // is a sibling of the panes, so a pane-hosted selector would find no target the moment the
         // user clicked into the document.
