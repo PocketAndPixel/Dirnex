@@ -114,6 +114,15 @@ public struct H264SequenceParameters: Equatable, Sendable {
     public var offsetTopToBottom = 0
     public var offsetsForReferenceFrames: [Int] = []
     public var frameMacroblocksOnly = true
+    /// Whether a frame may mix macroblock pairs coded as frames and as fields (MBAFF), which is how
+    /// x264 codes an interlaced frame.
+    public var macroblockAdaptiveFields = false
+    /// Whether each picture's timing message says how its fields are shown (`pic_struct_present_flag`,
+    /// §E.1.1).
+    public var pictureStructurePresent = false
+    /// How many bits of delays a picture's timing message starts with, before what it says of the
+    /// fields: the removal and output delays when the stream describes a reference decoder (§D.1.3).
+    public var pictureTimingDelayBits = 0
     /// The picture as shown, its cropping taken off.
     public var width = 0
     public var height = 0
@@ -186,7 +195,7 @@ public struct H264SequenceParameters: Equatable, Sendable {
         let widthInMacroblocks = bits.readUnsignedGolomb() + 1
         let heightInMapUnits = bits.readUnsignedGolomb() + 1
         frameMacroblocksOnly = bits.read(1) == 1
-        if !frameMacroblocksOnly { _ = bits.read(1) }
+        if !frameMacroblocksOnly { macroblockAdaptiveFields = bits.read(1) == 1 }
         _ = bits.read(1)
         let fieldFactor = frameMacroblocksOnly ? 1 : 2
         width = widthInMacroblocks * 16
@@ -200,7 +209,8 @@ public struct H264SequenceParameters: Equatable, Sendable {
         height -= (crop[2] + crop[3]) * unitY
     }
 
-    /// The video usability information, read as far as `max_num_reorder_frames` (§E.1.1).
+    /// The video usability information, read as far as `max_num_reorder_frames` (§E.1.1), with what a
+    /// picture's timing message needs on the way.
     private mutating func readUsability(_ bits: inout ForwardBitReader) {
         if bits.read(1) == 1, bits.read(8) == 255 { _ = bits.read(32) }
         if bits.read(1) == 1 { _ = bits.read(1) }
@@ -213,12 +223,16 @@ public struct H264SequenceParameters: Equatable, Sendable {
             _ = bits.readUnsignedGolomb()
         }
         if bits.read(1) == 1 { _ = bits.read(65) }
+        var delayBits = 0
         let networkHRD = bits.read(1) == 1
-        if networkHRD { Self.skipHypotheticalDecoder(&bits) }
+        if networkHRD { delayBits = Self.readHypotheticalDecoder(&bits) }
         let codingHRD = bits.read(1) == 1
-        if codingHRD { Self.skipHypotheticalDecoder(&bits) }
+        if codingHRD { delayBits = Self.readHypotheticalDecoder(&bits) }
         if networkHRD || codingHRD { _ = bits.read(1) }
-        _ = bits.read(1)
+        let structurePresent = bits.read(1) == 1
+        guard !bits.isExhausted else { return }
+        pictureTimingDelayBits = delayBits
+        pictureStructurePresent = structurePresent
         guard bits.read(1) == 1 else { return }
         _ = bits.read(1)
         for _ in 0..<4 {
@@ -228,7 +242,9 @@ public struct H264SequenceParameters: Equatable, Sendable {
         if !bits.isExhausted { reorderDepth = depth }
     }
 
-    private static func skipHypotheticalDecoder(_ bits: inout ForwardBitReader) {
+    /// A reference decoder's parameters (§E.1.2), read past; the bits its removal and output delays
+    /// take in a picture's timing message.
+    private static func readHypotheticalDecoder(_ bits: inout ForwardBitReader) -> Int {
         let count = bits.readUnsignedGolomb() + 1
         _ = bits.read(8)
         for _ in 0..<min(count, 32) {
@@ -236,7 +252,11 @@ public struct H264SequenceParameters: Equatable, Sendable {
             _ = bits.readUnsignedGolomb()
             _ = bits.read(1)
         }
-        _ = bits.read(20)
+        _ = bits.read(5)
+        let removal = bits.read(5) + 1
+        let output = bits.read(5) + 1
+        _ = bits.read(5)
+        return removal + output
     }
 
     private static func skipScalingList(_ bits: inout ForwardBitReader, size: Int) {
@@ -269,6 +289,36 @@ struct H264PictureParameters: Equatable, Sendable {
 /// The decoder's configuration record for H.264 (ISO/IEC 14496-15 §5.3.3.1), the `avcC` atom an MP4
 /// carries and an AVI leaves out.
 enum H264Configuration {
+    /// The parameter sets in `record` and the size of the length before each unit of a frame, or `nil`
+    /// for a record cut short.
+    static func contents(_ record: Data) -> (lengthSize: Int, units: [Data])? {
+        let bytes = [UInt8](record)
+        guard bytes.count > 6 else { return nil }
+        var units: [Data] = []
+        var index = 6
+        func readUnits(_ count: Int) -> Bool {
+            for _ in 0..<count {
+                guard index + 2 <= bytes.count else { return false }
+                let length = Int(bytes[index]) << 8 | Int(bytes[index + 1])
+                guard index + 2 + length <= bytes.count else { return false }
+                units.append(Data(bytes[(index + 2)..<(index + 2 + length)]))
+                index += 2 + length
+            }
+            return true
+        }
+        guard readUnits(Int(bytes[5] & 0x1F)), index < bytes.count else { return nil }
+        let pictureCount = Int(bytes[index])
+        index += 1
+        guard readUnits(pictureCount) else { return nil }
+        return (Int(bytes[4] & 3) + 1, units)
+    }
+
+    /// Whether the sequence in `record` may hold pictures coded as fields (`frame_mbs_only_flag` 0).
+    static func mayHoldFields(_ record: Data?) -> Bool {
+        guard let record, let units = contents(record)?.units else { return false }
+        return units.lazy.compactMap(H264SequenceParameters.init).first?.frameMacroblocksOnly == false
+    }
+
     /// The record for one sequence and one picture parameter set, with four-byte lengths before each
     /// unit, and for the high profiles the chroma format and bit depths after them. Measured against
     /// the record Lavf wrote into the 1440p MP4 sample, from that file's own parameter sets.

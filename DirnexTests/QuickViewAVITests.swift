@@ -146,16 +146,17 @@ struct QuickViewAVITests {
         let tree = try TempDirectory()
         defer { tree.cleanup() }
         let url = tree.root.appendingPathComponent("old.avi")
+        // MS-MPEG-4 version 2: version 3 has been the core's since PLAN.md §M45 ▸ Slice 2.
         try AVIFixtures.write([AVIFixtures.Stream(
-            handler: "DIV3",
-            format: AVIFixtures.videoFormat(compression: "DIV3"),
+            handler: "MP42",
+            format: AVIFixtures.videoFormat(compression: "MP42"),
             chunks: [AVIFixtures.Chunk(data: Data([1, 2, 3, 4]), seconds: 0)]
         )], to: url)
         let view = surface()
         try await show(url, on: view)
         let media = try #require(view.mediaView)
         #expect(media.sampleBufferPlayer == nil && media.showsCard)
-        #expect(media.card.detailLabel.stringValue == "AVI · 64×64 · MPEG-4 v3")
+        #expect(media.card.detailLabel.stringValue == "AVI · 64×64 · MPEG-4 v2")
     }
 
     /// One decoded picture: when it is shown, the grey of its top-left corner, and a fingerprint of

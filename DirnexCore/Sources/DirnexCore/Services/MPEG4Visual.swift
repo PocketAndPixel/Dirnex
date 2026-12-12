@@ -1,7 +1,8 @@
 import Foundation
 
 /// MPEG-4 Part 2 video (ISO/IEC 14496-2) as an AVI keeps it (PLAN.md §M42 ▸ Slice 5): what DivX and
-/// Xvid wrote, and the codec of most AVIs from the years AVI was the way films were passed around.
+/// Xvid wrote, and the codec of most AVIs from the years AVI was the way films were passed around. A
+/// Matroska track keeps the same headers as its private data (`layerConfiguration(_:)`).
 ///
 /// Core Media decodes it as `mp4v`, configured by the headers before the first picture (the visual
 /// object sequence, the visual object and the video object layer), which an MP4 carries in its `esds`
@@ -44,6 +45,37 @@ enum MPEG4Visual {
         }
         return nil
     }
+
+    /// The configuration in a Matroska track's private data, which holds the headers alone, with no
+    /// plane after them for `configuration(_:)` to stop at: the data whole when a video object layer is
+    /// among its headers.
+    static func layerConfiguration(_ data: Data?) -> Data? {
+        guard let data, !data.isEmpty else { return nil }
+        if let headers = configuration(data) { return headers }
+        let bytes = [UInt8](data.prefix(4096))
+        return startCodes(bytes).contains { (0x20...0x2F).contains(bytes[$0 + 3]) } ? data : nil
+    }
+
+    /// The colours the visual object's `video_signal_type` states (§6.2.2), as Core Video names them,
+    /// or `nil` when it states none, as Xvid and Lavc leave it.
+    static func statedColour(configuration: Data) -> MediaSampleFormat.VideoColour? {
+        let bytes = [UInt8](configuration.prefix(4096))
+        guard let start = startCodes(bytes).first(where: { bytes[$0 + 3] == visualObjectStartCode })
+        else { return nil }
+        var bits = ForwardBitReader(Array(bytes[(start + 4)...]))
+        if bits.read(1) == 1 { _ = bits.read(7) }
+        // A video object (1) or a still texture (2), with a signal type, with colour codes.
+        guard [1, 2].contains(bits.read(4)), bits.read(1) == 1 else { return nil }
+        _ = bits.read(4)
+        guard bits.read(1) == 1 else { return nil }
+        let primaries = bits.read(8)
+        let transfer = bits.read(8)
+        let matrix = bits.read(8)
+        guard !bits.isExhausted else { return nil }
+        return .init(statedPrimaries: primaries, transfer: transfer, matrix: matrix)
+    }
+
+    static let visualObjectStartCode: UInt8 = 0xB5
 
     /// How many bits each plane's `vop_time_increment` takes: enough for the layer's
     /// `vop_time_increment_resolution` less one, and at least one (§6.3.3). The header is read as far as
@@ -121,6 +153,14 @@ enum MPEG4Visual {
         )
     }
 
+    /// The headers in an `esds` atom, as `esds(configuration:)` writes them and an MP4 or 3GP keeps
+    /// them: what the core's decoder is configured by when VideoToolbox opens no session (PLAN.md §M43
+    /// ▸ Slice 4). `nil` for an atom not laid out that way.
+    static func headers(esds: Data) -> Data? {
+        guard esds.count > 4 else { return nil }
+        return ElementaryStreamDescriptor.specificInfo(esds.dropFirst(4))
+    }
+
     /// Where each start code (`00 00 01`, then a code byte) begins.
     static func startCodes(_ bytes: [UInt8]) -> [Int] {
         var starts: [Int] = []
@@ -151,6 +191,52 @@ enum ElementaryStreamDescriptor {
         elementary.append(descriptor(0x04, decoderConfig))
         elementary.append(descriptor(0x06, Data([0x02])))
         return descriptor(0x03, elementary)
+    }
+
+    /// The `DecoderSpecificInfo` in `descriptor`, an `ES_Descriptor`, past whatever its flags say
+    /// comes first (a dependency, a URL, a clock reference) and the `DecoderConfigDescriptor`'s 13
+    /// fixed bytes; `nil` when the descriptors are not there or run past the end.
+    static func specificInfo(_ descriptor: Data) -> Data? {
+        let bytes = [UInt8](descriptor)
+        guard let elementary = header(bytes, at: 0), elementary.tag == 0x03,
+              elementary.start + 3 <= bytes.count
+        else { return nil }
+        let flags = bytes[elementary.start + 2]
+        var index = elementary.start + 3
+        if flags & 0x80 != 0 { index += 2 }
+        if flags & 0x40 != 0 {
+            guard index < bytes.count else { return nil }
+            index += 1 + Int(bytes[index])
+        }
+        if flags & 0x20 != 0 { index += 2 }
+        guard let config = header(bytes, at: index), config.tag == 0x04,
+              let info = header(bytes, at: config.start + 13), info.tag == 0x05,
+              info.start + info.size <= bytes.count
+        else { return nil }
+        return Data(bytes[info.start..<info.start + info.size])
+    }
+
+    /// A descriptor's tag, its body's size, and where the body starts.
+    private struct Header {
+        let tag: UInt8
+        let size: Int
+        let start: Int
+    }
+
+    /// The descriptor at `index`: a size of one to four bytes, seven bits each, every byte but the
+    /// last with its top bit set.
+    private static func header(_ bytes: [UInt8], at index: Int) -> Header? {
+        guard index >= 0, index < bytes.count else { return nil }
+        var size = 0
+        var position = index + 1
+        for _ in 0..<4 {
+            guard position < bytes.count else { return nil }
+            let byte = bytes[position]
+            position += 1
+            size = size << 7 | Int(byte & 0x7F)
+            if byte & 0x80 == 0 { return Header(tag: bytes[index], size: size, start: position) }
+        }
+        return nil
     }
 
     private static func descriptor(_ tag: UInt8, _ body: Data) -> Data {

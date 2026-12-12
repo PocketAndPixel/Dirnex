@@ -109,7 +109,9 @@ struct MatroskaClusterTests {
         #expect(blocks.first?.timestamp == 510)
     }
 
-    @Test("header stripping puts the stripped bytes back on every frame; zlib frames are refused")
+    @Test(
+        "header stripping puts the stripped bytes back on every frame, and zlib frames are inflated"
+    )
     func strippedFrames() throws {
         let tracks = MKV.tracks([
             MKV.track(
@@ -118,16 +120,26 @@ struct MatroskaClusterTests {
                 codec: "A_AC3",
                 [MKV.compression(algorithm: 3, settings: [0x0B, 0x77])]
             ),
-            MKV.track(2, type: 0x11, codec: "S_HDMV/PGS", [MKV.compression(algorithm: nil)])
+            MKV.track(2, type: 0x11, codec: "S_HDMV/PGS", [MKV.compression(algorithm: nil)]),
+            MKV.track(3, type: 2, codec: "A_AC3", [MKV.compression(algorithm: 2)])
         ])
+        let packed = MKV.zlib([0x80, 0, 0])
         let file = try open([MKV.cluster(time: 0, [
             MKV.simpleBlock(track: 1, time: 0, lacing: .xiph, frames: [[1, 2], [3]]),
-            MKV.simpleBlock(track: 2, time: 0, frames: [[0x78, 0x9C]])
+            MKV.simpleBlock(track: 2, time: 0, frames: [packed]),
+            MKV.simpleBlock(track: 2, time: 0, frames: [packed.dropLast()]),
+            MKV.simpleBlock(track: 3, time: 0, frames: [[1, 2]])
         ])], tracks: tracks)
         let blocks = try firstCluster(file).blocks
         #expect(try file.frame(0, of: blocks[0]) == Data([0x0B, 0x77, 1, 2]))
         #expect(try file.frame(1, of: blocks[0]) == Data([0x0B, 0x77, 3]))
-        #expect(throws: MatroskaError.unreadableFrames(track: 2)) { try file.frame(0, of: blocks[1]) }
+        #expect(try file.frame(0, of: blocks[1]) == Data([0x80, 0, 0]))
+        #expect(throws: MatroskaError.unreadableFrames(track: 2), "cut short") {
+            try file.frame(0, of: blocks[2])
+        }
+        #expect(throws: MatroskaError.unreadableFrames(track: 3), "LZO") {
+            try file.frame(0, of: blocks[3])
+        }
     }
 
     // MARK: - From cluster to cluster

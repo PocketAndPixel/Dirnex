@@ -234,21 +234,28 @@ struct DTSCoreDecoderTests {
     }
 }
 
-/// Where the film is, apart from its suite, whose trait cannot name the suite itself.
+/// Where the film is, from `DIRNEX_DTS_FILM`: a Matroska film whose tracks 3, 4, 5 and 9 are DTS, as
+/// `MatroskaCapturedTests`' `film.mkv` is. Apart from its suite, whose trait cannot name the suite itself
+/// (docs/NOTES.md ▸ Testing). Unset, the suite does not run.
 enum DTSFilm {
-    static let path = NSHomeDirectory() + "/Movies/Treasure Planet.2002.BDRip.1080.mkv"
+    static let path = ProcessInfo.processInfo.environment["DIRNEX_DTS_FILM"] ?? ""
+
+    static var isHere: Bool {
+        !path.isEmpty && FileManager.default.fileExists(atPath: path)
+    }
 }
 
 /// The decoder against the film on this Mac (PLAN.md §M42 ▸ DTS), whose four DTS tracks use what the
 /// fixtures cannot: libavcodec's encoder writes no high-frequency VQ, and the film codes its top four
-/// subbands with it in every frame. Runs only where the film is; nothing of it is in the repository.
+/// subbands with it in every frame. Runs only when `DIRNEX_DTS_FILM` names the film; nothing of it is in
+/// the repository.
 ///
 /// The numbers are FFmpeg 9.1's decode of the same 200 frames (`ffmpeg -i … -f f32le`), 2026-11-24: its
 /// RMS per channel, and the levels at 21.5 and 23.5 kHz, inside the VQ subbands. This decoder gave the
 /// same to six digits and within 3 %; with the VQ subbands left silent those levels fell by about 75 dB.
 @Suite(
     "DTS core decoder, the film",
-    .enabled(if: FileManager.default.fileExists(atPath: DTSFilm.path), "needs the film on this Mac")
+    .enabled(if: DTSFilm.isHere, "needs DIRNEX_DTS_FILM")
 )
 struct DTSFilmTests {
     static let path = DTSFilm.path

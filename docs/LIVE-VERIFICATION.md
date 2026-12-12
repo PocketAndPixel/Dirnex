@@ -81,6 +81,10 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     cannot remove (below). A Debug launcher's UUID follows its build folder and stays the same across
     rebuilds, so one id in one kept folder is one app to macOS. Two checks that need a copy at once run
     one after the other. A check on the LAN does not use the copy at all: it runs in `build/debug-dd`.
+  - **A film opened in the copy's Quick View plays at once, out loud.** Seen 2026-12-13: Settings ▸ Panels
+    plays movies on their own by default, and a fresh domain has the default. Seed
+    `Dirnex.pref.quickViewAutoplayMedia` false, and play only a clip with no sound track (`ffmpeg -map 0:v
+    -map 0:s -c copy`). In the header, ▶ means playing and ‖ paused.
   - **It does not leave Application Support alone.** Found 2026-11-10: `~/Library/Application
     Support/Dirnex` is the same folder for every bundle id, and every launch prunes its `ArchiveUndo`
     store against *its own* journal (`ArchiveUndoStorage.purgeUnreferenced`). A copy's journal is
@@ -126,7 +130,7 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
       - **A hard link brings a film out of `~/Movies` without a copy, unless the film is immutable.**
         Done 2026-11-20 for M42 Slice 4: `ln` of the 10.5 GB film into a git-ignored `build/` folder
         made a fixture the copy played across two launches with no request in the log. Removing the
-        folder put the original's link count back to 1. The Silo episodes refused it with "Operation
+        folder put the original's link count back to 1. Another series' episodes refused it with "Operation
         not permitted": `ls -lO` shows `uchg` on them. Leave the flag alone and pick another file.
     - **A tab seeded inside iCloud Drive asks too, and the log words it differently.** Seen
       2026-11-21 for the M42 cloud-placeholder check: listing a folder under
@@ -162,6 +166,10 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
       `app_batch` and put Oleg's app back after each batch rather than after each press.
     - **So did a background click on the Matroska timeline**, which the tool sends as an `AXValue`
       write on the slider (2026-11-21).
+      - **The value it writes follows the coordinate in a straight line, and a fraction of a point
+        counts.** Seen 2026-12-11 on a 53 min episode, where a whole point was 6 s: two clicks gave the
+        slope, and x 1056.04 wrote 1857.63 for a target of 1857.6. A click on the knob itself went as
+        raw input and moved nothing, so move it away first.
 - **A check that needs another language or a fresh account runs in a clone of the CI VM, driven from
   inside it.** Done 2026-11-19 for M40 Slice 6: `tart clone dirnex-ci-base <name>`, `tart set` to 4
   CPUs and 8 GB, `tart run --no-graphics --no-audio`. The base never loads the runner, so the clone
@@ -447,6 +455,36 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   own windows without Screen Recording permission. Gate the probe on an environment variable,
   launch by path, and drive the app with the `.sdef` verbs. For the control, run the old code
   beside the new: `git stash push -- <file>` swaps out the one file.
+- **A video's smoothness is measured from the window's own pixels, in a window nothing covers.**
+  Learned 2026-12-07 on Matroska playback in Quick View (PLAN.md §M42 ▸ Playback over a share).
+  - **A covered window cannot be judged.** Three runs of `build/live-copy` sat behind Oleg's own
+    windows, a full-size player among them. Their display numbers could not be judged, and Oleg then
+    saw the lag himself.
+  - **`displayedPixelBuffer()` is not a count of pictures shown.** Sampled every 2 ms, its buffer
+    changed 30 to 39 times a second on a 24 fps episode.
+  - **The instrument that worked:** the process captures its own window
+    (`CGWindowListCreateImage` through `dlsym`, which needs no Screen Recording grant) about every
+    millisecond on a thread of its own, hashes every 13th byte, and logs each change. A gap over 60 ms
+    is a picture missed, and a hash seen again means one shown out of order.
+  - **Its control is AVPlayer** on the same stretch remuxed to MP4 (`ffmpeg -ss … -t … -c copy -tag:v
+    hvc1`), in the same window. That gave 2 gaps in 20 s, against 34 for the code under test.
+  - **A window to measure in, without taking the screen:** a scratch app with the `.accessory`
+    activation policy and a 320×180 borderless window. It sits at `.floating` level with
+    `ignoresMouseEvents`, joins every Space (`.canJoinAllSpaces`, `.fullScreenAuxiliary`), and comes
+    up with `orderFrontRegardless()`. It stayed visible (`occlusionState`), and Oleg's typing stayed
+    where it was. Tell him first: it is on his screen for the run.
+  - **`AVAssetReader`'s passthrough samples drew nothing through an `AVSampleBufferDisplayLayer`,** and
+    neither did our own packets given the MP4's format description. The renderer said it was
+    rendering, with no error. The cause was not found, so don't build a control on that path.
+  - **Log the window's `occlusionState` beside its pixels, every half second.** Seen 2026-12-09 on
+    M43 Slice 4: the copy's window sat at `.statusBar` level, joined every Space and ignored the
+    mouse, and still lost `.visible` for the last 17 s of the run, about when Oleg moved to Chrome. The
+    cause was not traced. Every gap over 60 ms and 11 dropped pictures fell in those seconds, and
+    none in the 102 s it was visible. Without the log they would have read as the player stuttering.
+  - **Check the footage shows a new picture every frame before counting gaps.** A cartoon drawn on
+    twos would leave an 80 ms gap at every drawing. `ffmpeg -ss … -i … -t 20 -an -f framemd5` over the
+    stretch, then a count of neighbours with the same hash, settles it: the share's DVD rips gave 500
+    different pictures in 500.
 - **SF Symbols carry ~1.25–1.5 pt of transparent margin inside their box**, so a symbol is
   never flush with its view's edge. Measure the ink, not the box.
   - **The corollary is that a gap constant copied from a symbol buys less space next to text.** The
@@ -737,6 +775,11 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     element "no longer names what is at its position", and the pane was already connected. The
     server's log held the pinned requests only that button sends. The alert had closed before the
     tool's check ran. Read the server or the screen before pressing again.
+  - **A pop-up button can answer `cannotComplete` with its menu open, and the menu holds the front.**
+    Seen 2026-12-11 on Quick View's subtitle button in `build/live-copy`: `app_click` by element index
+    came back `AXError: cannotComplete`, and the next screenshot showed the menu up, with `lsappinfo
+    front` naming the copy. Its items were in the capture, and one pressed by element index chose it
+    and closed the menu. Choose at once, then put Oleg's app back.
 - **A key a window takes with a local key monitor cannot be sent from the background.** Seen
   2026-10-25 on the compare window's ⌥⌘→: `app_key` reported the key delivered, and the probe in
   `handleKey` logged nothing. The monitor is installed in `windowDidBecomeKey` and removed when the

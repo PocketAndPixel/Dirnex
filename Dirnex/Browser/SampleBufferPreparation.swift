@@ -6,7 +6,8 @@ import DirnexCore
 /// for the header's menu and tooltip, with the formats of those that decode and a way to read the
 /// picture with another of them (▸ Sound tracks). Made off the main actor, since it reads the file: a
 /// Matroska file's head and, for VP9, its first cluster; an AVI's headers, its index and each stream's
-/// first chunk.
+/// first chunk; an ASF file's headers and each stream's first object (`+ASF`). A Matroska demuxer reads each next cluster ahead, so a file on a share plays without
+/// waiting on the network (PLAN.md §M42 ▸ Playback over a share).
 ///
 /// `@unchecked Sendable` for its format descriptions, which Core Media never changes once made.
 struct SampleBufferPreparation: @unchecked Sendable {
@@ -15,10 +16,16 @@ struct SampleBufferPreparation: @unchecked Sendable {
         let description: CMFormatDescription
         /// The sound's format, for its sample buffers; `nil` for the picture.
         let audio: MediaSampleFormat.Audio?
+        /// The picture's format, for the core's decoder where VideoToolbox opens no session (PLAN.md
+        /// §M43 ▸ Slice 4); `nil` for a sound.
+        var video: MediaSampleFormat.Video?
+        /// Reads which of the picture's frames are interlaced, for a picture that can have any (PLAN.md
+        /// §M42 ▸ Deinterlacing); `nil` for any other picture and for a sound.
+        var fields: PictureFieldReader?
     }
 
     let video: Track?
-    /// The sound the file opens on, the first in the app's language (`MediaSoundChoice`).
+    /// The sound the file opens on: in the language last picked, else the app's (`MediaSoundChoice`).
     let audio: Track?
     /// Every sound this Mac decodes, by number, for a switch to another.
     let audioTracks: [UInt64: Track]
@@ -30,15 +37,26 @@ struct SampleBufferPreparation: @unchecked Sendable {
     /// A demuxer at the file's start reading the picture and the sound numbered as given, for a switch
     /// of sound; `nil` when it cannot be made.
     let makeDemuxer: @Sendable (UInt64) -> (any MediaDemuxing)?
+    /// Every subtitle track, for the header's menu (PLAN.md §M45 ▸ Slice 4); a Matroska file's alone.
+    var subtitles: [QuickViewSubtitleTrack] = []
+    /// The subtitle tracks both demuxers read beside the picture and the sound, by number, with their formats.
+    var subtitleFormats: [UInt64: SubtitleFormat] = [:]
+    /// The subtitle track that shows as the file opens (`SubtitleChoice.atOpen`), or `nil` for none.
+    var subtitle: UInt64?
 
-    /// `file` ready to play, with the sound in `language` where it has one that decodes, or `nil` when
-    /// it holds nothing this Mac decodes, which the card then says.
-    static func prepare(_ file: MatroskaFile, language: String?) -> SampleBufferPreparation? {
+    /// `file` ready to play, on the sound and the subtitles last picked (`picks`) or those in `language`,
+    /// the app's, where it has them, or `nil` when it holds nothing this Mac decodes, which the card then
+    /// says.
+    static func prepare(
+        _ file: MatroskaFile,
+        picks: MediaTrackPicks = MediaTrackPicks(),
+        language: String?
+    ) -> SampleBufferPreparation? {
         var formats: [UInt64: MediaSampleFormat] = [:]
         for track in file.tracks where track.isEnabled && (
             track.kind == .video || track.kind == .audio
         ) {
-            let key = track.codecID == "V_VP9" ? try? file.firstKeyframe(track: track.number) : nil
+            let key = track.formatReadsFirstFrame ? try? file.firstKeyframe(track: track.number) : nil
             formats[track.number] = track.sampleFormat(firstFrame: key)
         }
         let dtsTracks = Set(formats.compactMap { $0.value.isDTS ? $0.key : nil })
@@ -46,7 +64,11 @@ struct SampleBufferPreparation: @unchecked Sendable {
             :
         ]
         let decoded = decodingDTS(&formats) { firstFrames[$0] }
-        let plan = MatroskaPlaybackPlan(tracks: file.tracks, language: language) { track in
+        let plan = MatroskaPlaybackPlan(
+            tracks: file.tracks,
+            picked: picks.sound,
+            language: language
+        ) { track in
             track.frameEncoding.isReadable
                 && formats[track.number].map(MediaSampleBridge.canDecode) == true
         }
@@ -55,6 +77,8 @@ struct SampleBufferPreparation: @unchecked Sendable {
             formats[$0]
         }
         let picture = plan.video
+        // Read beside the picture and the sound, whichever shows (`SampleBufferSubtitles`).
+        let subtitles = file.tracks.filter { $0.showableSubtitleFormat != nil }
         return SampleBufferPreparation(
             video: picture.flatMap { track($0.number, formats[$0.number]) },
             audio: plan.audio.flatMap { audioTracks[$0.number] },
@@ -62,18 +86,33 @@ struct SampleBufferPreparation: @unchecked Sendable {
             sounds: sounds(plan),
             statedDuration: file.info.durationSeconds,
             demuxer: decoding(
-                MatroskaDemuxer(file: file, tracks: [picture, plan.audio].compactMap(\.self)),
+                MatroskaDemuxer(
+                    file: file,
+                    tracks: [picture, plan.audio].compactMap(\.self) + subtitles,
+                    readingAhead: true
+                ),
                 decoded
             ),
             makeDemuxer: { number in
                 decoding(
                     MatroskaDemuxer(
                         file: file,
-                        tracks: [picture, file.track(number: number)].compactMap(\.self)
+                        tracks: [picture, file.track(number: number)].compactMap(\.self) + subtitles,
+                        readingAhead: true
                     ),
                     decoded
                 )
-            }
+            },
+            subtitles: QuickViewSubtitleTrack.tracks(of: file),
+            subtitleFormats: Dictionary(uniqueKeysWithValues: subtitles.compactMap { track in
+                track.showableSubtitleFormat.map { (track.number, $0) }
+            }),
+            subtitle: SubtitleChoice.atOpen(
+                subtitles,
+                picked: picks.subtitle,
+                sound: plan.audio?.language,
+                language: language
+            )?.number
         )
     }
 
@@ -81,7 +120,11 @@ struct SampleBufferPreparation: @unchecked Sendable {
     /// read (PLAN.md §M42 ▸ Slice 5). Reads the index, which for a file with none means walking every
     /// chunk, and each picture and sound stream's first chunk, which carries an H.264 or MPEG-4
     /// stream's configuration and says how a sound's frames are packed.
-    static func prepare(_ file: AVIFile, language: String?) -> SampleBufferPreparation? {
+    static func prepare(
+        _ file: AVIFile,
+        picks: MediaTrackPicks = MediaTrackPicks(),
+        language: String?
+    ) -> SampleBufferPreparation? {
         guard let index = try? file.index() else { return nil }
         var formats: [Int: MediaSampleFormat] = [:]
         var firstChunks: [UInt64: Data] = [:]
@@ -95,7 +138,11 @@ struct SampleBufferPreparation: @unchecked Sendable {
         var numbered = Dictionary(uniqueKeysWithValues: formats.map { (UInt64($0.key), $0.value) })
         let decoded = decodingDTS(&numbered) { firstChunks[$0] }
         formats = Dictionary(uniqueKeysWithValues: numbered.map { (Int($0.key), $0.value) })
-        let plan = AVIPlaybackPlan(tracks: file.streams, language: language) { stream in
+        let plan = AVIPlaybackPlan(
+            tracks: file.streams,
+            picked: picks.sound,
+            language: language
+        ) { stream in
             formats[stream.number].map(MediaSampleBridge.canDecode) == true
         }
         let picture = plan.video
@@ -155,7 +202,7 @@ struct SampleBufferPreparation: @unchecked Sendable {
 
     /// The tracks among `sounds` that decode, by number, each with its format, which a switch hands the
     /// sound renderer.
-    private static func decodableSounds(
+    static func decodableSounds(
         _ sounds: [(number: UInt64, isDecodable: Bool)],
         format: (UInt64) -> MediaSampleFormat?
     ) -> [UInt64: Track] {
@@ -202,11 +249,19 @@ struct SampleBufferPreparation: @unchecked Sendable {
         }
     }
 
-    private static func track(_ number: UInt64, _ format: MediaSampleFormat?) -> Track? {
+    static func track(_ number: UInt64, _ format: MediaSampleFormat?) -> Track? {
         guard let format, let description = MediaSampleBridge.formatDescription(format) else { return nil }
-        if case let .audio(audio) = format {
+        switch format {
+        case let .audio(audio):
             return Track(number: number, description: description, audio: audio)
+        case let .video(video):
+            return Track(
+                number: number,
+                description: description,
+                audio: nil,
+                video: video,
+                fields: PictureFieldReader(video)
+            )
         }
-        return Track(number: number, description: description, audio: nil)
     }
 }

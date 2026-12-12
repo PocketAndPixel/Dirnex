@@ -13,14 +13,18 @@ import UniformTypeIdentifiers
 ///
 /// What can be pinned headlessly is the *routing*: which files take the Core Image path, and that it
 /// still narrows `isImage` rather than widening it. The decode itself needs a real RAW file and real
-/// camera-model support, so it is verified live against `~/swtest/raw` rather than from a fixture —
+/// camera-model support, so it is verified live against real files rather than from a fixture —
 /// no RAW small enough to check into a repo would exercise a demosaic anyway.
 @Suite("Quick View RAW preview")
 @MainActor
 struct QuickViewRAWPreviewTests {
-    /// Real camera files on the developer's own Mac, too large and too many to commit.
-    nonisolated static let liveRAWDirectory = URL(fileURLWithPath: NSHomeDirectory())
-        .appendingPathComponent("swtest/raw")
+    /// Real camera files on the developer's own Mac, too large and too many to commit: the repository's
+    /// git-ignored `.live-fixtures/raw`, a link to wherever they are kept, so no path on that Mac is
+    /// written here.
+    nonisolated static let liveRAWDirectory = URL(filePath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .appendingPathComponent(".live-fixtures/raw", isDirectory: true)
 
     // MARK: - Routing
 
@@ -124,7 +128,7 @@ struct QuickViewRAWPreviewTests {
             if: FileManager.default.fileExists(
                 atPath: QuickViewRAWPreviewTests.liveRAWDirectory.path
             ),
-            "no ~/swtest/raw"
+            "no .live-fixtures/raw"
         )
     )
     func decodesRealRAWFiles() async throws {

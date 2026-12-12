@@ -7,8 +7,8 @@ import Foundation
 /// which is decoding order; an empty chunk is a tick with nothing new to show. Pictures go to the
 /// decoder in that order, and their presentation times come from putting them in showing order
 /// (`PresentationReorder`): H.264's from each slice's picture order count, MPEG-4 Part 2's from its
-/// plane types, where a B-frame is shown before the anchor decoded ahead of it. Motion JPEG has no
-/// order to restore.
+/// plane types, where a B-frame is shown before the anchor decoded ahead of it. Motion JPEG and
+/// MS-MPEG-4 v3 have no order to restore.
 struct AVIVideoReader: Sendable {
     let file: AVIFile
     let stream: AVIStream
@@ -28,6 +28,8 @@ struct AVIVideoReader: Sendable {
         case h264(H264State)
         case mpeg4(MPEG4Order)
         case motionJPEG
+        /// MS-MPEG-4 v3 or WMV1, whose packets go on as they are.
+        case msmpeg4
     }
 
     /// H.264's picture order. `lengthSize` is `nil` for frames behind start codes, else the bytes of
@@ -89,6 +91,9 @@ struct AVIVideoReader: Sendable {
         case .motionJPEG:
             codec = .motionJPEG
             window = PresentationReorder(depth: 0)
+        case .msmpeg4v3, .wmv1:
+            codec = .msmpeg4
+            window = PresentationReorder(depth: 0)
         case .other:
             return nil
         }
@@ -138,7 +143,7 @@ struct AVIVideoReader: Sendable {
             codec = .mpeg4(
                 MPEG4Order(timeIncrementBits: state.timeIncrementBits, anchorsSinceSeek: 0)
             )
-        case .motionJPEG:
+        case .motionJPEG, .msmpeg4:
             break
         }
     }
@@ -175,6 +180,12 @@ struct AVIVideoReader: Sendable {
                 tick: tick,
                 Pending(data: MotionJPEG.withStandardTables(data), isKeyframe: true)
             )
+        case .msmpeg4:
+            // A P-picture after a seek that missed a key picture makes no picture in the decoder,
+            // which reads the picture's own kind, so nothing is held back here by the index's flag.
+            guard !data.isEmpty else { return }
+            awaitsKeyframe = false
+            push(key: tick, tick: tick, Pending(data: data, isKeyframe: entry.isKeyframe))
         }
     }
 

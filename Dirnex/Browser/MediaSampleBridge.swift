@@ -20,6 +20,10 @@ enum MediaSampleBridge {
     /// A video description with the codec's configuration as sample description atoms, as an MP4's
     /// `stsd` would give it. VP9 and AV1 need their decoders registered first: on macOS they are
     /// "supplemental", and VideoToolbox does not offer them until asked.
+    ///
+    /// The pixel shape and colours go on as the description's own extensions, which VideoToolbox puts
+    /// on every picture it decodes, so the picture's description, made from it
+    /// (`SampleBufferPictures`), tells the display layer how wide to draw it.
     static func videoDescription(_ video: MediaSampleFormat.Video) -> CMVideoFormatDescription? {
         if video.codec == kCMVideoCodecType_VP9 || video.codec == kCMVideoCodecType_AV1 {
             VTRegisterSupplementalVideoDecoderIfAvailable(video.codec)
@@ -28,6 +32,7 @@ enum MediaSampleBridge {
         if !video.atoms.isEmpty {
             extensions[kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms] = video.atoms
         }
+        extensions.merge(pictureExtensions(video)) { _, picture in picture }
         var description: CMVideoFormatDescription?
         let status = CMVideoFormatDescriptionCreate(
             allocator: nil,
@@ -93,14 +98,16 @@ enum MediaSampleBridge {
         }
     }
 
-    /// Whether this Mac decodes `format`: a VideoToolbox session that opens for a picture, and for a
-    /// sound a format AudioToolbox lists among those it decodes. Measured 2026-11-20 (P1): `vp08`
-    /// fails the first with -12906, and `dtsc` is missing from the second, which is why DTS reaches
-    /// here already decoded by the core, as PCM (`SampleBufferPreparation.decodingDTS`).
+    /// Whether this Mac decodes `format`: for a picture, a VideoToolbox session that opens, or else the
+    /// core's own decoder (`MPEG4VisualDecoder`, PLAN.md §M43 ▸ Slice 4; `VC1VisualDecoder`, §M44 ▸
+    /// Slice 4; `MSMPEG4VisualDecoder`, §M45 ▸ Slices 2 and 3); for a sound, a format
+    /// AudioToolbox lists among those it decodes. Measured 2026-11-20 (P1): `vp08` fails the first
+    /// with -12906, and `dtsc` is missing from the second, which is why DTS reaches here already
+    /// decoded by the core, as PCM (`SampleBufferPreparation.decodingDTS`).
     static func canDecode(_ format: MediaSampleFormat) -> Bool {
         guard let description = formatDescription(format) else { return false }
         switch format {
-        case .video:
+        case let .video(video):
             var session: VTDecompressionSession?
             let status = VTDecompressionSessionCreate(
                 allocator: nil,
@@ -111,7 +118,8 @@ enum MediaSampleBridge {
                 decompressionSessionOut: &session
             )
             if let session { VTDecompressionSessionInvalidate(session) }
-            return status == noErr
+            return status == noErr || MPEG4VisualDecoder.decodes(video)
+                || VC1VisualDecoder.decodes(video) || MSMPEG4VisualDecoder.decodes(video)
         case let .audio(audio):
             return audio.formatID == kAudioFormatLinearPCM || decodableAudioFormats.contains(
                 audio.formatID

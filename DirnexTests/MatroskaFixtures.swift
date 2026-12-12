@@ -6,27 +6,12 @@ import Foundation
 /// checked in, and the bytes the player decodes are bytes a real encoder produced.
 enum MatroskaFixtures {
     /// One encoded packet: its bytes, its time in milliseconds, and whether a picture starts there.
+    /// With a duration, in milliseconds, it is written as a `BlockGroup` carrying it, as a subtitle is.
     struct Packet {
         let data: Data
         let milliseconds: Int
         var isKeyframe = true
-    }
-
-    /// A track to write: its Matroska codec ID, its private data, and its packets.
-    struct Track {
-        let number: UInt64
-        let isVideo: Bool
-        let codecID: String
-        let codecPrivate: Data?
-        let packets: [Packet]
-        var width = 64
-        var height = 64
-        var sampleRate = 48000.0
-        var channels = 2
-        /// Written only when set; Matroska reads a track with none as English.
-        var language: String?
-        /// Written only when off, as mkvmerge leaves it out when on.
-        var isDefault = true
+        var duration: Int?
     }
 
     /// An H.264 Matroska file `seconds` long with ten frames, and, when `sound` is set, a sound of
@@ -60,7 +45,7 @@ enum MatroskaFixtures {
         guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
         var packets: [Packet] = []
         var record: Data?
-        while let sample = output.copyNextSampleBuffer() {
+        for sample in await QuickViewMediaFixtures.samples(of: output) {
             guard let block = CMSampleBufferGetDataBuffer(sample) else { continue }
             if record == nil, let description = CMSampleBufferGetFormatDescription(sample) {
                 let atoms = CMFormatDescriptionGetExtension(
@@ -195,14 +180,22 @@ enum MatroskaFixtures {
         }
         throw CocoaError(.fileReadCorruptFile)
     }
+}
 
-    // MARK: - Writing EBML
+// MARK: - Writing EBML
 
-    /// A Matroska file of `tracks`, their packets interleaved by time into one cluster a second.
+extension MatroskaFixtures {
+    /// A Matroska file of `tracks`, their packets interleaved by time into one cluster a second. With
+    /// `inFileOrder`, the packets stay in the order given, as a track with B-frames stores them, and a
+    /// cluster starts at each key frame, its later blocks' times relative to it, negative for a
+    /// B-frame shown before it. With `indexed`, a `SeekHead` names `Cues` after the clusters, which
+    /// give each key picture's and each subtitle block's place and each subtitle's duration.
     nonisolated static func write(
         _ tracks: [Track],
         duration: Double,
         docType: String = "matroska",
+        inFileOrder: Bool = false,
+        indexed: Bool = false,
         to url: URL
     ) throws {
         let header = element(0x1A45DFA3, [
@@ -210,52 +203,84 @@ enum MatroskaFixtures {
             element(0x4282, Array(docType.utf8)), uint(0x4287, 4), uint(0x4285, 2)
         ].flatMap(\.self))
         let info = element(0x1549A966, uint(0x2AD7B1, 1_000_000) + float(0x4489, duration * 1000))
-        let entries = tracks.map { track -> [UInt8] in
-            var body = uint(0xD7, track.number) + uint(0x73C5, track.number) + uint(
-                0x83,
-                track.isVideo ? 1 : 2
-            )
-            body += element(0x86, Array(track.codecID.utf8))
-            if let language = track.language { body += element(0x22B59C, Array(language.utf8)) }
-            if !track.isDefault { body += uint(0x88, 0) }
-            if let codecPrivate = track.codecPrivate { body += element(0x63A2, [UInt8](codecPrivate)) }
-            if track.isVideo {
-                body += element(
-                    0xE0,
-                    uint(0xB0, UInt64(track.width)) + uint(0xBA, UInt64(track.height))
-                )
-            } else {
-                body += element(
-                    0xE1,
-                    float(0xB5, track.sampleRate) + uint(0x9F, UInt64(track.channels))
-                )
+        let head = info + element(0x1654AE6B, tracks.map(trackEntry).flatMap(\.self))
+        let given = tracks.flatMap { track in track.packets.map { (track.number, $0) } }
+        var groups: [(milliseconds: Int, packets: [(UInt64, Packet)])] = []
+        if inFileOrder {
+            for item in given {
+                if item.1.isKeyframe || groups.isEmpty { groups.append((item.1.milliseconds, [])) }
+                groups[groups.count - 1].packets.append(item)
             }
-            return element(0xAE, body)
+        } else {
+            let all = given.sorted { $0.1.milliseconds < $1.1.milliseconds }
+            for second in 0...Int(duration.rounded(.up)) {
+                let inCluster = all.filter { $0.1.milliseconds / 1000 == second }
+                guard !inCluster.isEmpty else { continue }
+                groups.append((second * 1000, inCluster))
+            }
         }
-        let all = tracks.flatMap { track in track.packets.map { (track.number, $0) } }
-            .sorted { $0.1.milliseconds < $1.1.milliseconds }
+        let indexedTracks = Set(tracks.filter { $0.isVideo || $0.isSubtitle }.map(\.number))
+        // Positions count from the segment's data, where the `SeekHead` comes first.
+        var at = indexed ? seekHead(cues: 0).count + head.count : 0
         var clusters: [UInt8] = []
-        for second in 0...Int(duration.rounded(.up)) {
-            let inCluster = all.filter { $0.1.milliseconds / 1000 == second }
-            guard !inCluster.isEmpty else { continue }
-            var body = uint(0xE7, UInt64(second * 1000))
-            for (track, packet) in inCluster {
-                let relative = Int16(packet.milliseconds - second * 1000)
-                var block = variableInteger(track)
-                block += [
-                    UInt8(truncatingIfNeeded: relative >> 8),
-                    UInt8(truncatingIfNeeded: relative)
-                ]
-                block.append(packet.isKeyframe ? 0x80 : 0)
-                body += element(0xA3, block + [UInt8](packet.data))
+        var points: [[UInt8]] = []
+        for group in groups {
+            let written = cluster(at: group.milliseconds, group.packets)
+            for ((track, packet), relative) in zip(group.packets, written.relative)
+                where indexedTracks.contains(track) && (packet.isKeyframe || packet.duration != nil) {
+                var position = uint(0xF7, track) + uint(0xF1, UInt64(at)) + uint(
+                    0xF0,
+                    UInt64(relative)
+                )
+                if let length = packet.duration, length > 0 {
+                    position += uint(0xB2, UInt64(length))
+                }
+                points.append(
+                    element(0xBB, uint(0xB3, UInt64(packet.milliseconds)) + element(0xB7, position))
+                )
             }
-            clusters += element(0x1F43B675, body)
+            clusters += written.bytes
+            at += written.bytes.count
         }
-        let segment = element(
-            0x18538067,
-            info + element(0x1654AE6B, entries.flatMap(\.self)) + clusters
+        var body = head + clusters
+        if indexed { body = seekHead(cues: UInt64(at)) + body + element(
+            0x1C53BB6B,
+            points.flatMap(\.self)
+        ) }
+        try Data(header + element(0x18538067, body)).write(to: url)
+    }
+
+    /// A `SeekHead` naming `Cues` at `position`, its size the same whatever the position.
+    nonisolated private static func seekHead(cues position: UInt64) -> [UInt8] {
+        element(
+            0x114D9B74,
+            element(0x4DBB, element(0x53AB, [0x1C, 0x53, 0xBB, 0x6B]) + uint(0x53AC, position))
         )
-        try Data(header + segment).write(to: url)
+    }
+
+    /// `track`'s `TrackEntry`.
+    nonisolated private static func trackEntry(_ track: Track) -> [UInt8] {
+        let type: UInt64 = track.isVideo ? 1 : track.isSubtitle ? 17 : 2
+        var body = uint(0xD7, track.number) + uint(0x73C5, track.number) + uint(0x83, type)
+        body += element(0x86, Array(track.codecID.utf8))
+        if let language = track.language { body += element(0x22B59C, Array(language.utf8)) }
+        if !track.isDefault { body += uint(0x88, 0) }
+        if track.isForced { body += uint(0x55AA, 1) }
+        if let name = track.name { body += element(0x536E, Array(name.utf8)) }
+        if let codecPrivate = track.codecPrivate { body += element(0x63A2, [UInt8](codecPrivate)) }
+        if let length = track.defaultDuration { body += uint(0x23E383, length) }
+        // An empty `ContentCompression`, which is zlib's, as mkvmerge writes for PGS.
+        if track.isZlib { body += element(0x6D80, element(0x6240, element(0x5034, []))) }
+        if track.isVideo {
+            var video = uint(0xB0, UInt64(track.width)) + uint(0xBA, UInt64(track.height))
+            if track.isInterlaced { video += uint(0x9A, 1) }
+            if let shown = track.displayWidth { video += uint(0x54B0, UInt64(shown)) }
+            if let shown = track.displayHeight { video += uint(0x54BA, UInt64(shown)) }
+            body += element(0xE0, video)
+        } else if !track.isSubtitle {
+            body += element(0xE1, float(0xB5, track.sampleRate) + uint(0x9F, UInt64(track.channels)))
+        }
+        return element(0xAE, body)
     }
 
     nonisolated private static func element(_ id: UInt32, _ body: [UInt8]) -> [UInt8] {
@@ -282,9 +307,73 @@ enum MatroskaFixtures {
     }
 }
 
+extension MatroskaFixtures {
+    /// A cluster at `milliseconds` of `packets`, each a simple block timed relative to it, and where each
+    /// block starts in the cluster's data, as an index gives it.
+    nonisolated fileprivate static func cluster(at milliseconds: Int, _ packets: [(UInt64, Packet)]) -> (
+        bytes: [UInt8],
+        relative: [Int]
+    ) {
+        var body = uint(0xE7, UInt64(milliseconds))
+        var relative: [Int] = []
+        for (track, packet) in packets {
+            relative.append(body.count)
+            let relative = Int16(packet.milliseconds - milliseconds)
+            var block = variableInteger(track)
+            block += [
+                UInt8(truncatingIfNeeded: relative >> 8),
+                UInt8(truncatingIfNeeded: relative)
+            ]
+            guard let duration = packet.duration else {
+                block.append(packet.isKeyframe ? 0x80 : 0)
+                body += element(0xA3, block + [UInt8](packet.data))
+                continue
+            }
+            // A `Block`'s flags carry no key-frame bit; a group with no reference is one.
+            block.append(0)
+            body += element(
+                0xA0,
+                element(0xA1, block + [UInt8](packet.data)) + uint(0x9B, UInt64(duration))
+            )
+        }
+        return (element(0x1F43B675, body), relative)
+    }
+}
+
 private extension Optional {
     nonisolated func orThrow() throws -> Wrapped {
         guard let self else { throw CocoaError(.fileReadUnknown) }
         return self
+    }
+}
+
+extension MatroskaFixtures {
+    /// A track to write: its Matroska codec ID, its private data, and its packets.
+    struct Track {
+        let number: UInt64
+        let isVideo: Bool
+        let codecID: String
+        let codecPrivate: Data?
+        let packets: [Packet]
+        var width = 64
+        var height = 64
+        /// The size to show the picture at, in pixels, written only when set.
+        var displayWidth: Int?
+        var displayHeight: Int?
+        /// The track's `DefaultDuration` in nanoseconds and its `FlagInterlaced`, written only when set.
+        var defaultDuration: UInt64?
+        var isInterlaced = false
+        var sampleRate = 48000.0
+        var channels = 2
+        /// Written only when set; Matroska reads a track with none as English.
+        var language: String?
+        /// Written only when off, as mkvmerge leaves it out when on.
+        var isDefault = true
+        /// A subtitle track (type 17), with no sound element; its name and `FlagForced`, written when set.
+        var isSubtitle = false
+        var name: String?
+        var isForced = false
+        /// Whether its packets are zlib streams, which the track then says.
+        var isZlib = false
     }
 }

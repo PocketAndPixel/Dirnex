@@ -58,6 +58,10 @@ struct QuickViewMediaReadout: Equatable {
     /// the one playing.
     var sounds: [QuickViewSoundTrack] = []
     var playingSound: UInt64?
+    /// The file's subtitle tracks, for the header's menu, when one of them can show (PLAN.md §M45 ▸
+    /// Slice 4), and the one showing, or `nil` for none.
+    var subtitles: [QuickViewSubtitleTrack] = []
+    var showingSubtitle: UInt64?
 }
 
 /// The name-and-position strip a Quick View draws across its top, with the × that closes the preview
@@ -96,6 +100,14 @@ final class QuickViewHeaderView: NSVisualEffectView {
     /// The sounds the menu was last built from, so the readout's tick, four a second, rebuilds it only
     /// when they change.
     var shownSounds: (sounds: [QuickViewSoundTrack], playing: UInt64?) = ([], nil)
+    /// "💬 English ⌄" after the sound when a movie has subtitles to show; a click lists them, with Off
+    /// (PLAN.md §M45 ▸ Slice 4). Internal, for the tests, as is the menu it opens.
+    let subtitleButton = NSButton()
+    let subtitleMenu = NSMenu()
+    /// What a pick in `subtitleMenu` does, with the track's `id`, or `nil` for Off. Set by the surface.
+    var onPickSubtitle: ((UInt64?) -> Void)?
+    /// The tracks the menu was last built from, for the reason `shownSounds` is kept.
+    var shownSubtitles: (tracks: [QuickViewSubtitleTrack], showing: UInt64?) = ([], nil)
     /// The constraints that keep the name and the close button clear of the two, active only while
     /// each is shown, for the reason `closeClearsSlideshow` is.
     var mediaConstraints = QuickViewHeaderMediaConstraints()

@@ -74,6 +74,57 @@ the specification by scripts/generate_dts_tables.py.
   DTSVectorTablesHighFrequency.swift by scripts/generate_dts_vector_tables.py,
   which records the source file's SHA-256.
 
+MPEG-4 Part 2 video decoder. Dirnex's decoder of MPEG-4 Visual's intra and
+predicted pictures (DirnexCore, Sources/MPEG4Video) is ported to Swift from
+Android's MPEG-4 decoder (https://source.android.com, frameworks/av,
+media/module/codecs/m4v_h263/dec at tag android-16.0.0_r1), Copyright (C)
+1998-2009 PacketVideo, licensed under the Apache License, Version 2.0, and
+changed; each ported file says which file it came from and how it was changed.
+Its code tables are generated into MPEG4Tables.swift by
+scripts/generate_mpeg4_tables.py, which records each source file's SHA-256.
+The decoder's folder carries this attribution notice:
+
+  Copyright (c) 2005-2008, The Android Open Source Project
+
+VC-1 video tables. Dirnex's VC-1 decoder (DirnexCore, Sources/VC1Video) is
+its own, written from SMPTE ST 421:2013 ("VC-1 Compressed Video Bitstream
+Format and Decoding Process", Copyright SMPTE), as docs/VC1-VIDEO.md describes.
+Its code, scan and quantizer tables, and nothing else, are numbers taken from
+FFmpeg (https://ffmpeg.org) at tag n9.1: libavcodec/msmpeg4_vc1_data.c,
+Copyright (c) 2001 Fabrice Bellard, Copyright (c) 2002-2004 Michael
+Niedermayer; libavcodec/vc1_vlc_data.h, vc1acdata.h and vc1data.c,
+copyright (c) 2006 Konstantin Shishkov, copyright (c) 2011 Mashiat Sarker
+Shakkhar; and libavcodec/wmv2data.c. FFmpeg licenses them under the GNU Lesser
+General Public License, version 2.1 or later. They are generated into
+VC1Tables.swift, VC1CoefficientCodes0.swift, VC1CoefficientCodes1.swift and
+VC1InterTables.swift by scripts/generate_vc1_tables.py, which records each
+source file's SHA-256.
+
+MS-MPEG-4 v3 and WMV1 video tables. Dirnex's MS-MPEG-4 v3 and WMV1 decoder
+(DirnexCore, Sources/VC1Video, MSMPEG4*.swift) is its own, written from
+docs/MSMPEG4-VIDEO.md, which describes FFmpeg's decoder in Dirnex's own words;
+the formats have no published specification. It reads the VC-1 codes and scans
+above and the MPEG-4 scans above. Its DC steps, P-picture macroblock code,
+inter-intra direction code and vector codes, and nothing else, are numbers
+taken from FFmpeg (https://ffmpeg.org) at tag n9.1:
+libavcodec/msmpeg4data.c, copyright (c) 2001 Fabrice Bellard, copyright (c)
+2002-2004 Michael Niedermayer. FFmpeg licenses it under the GNU Lesser General
+Public License, version 2.1 or later. They are generated into
+MSMPEG4Tables.swift, MSMPEG4VectorCode0.swift and MSMPEG4VectorCode1.swift by
+scripts/generate_msmpeg4_tables.py, which records the source file's SHA-256.
+
+Windows Media Audio tables. Dirnex's WMA decoder (DirnexCore, WMA*.swift) is
+its own, written from docs/WINDOWS-MEDIA.md, which describes FFmpeg's decoder
+in Dirnex's own words; WMA has no published specification. Its code, band and
+frequency tables, and nothing else, are numbers taken from FFmpeg
+(https://ffmpeg.org) at tag n9.1: libavcodec/wmadata.h, copyright (c) 2002 The
+FFmpeg Project; libavcodec/aactab.c, Copyright (c) 2005-2006 Oded Shimon,
+Copyright (c) 2006-2007 Maxim Gavrilov; and libavcodec/wma_freqs.c. FFmpeg
+licenses them under the GNU Lesser General Public License, version 2.1 or
+later. They are generated into WMATables.swift and WMACoefficientTables0.swift
+to WMACoefficientTables2.swift by scripts/generate_wma_tables.py, which records
+each source file's SHA-256.
+
 LICENSE TEXTS
 -------------
 

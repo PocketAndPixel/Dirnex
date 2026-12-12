@@ -175,7 +175,9 @@ struct AVIHeaderList {
         return stream
     }
 
-    private static func readFormat(_ body: Data, into stream: inout AVIStream) {
+    /// A `BITMAPINFOHEADER` or a `WAVEFORMATEX`, by the stream's kind. An ASF stream's type-specific
+    /// data holds the same two (`ASFStream`).
+    static func readFormat(_ body: Data, into stream: inout AVIStream) {
         switch stream.kind {
         case .video where body.count >= 40:
             var video = AVIStream.Video()

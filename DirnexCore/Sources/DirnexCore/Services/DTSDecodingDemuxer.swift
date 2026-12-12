@@ -102,6 +102,14 @@ public struct DTSDecodingDemuxer: MediaDemuxing {
         for track in decoders.keys { decoders[track]?.reset() }
         clocks = [:]
     }
+
+    public mutating func takeRead(track: UInt64) -> [MediaPacket] {
+        base.takeRead(track: track)
+    }
+
+    public mutating func readEarlier(track: UInt64) -> [MediaPacket]? {
+        base.readEarlier(track: track)
+    }
 }
 
 /// Times a run of sound by its samples: each packet starts where the one before ended, to the
@@ -135,7 +143,13 @@ public struct MediaSampleClock: Equatable, Sendable {
         return (statedTime, length)
     }
 
-    private func nanoseconds(_ count: Int) -> Int64 {
+    /// Where the run's last packet ended, or `nil` before the first.
+    public var end: Int64? {
+        anchor.map { $0 + nanoseconds(samples) }
+    }
+
+    /// How long `count` samples play, in nanoseconds.
+    public func nanoseconds(_ count: Int) -> Int64 {
         Int64((Double(count) * 1_000_000_000 / sampleRate).rounded())
     }
 }

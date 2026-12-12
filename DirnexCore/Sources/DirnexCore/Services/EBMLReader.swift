@@ -66,6 +66,32 @@ struct EBMLReader {
         try bytes(at: offset, count: 1).first
     }
 
+    /// Holds the `count` bytes from `offset` in the window, fewer where the file ends, reading only
+    /// what it lacks: a reader that has just read an element's header there holds the start of the
+    /// element already (`MatroskaFile.loadCluster(from:)`).
+    mutating func hold(from offset: UInt64, count: Int) throws {
+        guard count > 0, offset < length else { return }
+        let end = offset + min(UInt64(count), length - offset)
+        let windowEnd = windowStart + UInt64(window.count)
+        guard offset >= windowStart, offset <= windowEnd else {
+            window = try [UInt8](source.read(at: offset, count: Int(end - offset)))
+            windowStart = offset
+            return
+        }
+        guard end > windowEnd else { return }
+        let tail = try source.read(at: windowEnd, count: Int(end - windowEnd))
+        window.removeFirst(Int(offset - windowStart))
+        windowStart = offset
+        window.append(contentsOf: tail)
+    }
+
+    /// The bytes of `range` when the window holds them all, or `nil`.
+    func held(_ range: Range<UInt64>) -> ArraySlice<UInt8>? {
+        let windowEnd = windowStart + UInt64(window.count)
+        guard range.lowerBound >= windowStart, range.upperBound <= windowEnd else { return nil }
+        return window[Int(range.lowerBound - windowStart)..<Int(range.upperBound - windowStart)]
+    }
+
     // MARK: - Headers
 
     /// The element whose header starts at `offset`, or `nil` when the file ends there.

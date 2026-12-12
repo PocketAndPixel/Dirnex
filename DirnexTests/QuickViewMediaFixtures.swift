@@ -5,19 +5,33 @@ import Foundation
 /// Files for Quick View's player tests (PLAN.md §M42), written by the system's own encoders so nothing
 /// binary is checked in, and small enough to make in a test's time.
 enum QuickViewMediaFixtures {
-    /// An H.264 movie `seconds` long, 64 × 64 in ten frames, each frame a different grey so a decoder
-    /// has something to decode. One second unless a test needs playback to outlast a slow poll: under
-    /// a full run the main actor has been seen to wait past ten seconds for its turn.
-    nonisolated static func writeMovie(to url: URL, seconds: Int = 1) async throws {
+    /// One of the core's MP4 and MOV fixtures (`scripts/generate_mp4_fixtures.py`): a 20 s film with
+    /// several sounds and text tracks, which `AVAssetWriter` cannot write.
+    nonisolated static func mp4(_ name: String) -> URL {
+        URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "DirnexCore/Tests/DirnexCoreTests/Fixtures/MP4/\(name)")
+    }
+
+    /// An H.264 movie `seconds` long, 64 × 64 in `frames` frames, each frame a different grey so a decoder
+    /// has something to decode, and each a key frame with `everyFrameKey`. One second unless a test
+    /// needs playback to outlast a slow poll: under a full run the main actor has been seen to wait past
+    /// ten seconds for its turn.
+    nonisolated static func writeMovie(
+        to url: URL,
+        seconds: Int = 1,
+        frames: Int = 10,
+        everyFrameKey: Bool = false
+    ) async throws {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-        let input = AVAssetWriterInput(
-            mediaType: .video,
-            outputSettings: [
-                AVVideoCodecKey: AVVideoCodecType.h264,
-                AVVideoWidthKey: 64,
-                AVVideoHeightKey: 64
-            ]
-        )
+        var settings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: 64,
+            AVVideoHeightKey: 64
+        ]
+        if everyFrameKey {
+            settings[AVVideoCompressionPropertiesKey] = [AVVideoMaxKeyFrameIntervalKey: 1]
+        }
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         input.expectsMediaDataInRealTime = false
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(
             assetWriterInput: input,
@@ -28,18 +42,18 @@ enum QuickViewMediaFixtures {
         writer.add(input)
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         writer.startSession(atSourceTime: .zero)
-        for frame in 0..<10 {
+        for frame in 0..<frames {
             while !input.isReadyForMoreMediaData {
                 try await Task.sleep(for: .milliseconds(5))
             }
-            let buffer = try pixelBuffer(grey: UInt8(40 + frame * 20))
-            let time = CMTime(value: CMTimeValue(frame * seconds), timescale: 10)
+            let buffer = try pixelBuffer(grey: UInt8(40 + frame % 10 * 20))
+            let time = CMTime(value: CMTimeValue(frame * seconds), timescale: CMTimeScale(frames))
             guard adaptor.append(buffer, withPresentationTime: time) else {
                 throw writer.error ?? CocoaError(.fileWriteUnknown)
             }
         }
         input.markAsFinished()
-        writer.endSession(atSourceTime: CMTime(value: CMTimeValue(10 * seconds), timescale: 10))
+        writer.endSession(atSourceTime: CMTime(value: CMTimeValue(seconds), timescale: 1))
         await writer.finishWriting()
         guard writer.status == .completed else {
             throw writer.error ?? CocoaError(.fileWriteUnknown)
@@ -101,7 +115,7 @@ enum QuickViewMediaFixtures {
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         writer.startSession(atSourceTime: .zero)
         for (input, output) in sources {
-            while let sample = output.copyNextSampleBuffer() {
+            for sample in await samples(of: output) {
                 while !input.isReadyForMoreMediaData {
                     try await Task.sleep(for: .milliseconds(2))
                 }
@@ -113,6 +127,26 @@ enum QuickViewMediaFixtures {
         readers.removeAll()
         guard writer.status == .completed else {
             throw writer.error ?? CocoaError(.fileWriteUnknown)
+        }
+    }
+
+    private nonisolated static let readQueue = DispatchQueue(label: "QuickViewMediaFixtures.read")
+
+    /// Every sample `output` has, read one file at a time off Swift's own threads.
+    ///
+    /// `copyNextSampleBuffer` blocks until Core Media has read the file, which it does on a global queue,
+    /// and that gets no thread while every one of Swift's is blocked. Sixteen tests each making a film
+    /// at once, on a Mac with sixteen, stopped the run for good (2026-12-12, docs/NOTES.md ▸ Testing).
+    nonisolated static func samples(of output: AVAssetReaderTrackOutput) async -> [CMSampleBuffer] {
+        nonisolated(unsafe) let output = output
+        return await withCheckedContinuation { continuation in
+            readQueue.async {
+                nonisolated(unsafe) var samples: [CMSampleBuffer] = []
+                while let sample = output.copyNextSampleBuffer() {
+                    samples.append(sample)
+                }
+                continuation.resume(returning: samples)
+            }
         }
     }
 

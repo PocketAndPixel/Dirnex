@@ -213,7 +213,14 @@ struct H264PictureOrderTests {
         let picture = order.picture(
             in: [H264TestWriter.sequence(sequence), H264TestWriter.picture(), slice]
         )
-        #expect(picture == .init(order: 0, isIDR: true, isReference: true, isIntra: true))
+        #expect(picture == .init(
+            order: 0,
+            isIDR: true,
+            isReference: true,
+            isIntra: true,
+            isField: false,
+            topFieldFirst: nil
+        ))
         #expect(order.knowsParameters)
     }
 }

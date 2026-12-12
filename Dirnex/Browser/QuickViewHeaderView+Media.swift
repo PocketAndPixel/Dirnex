@@ -7,6 +7,9 @@ import DirnexCore
 struct QuickViewHeaderMediaConstraints {
     var nameClearsPlayback: NSLayoutConstraint?
     var nameClearsSound: NSLayoutConstraint?
+    var nameClearsSubtitle: NSLayoutConstraint?
+    var subtitleAfterSound: NSLayoutConstraint?
+    var subtitleAfterPlayback: NSLayoutConstraint?
     var factsBesidePosition: NSLayoutConstraint?
     var factsBesideSlideshow: NSLayoutConstraint?
     var closeClearsFacts: NSLayoutConstraint?
@@ -41,7 +44,8 @@ extension QuickViewHeaderView {
             for: .horizontal
         )
         buildSoundButton()
-        for view in [playbackButton, soundButton, factsLabel] {
+        buildSubtitleButton()
+        for view in [playbackButton, soundButton, subtitleButton, factsLabel] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -53,8 +57,16 @@ extension QuickViewHeaderView {
                 constant: 10
             ),
             soundButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            subtitleButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             factsLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
+        for button in [soundButton, subtitleButton] {
+            let symbol = button.widthAnchor.constraint(
+                greaterThanOrEqualToConstant: Self.smallestMediaMenu
+            )
+            symbol.priority = QuickViewHeaderPriority.mediaMenu
+            symbol.isActive = true
+        }
         mediaConstraints = QuickViewHeaderMediaConstraints(
             nameClearsPlayback: nameLabel.leadingAnchor.constraint(
                 greaterThanOrEqualTo: playbackButton.trailingAnchor,
@@ -63,6 +75,18 @@ extension QuickViewHeaderView {
             nameClearsSound: nameLabel.leadingAnchor.constraint(
                 greaterThanOrEqualTo: soundButton.trailingAnchor,
                 constant: 12
+            ),
+            nameClearsSubtitle: nameLabel.leadingAnchor.constraint(
+                greaterThanOrEqualTo: subtitleButton.trailingAnchor,
+                constant: 12
+            ),
+            subtitleAfterSound: subtitleButton.leadingAnchor.constraint(
+                equalTo: soundButton.trailingAnchor,
+                constant: 10
+            ),
+            subtitleAfterPlayback: subtitleButton.leadingAnchor.constraint(
+                equalTo: playbackButton.trailingAnchor,
+                constant: 10
             ),
             factsBesidePosition: factsLabel.trailingAnchor.constraint(
                 equalTo: positionLabel.leadingAnchor,
@@ -110,7 +134,12 @@ extension QuickViewHeaderView {
         mediaConstraints.factsBesidePosition?.isActive = !facts.isEmpty && !besideSlideshow
         mediaConstraints.closeClearsFacts?.isActive = !facts.isEmpty
         showSounds(of: media)
+        showSubtitles(of: media)
     }
+
+    /// The sound's and the subtitles' button at its narrowest: its symbol and "…". Under 24 pt it shows a
+    /// letter cut short instead.
+    private static let smallestMediaMenu: CGFloat = 26
 
     @objc private func playbackClicked(_ sender: NSButton) {
         onTogglePlayback?()
@@ -172,12 +201,13 @@ extension QuickViewHeaderView {
             soundMenu.addItem(item)
         }
         let current = sounds.first { $0.id == playing }
-        soundButton.attributedTitle = Self.soundTitle(current?.title ?? "")
+        soundButton.attributedTitle = Self.chevronTitle(current?.title ?? "")
         soundButton.toolTip = current?.line
     }
 
-    /// "English ⌄" in the readout's font and color, the chevron saying a click opens a list.
-    private static func soundTitle(_ language: String) -> NSAttributedString {
+    /// "English ⌄" in the readout's font and color, the chevron saying a click opens a list. The sound's
+    /// and the subtitles' (`+Subtitles`).
+    static func chevronTitle(_ language: String) -> NSAttributedString {
         let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         let title = NSMutableAttributedString(
             string: language + " ",

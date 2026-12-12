@@ -70,14 +70,23 @@ extension QuickViewPreviewView {
         flipGate.isLoading = true
         let asset = AVURLAsset(url: url)
         let language = view.soundLanguage
+        let picks = trackPicks.picks
         Task { [weak self] in
             let opened = await MediaSummary.load(asset)
             var refused: Refusal?
             var sounds: QuickViewAudibleOptions?
+            var subtitles: QuickViewMP4Subtitles.Opened?
             if opened?.isPlayable == true {
-                sounds = await QuickViewAudibleOptions.load(asset)
+                let file = await MP4File.load(asset)
+                sounds = await QuickViewAudibleOptions.load(asset, names: file)
+                subtitles = await QuickViewMP4Subtitles.Opened.load(asset, file: file)
             } else {
-                refused = await Self.refusal(for: url, opened?.summary, language: language)
+                refused = await Self.refusal(
+                    for: url,
+                    opened?.summary,
+                    picks: picks,
+                    language: language
+                )
             }
             guard let self, token == loadToken else { return }
             let icon = NSWorkspace.shared.icon(forFile: url.path)
@@ -92,7 +101,12 @@ extension QuickViewPreviewView {
                 )
             case nil:
                 if let opened {
-                    view.show(AVPlayerItem(asset: asset), summary: opened.summary, sounds: sounds)
+                    view.show(
+                        AVPlayerItem(asset: asset),
+                        summary: opened.summary,
+                        sounds: sounds,
+                        subtitles: subtitles
+                    )
                 }
             }
             // Asked here, once the file is up, so a change in Settings applies from the next file.
@@ -101,9 +115,9 @@ extension QuickViewPreviewView {
         }
     }
 
-    /// What becomes of a file AVFoundation will not play: the core's own player for a Matroska, WebM
-    /// or AVI file this Mac can decode (PLAN.md §M42 ▸ Slices 4 and 5), with what the file's own
-    /// headers say it holds, and the card for everything else.
+    /// What becomes of a file AVFoundation will not play: the core's own player for a Matroska, WebM,
+    /// AVI or ASF file this Mac can decode (PLAN.md §M42 ▸ Slices 4 and 5, §M44 ▸ Slice 1), with what
+    /// the file's own headers say it holds, and the card for everything else.
     enum Refusal {
         case sampleBuffer(SampleBufferPreparation, MediaSummary)
         case card(QuickViewMediaCard.Content)
@@ -114,15 +128,18 @@ extension QuickViewPreviewView {
     private enum CoreRead: Sendable {
         case matroska(MatroskaFile)
         case avi(AVIFile)
+        case asf(ASFFile)
         case other(MediaContainer?)
     }
 
     /// The refusal for `url`, read off the main actor: its first bytes; for Matroska and WebM its head,
     /// and the first cluster when its picture is VP9; for an AVI its headers, its index and each
-    /// stream's first chunk. A file the core plays opens on its sound in `language`, the app's.
+    /// stream's first chunk; for an ASF file its headers and each stream's first object. A file the core
+    /// plays opens on the tracks last picked (`picks`), or those in `language`, the app's.
     private static func refusal(
         for url: URL,
         _ summary: MediaSummary?,
+        picks: MediaTrackPicks,
         language: String?
     ) async -> Refusal {
         let core = await BlockingWork.run { () -> CoreRead in
@@ -138,6 +155,10 @@ extension QuickViewPreviewView {
                 return (try? AVIFile(source: FileByteSource(url: url))).map(CoreRead.avi) ?? .other(
                     container
                 )
+            case .asf:
+                return (try? ASFFile(source: FileByteSource(url: url))).map(CoreRead.asf) ?? .other(
+                    container
+                )
             default:
                 return .other(container)
             }
@@ -146,7 +167,7 @@ extension QuickViewPreviewView {
         case let .matroska(file):
             let described = MediaSummary(matroska: file)
             if let preparation = await BlockingWork.run({
-                SampleBufferPreparation.prepare(file, language: language)
+                SampleBufferPreparation.prepare(file, picks: picks, language: language)
             }) {
                 return .sampleBuffer(preparation, described)
             }
@@ -154,20 +175,28 @@ extension QuickViewPreviewView {
         case let .avi(file):
             let described = MediaSummary(avi: file)
             if let preparation = await BlockingWork.run({
-                SampleBufferPreparation.prepare(file, language: language)
+                SampleBufferPreparation.prepare(file, picks: picks, language: language)
             }) {
                 return .sampleBuffer(preparation, described)
             }
             return .card(cardContent(for: url, sniffed: .avi, read: described))
+        case let .asf(file):
+            let described = MediaSummary(asf: file)
+            if let preparation = await BlockingWork.run({
+                SampleBufferPreparation.prepare(file, picks: picks, language: language)
+            }) {
+                return .sampleBuffer(preparation, described)
+            }
+            return .card(cardContent(for: url, sniffed: .asf, read: described))
         case let .other(container):
             return .card(cardContent(for: url, sniffed: container, read: summary))
         }
     }
 
     /// What the card says for `url`: its name, the container its first bytes name, and what it holds,
-    /// as AVFoundation read it or, for Matroska, WebM and AVI, which AVFoundation refuses without a
-    /// word, as the file's own headers say (PLAN.md §M42 ▸ Slices 3 and 5). A cloud placeholder never
-    /// gets this far.
+    /// as AVFoundation read it or, for Matroska, WebM, AVI and ASF, which AVFoundation refuses without a
+    /// word, as the file's own headers say (PLAN.md §M42 ▸ Slices 3 and 5, §M44 ▸ Slice 1). A cloud
+    /// placeholder never gets this far.
     ///
     /// Opening a Matroska file reads its head and nothing else: the film's tracks are in its first
     /// 6 KiB, and its cues, 10 GB further on, are left where they are.
@@ -206,6 +235,13 @@ extension QuickViewPreviewView {
         revealFloatingHeader()
     }
 
+    /// ⌥⌘T: the next subtitle track, or none after the last, with a faded full-screen header brought
+    /// back to name it.
+    func selectNextMediaSubtitle() {
+        mediaView?.selectNextSubtitle()
+        revealFloatingHeader()
+    }
+
     /// Stand the player down unless `url` is a file it will be asked to show, which is called from
     /// `show` for every file: the one funnel, so no backend has to remember the player, and a sound
     /// never goes on under the next file whatever draws it.
@@ -239,13 +275,15 @@ extension QuickViewPreviewView {
         return view
     }
 
-    /// Make `view` this surface's player: pinned over the content, and telling this surface's header
-    /// what it plays.
+    /// Make `view` this surface's player: pinned over the content, telling this surface's header what it
+    /// plays, and keeping what is picked in it where this surface does.
     private func attachMediaView(_ view: QuickViewMediaView) {
         pin(view, inside: content)
+        view.trackPicks = trackPicks
         view.onReadoutChange = { [weak self] in self?.refreshCaption() }
         headerView?.onTogglePlayback = { [weak self] in self?.mediaView?.togglePlayback() }
         headerView?.onPickSound = { [weak self] id in self?.mediaView?.selectSound(id) }
+        headerView?.onPickSubtitle = { [weak self] id in self?.mediaView?.selectSubtitle(id) }
         mediaView = view
     }
 

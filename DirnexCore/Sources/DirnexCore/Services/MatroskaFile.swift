@@ -11,7 +11,8 @@ public enum MatroskaError: Error, Equatable, Sendable {
     case tooLarge(offset: UInt64)
     /// The file ends before something it promised: its tracks, or an element its header began.
     case truncated
-    /// Frames of a track whose encoding this reader does not undo (`MatroskaFrameEncoding`).
+    /// A frame whose encoding this reader does not undo, or a compressed one that is damaged
+    /// (`MatroskaFrameEncoding`).
     case unreadableFrames(track: UInt64)
 }
 

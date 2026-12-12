@@ -11,6 +11,8 @@ import AVFoundation
 final class QuickViewSampleBufferView: NSView {
     /// Hosts the player's display layer. Internal, for the tests.
     let pictureView = NSView()
+    /// The subtitles, over the picture (PLAN.md §M45 ▸ Slice 4). Internal, for the media view.
+    let subtitleView = QuickViewSubtitleView()
     private let iconView = NSImageView()
     /// The file's place, which a click or a drag moves. Internal, for the tests and the surface's hit
     /// test, which lets the mouse through to it alone.
@@ -42,10 +44,11 @@ final class QuickViewSampleBufferView: NSView {
         // live 2026-11-21: following a light window's, its track and its played part were dark on
         // black, and only the knob could be seen.
         timelineStrip.appearance = NSAppearance(named: .darkAqua)
-        for view in [pictureView, iconView, timelineStrip, timeline] {
+        for view in [pictureView, subtitleView, iconView, timelineStrip, timeline] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
         addSubview(pictureView)
+        addSubview(subtitleView)
         addSubview(iconView)
         addSubview(timelineStrip)
         timelineStrip.addSubview(timeline)
@@ -54,6 +57,10 @@ final class QuickViewSampleBufferView: NSView {
             pictureView.trailingAnchor.constraint(equalTo: trailingAnchor),
             pictureView.topAnchor.constraint(equalTo: topAnchor),
             pictureView.bottomAnchor.constraint(equalTo: timelineStrip.topAnchor),
+            subtitleView.leadingAnchor.constraint(equalTo: pictureView.leadingAnchor),
+            subtitleView.trailingAnchor.constraint(equalTo: pictureView.trailingAnchor),
+            subtitleView.topAnchor.constraint(equalTo: pictureView.topAnchor),
+            subtitleView.bottomAnchor.constraint(equalTo: pictureView.bottomAnchor),
             iconView.centerXAnchor.constraint(equalTo: pictureView.centerXAnchor),
             iconView.centerYAnchor.constraint(equalTo: pictureView.centerYAnchor),
             iconView.widthAnchor.constraint(equalToConstant: 128),
@@ -83,14 +90,18 @@ final class QuickViewSampleBufferView: NSView {
         }
         iconView.image = player.displayLayer == nil ? icon : nil
         iconView.isHidden = player.displayLayer != nil
+        subtitleView.pictureSize = player.pictureSize
+        subtitleView.show(player.shownCues)
         update(seconds: 0, duration: player.duration)
     }
 
-    /// Let the picture go.
+    /// Let the picture go, and its subtitles.
     func clear() {
         displayLayer?.removeFromSuperlayer()
         displayLayer = nil
         iconView.image = nil
+        subtitleView.show([])
+        subtitleView.pictureSize = nil
     }
 
     /// Move the timeline to `seconds` of `duration`, unless the mouse is moving it: a drag is the

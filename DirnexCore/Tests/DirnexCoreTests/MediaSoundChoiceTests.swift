@@ -70,6 +70,7 @@ struct MediaSoundChoiceTests {
         let soundLanguage: String?
         var isDefault = false
         var isSecondarySound = false
+        var name: String?
     }
 
     @Test(
@@ -208,5 +209,18 @@ struct MediaSoundChoiceTests {
         #expect(KeyBindings().conflicts(for: command.id).isEmpty)
         let playPause = try #require(ids.firstIndex(of: "view.quickViewPlayPause"))
         #expect(ids.firstIndex(of: command.id) == playPause + 1)
+    }
+
+    @Test("Next Subtitle Track is a conflict-free View command on ⌥⌘T, after Next Audio Track")
+    func subtitleCommand() throws {
+        let ids = CommandCatalog.all.map(\.id)
+        let command = try #require(
+            CommandCatalog.all.first { $0.id == "view.quickViewNextSubtitle" }
+        )
+        #expect(command.category == .view)
+        #expect(command.shortcut == CommandShortcut(key: "t", modifiers: [.command, .option]))
+        #expect(KeyBindings().conflicts(for: command.id).isEmpty)
+        let sound = try #require(ids.firstIndex(of: "view.quickViewNextAudioTrack"))
+        #expect(ids.firstIndex(of: command.id) == sound + 1)
     }
 }

@@ -39,6 +39,11 @@ ExportOptions.plist
 # Fixtures generated locally
 /.fixtures/
 
+# Real files on the developer's own Mac that a live test reads where they are, too large or too
+# private to commit, each a link to wherever they are kept (`raw`: QuickViewRAWPreviewTests). A test
+# skips when its link is missing, as on CI.
+/.live-fixtures/
+
 # Editor
 .idea/
 *.swp

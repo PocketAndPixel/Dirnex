@@ -56,7 +56,9 @@ extension MediaCodecName {
     static let windowsVideoNames: [String: String] = [
         "XVID": "MPEG-4", "DIVX": "MPEG-4", "DX50": "MPEG-4", "FMP4": "MPEG-4", "MP4V": "MPEG-4",
         "MP4S": "MPEG-4", "M4S2": "MPEG-4", "3IV2": "MPEG-4",
-        "DIV3": "MPEG-4 v3", "DIV4": "MPEG-4 v3", "MP43": "MPEG-4 v3", "MP42": "MPEG-4 v2",
+        "DIV3": "MPEG-4 v3", "DIV4": "MPEG-4 v3", "DIV5": "MPEG-4 v3", "DIV6": "MPEG-4 v3",
+        "MP43": "MPEG-4 v3", "MPG3": "MPEG-4 v3", "DVX3": "MPEG-4 v3", "AP41": "MPEG-4 v3",
+        "COL0": "MPEG-4 v3", "COL1": "MPEG-4 v3", "3IVD": "MPEG-4 v3", "MP42": "MPEG-4 v2",
         "H264": "H.264", "X264": "H.264", "AVC1": "H.264", "DAVC": "H.264",
         "HEVC": "HEVC", "H265": "HEVC", "HVC1": "HEVC",
         "WVC1": "VC-1", "WMV1": "Windows Media Video", "WMV2": "Windows Media Video",

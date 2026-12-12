@@ -342,6 +342,14 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     nested archive, the code-page chooser's read) while synchronous tests held the cooperative
     threads. So CI runs the app tests one at a time (`-parallel-testing-enabled NO`, which Swift
     Testing honors: each test finishes before the next starts), and local runs stay parallel.
+  - **A fixture that reads through AVFoundation freezes a run on a Mac of any size, given enough of
+    them.** Seen 2026-12-12 on a Mac with 16 cooperative threads: with one more test added, sixteen built
+    a film at once, and the run stopped there and never finished. Each sat in
+    `AVAssetReaderTrackOutput.copyNextSampleBuffer`, which waits for Core Media to read the file on a
+    global queue, and that queue got no thread. `sample` on the host showed all 16 `…cooperative`
+    threads there, and `FigReadSchedulerExpediteRequest` in a `dispatch_group_wait`. The same suites
+    had passed without that test an hour before. The fixtures now read on a serial queue of their own
+    (`QuickViewMediaFixtures.samples`).
   - **A crash in CI says only "Test crashed with signal segv."** against the running test, and
     `xcodebuild` restarts the host for the rest. The stack is in the runner's crash report, which
     CI copies out and prints (`scripts/print_crash_reports.py`, the "Crash reports" step). The first
@@ -654,6 +662,17 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     run logged none.
 
 ### Waits, run loops and timing
+
+- **In a full run a run-loop timer can go seconds without a turn, so a test cannot count on catching
+  a short state while playing.** Seen 2026-12-11 (M45 Slice 5) on `drawnAsTheClockMoves`: the
+  player's 20 Hz `.common`-mode timer told the overlay nothing at all over 4.5 s of play. That test
+  failed in 3 of 5 full runs, and alone it always passed. A longer wait cannot help when the line
+  shows for 2 s. The fix makes the state outlast the stall: a 20 s film whose line shows from 2 s to
+  the end, waited for. The test records whether the film was playing at each tell, so a tell after
+  the end does not count. A fault that froze the poll while playing still failed it.
+  - **A pixel loop on the main actor is one such stall.** `NSBitmapImageRep.colorAt` over a 1280×720
+    view at 2× took 5 s alone and 57 s in a full run. Reading only the drawn strip as bytes took
+    0.03 s. That was not the whole cause above: the test failed once more after the fix.
 
 - **A test's "passed after" includes its wait for the main actor, so a slow figure is not a slow
   child.** Seen 2026-11-18 (M40 Slice 4): the `@MainActor` tests that run an `osascript` took 30–47 s
@@ -1198,6 +1217,12 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
 
 ### Negative controls
 
+- **A script that scores controls from Swift Testing's output must count only the cases that
+  recorded an issue.** Met 2026-12-09 on PLAN.md §M43 Slice 5: a runner matched `name → "…"` to list
+  the fixtures that caught each mutation, and every one of 22 mutations was "caught" by all 16
+  fixtures, the untouched progressive ones among them. A passing case prints its argument in the same
+  form. Match `recorded an issue with N argument…` instead, where N is the test's own count of
+  arguments, and look for one control that should pass before trusting a run where none did.
 - **A control harness that restores from somewhere other than where it saved restores nothing, and
   the controls pile up.** Met 2026-11-20 on M42 Slice 4: a shell function saved its backup with
   `cp f /tmp/ctl.bak || cp f "$TMPDIR/ctl.bak"` and restored from `$TMPDIR`, the first `cp` had
@@ -3891,6 +3916,10 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     side, and a first fix that set the strip at 470 and 490, reasoned as half that a point of header,
     moved nothing. Anything in a pane that may give way sits below 250, and siblings below it give
     way in priority order, the lowest wholly first (`QuickViewHeaderPriority`).
+  - **A button squeezed to nothing takes its menu with it.** Seen 2026-12-12: in a 560 pt pane, a
+    film's 58-letter name left the sound's and the subtitles' buttons no width, and nothing on screen
+    said they were there. A minimum width ranked above the name keeps each one's symbol
+    (`QuickViewHeaderPriority.mediaMenu`). Try such a header with a name as long as real files have.
   - **Press at 250.5 to test it.** A pane too wide to need squeezing passes whatever the priorities
     are: the header's English styles fit even a 260 pt pane once "(no JavaScript)" has gone, so the
     pane tests passed with the styles at 251. A width wanted at 250.5 is what every piece below the
@@ -4120,6 +4149,12 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     the view's `needsDisplay` and leaves its layer untouched (probed, so the first test read a nil
     fill). Then `window.appearance = …` plus `chip.displayIfNeeded()` drives the real mechanism,
     the appearance made current included (`TabChipAppearanceTests`).
+
+- **To check an exact colour a view draws, draw it into an sRGB `CGContext`, not into
+  `bitmapImageRepForCachingDisplay`.** That bitmap is in the display's colour space, so a pure sRGB yellow
+  read back from it was off by far more than a level, and differently on another Mac (2026-12-13). With a
+  `CGContext` made on `CGColorSpace.sRGB` and `NSGraphicsContext(cgContext:flipped:)` current,
+  `draw(_:)` gave the bytes back exact (`QuickViewPictureSubtitleTests`).
 
 ### Progress and status displays
 
@@ -4455,8 +4490,8 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     accessibility tree (a play/pause toggle and an `AXSlider` titled "timeline"), so a background
     screenshot shows a bare picture with the controls still findable. A video's position can be read
     from two zoomed captures a few seconds apart; the shell's `screencapture -l` needs Screen
-    Recording, which it does not have here. Use a clip with no audio track (`sample-1080p.mts` in
-    `~/swtest/video`) when a live run has to play something.
+    Recording, which it does not have here. Use a clip with no audio track (`sample-1080p.mts` among
+    Oleg's container samples) when a live run has to play something.
   - **A control on a strip that is dark in both appearances still draws for the window's.** The
     Matroska timeline is an `NSSlider` on black under the picture, and in the light appearance its
     track and its played part were dark on black, so only the knob showed (seen live 2026-11-21,
@@ -4482,6 +4517,13 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   wrote an *empty* `ContentCompression` for every PGS subtitle track, and `ContentCompAlgo`'s default
   is 0, zlib, so those tracks are compressed although nothing in the file says the word. RFC 8794 reads
   an empty integer element as its default too (`EBMLReader.unsigned` answers `nil` for it).
+  - **mkvmerge 6.8 cut every PGS display set into a block a segment, and its index cannot find one.**
+    Measured 2026-12-13 over 499 PGS tracks in 131 files (PLAN.md §M45 ▸ Slice 8,
+    docs/PGS-SUBTITLES.md ▸ In Matroska). Each block is a `BlockGroup` with `BlockDuration` 0, only the
+    composition's has the time the set shows at, and the index gives every block of one time the place of
+    the last of them. Reading the blocks through the index gave 506 000 ends against 196 000
+    compositions; walking the clusters gave one for one. The cluster it names is right, so look back for a
+    line by clusters, not by position. The same version's text tracks are indexed well, one block a line.
   - **Every muxer seen put `Info` and `Tracks` before the first cluster and the cues after the last,
     named by a `SeekHead` at the start.** Positions in a `SeekHead` and in the cues count from the
     segment's data, not the file. mkvmerge 3.4 also wrote a second `SeekHead` at the end of the film
@@ -4570,9 +4612,22 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   play at once.** Probed 2026-11-21 (PLAN.md §M42 ▸ Sound tracks) over two MP4s written by
   `AVAssetWriter`, two AAC tracks each. With an `AVAssetWriterInputGroup` the asset has an audible
   `AVMediaSelectionGroup`, one track enabled, and AVPlayer plays the option selected. Without one both
-  tracks are enabled, there is no group, and AVPlayer mixes them, as QuickTime Player does. So only a
-  group is a menu of languages. FFmpeg's MP4 muxer puts every sound in one group (the codec type is
-  the group number), so most files with several languages have one.
+  tracks are enabled, there is no group, and AVPlayer mixes them, as QuickTime Player does. FFmpeg's MP4
+  muxer puts every sound in one group (the codec type is the group number), so most files with several
+  languages have one.
+  - **Not every film does.** Found 2026-12-12: four MP4 films from Dolby's muxer (ftyp `mp42`, `dby1`)
+    enable every track and write `alternate_group` 0 everywhere, and AVPlayer played their seven to
+    nine dubs over one another (an audio tap on each ran). Dirnex takes sounds in no group for
+    alternatives when they name two languages or more (`MediaSoundChoice.areLanguages`).
+  - **One sound of an ungrouped file is chosen with `AVPlayerItemTrack.isEnabled`.** `item.tracks` is
+    filled as soon as the item is made from an asset that has loaded `.tracks`. Flags set before
+    `replaceCurrentItem` held through ready and play, so no other sound was ever heard. A switch while
+    playing or paused keeps the clock's place.
+  - **AVFoundation counts an AC-3 sound's channels from the codec's own box (`dac3`), and an empty box
+    reads as stereo.** Found 2026-12-12: those films mark 7.1 E-AC-3 `ac-3` and leave `dac3` all zero,
+    so the menu said "2.0" for it. The sample entry's own count was right (8). It is worth reading
+    only above two, since muxers write 2 there for any sound, and not from QuickTime's version 2
+    description, which always says 3 (`MP4Track.channels`).
   - **Left alone, AVPlayer selects by the system's languages, not the app's, and over the file's
     default.** The grouped file's default was Russian, and it played English, the first of the Mac's
     languages. An `AVPlayerItem.select(_:in:)` made before the item goes up holds over that pick, with
@@ -4583,6 +4638,35 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   - **`AVPlayerItem.mediaSelectionDidChangeNotification` is how a pick in AVKit's own menu is heard.**
     AVPlayerView's inline controls draw an audio menu of their own for a file with a group, and while
     paused nothing else changes to say the sound did.
+- **AVFoundation draws an MP4's or MOV's subtitles only from an alternate group, and an
+  `AVPlayerView` picks its own.** Probed 2026-12-12 (PLAN.md §M45 ▸ Slice 7) on FFmpeg's files, the
+  same with their groups cleared, and four real films. Ink was counted in a window's own pixels, with
+  a drawn word as the control.
+  - **With no group there is no legible `AVMediaSelectionGroup`, and nothing is drawn**, even with a
+    text track's `isEnabled` set by hand.
+  - **A grouped file lists every track twice**, whole and as "… Forced"
+    (`.containsOnlyForcedSubtitles`), which draws nothing when no sample is marked forced. That one
+    is what AVFoundation selects for itself.
+  - **Two things replace a selection made in code, and the second hid from the probe.** An
+    `AVPlayerView` does once the item is ready, with `appliesMediaSelectionCriteriaAutomatically` on:
+    18 of 18, against 0 of 18 for an `AVPlayer` with no view. Off, all 36 held, in one process that
+    opened the file again and again. The *first* grouped file a process opens loses its selection
+    while it gets ready all the same, in 24 fresh processes of 24, with the view made before the item
+    or after. Selecting again once the item is `.readyToPlay` held in 15 of 15. A sound's selection
+    held throughout. Run a probe of AVFoundation's defaults in a fresh process for each case.
+  - **An `AVPlayerItemLegibleOutput` with `suppressesPlayerRendering` stops the drawing and keeps the
+    selection**, so AVKit's own menu can stay on the track while the app draws it.
+  - **macOS 27 adds machine translations to the group** ("Ukrainian (Ukraine) Translated"): no
+    `mediaSubTypes`, characteristics `public.machine-generated` and `public.translation`, and a
+    persistent ID 100 above a track's. An awaited `item.seek` after selecting one never returned.
+  - **A MOV's `text` tracks are listed with `isPlayable == false` and nothing draws them**, selected or
+    not, where the same lines in FFmpeg's MP4 drew.
+  - **A track's name is nowhere in AVFoundation when a muxer keeps it in the handler** (`hdlr`), as
+    those films do: "Forced", "full", "SDH", "Dub". Of 112 sounds read here, 40 carry a muxer's own
+    name there ("SoundHandler", "Core Media Audio"), which is no name.
+  - **`AVPlayerView.contentOverlayView` has no superview and no size until the view is in a window.**
+    It then fills the player, between the picture and the controls. A test that lays a surface out
+    without a window reads a zero frame and finds nothing wrong.
 - **Foundation knows ISO 639-2's terminology codes and not its bibliographic ones**, which mkvmerge
   writes. Probed 2026-11-21: `Locale.LanguageCode("deu").identifier(.alpha2)` is `de` and
   `Locale.LanguageCode("ger")`'s is `nil`, and the same for all twenty codes that differ (`fre`,
@@ -4632,10 +4716,129 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   process showed generic metadata lookups at the top, `stride(from:to:by:)` inside the inner loop among
   them. The same arithmetic in vDSP, and flat buffers in place of nested arrays, made it 14 times, with
   the output equal to 129 dB.
+  - **A picture decoder pays for its style far more than its arithmetic.** Measured 2026-12-08 (PLAN.md
+    §M43 ▸ P0) on a stand-in for one 704×528 MPEG-4 picture with every block coded. Swift over raw
+    pointers made 128 a second in the app's Debug build and 1 080 in release. A 25 fps film needs 25.
+    - **At `-O` the style still costs.** Arrays held by the decoder and read in `for` loops made 204, and
+      arrays and closures made per block 44.
+    - **At `-Onone` the count of operations is the cost.** The first stand-in had the same pointer code
+      with its IDCT as a matrix product, 1 024 multiplies a block where the butterfly does 352, and made
+      34. With arrays and closures it made 1.
+  - **One target of a local package can be built `-O` in a Debug build.** `swiftSettings:
+    [.unsafeFlags(["-O"])]` reaches the compiler after the configuration's `-Onone`, in SwiftPM's debug
+    build and in Xcode's alike, and the later flag wins. In the app's own Debug build the stand-in made
+    1 030 a second from such a target and 128 from the same file compiled with DirnexCore. Xcode built
+    the app with it in Debug and Release with no warning. `@_optimize(speed)` does nothing at `-Onone`.
+  - **The tests stay `-Onone`, and there vDSP's Swift overlay is slow, while its C functions are not.**
+    The overlay's calls are generic, so in a `-Onone` caller they run unspecialised. Measured
+    2026-12-08 on the PSNR of one 704×528 4:2:0 picture: the sum of squared differences and the
+    largest one.
+    - A Swift loop took 50 ms.
+    - `vDSP.integerToFloatingPoint`, `vDSP.subtract`, `vDSP.sumOfSquares` and
+      `vDSP.maximumMagnitude` took 9.8 ms.
+    - `vDSP_vfltu8D`, `vDSP_vsubD`, `vDSP_svesqD` and `vDSP_maxmgvD` took 0.43 ms.
+
+    At `-O`, the loop took 0.44 ms, the overlay 1.17 ms and the C functions 0.46 ms. Moving the film
+    test's comparison (PLAN.md §M43 Slice 3) to the C functions took that test from 32 s to 3.5 s.
+    - **To time code inside the app's Debug build without launching the app**, `dlopen` its
+      `Dirnex.debug.dylib` from a few lines of C and call a `@_cdecl` function the probe adds. Set
+      `DYLD_FRAMEWORK_PATH` to the app's `Contents/Frameworks`, or Sparkle does not load. The app's
+      launch never runs, so the defaults domain, the `ArchiveUndo` store and `DirnexRemote` stay as
+      they were (docs/LIVE-VERIFICATION.md).
 - **A decoder started cold after a seek gets its first two frames wrong.** DTS predicts each subband from
   the frame before: a fresh decoder's first frame came out at 2 to 5 dB SNR against one that had run from
   the start, the second near 20, the third at 40 to 84. The core's player seeks 100 ms ahead of where it
   plays from (`SampleBufferFeed.displayLead`), which covers it at nine frames.
+- **A wait on the queue that feeds both renderers starves the sound first.** Measured 2026-12-07 (PLAN.md
+  §M42 ▸ Playback over a share) on a 10 Mbit/s HEVC episode on an SMB share over Wi-Fi.
+  - `AVSampleBufferDisplayLayer` took the picture 1 to 2.6 s ahead of the clock, and
+    `AVSampleBufferAudioRenderer` took about a second of a 640 kbit/s AC-3 track. Of a 384 kbit/s
+    one it took 3 s, so its limit is not in seconds.
+  - So the picture's feed reached every cluster first, and its 60 to 145 ms reads came while the
+    sound had little left. The sound was down to 0.15 s or less seven times in 80 s, and once ran
+    out, while the picture never went under 0.86 s.
+  - Reading clusters whole and one ahead (`MatroskaClusterReadAhead`) took the reads off the feed's
+    queue.
+  - A probe that measures this has to log the leads (the last packet enqueued minus the
+    synchronizer's time) at each wait. The clock alone says nothing: it ran on, one second a second,
+    through every shortfall.
+- **`AVSampleBufferDisplayLayer` decoding x265 itself drops about one picture in nine, and AVPlayer
+  does not.** Measured 2026-12-07 (PLAN.md §M42 ▸ Playback over a share) on 20 s of a 1080p 10-bit
+  episode, every packet already in memory.
+  - The layer counted 55 pictures dropped, and its window's pixels stood still for over 60 ms 34
+    times. AVPlayer on the same 20 s did that twice.
+  - These changed nothing: decoding times, no lengths, times on the frame grid, no sound renderer.
+  - VideoToolbox decoding the packets, with the pictures handed to the layer in showing order,
+    dropped none.
+  - x265 decodes a picture up to fourteen places ahead of where it is shown.
+  - **VideoToolbox gives pictures out in decoding order,** synchronously or not, and with
+    `_EnableTemporalProcessing` too: 254 of 715 came out after one shown later. So whoever decodes
+    puts them in order (`DecodedPictureOrder`).
+  - It decoded this episode at about 2 200 pictures a second (`p420`, hardware), so decoding on the
+    feed's queue costs little.
+- **VideoToolbox's MPEG decoders read only the picture from the stream, so the pixel shape and the
+  colours have to go on the format description.** Measured 2026-12-08 (PLAN.md §M42 ▸ MPEG-1, MPEG-2
+  and MPEG-4 Part 2 in Matroska) on a PAL MPEG-2 Matroska file from mkvmerge 15.
+  - Its 720 × 576 pictures, whose header says 4:3, came out with no pixel aspect ratio, and with BT.709
+    in place of the BT.470BG all three colour codes state (`ColorInfoGuessedBy=VideoToolbox`).
+  - **What the description carries comes out on every picture:** the pixel aspect ratio, primaries,
+    transfer and matrix, so a description made from the picture
+    (`CMVideoFormatDescriptionCreateForImageBuffer`) presents 768 × 576.
+  - **`AVSampleBufferDisplayLayer` draws by that ratio.** A 720 × 576 picture in an 800 × 600
+    `.resizeAspect` layer started 25 pt in without one and at 0 with 16:15. It ignored a field count:
+    nothing is deinterlaced.
+  - **A field count or field detail on the description changes the decoded pixels**, where the ratio
+    and colours left them byte for byte the same. The decoder's field modes are `BothFields` and
+    `SingleField`, with no `DeinterlaceFields`.
+  - **`mp2v` reads the sequence header in the frames, never an `esds`.** With the headers cut out of
+    the frames, the pictures changed, and an `esds` holding the private data did not change them back.
+  - **`mp4v` decodes the simple profile alone.** A Lavc stream with B-frames was refused at the
+    session (-8969), also with its profile byte rewritten as simple. Without an `esds`, every `mp4v`
+    session fails with -12909.
+    - **Every advanced simple tool is refused when the session opens, so asking it first is safe.**
+      Measured 2026-12-09 on raw Lavc streams: B-frames, MPEG quantisation (also under a simple
+      profile byte), quarter-pel and interlacing each gave -8969, and no stream opened a session and
+      then decoded wrongly. A simple-profile stream decoded 12 of 12 pictures, at 48.7 dB worst luma
+      against FFmpeg. The player decodes in the core only where no session opens (PLAN.md §M43 ▸
+      Slice 4).
+    - **Its pictures are packed `2vuy`**, also when asked for IOSurfaces and Metal compatibility.
+    - **It ignores the pixel shape the layer states:** a 720 × 576 stream at 64:45 came out presenting
+      720 × 576.
+    - **It guesses the colours by size, and marks them guessed** (`ColorInfoGuessedBy`): BT.709 for
+      720 × 576, and SMPTE C primaries, the BT.709 curve and the BT.601 matrix for 176 × 144.
+  - **A `CVPixelBufferPool` made with `kCVBufferPropagatedAttachmentsKey` puts those attachments on
+    every buffer it hands out**, and a description made from such a buffer carries them. Measured
+    2026-12-09: a 720 × 576 buffer given 64:45 presented 1 024 × 576. Core Media's extension keys are
+    the same strings as Core Video's attachment keys, so one dictionary serves both
+    (`CoreDecodedPictures`).
+  - **Lavc writes no `video_signal_type` in an MPEG-4 visual object, even with `-color_range pc`**, so
+    its streams are video range, and the core's pictures go out as `420v`.
+  - **Core Video's `…GetStringForIntegerCodePoint` answers a placeholder for a code it has no constant
+    for**, such as `YCbCrMatrix#5` for BT.470BG and `TransferFunction#5` for its gamma. Map a code to
+    one it names (BT.470BG's matrix is BT.601's) before asking, and leave off anything with a `#`.
+  - **A probe of a decoded `mp2v` picture reads packed `2vuy`**, the luma in every second byte, so a
+    test that hashes a planar first plane hashes nothing.
+- **VideoToolbox does not deinterlace usefully, and Metal can read its pictures in place.** Measured
+  2026-12-08 (PLAN.md §M42 ▸ Deinterlacing) on the same PAL file and on x264 streams made from it.
+  - **`mp2v` blends the fields only when told to twice:** `FieldMode` set to `DeinterlaceFields`, which
+    it does not list, and a description stating two fields. It gives one picture for both, so the motion
+    is halved and ghosted. `avc1` lists the mode and changes nothing. Neither has a `DeinterlaceMode`.
+  - **Asked for IOSurfaces and Metal compatibility with no pixel format, each decoder keeps its own:**
+    packed `2vuy` from `mp2v`, two-plane `420v` from `avc1`.
+  - **`CVMetalTextureCacheCreateTextureFromImage` with `.r8Uint` reads them as bytes, given widths in
+    bytes:** twice the picture's width for `2vuy`, and twice the chroma plane's for its Cb and Cr pairs.
+    A kernel then steps 2 between luma bytes of `2vuy`, 4 between its chroma bytes, and 2 in a chroma
+    plane.
+  - A yadif kernel over those textures took 0.7 ms a PAL field on an M4 Max, the wait for the GPU
+    included. A CPU loop of the same kind took 5.8 ms on one core.
+  - **mkvmerge states a field's length as an interlaced MPEG-2 track's `DefaultDuration`:** 20 ms in a
+    PAL file whose pictures are 40 ms apart, and every block takes it. `ffprobe` says 40 ms, by its own
+    count. So a picture lasts until the next one, and a schedule that halved the stated length showed
+    both fields in the first 20 ms, which only the live run's log caught.
+  - **x264's picture timing messages can name the wrong field first.** In one x264 stream, 36 of 100
+    messages said bottom field first, while the order counts and FFmpeg's `idet` said top first for
+    all 100. FFmpeg's H.264 decoder takes the counts first and the message only where they are alike,
+    and `PictureFieldReader` does the same.
 
 ### Previews: web views
 
@@ -6120,6 +6323,100 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
   VLC's plugin exports none of libavcodec's symbols: neither stands in for `ffmpeg`.
 - **FFmpeg's AVI muxer writes an empty chunk per tick of a DTS stream**, so a 0.25 s file came to 1.2 MB
   of chunk headers and index, which a sparse capture does not shrink.
+  - **So does a picture stream copied out of ASF, at ASF's millisecond.** Seen 2026-12-11 for PLAN.md
+    §M45 Slice 2: `-c:v copy` from a 25 fps ASF into AVI wrote 53 760 chunks for 1 344 pictures,
+    one for each millisecond of its 53.76 s. `-r 25` on the output gave one chunk a picture.
+- **`-pix_fmt gray` stretches video-range luma to full range**, so a byte-for-byte comparison of luma
+  against VideoToolbox's read about 4 off on average (2026-12-08). Take the Y plane of `-pix_fmt yuv420p
+  -f rawvideo` instead: there the two decoders agreed within 2 on every byte of an MPEG-2 picture.
+  - **To compare a filter, give FFmpeg the pictures the other side decoded** (`-f rawvideo -pix_fmt gray
+    -s WxH -i`): fed the same three pictures, yadif and our kernel agreed on every luma byte away from
+    the edges, where with each decoding for itself 0.4 % of the bytes differed by 3 or more.
+- **libavcodec's MPEG-4 encoder leaves tools out unless asked, so a fixture can miss what it is
+  named for.** Seen 2026-12-08 making the fixtures for PLAN.md §M43 Slice 2.
+  - **It writes no AC prediction without `-flags +aic`.** Six fixtures had none, and they passed with
+    the decoder's AC prediction switched off. Xvid uses it on nearly every intra macroblock.
+  - **It starts a video packet for each slice thread, so the stream depends on the core count.**
+    Pin `-threads`, and use `-ps <bytes>` when the packets themselves are under test.
+  - **Its `intra_dc_vlc_thr` is always 0, and it writes no header extension code.**
+  - **Adaptive quantisation (`-lumi_mask` and the like) does nothing at a fixed `-q:v`.** It needs rate
+    control (`-b:v`). In an all-intra stream the rate control sat at the lowest step until it was
+    given a low rate.
+  - **Read what a fixture holds with `-loglevel debug -threads 1 -debug mb_type+qp+pict`.** That
+    prints each picture's f_code and rounding type, and a grid of macroblock types and quantisers.
+    The grid prints a two-digit quantiser with no space before it.
+  - **With `-flags +bitexact` it writes no user data**, so FFmpeg's decoder sees no encoder and uses
+    its default IDCT.
+  - **It seldom moves the quantiser within a B-picture (`dbquant`) unless asked with `-mpv_flags
+    +qp_rd -mbd rd`.** Seen 2026-12-08 making PLAN.md §M43 Slice 3's fixtures: 30 pictures with 19 B,
+    under rate control, one packet a picture.
+    - `-lumi_mask` alone moved the quantiser in no picture at all.
+    - The lumi, p and dark masks together moved it in 2 to 5 of the 7 P-pictures, and in 0 to 4
+      B-pictures, depending on the rate.
+    - Adding `+qp_rd -mbd rd` moved it in every I- and P-picture and in 1 to 10 B-pictures.
+    - `+qp_rd` without `-mbd rd` does not open the encoder: "QP RD needs mbd=rd".
+
+    Encode with `-threads 1` to count this. A video packet's header sets the quantiser too, so with a
+    packet for each slice thread, a picture can change step with no `dbquant` in it.
+  - **Its groups are open, with a group header before every key picture.** The B-pictures shown just
+    before a key picture come after it in the file and predict from the group before. So any fixture
+    with `-bf` and a `-g` shorter than the stream crosses a key picture with its reference pair, with
+    no option needed. Every group header it wrote had `closed_gov` 0. `-flags +cgop` closes the groups,
+    and the encoder does not open with it unless `-sc_threshold 1000000000` turns scene changes off.
+  - **Quarter-pel and interlacing are flags, and the field order comes from the frames.** Seen
+    2026-12-09 making PLAN.md §M43 Slice 5's fixtures. There is no `-qpel` option: `-flags +qpel`.
+    Interlacing is `-flags +ildct+ilme`, field DCT and field motion. `-alternate_scan 1` sets the
+    plane's alternate vertical scan. `-top` is not an encoder option: weave a source made at twice
+    the rate with `tinterlace=mode=interleave_top` (or `interleave_bottom`) and mark it with
+    `setfield=tff` (or `bff`), and the planes state that order.
+    - **`-debug mb_type` marks a field-predicted macroblock `-` and an interlaced one `=`,** after its
+      type letter, so `>-=` is a field-predicted P macroblock and `D-=` field direct mode. Field DCT
+      gets no mark.
+  - **In a B-picture, `-debug mb_type`'s letters mean something else than in a P-picture.**
+    - `S` is a macroblock the future reference skipped, which takes no bits and copies the past one.
+    - `d` is direct mode with `modb` 1, so no delta and no coefficients. `D` is direct mode with
+      something coded.
+    - `>` is forward, `<` backward and `X` interpolated.
+    - A `+` after `D` or `d` means direct mode took the future reference's four vectors.
+
+    In a P-picture, `>` is any predicted macroblock and `>+` one with four vectors. In I- and
+    P-pictures, `i` is intra and `A` intra with AC prediction; a B-picture has no intra macroblocks.
+    Each grid's first line is a ruler of column offsets.
+    - **The grids come in showing order, as FFmpeg gives the pictures out.** The last I- or
+      P-picture, given out when the stream ends, gets no grid, so `lavc-bframes-4mv`'s 30 pictures
+      printed 29.
+- **FFmpeg as a reference for PGS subtitles** (2026-12-13, PLAN.md §M45 Slice 8). It has no encoder, so
+  the fixture is minted, and its decoder has three habits a comparison has to know.
+  - **It draws an index the palette leaves out with whatever an earlier epoch left in that place.** A
+    first comparison read up to 248 levels off for it, on one picture in 280. Compare through the palette
+    of the set itself, and count those pixels apart.
+  - **It repeats the last subtitle frame a microsecond before the next**, where a subtitle stream goes into
+    a filter graph (`[0:s:0]format=bgra`). `select='eq(t,floor(t))'` keeps one a set when the sets lie on
+    whole seconds. The colours come out with straight alpha.
+  - **Its `.sup` reader starts at the first set**, so a track whose first set is at 2 s lands at 0 when
+    muxed. `-copyts` keeps the times.
+  - **Linking libavcodec was quicker than the command line.** A 30-line C program over
+    `avcodec_decode_subtitle2` wrote every rectangle, index and palette of 60 films to a pipe, and all
+    278 270 sets were compared in under a minute.
+- **Decode an interlaced MPEG-4 reference with `-threads 1`.** Measured 2026-12-09 on PLAN.md §M43
+  Slice 5's two interlaced B-picture fixtures: one, two and four threads and the default each gave
+  different pictures, up to 93 levels apart. In the two pictures compared macroblock by macroblock,
+  only the field direct ones (`D-=`, `d-=`) differed. The progressive B-picture fixtures came out
+  identical at every count, and the core matched the one-thread stream exactly. The cause was not
+  found. A likely one is that each thread keeps its own field-time unit, set from the first
+  B-picture that context decodes (docs/MPEG4-VIDEO.md ▸ Interlacing ▸ Field direct mode).
+  `scripts/generate_mpeg4_fixtures.py` decodes every reference with one thread.
+- **A raw MPEG-4 stream needs `-f m4v`.** An output named `.m4v` gets the MP4 muxer.
+  - **And `-f` goes before the output's name.** An option after the last output applies to no file.
+    Seen 2026-12-09: a helper that put the name first wrote MP4s, and the first comparison of
+    VideoToolbox's tools ran on them rather than on raw streams.
+- **To compare only I- and P-pictures, filter the B-pictures out with
+  `-vf "select='not(eq(pict_type\,PICT_TYPE_B))'"`.** In display order those pictures are in their
+  decoding order. 9.1 does not accept `nonref` for `-skip_frame`.
+- **On flat test patterns FFmpeg's own IDCTs part by 50 to 60 dB.** A block with only a DC that falls
+  exactly between two levels is rounded down by the default (simple) IDCT and up by an exact one,
+  and predicted pictures spread it. Measure the spread of `-idct int`, `xvid` and `faani` against the
+  default before setting a bar for another decoder (PLAN.md §M43 Slice 2).
 
 ### mdfind
 
@@ -6361,6 +6658,16 @@ do not share a resolver, and neither half of that is obvious from either call si
   hardware involved and nothing to lock anybody out of.
 
 ### SMB (`NetFSMountURLSync` and the share the account may not use)
+
+- **On a share, a reader that goes back over what it just read pays for every read again.**
+  Measured 2026-12-07 on a Finder-mounted SMB 3.1.1 share, signed and unencrypted, over Wi-Fi.
+  - Sequential `pread`s of 64 KiB ran at 57 MB/s, and of 4 MiB at 66 MB/s, so smbfs reads ahead for
+    a reader that only moves forward.
+  - The Matroska demuxer walked each cluster's headers in 64 KiB windows and then read each frame
+    again from the cluster's start. That came to 26 MB/s, at about 80 reads a second of playback.
+  - A range read a minute earlier, by a descriptor since closed, came back at the same 44 MB/s as
+    one never read. Nothing stayed cached for the next open.
+  - Read the bytes a parse needs once and keep them (`MatroskaFile.loadCluster(from:)`).
 
 - **The mount URL is parsed by `URL(string:)`, and on the deployment target that is the *strict*
   parser — so a share whose name contains a **space** cannot be mounted at all.** Found 2026-09-09

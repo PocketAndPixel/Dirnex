@@ -183,6 +183,18 @@ extension CommandCatalog {
             shortcut: CommandShortcut(key: "p", modifiers: [.command, .option])
         ),
         Command(
+            id: "view.quickViewNextSubtitle",
+            title: "Next Subtitle Track",
+            category: .view,
+            keywords: [
+                "quick view", "video", "movie", "subtitle", "subtitles", "captions", "track",
+                "language", "forced", "off", "switch", "cycle", "option cmd t"
+            ],
+            // ⌥⌘T, Oleg's pick (PLAN.md §M45). It steps through the text tracks with none after the
+            // last; the header's menu lists every one.
+            shortcut: CommandShortcut(key: "t", modifiers: [.command, .option])
+        ),
+        Command(
             id: "view.quickViewSource",
             title: "View Source",
             category: .view,

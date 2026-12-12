@@ -36,7 +36,8 @@ public struct MediaPacket: Equatable, Sendable {
 }
 
 /// Hands out the packets of the tracks being played, each track in its own order, reading the file a
-/// cluster at a time (PLAN.md §M42 ▸ Slice 4).
+/// cluster at a time (PLAN.md §M42 ▸ Slice 4), each cluster in one go (`MatroskaFile.loadCluster(from:)`),
+/// and the next one ahead on a queue of its own when asked to (`MatroskaClusterReadAhead`).
 ///
 /// A Matroska file interleaves its tracks in clusters, while a player feeds its picture and its sound
 /// to two renderers that each ask when they have room. So a cluster read for one track leaves the other
@@ -44,6 +45,8 @@ public struct MediaPacket: Equatable, Sendable {
 /// clusters in the film run five seconds at most), which is how much waits.
 public struct MatroskaDemuxer: Sendable {
     public let file: MatroskaFile
+    /// Reads the next cluster while this one is handed out, or `nil` to read each when it is needed.
+    private let readAhead: MatroskaClusterReadAhead?
     private var states: [UInt64: TrackState]
     private var nextCluster: UInt64?
     /// Where the last seek wants playback to start, in nanoseconds. Packets before it are preroll or
@@ -52,6 +55,11 @@ public struct MatroskaDemuxer: Sendable {
     /// The cues, read on the first seek: the film's lie 10 GB along and cost a millisecond, which a
     /// cursor passing over the file should not pay.
     private var cues: [MatroskaCuePoint]?
+    /// For each track looked back for since the last seek, the cluster to look before next: where the seek
+    /// started reading, then each cluster read (`readEarlier(track:)`).
+    private var lookedBackTo: [UInt64: UInt64] = [:]
+    /// Where the last seek started reading, or `nil` before one, when nothing lies before.
+    private var readingStart: UInt64?
 
     /// How each track is timed and counted.
     private struct TrackState: Sendable {
@@ -67,11 +75,17 @@ public struct MatroskaDemuxer: Sendable {
         /// Set by a seek on a picture track: frames before the next key frame depend on frames the
         /// decoder never saw, so they are passed over.
         var awaitsKeyframe = false
+        /// Whether its blocks say how long they last. PGS's do not: one shows until the next, and the
+        /// muxer writes none or zero, so none is ever over by a seek's target (docs/PGS-SUBTITLES.md ▸
+        /// In Matroska).
+        let saysDuration: Bool
     }
 
-    /// A demuxer for `tracks` of `file`, at the first cluster.
-    public init(file: MatroskaFile, tracks: [MatroskaTrack]) {
+    /// A demuxer for `tracks` of `file`, at the first cluster, which reads each next cluster ahead
+    /// when `readingAhead` says so: a player does, so that the network is not in its way.
+    public init(file: MatroskaFile, tracks: [MatroskaTrack], readingAhead: Bool = false) {
         self.file = file
+        readAhead = readingAhead ? MatroskaClusterReadAhead(file: file) : nil
         nextCluster = file.firstClusterOffset
         var states: [UInt64: TrackState] = [:]
         for track in tracks {
@@ -79,11 +93,15 @@ public struct MatroskaDemuxer: Sendable {
                 if case let .audio(audio) = format { return audio }
                 return nil
             } : nil
+            // A subtitle lasts what its block says, which a track's default duration does not
+            // override (Matroska's specification, `BlockDuration`).
+            let step = track.kind == .subtitle ? nil : track.defaultDuration
             states[track.number] = TrackState(
                 track: track,
                 counter: MediaFrameCounter(track),
-                step: track.defaultDuration.map { Int64(clamping: $0) } ?? audio?.packetDuration,
-                sampleRate: audio?.sampleRate
+                step: step.map { Int64(clamping: $0) } ?? audio?.packetDuration,
+                sampleRate: audio?.sampleRate,
+                saysDuration: !track.isPictureSubtitle
             )
         }
         self.states = states
@@ -93,12 +111,12 @@ public struct MatroskaDemuxer: Sendable {
     public mutating func next(track: UInt64) throws -> MediaPacket? {
         guard states[track] != nil else { return nil }
         while states[track]!.head == states[track]!.queue.count {
-            guard let offset = nextCluster, let cluster = try file.cluster(from: offset) else {
+            guard let offset = nextCluster, let loaded = try loadCluster(from: offset) else {
                 nextCluster = nil
                 return nil
             }
-            nextCluster = cluster.nextOffset
-            try take(cluster)
+            nextCluster = loaded.cluster.nextOffset
+            try take(loaded)
         }
         let packet = states[track]!.queue[states[track]!.head]
         states[track]!.head += 1
@@ -107,6 +125,16 @@ public struct MatroskaDemuxer: Sendable {
             states[track]!.head = 0
         }
         return packet
+    }
+
+    /// The packets of `track` waiting here from the clusters read so far, taken; nothing more is read
+    /// (`MediaDemuxing.takeRead(track:)`).
+    public mutating func takeRead(track: UInt64) -> [MediaPacket] {
+        guard let state = states[track], state.head < state.queue.count else { return [] }
+        let taken = Array(state.queue[state.head...])
+        states[track]!.queue = []
+        states[track]!.head = 0
+        return taken
     }
 
     /// Start again at `nanoseconds`, reading the file's cues the first time (`seek(to:cues:keyTrack:)`).
@@ -120,7 +148,11 @@ public struct MatroskaDemuxer: Sendable {
     /// for `keyTrack` (the picture, whose key frames the cues mark), or, with no cues, the last cluster
     /// at or before it holding one of `keyTrack`'s key frames. Pictures before the target come back as
     /// preroll, and sound that ends before it does not come back at all.
+    ///
+    /// A subtitle line still showing at the target whose block lies before that cluster is read from
+    /// where the cues say it is, and waits first in its track (`queueLinesShowing`).
     public mutating func seek(to nanoseconds: Int64, cues: [MatroskaCuePoint], keyTrack: UInt64?) throws {
+        self.cues = cues
         let target = max(0, nanoseconds)
         let scale = Int64(clamping: max(1, file.info.timestampScale))
         let ticks = target / scale
@@ -136,6 +168,35 @@ public struct MatroskaDemuxer: Sendable {
             states[number]!.head = 0
             states[number]!.previousBlock = nil
             states[number]!.awaitsKeyframe = states[number]!.track.kind == .video
+        }
+        readingStart = nextCluster
+        lookedBackTo = [:]
+        if !cues.isEmpty, let start = nextCluster {
+            queueLinesShowing(at: ticks, before: start, cues: cues)
+        }
+    }
+
+    /// The blocks of a PGS track in the nearest cluster before where the last seek started reading, then at
+    /// each next call in the one before (`MediaDemuxing.readEarlier(track:)`), read whole, as a player
+    /// reads every cluster.
+    ///
+    /// The index says which clusters hold the track, and no more than that can be taken from it: mkvmerge
+    /// 6.8 gives every block of one time the place of the last of them (docs/PGS-SUBTITLES.md ▸ In
+    /// Matroska). So nothing comes for a file whose index leaves the track out.
+    public mutating func readEarlier(track: UInt64) -> [MediaPacket]? {
+        guard var state = states[track], let bound = lookedBackTo[track] ?? readingStart,
+              let offset = (cues ?? []).lazy.flatMap(\.positions)
+                  .filter({ $0.track == track && $0.clusterOffset < bound })
+                  .map(\.clusterOffset).max(),
+              let loaded = try? file.loadCluster(from: offset)
+        else { return nil }
+        lookedBackTo[track] = offset
+        return loaded.cluster.blocks.filter { $0.track == track }.flatMap { block in
+            block.frames.indices.compactMap { index in
+                try? packet(index, of: block, state: &state) {
+                    try file.frame(index, of: block, in: loaded)
+                }
+            }
         }
     }
 
@@ -156,23 +217,44 @@ public struct MatroskaDemuxer: Sendable {
         return best
     }
 
-    /// Queue the frames of `cluster` that belong to the tracks being played.
-    private mutating func take(_ cluster: MatroskaCluster) throws {
-        for block in cluster.blocks {
+    private func loadCluster(from offset: UInt64) throws -> MatroskaLoadedCluster? {
+        if let readAhead { return try readAhead.cluster(from: offset) }
+        return try file.loadCluster(from: offset)
+    }
+
+    /// Queue the frames of `loaded` that belong to the tracks being played.
+    private mutating func take(_ loaded: MatroskaLoadedCluster) throws {
+        for block in loaded.cluster.blocks {
             guard var state = states[block.track] else { continue }
             if state.awaitsKeyframe {
                 guard block.isKeyframe else { continue }
                 state.awaitsKeyframe = false
             }
             for index in block.frames.indices {
-                guard let packet = try packet(index, of: block, state: &state) else { continue }
-                state.queue.append(packet)
+                do {
+                    guard let packet = try packet(index, of: block, state: &state, data: {
+                        try file.frame(index, of: block, in: loaded)
+                    }) else { continue }
+                    state.queue.append(packet)
+                } catch MatroskaError.unreadableFrames {
+                    // A compressed frame that is damaged: the track goes on without it, where an error
+                    // from here would end the film.
+                    continue
+                }
             }
             states[block.track] = state
         }
     }
 
-    private func packet(_ index: Int, of block: MatroskaBlock, state: inout TrackState) throws -> MediaPacket? {
+    /// Frame `index` of `block` as a packet, its bytes from `data`, which is not asked for a frame
+    /// whose time is unknown; `nil` for that frame, and for sound or a subtitle that ends before the
+    /// target.
+    private func packet(
+        _ index: Int,
+        of block: MatroskaBlock,
+        state: inout TrackState,
+        data: () throws -> Data
+    ) throws -> MediaPacket? {
         let start = file.nanoseconds(ticks: block.timestamp)
         let time: Int64
         if let stated = file.frameTime(index, of: block) {
@@ -182,7 +264,7 @@ public struct MatroskaDemuxer: Sendable {
         } else {
             return nil
         }
-        let data = try file.frame(index, of: block)
+        let data = try data()
         var frameCount: Int?
         if let counter = state.counter, let counted = counter.frames(
             in: data,
@@ -193,12 +275,14 @@ public struct MatroskaDemuxer: Sendable {
         }
         let duration = frameCount.flatMap { frames in
             state.sampleRate.map { Int64((Double(frames) * 1_000_000_000 / $0).rounded()) }
-        } ?? state.step ?? block.duration.map { file.nanoseconds(ticks: Int64(clamping: $0)) }
+        } ?? state.step ?? (state.saysDuration ? block.duration : nil).map {
+            file.nanoseconds(ticks: Int64(clamping: $0))
+        }
         var isPreroll = false
         if let target, time < target {
             if state.track.kind == .video {
                 isPreroll = true
-            } else if time &+ (duration ?? 0) <= target {
+            } else if state.saysDuration, time &+ (duration ?? 0) <= target {
                 return nil
             }
         }
@@ -211,6 +295,42 @@ public struct MatroskaDemuxer: Sendable {
             frameCount: frameCount,
             isPreroll: isPreroll
         )
+    }
+}
+
+extension MatroskaDemuxer {
+    /// Queue the lines of each subtitle track showing at `ticks` whose blocks lie before `start`, where
+    /// reading starts, so that reading never meets them (PLAN.md §M45 ▸ Slice 5). They are read in the
+    /// file's order, which keeps the lines of several tracks in one window (`MatroskaIndexedBlockReader`).
+    /// A line that cannot be read is left out, and the picture and the sound go on as they did before.
+    private mutating func queueLinesShowing(
+        at ticks: Int64,
+        before start: UInt64,
+        cues: [MatroskaCuePoint]
+    ) {
+        var wanted: [(track: UInt64, position: MatroskaCuePoint.Position)] = []
+        for number in states.keys
+            where states[number]!.track.kind == .subtitle && states[number]!.saysDuration {
+            for (_, position) in MatroskaFile.positions(showingAt: ticks, track: number, in: cues)
+                where position.clusterOffset < start {
+                wanted.append((number, position))
+            }
+        }
+        wanted.sort {
+            ($0.position.clusterOffset, $0.position.relativePosition ?? 0)
+                < ($1.position.clusterOffset, $1.position.relativePosition ?? 0)
+        }
+        var reader = MatroskaIndexedBlockReader(file: file)
+        for (number, position) in wanted {
+            guard let (block, frames) = try? reader.block(at: position) else { continue }
+            var state = states[number]!
+            for (index, data) in frames.enumerated() {
+                if let packet = try? packet(index, of: block, state: &state, data: { data }) {
+                    state.queue.append(packet)
+                }
+            }
+            states[number] = state
+        }
     }
 }
 

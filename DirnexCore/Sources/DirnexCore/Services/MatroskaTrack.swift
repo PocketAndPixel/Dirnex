@@ -43,19 +43,66 @@ public struct MatroskaTrack: Equatable, Sendable {
         public var displayHeight: UInt64?
         /// 0 for pixels, 1 centimetres, 2 inches, 3 an aspect ratio, 4 unknown.
         public var displayUnit: UInt64 = 0
+        /// `FlagInterlaced`: 1 when the picture is interlaced, 2 when it is progressive, 0 when the file
+        /// does not say. mkvmerge wrote 1 for a PAL MPEG-2 track (seen 2026-12-08).
+        public var flagInterlaced: UInt64 = 0
+        /// `FieldOrder`: 1 top field first, 6 bottom first, 9 and 14 stored in one order and shown in
+        /// the other (bottom and top first), 0 progressive, 2 undetermined.
+        public var fieldOrder: UInt64?
 
         public init(
             pixelWidth: UInt64 = 0,
             pixelHeight: UInt64 = 0,
             displayWidth: UInt64? = nil,
             displayHeight: UInt64? = nil,
-            displayUnit: UInt64 = 0
+            displayUnit: UInt64 = 0,
+            flagInterlaced: UInt64 = 0,
+            fieldOrder: UInt64? = nil
         ) {
             self.pixelWidth = pixelWidth
             self.pixelHeight = pixelHeight
             self.displayWidth = displayWidth
             self.displayHeight = displayHeight
             self.displayUnit = displayUnit
+            self.flagInterlaced = flagInterlaced
+            self.fieldOrder = fieldOrder
+        }
+
+        /// Whether the top field is shown first, where the file says which.
+        public var statedTopFieldFirst: Bool? {
+            switch fieldOrder {
+            case 1, 14: true
+            case 6, 9: false
+            default: nil
+            }
+        }
+
+        /// How wide a pixel is shown against how tall, from the display size: in pixels by default,
+        /// or as the picture's own ratio (unit 3), which Lavf writes as 4 × 3 for an MPEG-1 track (seen
+        /// 2026-12-08), where mkvmerge wrote 768 × 576 in pixels for a PAL one. `nil` for a square
+        /// pixel, a size the file leaves out where it has no default, or the unknown unit (4).
+        /// `PixelCrop` is not read, so a cropped picture's ratio is taken over its whole size.
+        public var pixelAspectRatio: MediaSampleFormat.PixelAspectRatio? {
+            guard displayUnit <= 3, pixelWidth > 0, pixelHeight > 0 else { return nil }
+            // Only a size in pixels defaults to the picture's own.
+            let shownWidth = displayWidth ?? (displayUnit == 0 ? pixelWidth : 0)
+            let shownHeight = displayHeight ?? (displayUnit == 0 ? pixelHeight : 0)
+            let horizontal = shownWidth.multipliedReportingOverflow(by: pixelHeight)
+            let vertical = shownHeight.multipliedReportingOverflow(by: pixelWidth)
+            guard !horizontal.overflow, !vertical.overflow, horizontal.partialValue > 0,
+                  vertical.partialValue > 0, horizontal.partialValue != vertical.partialValue
+            else { return nil }
+            var (larger, smaller) = (
+                max(horizontal.partialValue, vertical.partialValue),
+                min(horizontal.partialValue, vertical.partialValue)
+            )
+            while smaller > 0 {
+                (larger, smaller) = (smaller, larger % smaller)
+            }
+            guard let across = Int32(exactly: horizontal.partialValue / larger),
+                  let down = Int32(exactly: vertical.partialValue / larger)
+            else { return nil }
+            return .init(horizontal: Int(across), vertical: Int(down))
         }
     }
 
@@ -101,6 +148,9 @@ public struct MatroskaTrack: Equatable, Sendable {
     public var isCommentary = false
     /// `FlagVisualImpaired`: a sound describing the picture for the blind, passed over the same way.
     public var isVisualImpaired = false
+    /// `FlagHearingImpaired`: subtitles that describe the sound too, which a language passes over
+    /// while it has plain ones (`SubtitleChoice`).
+    public var isHearingImpaired = false
     /// How long each frame lasts, in nanoseconds, when every frame lasts the same.
     public var defaultDuration: UInt64?
     /// Nanoseconds of decoded sound to drop from the start (Opus's pre-skip).
@@ -122,17 +172,34 @@ public enum MatroskaFrameEncoding: Equatable, Sendable {
     /// Bytes every frame began with, taken off each one to save space (`ContentCompAlgo` 3), to be put
     /// back in front of every frame read.
     case headerStripping(Data)
-    /// Compressed with zlib (algorithm 0), bzlib (1) or LZO (2), or encoded more than once, none of
-    /// which this reader undoes. mkvmerge 6.8 compressed every PGS subtitle track with zlib, seen
-    /// 2026-11-20: an empty `ContentCompression`, whose algorithm defaults to zlib.
+    /// Each frame compressed with zlib (`ContentCompAlgo` 0), which mkvmerge does to every PGS subtitle
+    /// track: it writes an empty `ContentCompression`, whose algorithm defaults to zlib.
+    case zlib
+    /// Compressed with bzlib (algorithm 1) or LZO (2), or encoded more than once, none of which this
+    /// reader undoes.
     case compressed(algorithm: UInt64)
     case encrypted
 
     /// Whether `MatroskaFile.frame(_:of:)` can hand out the frames as they were before encoding.
     public var isReadable: Bool {
         switch self {
-        case .none, .headerStripping: true
+        case .none, .headerStripping, .zlib: true
         case .compressed, .encrypted: false
+        }
+    }
+
+    /// The most a compressed frame may come to, which holds any picture's frame and stops a few bytes
+    /// made to grow without end.
+    static let inflatedFrameLimit = 64 * 1024 * 1024
+
+    /// A frame as it was before it was stored as `stored`, or `nil` when that cannot be undone: an
+    /// encoding this does not read, or a compressed frame that is damaged.
+    func decoded(_ stored: Data) -> Data? {
+        switch self {
+        case .none: stored
+        case let .headerStripping(prefix): prefix + stored
+        case .zlib: ZlibInflate.inflated(stored, limit: Self.inflatedFrameLimit)
+        case .compressed, .encrypted: nil
         }
     }
 }
@@ -173,6 +240,7 @@ extension MatroskaTrack {
         case 0xB9: isEnabled = try (reader.unsigned(child) ?? 1) != 0
         case 0x88: isDefault = try (reader.unsigned(child) ?? 1) != 0
         case 0x55AA: isForced = try (reader.unsigned(child) ?? 0) != 0
+        case 0x55AB: isHearingImpaired = try (reader.unsigned(child) ?? 0) != 0
         case 0x55AC: isVisualImpaired = try (reader.unsigned(child) ?? 0) != 0
         case 0x55AF: isCommentary = try (reader.unsigned(child) ?? 0) != 0
         default: return false
@@ -202,6 +270,8 @@ extension MatroskaTrack {
             case 0x54B0: video.displayWidth = try reader.unsigned(child)
             case 0x54BA: video.displayHeight = try reader.unsigned(child)
             case 0x54B2: video.displayUnit = try reader.unsigned(child) ?? 0
+            case 0x9A: video.flagInterlaced = try reader.unsigned(child) ?? 0
+            case 0x9D: video.fieldOrder = try reader.unsigned(child)
             default: break
             }
         }
@@ -230,8 +300,8 @@ extension MatroskaTrack {
         var settings = Data()
     }
 
-    /// What `ContentEncodings` amounts to. Only one header stripping over the frames alone is undone;
-    /// anything stacked or applied to the codec's private data as well is named, not attempted.
+    /// What `ContentEncodings` amounts to. Only one header stripping or zlib over the frames alone is
+    /// undone; anything stacked or applied to the codec's private data as well is named, not attempted.
     private static func readEncodings(
         _ element: EBMLElement,
         with reader: inout EBMLReader
@@ -242,8 +312,9 @@ extension MatroskaTrack {
         }
         guard let first = encodings.first else { return .none }
         if encodings.contains(where: \.isEncryption) { return .encrypted }
-        if encodings.count == 1, first.algorithm == 3, first.scope == 1 {
-            return .headerStripping(first.settings)
+        if encodings.count == 1, first.scope == 1 {
+            if first.algorithm == 3 { return .headerStripping(first.settings) }
+            if first.algorithm == 0 { return .zlib }
         }
         return .compressed(algorithm: first.algorithm)
     }

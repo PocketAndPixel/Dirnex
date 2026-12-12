@@ -13,19 +13,54 @@ public enum MediaSampleFormat: Equatable, Sendable {
     case audio(Audio)
 
     public struct Video: Equatable, Sendable {
-        /// The codec type: `avc1`, `hvc1`, `av01`, `vp09`, `vp08`.
+        /// The codec type: `avc1`, `hvc1`, `av01`, `vp09`, `vp08`, `mp1v`, `mp2v`, `mp4v`, or `WMV3`, which
+        /// only the core decodes.
         public var codec: UInt32
         public var width: Int
         public var height: Int
-        /// The sample description's extension atoms by their names (`avcC`, `hvcC`, `av1C`, `vpcC`),
-        /// each the box's payload without its size and name.
+        /// The sample description's extension atoms by their names (`avcC`, `hvcC`, `av1C`, `vpcC`,
+        /// `esds`), each the box's payload without its size and name, and WMV3's sequence header
+        /// (`VC1VisualDecoder.sequenceAtom`).
         public var atoms: [String: Data]
+        /// How wide a pixel is shown against how tall, where the file says it is not square.
+        public var pixelAspectRatio: PixelAspectRatio?
+        /// The picture's colours, where the decoder would otherwise guess them wrong.
+        public var colour: VideoColour?
+        /// Set when the pictures may be interlaced, which each then says (``PictureFieldReader``).
+        public var interlacing: Interlacing?
 
-        public init(codec: UInt32, width: Int, height: Int, atoms: [String: Data] = [:]) {
+        public init(
+            codec: UInt32,
+            width: Int,
+            height: Int,
+            atoms: [String: Data] = [:],
+            pixelAspectRatio: PixelAspectRatio? = nil,
+            colour: VideoColour? = nil,
+            interlacing: Interlacing? = nil
+        ) {
             self.codec = codec
             self.width = width
             self.height = height
             self.atoms = atoms
+            self.pixelAspectRatio = pixelAspectRatio
+            self.colour = colour
+            self.interlacing = interlacing
+        }
+    }
+
+    /// How wide a pixel is shown against how tall, in lowest terms: 16:15 for the 720 pixels of a PAL
+    /// picture shown 4:3, which VideoToolbox's MPEG-2 decoder reads from no header of its own. Measured
+    /// 2026-12-08 on a PAL MPEG-2 Matroska file: decoded with no ratio given, its pictures came out at
+    /// 720 × 576 and filled a 4:3 layer only to 750 of its 800 points; given 16:15 on the format
+    /// description, VideoToolbox put it on each picture, the picture's description read 768 × 576, and
+    /// `AVSampleBufferDisplayLayer` filled the layer.
+    public struct PixelAspectRatio: Equatable, Sendable {
+        public var horizontal: Int
+        public var vertical: Int
+
+        public init(horizontal: Int, vertical: Int) {
+            self.horizontal = horizontal
+            self.vertical = vertical
         }
     }
 
@@ -101,9 +136,10 @@ extension MatroskaTrack {
     /// for (Theora, TrueHD, RealVideo), a track that is neither picture nor sound, or one whose codec
     /// needs configuration the file leaves out: H.264 without its `avcC`, AV1 without its `av1C`.
     ///
-    /// `firstFrame` is the track's first key frame, which VP9 needs: Matroska carries no `vpcC`, so its
-    /// profile, bit depth and chroma come from the frame's own header (`VP9FrameHeader`). Every other
-    /// codec ignores it.
+    /// `firstFrame` is the track's first key frame, read where `formatReadsFirstFrame` says. VP9 needs
+    /// it: Matroska carries no `vpcC`, so its profile, bit depth and chroma come from the frame's own
+    /// header (`VP9FrameHeader`). MPEG-4 Part 2 takes its headers from it, and MPEG-2 its colours,
+    /// when the track's private data leaves them out.
     public func sampleFormat(firstFrame: Data? = nil) -> MediaSampleFormat? {
         switch kind {
         case .video: videoFormat(firstFrame: firstFrame).map(MediaSampleFormat.video)
@@ -112,7 +148,58 @@ extension MatroskaTrack {
         }
     }
 
+    /// Whether `sampleFormat(firstFrame:)` reads the first key frame, which the caller then reads
+    /// from the file for it.
+    public var formatReadsFirstFrame: Bool {
+        switch codecID {
+        case "V_VP9": true
+        case "V_MPEG2": !MPEGVideoSequence.holdsSequenceHeader(codecPrivate)
+        case _ where Self.mpeg4VisualIDs.contains(codecID):
+            MPEG4Visual.layerConfiguration(codecPrivate) == nil
+        default: false
+        }
+    }
+
+    /// MPEG-4 Part 2's IDs, for the simple, advanced simple and advanced profiles. VideoToolbox
+    /// decodes the simple profile alone: measured 2026-12-08 on Lavc's output, `mp4v` with its `esds`
+    /// decoded 25 of 25 pictures of a simple-profile stream, and refused a session (-8969) for an
+    /// advanced simple one with B-frames, also with its profile byte rewritten as simple. So the core
+    /// decodes an Xvid track with B-frames itself (`MPEG4VisualDecoder`, PLAN.md §M43 ▸ Slice 4).
+    static let mpeg4VisualIDs: Set<String> = ["V_MPEG4/ISO/SP", "V_MPEG4/ISO/ASP", "V_MPEG4/ISO/AP"]
+
+    /// The codec's format, with the pixel shape the file states, which every codec takes from the
+    /// container: VideoToolbox's MPEG-2 decoder reads none from its own headers.
     private func videoFormat(firstFrame: Data?) -> MediaSampleFormat.Video? {
+        var format = codecFormat(firstFrame: firstFrame)
+        format?.pixelAspectRatio = video?.pixelAspectRatio
+        format?.interlacing = interlacing(firstFrame: firstFrame)
+        return format
+    }
+
+    /// Whether the pictures may be interlaced (PLAN.md §M42 ▸ Deinterlacing): an MPEG-2 sequence not
+    /// said to be progressive, an H.264 one that may code fields, or an MPEG-4 Part 2 layer said to be
+    /// interlaced, unless the file says the track is progressive (`FlagInterlaced` 2), with the field
+    /// order the file states.
+    private func interlacing(firstFrame: Data?) -> MediaSampleFormat.Interlacing? {
+        guard video?.flagInterlaced != 2 else { return nil }
+        let mayBe = switch codecID {
+        case "V_MPEG2":
+            (MPEGVideoSequence.progressiveSequence(codecPrivate)
+                ?? MPEGVideoSequence.progressiveSequence(firstFrame)) != true
+        case "V_MPEG4/ISO/AVC": H264Configuration.mayHoldFields(codecPrivate)
+        case _ where Self.mpeg4VisualIDs.contains(codecID):
+            MPEG4Visual.mayHoldFields(mpeg4Headers(firstFrame: firstFrame))
+        default: false
+        }
+        return mayBe ? .init(statedTopFieldFirst: video?.statedTopFieldFirst) : nil
+    }
+
+    /// An MPEG-4 Part 2 track's headers up to its layer: its private data's, else its first frame's.
+    private func mpeg4Headers(firstFrame: Data?) -> Data? {
+        MPEG4Visual.layerConfiguration(codecPrivate) ?? firstFrame.flatMap(MPEG4Visual.configuration)
+    }
+
+    private func codecFormat(firstFrame: Data?) -> MediaSampleFormat.Video? {
         let width = Int(clamping: video?.pixelWidth ?? 0)
         let height = Int(clamping: video?.pixelHeight ?? 0)
         func configured(_ codec: StaticString, _ atom: String) -> MediaSampleFormat.Video? {
@@ -140,6 +227,35 @@ extension MatroskaTrack {
                 codec: MediaSampleFormat.code("vp08"),
                 width: width,
                 height: height
+            )
+        case "V_MPEG1", "V_MPEG2":
+            // Configured by the sequence header every key frame starts with (`MPEGVideoSequence`).
+            let isMPEG2 = codecID == "V_MPEG2"
+            let stated = isMPEG2
+                ? (
+                    MPEGVideoSequence.statedColour(codecPrivate) ?? MPEGVideoSequence.statedColour(
+                        firstFrame
+                    )
+                )
+                : nil
+            return .init(
+                codec: MediaSampleFormat.code(isMPEG2 ? "mp2v" : "mp1v"),
+                width: width,
+                height: height,
+                colour: .resolved(stated, width: width, height: height)
+            )
+        case _ where Self.mpeg4VisualIDs.contains(codecID):
+            guard let headers = mpeg4Headers(firstFrame: firstFrame) else { return nil }
+            return .init(
+                codec: MediaSampleFormat.code("mp4v"),
+                width: width,
+                height: height,
+                atoms: ["esds": MPEG4Visual.esds(configuration: headers)],
+                colour: .resolved(
+                    MPEG4Visual.statedColour(configuration: headers),
+                    width: width,
+                    height: height
+                )
             )
         default: return nil
         }
