@@ -6,12 +6,13 @@ import Testing
 /// Which subtitle shows when a film opens, and which the key steps to (PLAN.md §M45 ▸ Slices 4 and 9).
 @Suite("Subtitle choice")
 struct SubtitleChoiceTests {
-    private struct Track: SubtitleCandidate, Equatable {
+    struct Track: SubtitleCandidate, Equatable {
         var subtitleLanguage: String?
         var isForcedSubtitle = false
         var isHearingImpairedSubtitle = false
         var isCommentarySubtitle = false
         var isNamedFullSubtitle = false
+        var isPictureSubtitle = false
         var isDefault = false
         var name: String? = ""
     }

@@ -24,20 +24,23 @@ public struct SubtitleRun: Hashable, Sendable {
     }
 }
 
-/// The subtitle formats the core reads, which are text (PLAN.md §M45 ▸ Slice 4). PGS and VobSub carry
-/// pictures, and wait for a later milestone.
+/// The subtitle formats the core reads (PLAN.md §M45 ▸ Slices 4 and 8): two that are text, and PGS, whose
+/// lines are pictures. VobSub, a DVD's pictures, is not read.
 public enum SubtitleFormat: Equatable, Sendable {
     /// SubRip, `S_TEXT/UTF8` in Matroska: the cue's text alone, with `<i>`, `<b>` and `<u>`.
     case subRip
     /// ASS, `S_TEXT/ASS`, and SSA, its older form (`S_TEXT/SSA`): an event's fields after its times,
     /// the text last, with override blocks in braces.
     case ass
+    /// PGS, `S_HDMV/PGS`: a Blu-ray's display sets (`PGSSubtitles`).
+    case pgs
 
     /// The format of a Matroska subtitle track's codec, or `nil` for one the core does not read.
     public init?(matroskaCodecID: String) {
         switch matroskaCodecID {
         case "S_TEXT/UTF8": self = .subRip
         case "S_TEXT/ASS", "S_TEXT/SSA": self = .ass
+        case "S_HDMV/PGS": self = .pgs
         default: return nil
         }
     }
@@ -54,12 +57,13 @@ public enum SubtitleFormat: Equatable, Sendable {
 /// `<b>`, `<font color>` and `{\an8}`, and line breaks as `\r\n` or `\n`.
 public enum SubtitleText {
     /// `text`'s lines, each trimmed of the spaces at its ends; empty lines are left out, so a cue of
-    /// nothing but tags has none.
+    /// nothing but tags has none, and so does PGS, which holds no text.
     public static func lines(_ text: String, format: SubtitleFormat) -> [[SubtitleRun]] {
         var scanner = Scanner(Array(text.unicodeScalars))
         switch format {
         case .subRip: scanner.readSubRip()
         case .ass: scanner.readASS()
+        case .pgs: break
         }
         return scanner.builder.finish()
     }

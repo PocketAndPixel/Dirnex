@@ -81,6 +81,10 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     cannot remove (below). A Debug launcher's UUID follows its build folder and stays the same across
     rebuilds, so one id in one kept folder is one app to macOS. Two checks that need a copy at once run
     one after the other. A check on the LAN does not use the copy at all: it runs in `build/debug-dd`.
+  - **A film opened in the copy's Quick View plays at once, out loud.** Seen 2026-12-13: Settings ▸ Panels
+    plays movies on their own by default, and a fresh domain has the default. Seed
+    `Dirnex.pref.quickViewAutoplayMedia` false, and play only a clip with no sound track (`ffmpeg -map 0:v
+    -map 0:s -c copy`). In the header, ▶ means playing and ‖ paused.
   - **It does not leave Application Support alone.** Found 2026-11-10: `~/Library/Application
     Support/Dirnex` is the same folder for every bundle id, and every launch prunes its `ArchiveUndo`
     store against *its own* journal (`ArchiveUndoStorage.purgeUnreferenced`). A copy's journal is

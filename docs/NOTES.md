@@ -4150,6 +4150,12 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     fill). Then `window.appearance = …` plus `chip.displayIfNeeded()` drives the real mechanism,
     the appearance made current included (`TabChipAppearanceTests`).
 
+- **To check an exact colour a view draws, draw it into an sRGB `CGContext`, not into
+  `bitmapImageRepForCachingDisplay`.** That bitmap is in the display's colour space, so a pure sRGB yellow
+  read back from it was off by far more than a level, and differently on another Mac (2026-12-13). With a
+  `CGContext` made on `CGColorSpace.sRGB` and `NSGraphicsContext(cgContext:flipped:)` current,
+  `draw(_:)` gave the bytes back exact (`QuickViewPictureSubtitleTests`).
+
 ### Progress and status displays
 
 - **A coalescer must *defer* the update it withholds, never drop it — dropping latches, and it
@@ -4511,6 +4517,13 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   wrote an *empty* `ContentCompression` for every PGS subtitle track, and `ContentCompAlgo`'s default
   is 0, zlib, so those tracks are compressed although nothing in the file says the word. RFC 8794 reads
   an empty integer element as its default too (`EBMLReader.unsigned` answers `nil` for it).
+  - **mkvmerge 6.8 cut every PGS display set into a block a segment, and its index cannot find one.**
+    Measured 2026-12-13 over 499 PGS tracks in 131 files (PLAN.md §M45 ▸ Slice 8,
+    docs/PGS-SUBTITLES.md ▸ In Matroska). Each block is a `BlockGroup` with `BlockDuration` 0, only the
+    composition's has the time the set shows at, and the index gives every block of one time the place of
+    the last of them. Reading the blocks through the index gave 506 000 ends against 196 000
+    compositions; walking the clusters gave one for one. The cluster it names is right, so look back for a
+    line by clusters, not by position. The same version's text tracks are indexed well, one block a line.
   - **Every muxer seen put `Info` and `Tracks` before the first cluster and the cues after the last,
     named by a `SeekHead` at the start.** Positions in a `SeekHead` and in the cues count from the
     segment's data, not the file. mkvmerge 3.4 also wrote a second `SeekHead` at the end of the film
@@ -6372,6 +6385,19 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
     - **The grids come in showing order, as FFmpeg gives the pictures out.** The last I- or
       P-picture, given out when the stream ends, gets no grid, so `lavc-bframes-4mv`'s 30 pictures
       printed 29.
+- **FFmpeg as a reference for PGS subtitles** (2026-12-13, PLAN.md §M45 Slice 8). It has no encoder, so
+  the fixture is minted, and its decoder has three habits a comparison has to know.
+  - **It draws an index the palette leaves out with whatever an earlier epoch left in that place.** A
+    first comparison read up to 248 levels off for it, on one picture in 280. Compare through the palette
+    of the set itself, and count those pixels apart.
+  - **It repeats the last subtitle frame a microsecond before the next**, where a subtitle stream goes into
+    a filter graph (`[0:s:0]format=bgra`). `select='eq(t,floor(t))'` keeps one a set when the sets lie on
+    whole seconds. The colours come out with straight alpha.
+  - **Its `.sup` reader starts at the first set**, so a track whose first set is at 2 s lands at 0 when
+    muxed. `-copyts` keeps the times.
+  - **Linking libavcodec was quicker than the command line.** A 30-line C program over
+    `avcodec_decode_subtitle2` wrote every rectangle, index and palette of 60 films to a pipe, and all
+    278 270 sets were compared in under a minute.
 - **Decode an interlaced MPEG-4 reference with `-threads 1`.** Measured 2026-12-09 on PLAN.md §M43
   Slice 5's two interlaced B-picture fixtures: one, two and four threads and the default each gave
   different pictures, up to 93 levels apart. In the two pictures compared macroblock by macroblock,

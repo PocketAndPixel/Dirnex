@@ -33,6 +33,11 @@ final class SampleBufferFeed: @unchecked Sendable {
     /// The subtitle cues read so far, taken from the demuxer each time a renderer has been fed (PLAN.md
     /// §M45 ▸ Slice 4).
     let subtitles: SampleBufferSubtitles
+    /// How far the film has been read since the last seek: the time of the latest packet handed over, or
+    /// past every time once a track has run out, and where that seek went. For the PGS tracks (§M45 ▸
+    /// Slice 8), on `queue`.
+    private var readTo: Int64?
+    private var soughtTo: Int64 = 0
 
     /// How far before a seek's target pictures start to be shown. A seek to a file's very end would
     /// otherwise make every picture preroll and show none; with this the last frame before the target
@@ -64,10 +69,11 @@ final class SampleBufferFeed: @unchecked Sendable {
         audioRenderer?.stopRequestingMediaData()
     }
 
-    /// Start reading from the start of the file, paused there.
-    func start() {
+    /// Start reading from the start of the file, paused there, with the subtitle track `subtitle` showing.
+    func start(showing subtitle: UInt64? = nil) {
         queue.async { [self] in
             synchronizer.setRate(0, time: .zero)
+            subtitles.pictures.show(subtitle, at: 0, from: &demuxer)
             requestData()
         }
     }
@@ -113,6 +119,15 @@ final class SampleBufferFeed: @unchecked Sendable {
         }
     }
 
+    /// Show the subtitle track `track`, or none: a PGS one's line on screen can lie before what has been
+    /// read (`SampleBufferPictureSubtitles`).
+    func showSubtitle(_ track: UInt64?) {
+        queue.async { [self] in
+            guard !isStopped else { return }
+            subtitles.pictures.show(track, at: clock, from: &demuxer)
+        }
+    }
+
     /// Stop for good: nothing plays or is read after this.
     func stop() {
         queue.async { [self] in
@@ -147,6 +162,9 @@ final class SampleBufferFeed: @unchecked Sendable {
         videoRenderer?.stopRequestingMediaData()
         audioRenderer?.stopRequestingMediaData()
         let target = Int64((seconds * 1_000_000_000).rounded())
+        subtitles.pictures.restart()
+        readTo = nil
+        soughtTo = target
         // The sound is the key for a file with no picture, as it was before subtitles joined the
         // demuxer: left to it, the demuxer would take the lowest number, which may be a subtitle's.
         try? demuxer.seek(
@@ -175,7 +193,7 @@ final class SampleBufferFeed: @unchecked Sendable {
 
     private func feedVideo() {
         guard let renderer = videoRenderer, let track = preparation.video else { return }
-        defer { subtitles.collect(from: &demuxer) }
+        defer { collectSubtitles() }
         guard let pictures else {
             feed(renderer, track: track)
             return
@@ -186,7 +204,30 @@ final class SampleBufferFeed: @unchecked Sendable {
     private func feedAudio() {
         guard let renderer = audioRenderer, let track = progress.withLock({ audioTrack }) else { return }
         feed(renderer, track: track)
-        subtitles.collect(from: &demuxer)
+        collectSubtitles()
+    }
+
+    /// Take the subtitles read along with what a renderer was just given.
+    private func collectSubtitles() {
+        subtitles.collect(from: &demuxer, readTo: readTo, at: clock)
+    }
+
+    /// Where the clock is, in nanoseconds, or where the last seek went while the clock is not there yet.
+    private var clock: Int64 {
+        let seconds = synchronizer.currentTime().seconds
+        return seconds.isFinite ? max(soughtTo, Int64((seconds * 1_000_000_000).rounded())) : soughtTo
+    }
+
+    /// Note how far the film has been read: to `packet`, or to its end once `track` has no more of it.
+    private func noteRead(_ packet: MediaPacket?, of track: UInt64) {
+        guard let packet else {
+            readTo = .max
+            progress.withLock { _ = finishedTracks.insert(track) }
+            return
+        }
+        readTo = max(readTo ?? .min, packet.time)
+        let end = Double(packet.time + (packet.duration ?? 0)) / 1_000_000_000
+        progress.withLock { lastEnd = max(lastEnd, end) }
     }
 
     /// Hand `renderer` the pictures of `track` from `pictures`, which decodes them, while it has room,
@@ -199,13 +240,12 @@ final class SampleBufferFeed: @unchecked Sendable {
         while !isStopped, renderer.isReadyForMoreMediaData {
             let sample = pictures.next { [self] in
                 guard let packet = try? demuxer.next(track: track.number) else { return nil }
-                let end = Double(packet.time + (packet.duration ?? 0)) / 1_000_000_000
-                progress.withLock { lastEnd = max(lastEnd, end) }
+                noteRead(packet, of: track.number)
                 return packet
             }
             guard let sample else {
                 renderer.stopRequestingMediaData()
-                progress.withLock { _ = finishedTracks.insert(track.number) }
+                noteRead(nil, of: track.number)
                 return
             }
             renderer.enqueue(sample)
@@ -220,11 +260,10 @@ final class SampleBufferFeed: @unchecked Sendable {
         while !isStopped, renderer.isReadyForMoreMediaData {
             guard let packet = try? demuxer.next(track: track.number) else {
                 renderer.stopRequestingMediaData()
-                progress.withLock { _ = finishedTracks.insert(track.number) }
+                noteRead(nil, of: track.number)
                 return
             }
-            let end = Double(packet.time + (packet.duration ?? 0)) / 1_000_000_000
-            progress.withLock { lastEnd = max(lastEnd, end) }
+            noteRead(packet, of: track.number)
             if let sample = MediaSampleBridge.sampleBuffer(
                 packet,
                 description: track.description,
@@ -252,6 +291,8 @@ final class SampleBufferPlayer {
     /// Where a seek is going while the feed's queue gets there, so the readout does not show the old
     /// place in between.
     private var pendingTarget: Double?
+    /// Whether a seek is still on its way to the feed.
+    var isSeeking: Bool { pendingTarget != nil }
     private var timeObserver: Any?
     /// Told whenever the readout may have moved: a quarter-second of playback, a start or a stop, a seek.
     var onChange: (() -> Void)?
@@ -279,13 +320,16 @@ final class SampleBufferPlayer {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        feed.start()
+        feed.start(showing: preparation.subtitle)
         showingSubtitle = preparation.subtitle
         watchSubtitles()
     }
 
     /// The cues read so far, for `+Subtitles`.
     var subtitleCues: SampleBufferSubtitles { feed.subtitles }
+
+    /// Tell the feed which subtitle track shows, for `+Subtitles`.
+    func showPictureSubtitle(_ id: UInt64?) { feed.showSubtitle(id) }
 
     /// The length the file states, or where its data was seen to end once it has all been read.
     var duration: Double? {

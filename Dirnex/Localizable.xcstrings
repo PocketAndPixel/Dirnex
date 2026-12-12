@@ -2138,7 +2138,7 @@
       }
     },
     "%@ — can’t show": {
-      "comment": "Quick View subtitle menu: a track of pictures, which Dirnex does not draw; %@ names the track.",
+      "comment": "Quick View subtitle menu: a track in a format Dirnex does not read; %@ names the track.",
       "localizations": {
         "de": {
           "stringUnit": {

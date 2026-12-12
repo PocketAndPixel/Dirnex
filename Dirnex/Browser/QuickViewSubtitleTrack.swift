@@ -4,9 +4,9 @@ import DirnexCore
 /// One subtitle track of the movie on screen (PLAN.md §M45 ▸ Slice 4), as the header's menu names it:
 /// "Russian · SubRip · Forced".
 ///
-/// Every subtitle track of a Matroska file is listed, and only text ones show: a PGS track carries
-/// pictures, which a later slice reads, so it is named with "— can't show" and cannot be picked. Of an
-/// MP4's or a MOV's, the text tracks the core reads are (§M45 ▸ Slice 7).
+/// Every subtitle track of a Matroska file is listed. Text ones show, and PGS ones, which carry pictures
+/// (§M45 ▸ Slice 8); one the core does not read, VobSub's among them, is named with "— can't show" and
+/// cannot be picked. Of an MP4's or a MOV's, the text tracks the core reads are (§M45 ▸ Slice 7).
 struct QuickViewSubtitleTrack: Equatable {
     /// The Matroska track's number, or the MP4 track's ID, which the player shows by.
     let id: UInt64
@@ -17,6 +17,8 @@ struct QuickViewSubtitleTrack: Equatable {
     let name: String?
     /// What it carries, which a pick of it is remembered by.
     let kind: SubtitleKind
+    /// Whether it carries pictures, as PGS does, which a pick of it is remembered by too.
+    var isPicture = false
     let canShow: Bool
 
     /// "Russian · SubRip · Forced": its language, format and name, as far as known.
@@ -27,12 +29,12 @@ struct QuickViewSubtitleTrack: Equatable {
         return parts.joined(separator: " · ")
     }
 
-    /// `line`, with "— can't show" after a track of pictures, as the menu lists it.
+    /// `line`, with "— can't show" after a track the core does not read, as the menu lists it.
     var menuTitle: String {
         guard !canShow else { return line }
         return String(
             localized: "\(line) — can’t show",
-            comment: "Quick View subtitle menu: a track of pictures, which Dirnex does not draw; %@ names the track."
+            comment: "Quick View subtitle menu: a track in a format Dirnex does not read; %@ names the track."
         )
     }
 
@@ -52,6 +54,7 @@ struct QuickViewSubtitleTrack: Equatable {
                 format: formatName(track.codecID),
                 name: track.name,
                 kind: track.subtitleKind,
+                isPicture: track.isPictureSubtitle,
                 canShow: track.showableSubtitleFormat != nil
             )
         }

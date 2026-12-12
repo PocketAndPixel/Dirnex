@@ -106,7 +106,7 @@ struct MatroskaFileTests {
         #expect(file.tracks.first?.kind == .other(0x42))
     }
 
-    @Test("header stripping is undone; zlib, an empty compression, encryption and a stack are named")
+    @Test("header stripping and zlib are undone; LZO, encryption and a wider scope are named")
     func encodings() throws {
         let file = try MatroskaFile(source: MKV.file([
             MKV.tracks([
@@ -133,12 +133,12 @@ struct MatroskaFileTests {
         ]))
         #expect(file.tracks.map(\.frameEncoding) == [
             .headerStripping(Data([0x0B, 0x77])),
-            .compressed(algorithm: 0),
+            .zlib,
             .compressed(algorithm: 2),
             .encrypted,
             .compressed(algorithm: 3)
         ])
-        #expect(file.tracks.map(\.frameEncoding.isReadable) == [true, false, false, false, false])
+        #expect(file.tracks.map(\.frameEncoding.isReadable) == [true, true, false, false, false])
     }
 
     // MARK: - Finding the head

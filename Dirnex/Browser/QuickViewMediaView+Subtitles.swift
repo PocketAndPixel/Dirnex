@@ -5,7 +5,7 @@ import DirnexCore
 /// The subtitles of the movie on screen (PLAN.md §M45 ▸ Slice 4): which track shows, the header's menu
 /// of them, and ⌥⌘T stepping to the next, with none after the last.
 ///
-/// A Matroska file's SubRip and ASS tracks, which the core's player reads with the rest of the film, and
+/// A Matroska file's SubRip, ASS and PGS tracks, which the core's player reads with the rest of the film, and
 /// the text tracks of an MP4 or a MOV, which AVPlayer plays and the core reads beside it
 /// (`QuickViewMP4Subtitles`, §M45 ▸ Slice 7). Both are drawn over the picture the same way
 /// (`QuickViewSubtitleView`). A file opens on its full subtitles in the app's language, or on what was
@@ -48,7 +48,7 @@ extension QuickViewMediaView {
         rememberSubtitle()
     }
 
-    /// Keep the track showing, just picked, by its language, kind and name, or Off with none showing.
+    /// Keep the track showing, just picked, by its language, kind, name and form, or Off with none showing.
     /// Nothing for a file with no subtitles to pick among.
     func rememberSubtitle() {
         guard canShowSubtitles else { return }
@@ -60,7 +60,8 @@ extension QuickViewMediaView {
         trackPicks.picks.subtitle = .track(
             language: MediaLanguage.primary(track.language),
             kind: track.kind,
-            name: track.name
+            name: track.name,
+            isPicture: track.isPicture
         )
     }
 

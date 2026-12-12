@@ -12,10 +12,15 @@ import DirnexCore
 /// no pure white in it at all (PLAN.md §M45 ▸ Slice 5). Italics, bold and underline are the cue's own;
 /// nothing else of a cue's styling is kept (`SubtitleText`). Drawn here rather than by a text field,
 /// whose insets would move the lines off the place worked out for them, and it takes no clicks.
+///
+/// A PGS track's cue is a picture, drawn where the disc put it, as large as the disc's frame is on the
+/// picture (`pictureDrawings`, §M45 ▸ Slice 8).
 @MainActor
 final class QuickViewSubtitleView: NSView {
     /// The cues drawn, earliest first.
     private(set) var cues: [SubtitleCue] = []
+    /// The pictures of a PGS cue among them, ready to draw, with their places on the disc's frame.
+    private var images: [PictureImage] = []
     /// The picture's size as it is shown, which places the lines on it; `nil` draws them on the whole
     /// view.
     var pictureSize: CGSize? {
@@ -38,8 +43,12 @@ final class QuickViewSubtitleView: NSView {
     func show(_ cues: [SubtitleCue]) {
         guard cues != self.cues else { return }
         self.cues = cues
+        images = cues.compactMap(\.picture).flatMap(PictureImage.images)
         isHidden = cues.isEmpty
-        setAccessibilityValue(Self.plainText(cues))
+        let text = Self.plainText(cues)
+        // A picture has no text to read out.
+        setAccessibilityElement(!text.isEmpty)
+        setAccessibilityValue(text)
         needsDisplay = true
     }
 
@@ -58,6 +67,11 @@ final class QuickViewSubtitleView: NSView {
         return AVMakeRect(aspectRatio: pictureSize, insideRect: bounds)
     }
 
+    /// The pictures of a PGS cue as drawn now. Internal, for the tests.
+    var pictureDrawings: [PictureDrawing] {
+        Self.place(images, picture: pictureRect, bounds: bounds)
+    }
+
     /// The cues as drawn: the letters, their outline drawn under them, and where.
     struct Drawing {
         let text: NSAttributedString
@@ -65,9 +79,9 @@ final class QuickViewSubtitleView: NSView {
         let rect: NSRect
     }
 
-    /// The cues as drawn now. Internal, for the tests.
+    /// The cues of text as drawn now. Internal, for the tests.
     var drawing: Drawing? {
-        guard !cues.isEmpty else { return nil }
+        guard cues.contains(where: { !$0.lines.isEmpty }) else { return nil }
         let picture = pictureRect
         let fontSize = Self.fontSize(forPictureHeight: picture.height)
         let text = Self.attributed(cues, fontSize: fontSize)
@@ -91,6 +105,12 @@ final class QuickViewSubtitleView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        if !images.isEmpty, let context = NSGraphicsContext.current?.cgContext {
+            context.interpolationQuality = .high
+            for drawing in pictureDrawings {
+                context.draw(drawing.image, in: drawing.rect)
+            }
+        }
         guard let drawing else { return }
         for text in [drawing.outline, drawing.text] {
             text.draw(

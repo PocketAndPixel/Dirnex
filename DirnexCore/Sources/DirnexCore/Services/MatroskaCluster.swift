@@ -118,16 +118,14 @@ extension MatroskaFile {
         return nil
     }
 
-    /// Frame `index` of `block`, as the decoder wants it: with a header-stripped track's bytes put
-    /// back in front.
+    /// Frame `index` of `block`, as the decoder wants it: what was done to the track's frames undone
+    /// (`MatroskaFrameEncoding`).
     public func frame(_ index: Int, of block: MatroskaBlock) throws -> Data {
         let range = block.frames[index]
-        let encoding = try frameEncoding(of: block)
         let count = Int(clamping: range.upperBound - range.lowerBound)
         let stored = try source.read(at: range.lowerBound, count: count)
         guard stored.count == count else { throw MatroskaError.truncated }
-        if case let .headerStripping(prefix) = encoding { return prefix + stored }
-        return stored
+        return try decoded(stored, of: block)
     }
 
     /// Frame `index` of `block`, a block of `loaded`, from the cluster's bytes when they were read
@@ -137,18 +135,20 @@ extension MatroskaFile {
         guard let bytes = loaded.bytes, range.lowerBound >= loaded.start,
               range.upperBound - loaded.start <= UInt64(bytes.count)
         else { return try frame(index, of: block) }
-        let encoding = try frameEncoding(of: block)
         let lower = bytes.startIndex + Int(range.lowerBound - loaded.start)
-        let stored = Data(bytes[lower..<lower + Int(range.upperBound - range.lowerBound)])
-        if case let .headerStripping(prefix) = encoding { return prefix + stored }
-        return stored
+        return try decoded(
+            Data(bytes[lower..<lower + Int(range.upperBound - range.lowerBound)]),
+            of: block
+        )
     }
 
-    /// How the frames of `block`'s track are stored, when this reader can undo it.
-    func frameEncoding(of block: MatroskaBlock) throws -> MatroskaFrameEncoding {
+    /// A frame of `block`, read from the file as `stored`, as it was before the muxer encoded it.
+    func decoded(_ stored: Data, of block: MatroskaBlock) throws -> Data {
         let encoding = track(number: block.track)?.frameEncoding ?? .none
-        guard encoding.isReadable else { throw MatroskaError.unreadableFrames(track: block.track) }
-        return encoding
+        guard let frame = encoding.decoded(stored) else {
+            throw MatroskaError.unreadableFrames(track: block.track)
+        }
+        return frame
     }
 
     /// When frame `index` of `block` plays, in nanoseconds: the block's time for its first frame, and

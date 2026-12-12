@@ -39,7 +39,7 @@ struct QuickViewSubtitleTests {
     private static let budget = Duration.seconds(60)
 
     /// An English film, its sounds numbered from 2, then four subtitle tracks: an English SubRip one
-    /// forced by its name, a full Russian SubRip one, a full English ASS one, and a Russian PGS one,
+    /// forced by its name, a full Russian SubRip one, a full English ASS one, and a Russian VobSub one,
     /// which cannot show. The Russian track's second line shows from 2 s to `secondEnd`. `late` puts
     /// one more Russian line near the end of a six-second film.
     private func film(
@@ -69,7 +69,7 @@ struct QuickViewSubtitleTests {
                 codecID: "S_TEXT/ASS", language: "eng", name: "Full",
                 cues: [Cue(200, 1800, "0,0,Default,,0,0,0,,{\\b1}Bold{\\b0} ASS")]
             ),
-            MatroskaFixtures.Subtitle(codecID: "S_HDMV/PGS", language: "rus")
+            MatroskaFixtures.Subtitle(codecID: "S_VOBSUB", language: "rus")
         ])
         return url
     }
@@ -110,7 +110,7 @@ struct QuickViewSubtitleTests {
         media.stop()
     }
 
-    @Test("the header lists Off and every track, the PGS one greyed, and a pick shows it or none")
+    @Test("the header lists Off and every track, the VobSub one greyed, and a pick shows it or none")
     func menu() async throws {
         let tree = try TempDirectory()
         defer { tree.cleanup() }
@@ -123,7 +123,7 @@ struct QuickViewSubtitleTests {
         #expect(items.count == 6)
         #expect(items[0].title == QuickViewHeaderView.subtitlesOff && items[1].isSeparatorItem)
         #expect(items.map(\.state) == [.off, .off, .off, .off, .on, .off])
-        #expect(items[5].title.contains("PGS") && !items[5].isEnabled)
+        #expect(items[5].title.contains("VobSub") && !items[5].isEnabled)
         #expect(items[2].title.contains("SubRip") && items[2].title.contains("Forced"))
         header.subtitleMenu.performActionForItem(at: 0)
         #expect(media.showingSubtitle == nil)
@@ -136,7 +136,9 @@ struct QuickViewSubtitleTests {
         media.stop()
     }
 
-    @Test("⌥⌘T steps through the tracks that show, past the PGS one, to none, and back to the first")
+    @Test(
+        "⌥⌘T steps through the tracks that show, past the VobSub one, to none, and back to the first"
+    )
     func nextSubtitle() async throws {
         let tree = try TempDirectory()
         defer { tree.cleanup() }

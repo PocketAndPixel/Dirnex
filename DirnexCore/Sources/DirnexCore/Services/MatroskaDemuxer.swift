@@ -55,6 +55,11 @@ public struct MatroskaDemuxer: Sendable {
     /// The cues, read on the first seek: the film's lie 10 GB along and cost a millisecond, which a
     /// cursor passing over the file should not pay.
     private var cues: [MatroskaCuePoint]?
+    /// For each track looked back for since the last seek, the cluster to look before next: where the seek
+    /// started reading, then each cluster read (`readEarlier(track:)`).
+    private var lookedBackTo: [UInt64: UInt64] = [:]
+    /// Where the last seek started reading, or `nil` before one, when nothing lies before.
+    private var readingStart: UInt64?
 
     /// How each track is timed and counted.
     private struct TrackState: Sendable {
@@ -70,6 +75,10 @@ public struct MatroskaDemuxer: Sendable {
         /// Set by a seek on a picture track: frames before the next key frame depend on frames the
         /// decoder never saw, so they are passed over.
         var awaitsKeyframe = false
+        /// Whether its blocks say how long they last. PGS's do not: one shows until the next, and the
+        /// muxer writes none or zero, so none is ever over by a seek's target (docs/PGS-SUBTITLES.md ▸
+        /// In Matroska).
+        let saysDuration: Bool
     }
 
     /// A demuxer for `tracks` of `file`, at the first cluster, which reads each next cluster ahead
@@ -91,7 +100,8 @@ public struct MatroskaDemuxer: Sendable {
                 track: track,
                 counter: MediaFrameCounter(track),
                 step: step.map { Int64(clamping: $0) } ?? audio?.packetDuration,
-                sampleRate: audio?.sampleRate
+                sampleRate: audio?.sampleRate,
+                saysDuration: !track.isPictureSubtitle
             )
         }
         self.states = states
@@ -142,6 +152,7 @@ public struct MatroskaDemuxer: Sendable {
     /// A subtitle line still showing at the target whose block lies before that cluster is read from
     /// where the cues say it is, and waits first in its track (`queueLinesShowing`).
     public mutating func seek(to nanoseconds: Int64, cues: [MatroskaCuePoint], keyTrack: UInt64?) throws {
+        self.cues = cues
         let target = max(0, nanoseconds)
         let scale = Int64(clamping: max(1, file.info.timestampScale))
         let ticks = target / scale
@@ -158,8 +169,34 @@ public struct MatroskaDemuxer: Sendable {
             states[number]!.previousBlock = nil
             states[number]!.awaitsKeyframe = states[number]!.track.kind == .video
         }
+        readingStart = nextCluster
+        lookedBackTo = [:]
         if !cues.isEmpty, let start = nextCluster {
             queueLinesShowing(at: ticks, before: start, cues: cues)
+        }
+    }
+
+    /// The blocks of a PGS track in the nearest cluster before where the last seek started reading, then at
+    /// each next call in the one before (`MediaDemuxing.readEarlier(track:)`), read whole, as a player
+    /// reads every cluster.
+    ///
+    /// The index says which clusters hold the track, and no more than that can be taken from it: mkvmerge
+    /// 6.8 gives every block of one time the place of the last of them (docs/PGS-SUBTITLES.md ▸ In
+    /// Matroska). So nothing comes for a file whose index leaves the track out.
+    public mutating func readEarlier(track: UInt64) -> [MediaPacket]? {
+        guard var state = states[track], let bound = lookedBackTo[track] ?? readingStart,
+              let offset = (cues ?? []).lazy.flatMap(\.positions)
+                  .filter({ $0.track == track && $0.clusterOffset < bound })
+                  .map(\.clusterOffset).max(),
+              let loaded = try? file.loadCluster(from: offset)
+        else { return nil }
+        lookedBackTo[track] = offset
+        return loaded.cluster.blocks.filter { $0.track == track }.flatMap { block in
+            block.frames.indices.compactMap { index in
+                try? packet(index, of: block, state: &state) {
+                    try file.frame(index, of: block, in: loaded)
+                }
+            }
         }
     }
 
@@ -194,10 +231,16 @@ public struct MatroskaDemuxer: Sendable {
                 state.awaitsKeyframe = false
             }
             for index in block.frames.indices {
-                guard let packet = try packet(index, of: block, state: &state, data: {
-                    try file.frame(index, of: block, in: loaded)
-                }) else { continue }
-                state.queue.append(packet)
+                do {
+                    guard let packet = try packet(index, of: block, state: &state, data: {
+                        try file.frame(index, of: block, in: loaded)
+                    }) else { continue }
+                    state.queue.append(packet)
+                } catch MatroskaError.unreadableFrames {
+                    // A compressed frame that is damaged: the track goes on without it, where an error
+                    // from here would end the film.
+                    continue
+                }
             }
             states[block.track] = state
         }
@@ -232,12 +275,14 @@ public struct MatroskaDemuxer: Sendable {
         }
         let duration = frameCount.flatMap { frames in
             state.sampleRate.map { Int64((Double(frames) * 1_000_000_000 / $0).rounded()) }
-        } ?? state.step ?? block.duration.map { file.nanoseconds(ticks: Int64(clamping: $0)) }
+        } ?? state.step ?? (state.saysDuration ? block.duration : nil).map {
+            file.nanoseconds(ticks: Int64(clamping: $0))
+        }
         var isPreroll = false
         if let target, time < target {
             if state.track.kind == .video {
                 isPreroll = true
-            } else if time &+ (duration ?? 0) <= target {
+            } else if state.saysDuration, time &+ (duration ?? 0) <= target {
                 return nil
             }
         }
@@ -264,7 +309,8 @@ extension MatroskaDemuxer {
         cues: [MatroskaCuePoint]
     ) {
         var wanted: [(track: UInt64, position: MatroskaCuePoint.Position)] = []
-        for number in states.keys where states[number]!.track.kind == .subtitle {
+        for number in states.keys
+            where states[number]!.track.kind == .subtitle && states[number]!.saysDuration {
             for (_, position) in MatroskaFile.positions(showingAt: ticks, track: number, in: cues)
                 where position.clusterOffset < start {
                 wanted.append((number, position))

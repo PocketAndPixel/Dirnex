@@ -1,4 +1,4 @@
-# Dirnex — build history (M0 → M44)
+# Dirnex — build history (M0 → M45)
 
 The shipped record of Dirnex's milestones: the milestone checklists as they were completed,
 plus the per-pass progress log — what was probed, what was decided, what was rejected and why.
@@ -42,6 +42,8 @@ passes Oleg asked for through 12-08, DTS and deinterlacing among them. **M43** (
 simple profile) grew out of it, asked 12-08 and landed in a probe and four slices by 12-09, the day both
 closed.
 **M44** (Windows Media in Quick View) was asked 12-09 and closed 12-10, in a probe and five slices.
+**M45** (MS-MPEG-4 v3, WMV1 and subtitles in Quick View) was asked 12-10 and closed 12-13, in a probe and
+nine slices.
 **After M19** carries the thirty-one dated passes from 2026-08-07 → 08-25 that landed outside a
 milestone of their own — it sits at the end rather than in date order, because it is the file's
 catch-all rather than a numeric slot. Two sections frame them, both handed over by the plan on
@@ -23434,7 +23436,7 @@ which takes the front, a sound heard, and a translation of the two strings.
 **Sound tracks. Asked and landed 2026-11-21 (Oleg):** "an audio track picker for the quick view, and
 play it in the language of app by default". **Decided with him:** the picker is a menu in the header
 plus View ▸ Next Audio Track on ⌥⌘P, and a pick holds for the file on screen only; the next file opens
-in the app's language again (changed 2026-12-12: the language picked is kept, PLAN.md §M45 ▸ Slice 9).
+in the app's language again (changed 2026-12-12: the language picked is kept, §M45 ▸ Slice 9).
 Probed first: the film's nine sounds (Russian ×6, Ukrainian, the English
 DTS original, an English AC-3 commentary) and the first episode of each of three series (Russian
 default, English last, spelled `rus`/`eng` in two and `ru`/`en` in the third), Foundation's language
@@ -24867,6 +24869,824 @@ changed.
 - **Checks:** `swift test` passed (6 371), and `xcodebuild test` passed whole (2 891, one known issue),
   with Oleg's release build open. Both linters are clean, and the defaults domain was unchanged by
   content after the suite.
+
+### M45 — MS-MPEG-4 v3, WMV1 and subtitles in Quick View (L)
+
+**Closed 2026-12-13**, three days after it was asked for, in a probe and nine slices. A picture in
+MS-MPEG-4 v3 or WMV1 plays in Quick View, from an ASF or an AVI, so the ASF sample M44 left on the card
+plays now. Subtitles show over a film, with a menu in the header and ⌥⌘T to step through them: SubRip,
+ASS and PGS in Matroska, and timed text in MP4 and MOV. A film opens with subtitles on, and the sound and
+subtitles picked in one film are kept for the next. An MP4 whose sounds are in no group plays one of them
+rather than all at once. Every piece is the core's own, from descriptions of FFmpeg 9.1's decoders in our
+own words ([MSMPEG4-VIDEO.md](MSMPEG4-VIDEO.md), [PGS-SUBTITLES.md](PGS-SUBTITLES.md)). Tables come over
+as numbers, from a script that records each source's SHA-256, and PGS needed none. The sample's 1 344
+pictures match FFmpeg's at 54.6 dB or better. The 278 270 PGS display sets in the 60 local films agree
+with FFmpeg's in time and place, and within one level in color but for the pixels a palette leaves out.
+
+Eight findings are worth not re-deriving. **MS-MPEG-4 is mostly VC-1's tables**: all six run-level tables,
+the DC codes and WMV1's four scans were already in `VC1Video`, so the decoder went there rather than
+beside MPEG-4 Part 2's. **Neither codec defines its transform in integers**, so there is no byte-for-byte
+bar: FFmpeg's own IDCTs part from each other about as far as Dirnex parts from FFmpeg, and the drift grows
+along a group. **FFmpeg's encoder leaves tools out** (AC prediction, band counts, the other vector table,
+a macroblock's own table), and so does the sample, so part of the fixtures is minted. **A seek misses a
+line that began before its key picture**, a fifth of the lines on screen at a target in one episode. The
+index of 137 of the 138 local files with text names every text block, so each is read straight from its
+place. **PGS needs the opposite**: mkvmerge 6.8 gives every block of one time the place of the last of
+them, so a seek looks back by whole clusters, two at most in 12 713 seeks. A PGS line has no length
+either, and lasts until the next display set. **AVFoundation neither lists nor draws an MP4's text that is
+in no group, and plays all of its ungrouped sounds at once**, which is how all four of the MP4s here with
+subtitles are made. **A language is not enough to keep a pick by**: over half the files have two or more
+sounds in one language, so the track's name is kept too. And **"forced" is a name more than a flag**: 68
+text tracks set the flag and 416 carry the name, and no PGS track sets it at all.
+
+Some paths were not exercised by the close, and are recorded rather than argued: the sound beside an
+MS-MPEG-4 or WMV1 picture, which nobody listened to; those pictures' smoothness in a window nothing
+covers; a subtitle picked in AVKit's own menu, and one for the hard of hearing kept for the next film,
+which the tests cover; a PGS film over a share; VoiceOver on a PGS line, which a test holds silent; and
+an ASF with two sounds, which no fixture has.
+
+Left deliberately undone: **MS-MPEG-4 versions 1 and 2, and WMV2**, which keep the card; **subtitle files
+beside the film**, which none of the 628 here has; **VobSub and any other subtitle format**, listed in the
+menu as "can't show"; **a line's placement, font and color**, so an ASS line marked for the top shows at
+the foot; **the line on screen after a seek in a file whose index names no text**, one of the 138;
+**a track with only a few lines and nothing to say so**, which about five of 440 files open on; and, in
+PGS, **the last place's line for about 50 ms after a seek**, and one line in a damaged rip stamped 22
+minutes early.
+
+The section as the plan carried it through the milestone:
+
+**Asked 2026-12-10 (Oleg):** which of what M44 left undone is the most useful for the least effort.
+MS-MPEG-4 v3, then WMV1, was the answer, and he asked for subtitles in the same milestone, which M42
+left undone. Opened the same day with its probes: the corpus, FFmpeg's encoders and tables, the
+sources and patents, and what each player does with subtitles today.
+
+**Why none of it plays.**
+
+- **MS-MPEG-4 v3 and WMV1.** The ASF and AVI readers both read the file, but VideoToolbox opens no
+  session for `MP43` (§M44 ▸ Probed) and the core has no decoder, so the card reads "MPEG-4 v3".
+  WMV1 is the same.
+- **Subtitles.** The Matroska reader knows a subtitle track's kind (`MatroskaTrack`) and nothing reads
+  its blocks, so the core's player draws none. AVKit's player is given an MP4's text tracks, but the
+  header offers no choice of them and nothing decides which shows.
+
+**Probed 2026-12-10** (P0, nothing shipped):
+
+- **The corpus.**
+  - **MS-MPEG-4 v3 is the ASF sample alone:** 1920×1280 at 25 fps, 53.8 s and 7.3 Mb/s, with WMA v2
+    at 48 kHz in stereo beside it, which M44 decodes. It holds 112 I- and 1 232 P-pictures, a key
+    picture every 12. Every key picture is one slice, and the pictures take three of the six
+    run-level table choices.
+  - **No file here holds WMV1 or DivX 3.** The nine AVIs on this Mac and both shares are eight Xvid
+    and one H.264. So WMV1 has FFmpeg's encoder and nothing else.
+  - **Subtitles are inside the files.** Of 628 video files on this Mac and both shares (526 Matroska,
+    50 MP4, 39 MOV), 442 Matroska files and 4 MP4s carry subtitles:
+    - 1 931 SubRip tracks, 499 PGS (pictures), 12 ASS, and 26 `mov_text` in the MP4s;
+    - 440 of the 446 have a text track, and 6 have pictures only;
+    - most carry 2 to 5 text tracks, Russian (1 329) and English (892) far ahead of the rest;
+    - 184 mark a text track default, and 66 carry a forced one;
+    - no subtitle file sits beside any of them (`.srt`, `.ass`, `.ssa`, `.sub`, `.idx`, `.sup`, `.vtt`).
+  - **One film's English SubRip track:** 1 750 cues of one or two lines, 30 with italics and no other
+    markup.
+- **FFmpeg.**
+  - It decodes the sample's picture at 1 110 pictures a second on one thread.
+  - **Its encoders write both:** `msmpeg4` (v3, tagged `MP43`) and `wmv1`, into AVI and ASF. Their
+    pictures take the sample's header choices: key pictures of one slice, DC table 1, vector table 1,
+    run-level tables 0 to 2. So the fixtures come from FFmpeg, as M43's did, and none needs minting.
+    (Some did: neither FFmpeg's encoder nor the sample ever sets AC prediction, ▸ Slice 1, core pass.)
+  - **No byte-for-byte bar.** Neither codec defines its inverse transform in integers, and FFmpeg's own
+    IDCTs part on the sample's first 10 s: simple against int by 64 dB on average and 53 at worst,
+    simple against faani by 68 and 59. So the bar is M43's kind, relations in decibels with FFmpeg's
+    IDCTs.
+- **Tables.**
+  - **MS-MPEG-4's six run-level tables are already here.** Four are its own, and they are VC-1's low-
+    and high-motion coding sets code for code (checked against `VC1CoefficientCodes`). The other two
+    are MPEG-4's intra and H.263's inter tables, which `MPEG4Video` holds. (They are VC-1's mid-rate
+    sets too, ▸ Slice 1, core pass.)
+  - The intra macroblock code, the DC codes and WMV1's four scans already come into `VC1Video` from
+    `msmpeg4_vc1_data.c`.
+  - **New:** the inter macroblock code (128 entries), two motion vector tables of 1 100 codes, and
+    WMV1's DC scales.
+- **Speed is no risk.** M43's decoder runs the share's 704×528 film at 4 000 I- and P-pictures a second,
+  which scales to about 600 at the sample's size, against a bar of 50. VC-1's larger sample already
+  plays at 8.2 ms a picture.
+- **Sources.** Neither codec has a published specification. FFmpeg's MS-MPEG-4 files are LGPL 2.1 or
+  later, by the headers of `msmpeg4data.c`, `msmpeg4_vc1_data.c`, `wmv2data.c` and `mpegvideo.c` (read
+  2026-12-10); `msmpeg4dec.c` was not read yet. That allows M44's route for WMA: a description in our
+  own words, Swift written from it, and tables as numbers from a script that records each source's
+  SHA-256.
+- **Patents.** None was found naming either codec. Wikipedia dates WMV 7 to 1999, built on Microsoft's
+  MPEG-4 v3, so a US patent on what shipped then was filed by about then and ran out around 2019–2020.
+  Continuations filed later were not looked for.
+- **Subtitles in the two players.**
+  - **AVFoundation** (an MP4 made here with two `mov_text` tracks): it lists each track twice, as itself
+    and as "Forced", allows no selection, and selects "English Forced" by default, which shows forced
+    lines only. Whether AVKit's inline controls offer the tracks in its own menu was not seen.
+  - **The core's player:** Matroska's SubRip (`S_TEXT/UTF8`) and ASS (`S_TEXT/ASS`) blocks carry text
+    with a duration (`BlockDuration`), and nothing reads them. PGS carries pictures.
+  - **Keys:** ⌥⌘ is bound to `[`, `]`, F, H, P, S and V. ⌥⌘T is free.
+
+**Proposed:**
+
+- **The shape is M43's.** MS-MPEG-4 v3 and WMV1 get a decoder of the core's own beside MPEG-4 Part 2's
+  in `MPEG4Video`, built `-O`, sharing its inverse transform, prediction and planes. (It went into
+  `VC1Video` instead, ▸ Slice 1, core pass.) `CoreDecodedPictures`
+  takes it, `MediaSampleBridge.canDecode` asks it, and the ASF and AVI readers map the codec tags
+  FFmpeg maps to each.
+- **MS-MPEG-4 v3 and WMV1 only.** Versions 1 and 2 (`MPG4`, `MP42`) and WMV2 keep the card.
+- **Subtitles are text, drawn by Dirnex:**
+  - SubRip and ASS in Matroska, over the core's player's picture. Italics, bold and underline are kept,
+    and ASS's override tags and styles are dropped.
+  - An MP4's or MOV's text tracks through AVFoundation, which draws them once one is selected. (The
+    core reads them and Dirnex draws them instead, ▸ Added 2026-12-12.)
+  - A menu in the header beside the sound menu, with Off, and a key that steps the tracks with Off
+    after the last.
+- **Slices:**
+  1. **MS-MPEG-4 v3 key pictures** (core): a description of FFmpeg's decoder in our own words, the
+     picture header, intra macroblocks with DC and AC prediction, and the new tables. Fixtures from
+     FFmpeg's encoder, and the sample's 112 key pictures against FFmpeg's.
+  2. **MS-MPEG-4 v3 P-pictures** (core, then app): skipped and inter macroblocks, the vector tables
+     and half-pel prediction. The ASF sample plays, and so does an AVI.
+  3. **WMV1** (core, then app): what it changes from v3, which the description lists. Fixtures from
+     FFmpeg's encoder alone.
+  4. **Subtitles in Matroska** (core, then app): the reader gives each text cue its time and duration,
+     and the core's player draws them, with the menu and the key.
+  5. **The line on screen after a seek, and lines that read** (core, then app): a seek also reads the
+     line each text track has on screen at the target, which began before the key picture the reading
+     starts from; and the lines are drawn solid white on their outline. Added 2026-12-11 (▸ below).
+  6. **One sound of several in an MP4** (core, then app): sounds in no alternate group that name two
+     languages are alternatives, not one mix. Added 2026-12-12 (▸ below).
+  7. **Subtitles in MP4 and MOV** (core, then app): the core reads the text tracks and Dirnex draws
+     them as it draws Matroska's. Changed 2026-12-12 (▸ below); it was to drive AVFoundation's.
+  8. **PGS in Matroska** (core, then app): the reader undoes the tracks' zlib, and the core decodes
+     each display set into a picture the player draws over the movie. Added 2026-12-11 (▸ below).
+  9. **Subtitles on by default, and picked tracks kept for the next file** (core, then app). Added
+     2026-12-12 (▸ below), and done before Slice 8.
+
+**Decided 2026-12-10 (Oleg):**
+
+- **Go ahead** with MS-MPEG-4 v3 and WMV1 on the probe as it stands.
+- **At open, the file's forced subtitle shows.** When the sound playing is not in the app's language,
+  the subtitle track in the app's language shows instead. Anything else waits for the menu or the key.
+  (Changed 2026-12-12, ▸ Slice 9.)
+- **⌥⌘T** steps the subtitle tracks, with Off after the last.
+- **PGS and subtitle files beside the movie come later.** M45 leaves both out. (PGS joined M45 on
+  2026-12-11, ▸ Slice 8. Files beside the movie still come later.)
+
+**Added 2026-12-11 (Oleg):** two slices, after Slice 4's live run.
+
+- **Slice 5, the line on screen after a seek.** Found live in Slice 4 (▸ Slice 4, app pass).
+  - **Why it is missed:** a seek starts reading at the key picture before its target, so a line that
+    began before that picture is never read. It shows nothing until the next line, and for good
+    while paused. In the episode, 20 % of the lines on screen at a seek target began before that
+    picture.
+  - **The way in:** 137 of the 138 files here with text tracks list every subtitle block in their
+    index, with its place in the cluster (`CueRelativePosition`). FFmpeg's muxer does too, so the
+    fixtures can come from it. So a seek reads, for each text track, the last block the index lists
+    at or before the target, straight from its place, and keeps it when its duration reaches past
+    the target. That is about four small reads a seek, which counts over a share.
+  - **Left as it is:** a file whose index lists no text block, such as the one here, a 2010 mkvmerge
+    file that indexes only its video. Reading back through the video to find the line costs the
+    video's bytes.
+  - **Probed 2026-12-11**, over the 138 files here with text tracks, reading every text block the index
+    names straight from its place:
+    - **`CueDuration` is written for every text position**: all 317 057 of them, in 137 files from
+      five mkvmerge versions, and FFmpeg's muxer writes it too. So the index alone says whether a line
+      is still showing, and a seek reads only the lines that are: none for the 40 % of targets with
+      nothing on screen.
+    - **Every position read back the block it names**, at the time the index gives, once one quirk is
+      allowed for. 8 files (libmatroska 1.4.0) point at the `Block` inside its `BlockGroup` rather than
+      at the group, so the group's `BlockDuration` is out of reach there and the index's duration
+      stands in.
+    - **Two lines of one track rarely show at once:** 7 lines of 302 061 overlap the one before. Taking
+      the last line at or before the target alone would miss the earlier of two at 29 of 729 451
+      seconds that show a line, so a seek looks back over the track's last few positions.
+- **The lines read as grey, not white** (Oleg, 2026-12-11, beside VLC's). The outline is drawn after
+  the fill with the shadow on both, so the shadow's blur lies over every letter. Drawn as Slice 4 draws
+  it, a line has no pure white pixel at all (0 of 16 013 in a probe over mid grey). The outline and its
+  shadow go first, and the white fill over them, which gives as much pure white as plain text does.
+- **Slice 8, PGS in Matroska.** "PGS comes later" (2026-12-10) is changed for PGS alone.
+  - **Why it matters:** 101 files here carry a PGS track named "Forced", and 48 of them have no forced
+    text track, so their forced lines show only as pictures. The episode is one: its Russian forced
+    track is PGS, so a Russian sound opens with nothing shown.
+  - **What the corpus says:** all 499 PGS tracks are zlib-compressed, by mkvmerge's empty
+    `ContentCompression` (`MatroskaFrameEncoding`, seen 2026-11-20), and none sets `FlagForced`. So
+    forced comes from the name, as it does for text.
+  - **What it needs:**
+    - The reader undoes zlib for these tracks, which it refuses today (`MatroskaFrameEncoding`).
+    - A decoder in the core for a display set: its composition, windows, palette and run-length
+      objects, an object split over several segments, and the size and place of each on the movie's
+      own frame. A set with no object clears the screen.
+    - The player draws a picture as well as text, scaled from the movie's frame onto the picture.
+    - The choice at open, the menu and ⌥⌘T take PGS tracks as they take text ones.
+  - **Sources:** Blu-ray's specification is not public. FFmpeg's decoder (`pgssubdec.c`) is the
+    reference, and its license header is still to read. If it is LGPL, as the MS-MPEG-4 files were,
+    M44's route holds: a description in our own words, and Swift written from it.
+  - **Fixtures:** FFmpeg has no PGS encoder, so they are minted by a script, as Slice 1's were, and
+    the corpus's tracks are compared with FFmpeg's decode of them.
+  - **To probe:** (answered 2026-12-13, ▸ Slice 8, core pass)
+    - Whether a block carries its duration, or a line ends only at the next display set. Today's
+      cap of 5 s on a line with no end would cut a long one. (No block carries one. The longest line
+      lasts 26 s.)
+    - Whether a full track marks its forced lines with the composition's own flag. (Some do: 64 of the
+      190 local tracks not named "Forced".)
+    - Which colour matrix the palettes use. (BT.709's.)
+
+**Added 2026-12-12 (Oleg):** Slice 6's probe found that AVFoundation would show nothing for the only
+MP4s here that have subtitles, and that those films play all their sounds at once. So Slice 6 became
+two, the sounds first, since the subtitle at open depends on the sound playing.
+
+- **Probed**, over the 91 MP4, MOV and M4V files on this Mac and both shares, with files FFmpeg wrote
+  and the same files with their alternate groups cleared. What AVFoundation does is in NOTES.md ▸
+  Previews: Quick Look, PDF and images.
+  - **Four files have subtitles**, films of 24 to 31 GB from one muxer. Each has four to nine text
+    tracks and seven or nine sounds, every track enabled and none in an alternate group.
+  - **AVFoundation lists none of their subtitles and draws none**, whatever is enabled by hand. It draws
+    only for a file that puts its text in a group, as FFmpeg's do, and for a MOV's older format not
+    then either.
+  - **It plays all their sounds at once**: an audio tap on each of one film's seven heard every one.
+  - **It names no track.** The films keep "Dub", "Original", "Forced", "full" and "SDH" in the tracks'
+    handlers.
+- **Decided:**
+  - **Dirnex reads and draws the subtitles**, in every MP4 and MOV, so they look as Matroska's do, with
+    the same menu and key and the tracks' own names. AVFoundation is kept from drawing over them.
+  - **An MP4's ungrouped sounds are alternatives when they name two languages or more**: the film opens
+    on the app's language, and the menu and ⌥⌘P offer the rest. A recording with a microphone on a
+    track of its own names one language or none, and still plays together.
+
+**Added 2026-12-12 (Oleg), Slice 9:** subtitles on by default, as the sound is, a full track before the
+others, and the sound and subtitles picked in one file kept for the next, "because it's not convenient
+to select a sound track and subtitle each time when changing a file". It changes two decisions: the
+choice at open (2026-12-10), and that a pick holds for the file on screen only (2026-11-21, §M42).
+
+- **Surveyed**, over 611 videos on this Mac and both shares, 440 of them with text tracks (1 969 tracks):
+  - 433 have a full track in Russian and 411 in English. 24 have English for the hard of hearing alone.
+    Every text track names its language.
+  - 253 tracks say "Full" in their name, 21 of them in Russian, and no flag does.
+  - 150 times a file has more than one full track in a language. In two files the default one is the
+    songs or signs alone, beside one named full. The name changes the choice in five files.
+  - 341 of the 592 files with sound have two sounds or more in one language, mostly different studios'
+    dubs. The next file of the folder has one of the same name for 85 % of them.
+- **The subtitles at open** (`SubtitleChoice.atOpen`):
+  - Off, once picked, holds in every file until a track is picked again.
+  - Otherwise a full track shows, else one for the hard of hearing, in the language picked and then in
+    the app's, whatever the sound's. Once one for the hard of hearing is picked, that kind goes first.
+  - Among tracks alike, the one of the name picked goes first, then one named full, then the file's
+    default, then the first.
+  - A forced track shows once one is picked, or where the file has none of the film's lines in either
+    language. It is then the one that goes with the sound, as before.
+  - A commentary's lines wait for the menu or the key.
+- **The sound at open** (`MediaSoundChoice.preferred`): the language picked, then the app's, then the
+  file's default. In the language picked, the dub of the name picked goes first. A commentary picked is
+  for that film alone, and so is a sound with no language.
+- **What is kept** (`MediaTrackPicks`) is a language, a name and, for subtitles, a kind, not a track,
+  since each file numbers its own. It holds over a relaunch. There is no setting for it, since Off is
+  kept too.
+- **Left as it is:** in about five of the 440 files the choice lands on a track with a few lines, with
+  nothing in its name or flags to tell it. The index's count of lines would, at a median of 48 ms and up
+  to 430 ms a file over the share, so it is not read for that.
+
+**Slice 1, core pass (2026-12-10).** MS-MPEG-4 v3 key pictures decode in the core (`MSMPEG4Decoder`,
+`MSMPEG4PictureHeader`, `MSMPEG4PictureDecoder`), written from
+[docs/MSMPEG4-VIDEO.md](MSMPEG4-VIDEO.md), which describes FFmpeg 9.1's decoder in our own
+words. Its new tables are numbers from `scripts/generate_msmpeg4_tables.py`, which records
+`msmpeg4data.c`'s SHA-256; NOTICE credits it. A P-picture gives no picture yet, and the app is
+untouched.
+
+- **It went into `VC1Video`, not `MPEG4Video`.** `VC1Video` already holds nearly every code
+  MS-MPEG-4 reads, with their escape tables, and the reader for them. From `MPEG4Video` it takes the
+  inverse transform and the three scans, now `package`, so `VC1Video` depends on `MPEG4Video`.
+  - **MS-MPEG-4's other two run-level tables are VC-1's mid-rate sets,** so all six are VC-1's. The
+    fixtures hold that to FFmpeg: table 2 is the one FFmpeg's encoder takes most.
+- **The sample's 112 key pictures are within one level of FFmpeg's,** read through M44's ASF reader,
+  54.6 dB in the worst plane at worst. A temporary probe counted what they use: one slice, DC table
+  1, tables 2 and 1, all three escapes and one DC escape, and never AC prediction.
+- **So the fixtures are partly minted.** FFmpeg's encoder never sets AC prediction either, and
+  writes one slice and DC table 1. `scripts/generate_msmpeg4_fixtures.py` writes four AVIs from it
+  and two of its own encoder's, a small one written from the doc: 23 pictures, 240 KB with FFmpeg's
+  pictures deflated. The minted ones reach AC prediction from both sides, one to five slices, DC
+  table 0, all nine pairs of tables, quantisers 1 to 31, and the four ways a key picture ends. Every
+  picture is within one level of FFmpeg's, 54.6 dB at worst, against M43's bar of 50 dB and 3.
+  - **Negative controls:** a flipped bit fails the bar in both kinds of fixture. Twelve faults put
+    in one at a time: eleven failed at least one fixture, and the twelfth, the block pattern's
+    prediction written the other way round, is the same function for single bits, as it was in M44.
+- **Speed:** 6.5 ms for a key picture of the sample, 1920 × 1280.
+- **Checks:** `swift test` passed (6 379), and so did the sample's suite with `DIRNEX_ASF_SAMPLES`
+  set. `xcodebuild test` passed whole (2 891, one known issue; the live suites skipped, which this
+  slice does not touch), with Oleg's release and `build/debug-dd` builds open. Both linters are
+  clean, and the defaults domain was unchanged by content after the suite.
+
+**Slice 2, core pass (2026-12-11).** P-pictures decode in the core: skipped, inter and intra
+macroblocks, the two vector codes, the vector's prediction and wrap, and half-sample prediction
+rounded as the flip-flop says (`MSMPEG4PictureDecoder+Inter`, `MSMPEG4Codes`). The predictor is
+M43's, opened to the package as `HalfSamplePrediction`. The app is untouched.
+
+- **FFmpeg's sources settled what the doc had left open.** Prediction reads the macroblock area of
+  the picture before (`mpegvideo.c` sets the edge to the macroblocks' width), not the shown picture.
+  A vector's neighbour outside the picture counts as (0, 0), because FFmpeg reads padding it never
+  writes. A non-intra macroblock leaves its blocks absent for the DC and AC prediction of an intra one
+  beside it.
+- **The sample's 1 344 pictures all decode, none damaged,** 54.6 dB at worst. The largest difference
+  grows from 1 in a key picture to 4 by a group's last P-picture. FFmpeg's integer IDCT, against
+  FFmpeg's default one, shows the same 4 (52.1 dB at worst). So the sample's every-picture test holds
+  50 dB for every picture, and the largest difference to one more than that transform's. A probe
+  counted what its P-pictures use: the skip flag, vector table 1, DC table 1, tables 0 to 2, one band,
+  rounding in turns, 287 801 intra macroblocks and 15 488 escaped vectors, but no vector that wraps.
+- **Fixtures:** two more from FFmpeg's encoder, with P-pictures in groups of 12 and of 5. The
+  script's own encoder now writes P-pictures too, in two minted streams. They reach what neither
+  FFmpeg nor the sample writes: vector table 0, the skip flag off, DC table 0, wrapping vectors, bands
+  below the first, and the flip-flop off. They also reach escaped vectors, vectors past the edge, all
+  four half-sample cases, and intra macroblocks with AC prediction beside inter and skipped ones.
+  All four P streams are at 55.3 dB or better, with a largest difference of 2. The ten fixtures come to
+  492 KB.
+  - **Negative controls:** a flipped bit in a P-picture fails the bar. Twenty-one faults, put in one at
+    a time, each failed at least one fixture. They covered the vector's median, its prediction in a
+    band's first row and at the picture's sides, the wrap, the escape, the chroma vector, the
+    prediction's edges, both roundings and their turns, the inter run escape, where an inter block
+    starts, which neighbours count as absent, the vector an intra or skipped macroblock keeps, the
+    pattern's bit order, the P-picture's one table, and the bands a P-picture keeps.
+- **Speed:** 2.5 ms a picture over the whole sample at 1920 × 1280, 3.4 s for its 53.8 s.
+- **Checks:** `swift test` passed (6 382), and so did the sample's suite with `DIRNEX_ASF_SAMPLES`
+  set. Both linters are clean.
+
+**Slice 2, app pass (2026-12-11).** MS-MPEG-4 v3 plays in Quick View, from an ASF and from an AVI.
+
+- **The wiring:**
+  - AVI's codec table takes the eleven names FFmpeg reads as version 3 (`AVIVideoCodec.msmpeg4v3`),
+    probed with `ffprobe` on a fixture retagged with each, and gives their streams an `MP43` format.
+    The card names all eleven "MPEG-4 v3", where it named three.
+  - An ASF stream reaches the same format through the AVI rules, so ASF needed nothing.
+  - `MSMPEG4VisualDecoder` is the core's counterpart of `VC1VisualDecoder` and gives the same
+    pictures. `CoreDecodedPictures` takes it, and `MediaSampleBridge.canDecode` asks it, since
+    VideoToolbox opens no session for MS-MPEG-4.
+  - `AVIVideoReader` hands the packets on in order, as there are no B-pictures. For an AVI with no
+    index, a chunk is a key picture when its first two bits are 0.
+- **Tests:**
+  - **The fixture:** `ffmpeg-p-112x80-q4` is now also an `.asf`, FFmpeg's muxer over the same stream,
+    and the script checks that FFmpeg decodes the same pictures from both files.
+  - **Core (`MSMPEG4VisualDecoderTests`):** the eleven names, versions 1 and 2 and DivX left out,
+    what the decoder takes and refuses, and every picture of the AVI and of the ASF through the core's
+    demuxers within M43's bar, key flags in order. The key-picture guess agrees with the index's flags,
+    and a seek starts at the key picture before and goes on right.
+  - **App (`QuickViewMSMPEG4Tests`):** both files play in the core's player, reading
+    "112×80 · MPEG-4 v3". Every picture is within the bar, 40 ms apart, in a small picture's colours.
+  - **Negative control:** with `canDecode` not asking the decoder, all four app tests failed.
+- **Live, in `build/live-copy`:** the sample, and an AVI remuxed from it (`-c:v copy -r 25 -vtag
+  DIV3`, the sound made MP3), each played to its end, 53.76 s, autoplay starting it.
+  - **The renderer took all 1 344 pictures of each, none corrupted.** The film's clock kept to the
+    wall's: 52 s of film in 52 s for the ASF, 53 s in 53 s for the AVI.
+  - **It counted 2 dropped in the ASF and 3 in the AVI.** Each fell within a second of the probe's own
+    capture of the window, a PNG encoded on the main thread, or of a change in the window's
+    visibility. None fell elsewhere.
+  - **The captures at 30 s** showed the same clean picture from both files, letterboxed evenly,
+    headed "1920×1280 · MPEG-4 v3".
+  - **Not judged:** smoothness on screen, since the window was covered for most of the AVI's run. Not
+    heard: the sound.
+  - **The run's own state:** tccd logged no request from the copy, with cloud rows held off by an
+    environment-gated line and both tabs seeded at the fixture folder. `$TMPDIR/DirnexRemote` emptied
+    at launch, and its 43 files, copied aside first, went back. The copy's socket was removed, its
+    domain deleted, and the fixture folder's hard link to the sample removed.
+- **The card test moved to version 2.** `QuickViewAVITests`' example of an AVI that nothing here
+  decodes was a `DIV3` stream, which now opens the player. Its file is now `MP42`, which still gets
+  the card.
+- **Checks:** `swift test` passed (6 388), and `xcodebuild test` passed whole (2 893, one known
+  issue). Both linters are clean, and the defaults domain was unchanged by content after the suites.
+
+**Slice 3, core pass (2026-12-11).** WMV1 decodes in the core, key pictures and P-pictures, by the same
+decoder told the version when it is made (`MSMPEG4Version`, `MSMPEG4PictureDecoder+WMV1`).
+[docs/MSMPEG4-VIDEO.md ▸ WMV1](MSMPEG4-VIDEO.md#wmv1) describes what changes, read in FFmpeg 9.1.
+Its two new tables, WMV1's luma DC steps and the inter-intra direction code, come from
+`msmpeg4data.c` through the same script, and NOTICE credits them.
+
+- **What WMV1 changes:**
+  - Its key picture carries the bit rate and the flip-flop up front, and nothing after its last
+    macroblock.
+  - Above 50 KiB/s each macroblock can name its own table.
+  - In small, slow streams, inter-intra prediction takes an intra macroblock's DC from the picture's
+    own samples.
+  - The `00` escape gives its two lengths once a picture.
+  - It has four scans of its own, which are VC-1's and were already here, and luma DC steps of its own.
+  - No band cuts prediction, and a tie goes left.
+- **VideoToolbox opens no session for `WMV1` either** (−12906, probed 2026-12-11). `MP43` and `WMV3`
+  gave the same in that probe, and `avc1` opened one.
+- **Fixtures:** seven streams from FFmpeg's WMV1 encoder, one also written as an ASF, and three minted
+  by the script's encoder, now taught WMV1. They come to 21 files and 599 KB. Regenerating v3's minted
+  fixtures gave the same bytes.
+  - FFmpeg's encoder never has a macroblock name its own table, always writes direction 0, and always
+    gives the escape lengths as 8 and 6. The minted streams reach the rest: rates on both sides of 50
+    and 128, 265 macroblocks with their own table, all four directions, and level lengths 1 to 9.
+    The one length they miss is 7 under a quantiser below 8.
+  - Every picture is within M43's bar: 52.4 dB in the worst plane at worst, with a largest difference
+    of 3.
+- **Inter-intra parts from FFmpeg where a transform does.** Each mean was computed again from
+  FFmpeg's decoded samples. In the one FFmpeg stream whose P-pictures hold intra macroblocks, 9 of 177
+  fall on the other side of a step's edge from Dirnex's. Given FFmpeg's means instead, its worst
+  picture went from 54.6 dB and 3 apart to 56.1 dB and 2 apart.
+  - Over groups of 60 pictures, Dirnex parts from FFmpeg by 51.1 to 53.9 dB at worst, up to 4 or 5
+    apart. FFmpeg's integer IDCT parts from its default one by 50.7 to 55.6 dB, also 4 or 5 apart. So
+    this is the transform's drift that v3's sample shows, not a fault in the prediction.
+- **Negative controls:**
+  - A flipped bit in a WMV1 key picture or P-picture fails the bar.
+  - Each of four streams, read as the other version, misses it.
+  - Thirty-two faults were put in one at a time, and each failed at least one fixture. Three were
+    missed at first. The per-macroblock bit read in a P-picture at a rate of exactly 50 was caught once
+    a minted stream's first key picture gave that rate. The left edge's value without its half step,
+    and the mean without its rounding, were caught once FFmpeg's stream at a picture a second joined
+    the fixtures.
+- **Checks:** `swift test` passed (6 391). The sample's suite, with `DIRNEX_ASF_SAMPLES` set, gave
+  Slice 2's numbers: 1 344 pictures, 54.6 dB at worst, largest 4. Both linters are clean.
+
+**Slice 3, app pass (2026-12-11).** WMV1 plays in Quick View, from an ASF and from an AVI.
+
+- **The wiring:**
+  - AVI's codec table takes `WMV1`, the one name FFmpeg reads as it (`riff.c`), as
+    `AVIVideoCodec.wmv1`, and gives its streams a `WMV1` format. It went to the card before.
+  - An ASF stream reaches the same format through the AVI rules, so ASF needed nothing.
+  - `MSMPEG4VisualDecoder` takes `WMV1` as well as `MP43`, and makes its decoder for the version
+    the format names. `CoreDecodedPictures` and `MediaSampleBridge` needed nothing new.
+  - An AVI with no index guesses WMV1's key pictures by their first two bits, as for v3.
+- **Tests:**
+  - **The fixture:** `wmv1-ffmpeg-p-112x80-q4` is also an `.asf`, and the script checks that FFmpeg
+    decodes the same pictures from both files.
+  - **Core (`MSMPEG4VisualDecoderTests`):** `WMV1` in either case makes a WMV1 decoder, and WMV2 and
+    WMV3 do not. Every picture of the AVI and of the ASF comes through the core's demuxers within the
+    bar, with its key flags in order. The key-picture guess agrees with the index, and a seek starts
+    at the key picture before.
+  - **App (`QuickViewMSMPEG4Tests`):** both WMV1 files play in the core's player, reading
+    "112×80 · Windows Media Video". Every picture is within the bar, 40 ms apart, in a small
+    picture's colours.
+  - **Negative control:** with `MSMPEG4VisualDecoder` not taking `WMV1`, all four WMV1 app tests
+    failed, and the four v3 ones passed.
+- **Live, in `build/live-copy`:** two files FFmpeg's WMV1 encoder made from the v3 sample, each
+  played to its end, 53.76 s, autoplay starting it.
+  - **The files:** a 1920 × 1280 ASF with the sample's WMA, whose rate field is 2047 KiB/s, and a
+    312 × 208 AVI with MP3 sound at 97 KiB/s. The second has inter-intra prediction on, and 922 intra
+    macroblocks in its P-pictures.
+  - **In the core first:** all 1 344 pictures of the small file decode, none damaged, at 57.3 dB at
+    worst and up to 4 apart. FFmpeg's integer IDCT gives 59.2 dB and 4 against its default one. The
+    large file decodes at 1.9 ms a picture.
+  - **The renderer took all 1 344 pictures of each, none corrupted,** and the film's clock kept to the
+    wall's: 53 s of film in 53 s for each.
+  - **It counted 4 dropped in the ASF and 2 in the AVI.** Each fell within a second of the probe's own
+    capture of the window or of a change in the window's visibility. None fell elsewhere.
+  - **The captures at 30 s** showed the same clean picture from both files, letterboxed evenly, headed
+    "1920×1280 · Windows Media Video" and "312×208 · Windows Media Video".
+  - **Not judged:** smoothness on screen, since the window was covered for most of both runs. Not
+    heard: the sound.
+  - **The front:** opening Quick View left Chrome in front, and the `reveal` that moved the cursor to
+    the AVI brought the copy forward for about 6 s, until `open -b` put Chrome back.
+  - **The run's own state:** tccd logged no request from the copy, with cloud rows held off by an
+    environment-gated line and both tabs seeded at the files' folder. `$TMPDIR/DirnexRemote` emptied
+    at launch, and its 175 files, copied aside first, went back. The copy's socket was removed and its
+    domain deleted. The two files stay in the git-ignored `build/m45-wmv1`.
+- **Checks:** `swift test` passed (6 391), and `xcodebuild test` passed whole (2 893, one known
+  issue), with Oleg's release and `build/debug-dd` builds open. Both linters are clean, and the
+  defaults domain was unchanged by content after the suites and the live run.
+
+**Slice 4, core pass (2026-12-11).** Matroska's text subtitles become cues in the core
+(`SubtitleText`, `SubtitleCues`), read with the clusters the picture and sound come from.
+
+- **Probed** over the 526 Matroska files:
+  - **The text is plain.** No text track is compressed, and every subtitle block is a `BlockGroup`
+    with its own `BlockDuration`, one cue a block. In 25 160 SubRip blocks of the 138 files on this
+    Mac, `<i>` opens 2 086, `{\an8}` (the top of the picture) 343, `<b>` 72 and `<font color>` 51.
+    The three ASS tracks read, of the twelve on the share, use `\N` and nothing else.
+  - **Forced is a name more than a flag.** 68 text tracks set `FlagForced`, and 416 are named
+    "Forced". 244 are named "SDH". A file often carries a forced track for each language it is
+    dubbed in.
+- **The reader:**
+  - `MediaDemuxing.takeRead(track:)` takes what a demuxer has queued for a track while reading the
+    others, and reads nothing more. Matroska's gives each text track's blocks their own duration,
+    never the track's default. The DTS and WMA wrappers pass it on, and AVI and ASF give nothing.
+  - `MatroskaTrack` reads `FlagHearingImpaired`, and `showableSubtitleFormat` names the tracks that
+    can show: SubRip, ASS and SSA, enabled and not compressed.
+- **The text:** a cue is lines of runs, each italic, bold or underlined.
+  - SubRip keeps `<i>`, `<b>` and `<u>`, and drops `<font>`, `<s>` and `{\…}` overrides.
+  - ASS takes the text after the event's eight fields. `\N` breaks the line, `\n` is a space and `\h`
+    a no-break space. Of the override tags it keeps `\i`, `\b` (1 or a weight over 400) and `\u`,
+    `\r` clears them, and a drawing (`\p1`) is left out. Placement, such as `{\an8}`, is dropped, as
+    decided.
+- **The cues:** `SubtitleCueList` keeps a track's cues in order, once each, since a seek reads some
+  again. It answers which show at a time, a cue with no end showing until the next and 5 s at most.
+- **The choice at open** (`SubtitleChoice.atOpen`), as decided, made precise:
+  - A sound in another language than the app's shows the app's language's full track, one not named
+    "SDH" first, then the default.
+  - Otherwise the forced track in the sound's language shows, by its flag or its name, and in the
+    app's language when the sound's is not known. A forced track in another language is left off,
+    since a file dubbed twice carries one for each.
+  - `SubtitleChoice.next` is ⌥⌘T's step, with none after the last. The command is
+    `view.quickViewNextSubtitle`, next to Next Audio Track.
+- **The fixture:** `lavf-subtitles.mkv`, 5 052 bytes from `scripts/generate_subtitle_fixtures.py`
+  with FFmpeg 9.1. It holds 12 s of a black picture and four text tracks of made-up lines: SubRip,
+  ASS, a SubRip one named "Forced" and one marked for the hard of hearing.
+- **Negative controls:** 25 faults put in one at a time, and every one failed a test. They covered
+  each tag and escape, the event's fields, empty lines, the dedup, a cue's end and the look back, each
+  step of the choice, the flags read, compressed and disabled tracks, the duration's source,
+  `takeRead` leaving its queue, and both wrappers.
+- **Checks:** `swift test` passed (6 418). Both linters are clean.
+
+**Slice 4, app pass (2026-12-11).** A Matroska file's SubRip and ASS subtitles show in Quick View
+over the core's player's picture, with a menu in the header and ⌥⌘T.
+
+- **The wiring:**
+  - `SampleBufferPreparation` hands every demuxer it makes the file's text tracks beside the picture
+    and the sound, the one a change of sound makes included. It picks the track at open from the
+    sound playing and the app's language.
+  - The feed takes every text track's cues after each fill of either renderer
+    (`SampleBufferSubtitles`), so a track picked mid-film shows the line already on screen. A file
+    with no picture seeks by its sound, as it did before the text tracks joined its demuxer.
+  - While a track is picked, the player asks which cues show 20 times a second
+    (`SampleBufferPlayer+Subtitles`). The timer runs in `.common` mode, because the synchronizer's
+    observer stops while paused. The player tells the overlay only when the cues change.
+  - `QuickViewSubtitleView` draws the lines inside the picture rather than the view: centered near
+    its foot, white with a dark edge and a shadow, at about a twenty-second of its height and 12 pt at
+    least. Italics, bold and underline are kept. It takes no clicks, and VoiceOver reads its text.
+  - The header's button after the sound's names the track showing, or Off. Its menu lists Off and
+    every track, and a track of pictures is greyed, "— can't show". It is the first of the header's
+    controls to give way.
+  - ⌥⌘T is View ▸ Next Subtitle Track (`view.quickViewNextSubtitle`). It steps over picture tracks,
+    and is enabled while a track can show. The five new strings are in all 14 languages.
+- **Tests (`QuickViewSubtitleTests`, 9):**
+  - The track at open, in three app languages and for a file with no forced track. The menu, and a
+    pick from it. ⌥⌘T past the PGS track to Off and round again.
+  - A line drawn at a place sought while paused, and the next while playing. Off, and a track picked
+    mid-film. A change of sound, a film with no sound, an MP4 with no button, and where the overlay
+    puts its lines. `MatroskaFixtures` now writes subtitle tracks, as `BlockGroup`s with a duration.
+  - **The whole suite missed a line that showed for 0.8 s.** Its tests run in parallel, and the main
+    thread was busy for longer than that, so a wait for the line never ended. The test now records
+    what the overlay was told and plays to the end, with a line of 2 s.
+  - **Negative controls:** nine faults put in one at a time, and each failed a test. One, cues taken
+    only beside the sound, passed at first, and failed once the test of a film with no sound joined.
+- **Live, in `build/live-copy`:** an episode on this Mac, with three Russian sounds, one English one
+  and eight subtitle tracks (four SubRip, four PGS), hard-linked into a git-ignored folder. Beside it
+  was a 90 s cut with the English sound and one Russian SubRip track.
+  - **In English**, the episode opened on its English sound and its English "Forced" track, which is
+    forced by its name alone. At 31:03 the line was drawn at the foot of the picture, centered.
+  - **⌥⌘T** went to the full English track, which drew a lone "_": the file puts one in that track
+    where the forced track translates. The next press gave Off, and the next the first Russian track,
+    whose line showed.
+  - **In Russian**, the cut opened on its Russian track under the English sound. The line showed at
+    0:12 while paused, and the next at 0:16 while playing.
+  - **The header:** with Quick View about 560 pt wide, the subtitle button shortened to "Eng…", while
+    the sound's stayed whole.
+  - **Not seen:** the menu itself, which background computer use cannot open; the tests cover it.
+  - **The run's own state:** tccd logged no request from the copy. `$TMPDIR/DirnexRemote` emptied at
+    launch, and its 262 files, copied aside first, went back. The copy's socket was removed, its
+    domain deleted, and the folder with the link and the cut removed.
+- **Found live: a seek can miss the line on screen** (Slice 5's subject). After a seek, the reader
+  starts at the key picture before the target, so a line that began before that picture is not
+  read. It stays missing until the next line, and for good while paused. In the episode a line shows
+  at 57 to 62 % of seek targets, and 20 % of those lines began before the key picture, which come
+  3.5 s apart at the median. 137 of the 138 files here with text tracks index every subtitle block,
+  with its place in the cluster (`CueRelativePosition`), so a seek could read that line directly.
+- **Checks:** `swift test` passed (6 418), and `xcodebuild test` passed whole (2 902, one known
+  issue). Both linters are clean, and the defaults domain was unchanged by content after the suites
+  and the live run.
+
+**Slice 5, core pass (2026-12-11).** A seek with an index reads the lines on screen at its target
+that began before the key picture where reading starts (`MatroskaIndexedLines.swift`).
+
+- **The index:** `MatroskaCuePoint.Position` reads `CueDuration`. `MatroskaFile.positions(showingAt:)`
+  looks at a track's last 8 positions at or before the target and keeps those whose duration reaches
+  past it, earliest first. A track whose index gives no durations has its last position read and
+  judged by its block.
+- **The read** (`MatroskaIndexedBlockReader`): the cluster's head, for its time, then the element at
+  `CueRelativePosition`, through one 4 KiB window. It takes a `BlockGroup`, a `SimpleBlock`, or the
+  `Block` inside a group as libmatroska 1.4.0 points. The index's duration stands in when the block has
+  none, and a stripped head is put back. A place that holds no block of the track, or lies outside its
+  cluster, reads nothing.
+- **The seek:** `MatroskaDemuxer.seek` queues these lines for each subtitle track played, only from
+  clusters before the one where reading starts, so no line comes twice. It reads them in the file's
+  order through one reader, which reads each cluster's head once. A line that cannot be read is left
+  out, and the picture and sound go on as before. The packet filter that was there drops a line that
+  has ended by the target.
+- **Measured on the episode:** 437 seeks, 7.3 s apart, with all four text tracks played. 797 lines
+  were on screen at the targets, and 797 came, none missing and none extra. 162 of them came from the
+  index, in 61 seeks. A reader for each line made 324 reads (1.3 MB). The shared reader made 126
+  (516 KB), about two for each seek that needed a line, and nothing for the rest.
+- **Tests (`MatroskaIndexedLinesTests`, 7):** FFmpeg's file, seeking into a line from a cluster
+  before. Two lines of a track at once, beside lines of three more tracks, costing two reads. No read
+  when no line shows or no subtitle track plays. The three places a position can point. An index with
+  no durations. A stale index. The look back's limits.
+- **Negative controls:** 14 faults put in one at a time, then 10 after the reads were shared (three
+  on the sharing, seven repeated on the moved code). Every one failed a test.
+- **Checks:** `swift test` passed (6 425). Both linters are clean.
+
+**Slice 5, app pass (2026-12-11).** The line on screen shows after a seek, and the letters read white.
+
+- **The seek needed no app change:** the feed takes every text track's cues after each fill
+  (`SampleBufferSubtitles`), and the core now hands it the line.
+- **The drawing** (`QuickViewSubtitleView`): two passes. The black outline (stroke width −8) goes
+  first with the shadow, then the white letters over it with no shadow. Over mid grey that gave 4 571
+  pure white pixels, as many as plain text, against 0 of 16 013 before. Widths 6, 8 and 12 were drawn
+  side by side; 12 closed up the gaps between the letters.
+- **Fixtures:** `MatroskaFixtures.write(indexed:)` writes a `SeekHead` first and `Cues` after the
+  clusters, with each position's place and duration. `writeMovie` can make every picture a key one.
+- **Tests (`QuickViewSubtitleSeekTests`, 2):**
+  - A paused seek into a line that began 2 s before the target draws it, with no other line.
+  - The outline and the letters hold the same text, the shadow is on the outline only, and white and
+    black pixels are both there. It reads only the line's strip, as bytes: a pixel at a time over the
+    whole view held the main thread for 5 s alone and 57 s in a full run.
+  - **The first seek test proved nothing:** with a sound, the feed had read all 30 s of the film at
+    open, so the line was there before the seek. The film has no sound and two key pictures a second,
+    which stops the read at open at about 9 s. The test now requires no line read at open.
+  - **Negative controls:** 4 faults (no lines queued at a seek, the outline drawn over the letters, no
+    outline, a shadow on the letters), each failing a test. The three drawing faults were run again
+    on the strip, and each still failed it.
+  - **Slice 4's line drawn while playing failed 3 of 5 full runs.** The player's timer told the
+    overlay nothing over 4.5 s of play, so a 2 s line could pass unseen. The test now plays a 20 s film
+    whose second line lasts to the end, waits for it, and requires that it was told while playing
+    (NOTES.md ▸ Testing). A poll frozen while playing and a poll that never runs each failed it.
+- **Live, in `build/live-copy`:** the episode from Slice 4, hard-linked into a git-ignored folder, on
+  its full English track.
+  - **A paused seek to 30:57.6 drew the line that began at 30:55.9**, the one Slice 4's run missed at
+    this place. At 31:03 the track's "_" was drawn, read as before.
+  - **The letters were solid white with a clean black edge**, as VLC draws them.
+  - **The subtitle menu**, out of reach in Slice 4's run, opened this time: Off, the four PGS tracks
+    greyed with "— can't show", and the four SubRip ones, the forced English one ticked.
+  - **Not seen:** the old build at the same seek; Slice 4's run is the before.
+  - **The run's own state:** tccd logged no request from the copy. `$TMPDIR/DirnexRemote` emptied at
+    launch, and its 86 files, copied aside first, went back. The copy's socket was removed, its domain
+    deleted, the link removed, and the temporary cloud gate taken out.
+- **Checks:** `swift test` passed (6 425), and `xcodebuild test` passed whole twice running (2 904,
+  one known issue) after Slice 4's test was reworked. Both linters are clean, and the defaults domain
+  was unchanged by content after the suites and the live run.
+
+**Slices 6 and 7, core pass (2026-12-12).** The core reads an MP4's and a MOV's tracks (`MP4File`,
+`MP4Track`) and its subtitle lines (`MP4SampleTable`, `MP4TimedText`, `MP4SubtitleReader`), and says
+when sounds in no group are a film's languages (`MediaSoundChoice.areLanguages`). The app is untouched.
+
+- **The tracks:** each one's kind, format, language, alternate group and flags, whether it is forced (by
+  `tx3g`'s display flag, or the role FFmpeg writes), and its name. The name is the track's own, or its
+  handler's unless that is a muxer's: one with "handler" in it, or starting "Core Media". That rule
+  came from 112 sounds in 130 files, 40 of which carry such a name. A chapter list is a text track
+  too, and is left out.
+- **The lines:** the time table, chunks, sizes and the edit list's start give every line's time and
+  place before one is read. The text is UTF-8, UTF-16 behind its mark, or Mac OS Roman, with italics,
+  bold and underline from the style box. A Macintosh language number is left for the app to have named.
+- **Held to FFmpeg on a real film:** 2 112 lines over its four text tracks, each the same in start, end
+  and text, with the same 79 lines in italics.
+- **Cost over the share:** opening each of the four films took 0.17 to 0.20 s and read 0.5 to 1.05 MB of
+  24 to 31 GB. A line is a read of its own, 5 to 10 ms, so lines are read as their time comes. A line
+  read once is not read again, and the gaps between them cost nothing.
+- **Fixtures:** three 20 s films from `scripts/generate_mp4_fixtures.py` with FFmpeg 9.1, 331 KB in all
+  and every line made up. `ungrouped.mp4` is laid out as the four films are, which FFmpeg cannot write,
+  so the script clears the groups and edit lists afterwards. The other two are FFmpeg's own MP4 and MOV.
+- **Negative controls:** 42 faults put in one at a time. 39 were caught, one of them by a crash. Two
+  showed a guard that did nothing, which is gone, and one a boundary with no test, which has one now.
+- **Checks:** `swift test` passed (6 442). Both linters are clean.
+
+**Slices 6 and 7, app pass (2026-12-12).** A film whose sounds are in no group plays one of them, and
+an MP4's and a MOV's subtitles show in Quick View, with the header's menus, ⌥⌘P and ⌥⌘T as for
+Matroska.
+
+- **The sounds** (`QuickViewAudibleOptions`): a file with a group is chosen from as before. One without
+  is asked `areLanguages`, and its other tracks are disabled before the film goes up, so none of them
+  is ever heard. The menu now has the names the file gives.
+- **The subtitles** (`QuickViewMP4Subtitles`): the core's lines, read up to 30 s ahead on a queue of
+  their own (`MP4SubtitleFeed`), drawn by Slice 4's view over AVKit's picture and under its controls.
+  The track at open follows Slice 4's rule, by the sound playing.
+- **A file with a group** keeps AVFoundation on the same track with its drawing suppressed, so AVKit's
+  own menu agrees, and a pick made there is followed. What is no track of the file, such as macOS 27's
+  machine translations, is left to AVFoundation to draw. The track is selected once the item is ready,
+  since the first such file of a process loses a selection made earlier (NOTES.md).
+- **Found live, and fixed here:**
+  - **The menu said "2.0" for 7.1 sounds.** Three of the four films mark E-AC-3 as AC-3 with nothing in
+    that codec's box, and AVFoundation then counts two channels. The core reads the count from the
+    track's description where it is above two (`MP4Track.channels`). The codec still reads "AC-3", as
+    the file has it.
+  - **Both buttons were missing beside the file list.** They gave way to the name before it gave way at
+    all, and a film's 58-letter name left them no width, in Matroska too. Each now keeps its symbol and
+    the name shortens (`QuickViewHeaderPriority.mediaMenu`). In a 440 pt pane that leaves almost
+    nothing of the name, which the file list beside it has.
+- **Tests:** `QuickViewMP4SubtitleTests` (13), and three more for the sounds and the header.
+- **Negative controls:** 35 faults in the wiring, then 7 in the two fixes above. All but one fail a
+  test, two of them only after a test was added. The last showed that the selection made before the
+  item was ready did nothing, and it is gone.
+- **Live, in `build/live-copy`**, muted, in Russian, from the mounted share:
+  - **One of the four films, 31 GB:** one sound on, the first Russian dub. Its forced line was drawn
+    at 1:45.7, where the file has it. After ⌥⌘T and ⌥⌘P while paused, the next track's line and the
+    next sound were on. The menus listed five subtitle tracks and nine sounds by name, each sound's
+    channels as FFmpeg counts them.
+  - **FFmpeg's grouped MP4, the first file of a fresh process,** showed its line once, with nothing of
+    AVFoundation's under it. The MOV showed its lines too.
+  - **AVKit's bar reaches the bottom few points of a line** while it shows over a 16:9 film that fills a
+    1150 pt view. Left as it is.
+  - **Not heard:** the run was muted, so which sound plays was read from the player's enabled tracks.
+  - **The run's own state:** tccd logged no prompt. The remote preview cache, copied aside first, went
+    back. The copy's socket, domain and fixtures were removed, and the temporary probes taken out.
+- **Checks:** `swift test` passed (6 443), and `xcodebuild test` passed whole three times (2 920, one
+  known issue). A run before those failed one new test, whose 60 s wait ran out while over 1 000 tests
+  shared the main thread. Its suite and the sounds' now wait up to 120 s, as others here do. Both
+  linters are clean. One defaults key differed afterwards, the left tabs, written an hour before the
+  last of those runs and by none of them, so it was left as the running release app had it.
+
+**Slice 9, core and app (2026-12-12).** Quick View opens a film with subtitles on, and on the sound and
+the subtitles last picked.
+
+- **Core:** the rules above (`SubtitleChoice.atOpen`, `MediaSoundChoice.preferred`) and what is kept, as
+  plain strings (`MediaTrackPicks`).
+- **App:** one store for every pane and size (`QuickViewTrackPicksStore`, under
+  `Dirnex.quickView.trackPicks`). The header's menus, ⌥⌘P, ⌥⌘T and AVKit's own menus each count as a
+  pick, and a file opening does not. A preview nobody handed the store keeps its picks to itself, so no
+  test reads or writes the developer's.
+- **Found live, and fixed here: the language alone was not enough.** The first run's episode has three
+  Russian dubs by different studios, and the rule chose the first of them in every episode, whichever was
+  picked. The count above says over half the files are like it, so the name is kept too.
+- **Found by the new tests: sixteen films made at once stopped the test run for good.** The fixtures read
+  through AVFoundation on Swift's own threads, which this Mac has sixteen of. They read on a queue of
+  their own now (NOTES.md ▸ Testing).
+- **Negative controls:** 45 faults in the core's rules and 23 in the wiring, one at a time.
+  - Three core faults and one wiring fault had no test that failed, and have one now.
+  - One showed a guard that did nothing, which is gone.
+  - One went unnoticed in its first run, which kept no log, and failed its test when run again.
+  - One is still unseen: an ASF file's sound ignoring the pick. No fixture has an ASF with two sounds.
+- **Live, in `build/live-copy`**, paused throughout, in English:
+  - An episode opened on the English sound and the full English subtitles, past the forced English track
+    listed before them.
+  - With the second Russian dub picked and the subtitles off, the next episode opened on both. With the
+    full Russian subtitles picked, an MP4 opened on them and on its Russian sound.
+  - After a relaunch, the full window opened on the same, and drew a Russian line at 21:15.
+  - **Not seen:** a pick in AVKit's own menu and a hard-of-hearing one, which the tests cover, and
+    anything heard.
+  - tccd logged no prompt. The remote preview cache, copied aside first, went back, and the copy's socket,
+    domain and fixtures were removed.
+- **Checks:** `swift test` passed (6 457), and `xcodebuild test` passed whole on the finished code and on
+  the run before it (2 928, one known issue). One earlier run failed four tests on 60 s waits, while over
+  1 000 tests shared the main thread; they pass alone. Both linters are clean. Two defaults keys differed
+  afterwards, the right tabs and the folders visited. Both hold folders opened in the running release app
+  and none from a test, so they were left.
+
+**Slice 8, core pass (2026-12-13).** PGS subtitles decode in the core, written from
+[docs/PGS-SUBTITLES.md](PGS-SUBTITLES.md), which describes FFmpeg 9.1's decoder in our own words
+and what the files here hold. `pgssubdec.c` is LGPL 2.1 or later, so M44's route held: no code and no
+table came over.
+
+- **Probed first**, over all 499 PGS tracks in 131 files: every block of the 240 local ones (278 270
+  display sets), and a stretch of each of the rest over the shares.
+  - **A line lasts until the next display set.** No block and no index entry gives a length. The median
+    is 2 s and the longest 26 s.
+  - **417 of the tracks have a block for each segment**, not for each set, and 725 sets cross from one
+    cluster to the next.
+  - **Their index cannot be followed to a set.** mkvmerge 6.8 gives every block of one time the place of
+    the last of them (NOTES.md ▸ Previews: Quick Look, PDF and images). So Slice 5's way of reading the
+    line on screen after a seek, straight from its place, does not work here.
+- **The pieces:** `ZlibInflate` (the system's zlib), `PGSSegments`, `PGSDecoder`, `PGSSubtitles` (a track's
+  sets in the file's order) and `SubtitlePicture`. Sets are kept as stored and only the one asked for is
+  drawn, since a picture can take megabytes.
+- **After a seek**, the demuxer hands over the nearest earlier cluster the index names for the track, then
+  the one before (`MediaDemuxing.readEarlier`), until the sets say what is on screen.
+- **The choice at open:** PGS counts as text does, and text goes before pictures of the same kind and
+  language. Once a PGS track is picked, pictures go first (`MediaTrackPicks`). Of the 131 films, only the 6
+  with no text track open differently: on their full PGS track in English, and 2 of them in Russian.
+- **Compared with FFmpeg's decoder over the 60 local films:** every one of the 278 270 sets agrees in time,
+  and the 143 678 pictures in place and size, and in colour within one level. Left out are one lone end of
+  a set in a damaged rip, and the pixels of 515 pictures whose palette leaves an index out, which FFmpeg
+  fills from an earlier epoch.
+- **Seeks:** 12 713 through the real demuxer showed what a full read of each file shows. About 40 % landed
+  on a line. Nearly all needed one cluster before at most, and 14 needed two.
+- **Left as it is:** a damaged rip holds one line stamped 22 minutes early. It shows as soon as it is read,
+  in place of the line before it.
+- **Tests (33):** the fixture's two tracks against FFmpeg's pictures, the decoder's rules one at a time,
+  mkvmerge's layout, seeks, and zlib. `scripts/generate_pgs_fixtures.py` writes the fixture, 29 KB, with
+  an encoder of its own, since FFmpeg has none.
+- **Negative controls:** 31 faults, one at a time. One had no test that failed, an object's later part
+  taken for a first, and has one now.
+
+**Slice 8, app pass (2026-12-13).** PGS subtitles show in Quick View, as text ones do.
+
+- **The wiring:** the feed keeps each PGS track's sets (`SampleBufferPictureSubtitles`) beside the text
+  tracks' cues. After a seek it looks back for the track showing alone, once, over four clusters at most.
+  - **Nothing is answered until reading has come to the seek's target**, and what was on screen stays
+    until then. Otherwise a line would blink out and back at every step along it.
+- **The drawing** (`QuickViewSubtitleView+Pictures`): the disc's frame covers the film's picture and is
+  centred on it, so a line keeps its size on a film cropped to fewer rows. A line that would fall outside
+  the view is moved in. VoiceOver gets nothing from a picture.
+- **The menu and ⌥⌘T** take PGS tracks. "— can't show" is left for the formats Dirnex does not read, VobSub
+  among them.
+- **Tests (14):** the track at open and its colours, paused seeks, a seek from one line to another and one
+  inside a line, playing, a pick from the menu after a seek, a pick kept for the next film, where a picture
+  goes, and the look back on its own.
+- **Negative controls:** 17 faults, one at a time. Two had no test that failed, and have one now: looking
+  back again at every read, and asking the old sets while a seek is on its way.
+- **Live, in `build/live-copy`:** an episode with five PGS and three SubRip tracks, hard-linked into a
+  git-ignored folder, and three clips FFmpeg cut from it. Compared with FFmpeg's own drawing at the same
+  moments.
+  - **A paused seek to 21:16 drew the line that began at 21:12.7**, before the key picture reading starts
+    from, with the words, size and place FFmpeg gives it.
+  - **⌥⌘T** stepped to the English PGS track. The next clip, which has PGS alone, opened on its own English
+    one. The menu offered every track, and the Russian one picked there was kept for the clip after.
+  - **A film cropped to 804 rows** drew its line whole across the picture's lower edge and the black bar.
+  - **Played for 24 s**, a clip with no sound changed lines within 30 ms of the file's times, ten times.
+  - **For about 50 ms after a seek, the last place's line lies over the new picture.** That is the look
+    back, 14 ms in a Debug build, and the wait for the next of the 20 checks a second. It was left so.
+  - **Not seen:** a film over a share, and VoiceOver.
+  - **The run's own state:** tccd logged no prompt. `$TMPDIR/DirnexRemote` emptied at launch, and its 82
+    files, copied aside first, went back. The copy's socket, domain and folder were removed, and the
+    temporary cloud gate and timing probe taken out.
+- **Checks:** `swift test` passed (6 490), and `xcodebuild test` passed whole (2 942, one known issue). The
+  run before it failed in the Compare window's tests, on waits that ran out while another process read 60
+  films from the disk. Both linters are clean, and the defaults domain was unchanged by content after the
+  suites and the live run.
 
 ### After M19 — the follow-on log (2026-08-07 → 2026-09-21)
 

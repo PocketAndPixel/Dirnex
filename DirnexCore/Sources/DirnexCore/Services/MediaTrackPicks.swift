@@ -25,8 +25,14 @@ public struct SoundPick: Equatable, Sendable {
 /// What a viewer last chose of the subtitles.
 public enum SubtitlePick: Equatable, Sendable {
     case off
-    /// A track of this kind in this language, or in none where the file named none, under this name.
-    case track(language: String?, kind: SubtitleKind, name: String? = nil)
+    /// A track of this kind in this language, or in none where the file named none, under this name, and
+    /// whether it was one of pictures (PGS) rather than text.
+    case track(
+        language: String?,
+        kind: SubtitleKind,
+        name: String? = nil,
+        isPicture: Bool = false
+    )
 }
 
 /// The sound and the subtitles a viewer last picked, which the files opened after that one open on
@@ -55,9 +61,12 @@ public struct MediaTrackPicks: Equatable, Sendable {
         static let subtitle = "subtitle"
         static let subtitleLanguage = "subtitleLanguage"
         static let subtitleName = "subtitleName"
+        static let subtitleForm = "subtitleForm"
     }
 
     private static let off = "off"
+    /// What `subtitleForm` says of a track of pictures; a track of text leaves it out.
+    private static let pictures = "pictures"
 
     /// Whether a track's name is the one `picked`, which a track without a name never is.
     static func isNamed(_ name: String?, _ picked: String?) -> Bool {
@@ -75,7 +84,8 @@ public struct MediaTrackPicks: Equatable, Sendable {
                 .track(
                     language: stored[Key.subtitleLanguage],
                     kind: $0,
-                    name: stored[Key.subtitleName]
+                    name: stored[Key.subtitleName],
+                    isPicture: stored[Key.subtitleForm] == Self.pictures
                 )
             }
         }
@@ -91,10 +101,11 @@ public struct MediaTrackPicks: Equatable, Sendable {
             break
         case .off:
             stored[Key.subtitle] = Self.off
-        case let .track(language, kind, name):
+        case let .track(language, kind, name, isPicture):
             stored[Key.subtitle] = kind.rawValue
             stored[Key.subtitleLanguage] = language
             stored[Key.subtitleName] = name
+            stored[Key.subtitleForm] = isPicture ? Self.pictures : nil
         }
         return stored
     }

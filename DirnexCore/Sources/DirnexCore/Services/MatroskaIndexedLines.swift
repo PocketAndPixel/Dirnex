@@ -106,13 +106,11 @@ struct MatroskaIndexedBlockReader {
         guard read.track == position.track else { return nil }
         if read.duration == nil { read.duration = position.duration }
         let block = read.block(at: Int64(clamping: head.time))
-        let encoding = try file.frameEncoding(of: block)
         let frames = try block.frames.map { range in
             let count = Int(range.upperBound - range.lowerBound)
             let stored = Data(try reader.bytes(at: range.lowerBound, count: count))
             guard stored.count == count else { throw MatroskaError.truncated }
-            if case let .headerStripping(prefix) = encoding { return prefix + stored }
-            return stored
+            return try file.decoded(stored, of: block)
         }
         return (block, frames)
     }

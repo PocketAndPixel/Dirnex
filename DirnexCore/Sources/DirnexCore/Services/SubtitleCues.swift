@@ -1,6 +1,6 @@
 import Foundation
 
-/// One subtitle: its lines, from when to when (PLAN.md §M45 ▸ Slice 4).
+/// One subtitle: its lines, or its picture, from when to when (PLAN.md §M45 ▸ Slices 4 and 8).
 public struct SubtitleCue: Hashable, Sendable {
     /// When it shows, in nanoseconds of the file's clock.
     public let start: Int64
@@ -9,16 +9,27 @@ public struct SubtitleCue: Hashable, Sendable {
     /// `SubtitleCueList.openEndLimit` at most.
     public let end: Int64?
     public let lines: [[SubtitleRun]]
+    /// What a PGS track shows in place of lines, which are then none.
+    public let picture: SubtitlePicture?
 
     public init(start: Int64, end: Int64?, lines: [[SubtitleRun]]) {
         self.start = start
         self.end = end
         self.lines = lines
+        picture = nil
     }
 
-    /// The cue a subtitle packet of `format` carries, or `nil` for one with no text to show: an empty
-    /// block, or one of tags alone. Matroska's text tracks are UTF-8, and a byte that is not reads as
-    /// U+FFFD rather than losing the cue.
+    /// A PGS track's picture, which shows until the track's next display set.
+    public init(start: Int64, picture: SubtitlePicture) {
+        self.start = start
+        end = nil
+        lines = []
+        self.picture = picture
+    }
+
+    /// The cue a text packet of `format` carries, or `nil` for one with no text to show: an empty block,
+    /// one of tags alone, or a PGS one (`PGSSubtitles`). Matroska's text tracks are UTF-8, and a byte that
+    /// is not reads as U+FFFD rather than losing the cue.
     public init?(_ packet: MediaPacket, format: SubtitleFormat) {
         // swiftlint:disable:next optional_data_string_conversion
         let lines = SubtitleText.lines(String(decoding: packet.data, as: UTF8.self), format: format)
@@ -108,6 +119,8 @@ public protocol SubtitleCandidate {
     var isCommentarySubtitle: Bool { get }
     /// Whether its name says it carries every line (`SubtitleChoice.namesFull`).
     var isNamedFullSubtitle: Bool { get }
+    /// Whether it carries pictures of its lines rather than their text, as PGS does.
+    var isPictureSubtitle: Bool { get }
     var isDefault: Bool { get }
     /// The track's own name, or `nil`.
     var name: String? { get }
@@ -132,6 +145,8 @@ public enum SubtitleChoice {
     ///   lines above when the file has none of them. It is then the one that goes with the sound: forced
     ///   lines translate what the sound leaves foreign, so the ones for a dub are in the dub's language.
     ///   With the sound's language unknown, it is the one in the app's.
+    /// - **Text goes before pictures** (PGS) of the same kind and language, and pictures first once such a
+    ///   track is what was picked: text is drawn sharp at any size, and VoiceOver reads it.
     /// - A commentary's lines wait for the menu or the key.
     public static func atOpen<Track: SubtitleCandidate>(
         _ tracks: [Track],
@@ -141,18 +156,22 @@ public enum SubtitleChoice {
     ) -> Track? {
         if picked == .off { return nil }
         let tracks = tracks.filter { !$0.isCommentarySubtitle }
+        var prefersPictures = false
+        if case let .track(_, _, _, isPicture) = picked { prefersPictures = isPicture }
         func track(_ kind: SubtitleKind, in language: String?, named name: String? = nil) -> Track? {
-            best(of: tracks.filter {
+            let alike = tracks.filter {
                 $0.subtitleKind == kind
                     && MediaLanguage.primary($0.subtitleLanguage) == MediaLanguage.primary(language)
-            }, named: name)
+            }
+            let preferred = alike.filter { $0.isPictureSubtitle == prefersPictures }
+            return best(of: preferred.isEmpty ? alike : preferred, named: name)
         }
         let isAppLanguageKnown = MediaLanguage.primary(language) != nil
-        if case .track(let language, .forced, let name) = picked {
+        if case .track(let language, .forced, let name, _) = picked {
             if let found = track(.forced, in: language, named: name) { return found }
         } else {
             var kinds = [SubtitleKind.full, .hearingImpaired]
-            if case let .track(language, kind, name) = picked {
+            if case let .track(language, kind, name, _) = picked {
                 if kind == .hearingImpaired { kinds.reverse() }
                 for kind in kinds {
                     if let found = track(kind, in: language, named: name) { return found }
@@ -218,10 +237,11 @@ extension MatroskaTrack: SubtitleCandidate {
 
     public var isCommentarySubtitle: Bool { isCommentary || MediaSoundChoice.namesCommentary(name) }
     public var isNamedFullSubtitle: Bool { SubtitleChoice.namesFull(name) }
+    public var isPictureSubtitle: Bool { SubtitleFormat(matroskaCodecID: codecID) == .pgs }
 
-    /// The format of a subtitle track the core can show, or `nil`: it is text, enabled, and stored in
-    /// a way the reader undoes. No text track on this Mac or its shares is compressed; mkvmerge
-    /// compresses PGS.
+    /// The format of a subtitle track the core can show, or `nil`: it is text or PGS, enabled, and stored
+    /// in a way the reader undoes. No text track on this Mac or its shares is compressed; mkvmerge
+    /// compresses PGS with zlib.
     public var showableSubtitleFormat: SubtitleFormat? {
         guard kind == .subtitle, isEnabled, frameEncoding.isReadable else { return nil }
         return SubtitleFormat(matroskaCodecID: codecID)

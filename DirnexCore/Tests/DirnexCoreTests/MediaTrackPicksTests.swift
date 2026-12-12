@@ -98,6 +98,7 @@ struct MediaTrackPicksTests {
     func stored() {
         let subtitles: [SubtitlePick?] = [nil, .off, .track(language: nil, kind: .full)]
             + SubtitleKind.allCases.map { .track(language: "ru", kind: $0, name: "Studio A") }
+            + [.track(language: "en", kind: .full, isPicture: true)]
         let sounds = [nil, SoundPick(language: "en"), SoundPick(language: "ru", name: "Studio B")]
         for subtitle in subtitles {
             for sound in sounds {
@@ -121,6 +122,10 @@ struct MediaTrackPicksTests {
         #expect(kinds == ["full", "sdh", "forced"].map {
             ["subtitle": $0, "subtitleLanguage": "en", "subtitleName": "Dub"]
         })
+        #expect(
+            MediaTrackPicks(subtitle: .track(language: "en", kind: .forced, isPicture: true)).stored
+                == ["subtitle": "forced", "subtitleLanguage": "en", "subtitleForm": "pictures"]
+        )
     }
 
     @Test("a kind this build does not know reads as no subtitle picked, and the sound is kept")

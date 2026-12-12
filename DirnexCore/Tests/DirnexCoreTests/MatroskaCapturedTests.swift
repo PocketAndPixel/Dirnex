@@ -181,7 +181,7 @@ struct MatroskaCapturedTests {
         let file = try open("mkvmerge6.mkv")
         #expect(file.tracks.count == 13)
         #expect(file.tracks.filter { $0.codecID == "S_HDMV/PGS" }.map(\.frameEncoding)
-            == Array(repeating: .compressed(algorithm: 0), count: 4))
+            == Array(repeating: .zlib, count: 4))
         #expect(file.track(number: 1)?.language == "und")
         #expect(file.track(number: 5)?.language == "eng", "no Language element: the default")
         let cluster = try firstCluster(file)

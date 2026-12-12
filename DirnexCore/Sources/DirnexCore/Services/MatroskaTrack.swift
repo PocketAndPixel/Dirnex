@@ -172,17 +172,34 @@ public enum MatroskaFrameEncoding: Equatable, Sendable {
     /// Bytes every frame began with, taken off each one to save space (`ContentCompAlgo` 3), to be put
     /// back in front of every frame read.
     case headerStripping(Data)
-    /// Compressed with zlib (algorithm 0), bzlib (1) or LZO (2), or encoded more than once, none of
-    /// which this reader undoes. mkvmerge 6.8 compressed every PGS subtitle track with zlib, seen
-    /// 2026-11-20: an empty `ContentCompression`, whose algorithm defaults to zlib.
+    /// Each frame compressed with zlib (`ContentCompAlgo` 0), which mkvmerge does to every PGS subtitle
+    /// track: it writes an empty `ContentCompression`, whose algorithm defaults to zlib.
+    case zlib
+    /// Compressed with bzlib (algorithm 1) or LZO (2), or encoded more than once, none of which this
+    /// reader undoes.
     case compressed(algorithm: UInt64)
     case encrypted
 
     /// Whether `MatroskaFile.frame(_:of:)` can hand out the frames as they were before encoding.
     public var isReadable: Bool {
         switch self {
-        case .none, .headerStripping: true
+        case .none, .headerStripping, .zlib: true
         case .compressed, .encrypted: false
+        }
+    }
+
+    /// The most a compressed frame may come to, which holds any picture's frame and stops a few bytes
+    /// made to grow without end.
+    static let inflatedFrameLimit = 64 * 1024 * 1024
+
+    /// A frame as it was before it was stored as `stored`, or `nil` when that cannot be undone: an
+    /// encoding this does not read, or a compressed frame that is damaged.
+    func decoded(_ stored: Data) -> Data? {
+        switch self {
+        case .none: stored
+        case let .headerStripping(prefix): prefix + stored
+        case .zlib: ZlibInflate.inflated(stored, limit: Self.inflatedFrameLimit)
+        case .compressed, .encrypted: nil
         }
     }
 }
@@ -283,8 +300,8 @@ extension MatroskaTrack {
         var settings = Data()
     }
 
-    /// What `ContentEncodings` amounts to. Only one header stripping over the frames alone is undone;
-    /// anything stacked or applied to the codec's private data as well is named, not attempted.
+    /// What `ContentEncodings` amounts to. Only one header stripping or zlib over the frames alone is
+    /// undone; anything stacked or applied to the codec's private data as well is named, not attempted.
     private static func readEncodings(
         _ element: EBMLElement,
         with reader: inout EBMLReader
@@ -295,8 +312,9 @@ extension MatroskaTrack {
         }
         guard let first = encodings.first else { return .none }
         if encodings.contains(where: \.isEncryption) { return .encrypted }
-        if encodings.count == 1, first.algorithm == 3, first.scope == 1 {
-            return .headerStripping(first.settings)
+        if encodings.count == 1, first.scope == 1 {
+            if first.algorithm == 3 { return .headerStripping(first.settings) }
+            if first.algorithm == 0 { return .zlib }
         }
         return .compressed(algorithm: first.algorithm)
     }

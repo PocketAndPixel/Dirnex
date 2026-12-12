@@ -163,7 +163,7 @@ struct MatroskaSubtitleTests {
                 EBMLWriter.uint(0x23E383, 1_000_000_000),
                 EBMLWriter.uint(0x55AA, 1), EBMLWriter.uint(0x55AB, 1), EBMLWriter.uint(0x88, 0)
             ]),
-            MKV.track(2, type: 17, codec: "S_TEXT/UTF8", [MKV.compression(algorithm: 0)]),
+            MKV.track(2, type: 17, codec: "S_TEXT/UTF8", [MKV.compression(algorithm: 2)]),
             MKV.track(3, type: 17, codec: "S_HDMV/PGS"),
             MKV.track(4, type: 17, codec: "S_TEXT/ASS", [EBMLWriter.uint(0xB9, 0)]),
             MKV.track(
@@ -186,7 +186,7 @@ struct MatroskaSubtitleTests {
         #expect(
             first.isForced && first.isForcedSubtitle && first.isHearingImpairedSubtitle && !first.isDefault
         )
-        #expect(file.tracks.map(\.showableSubtitleFormat) == [.subRip, nil, nil, nil, .ass])
+        #expect(file.tracks.map(\.showableSubtitleFormat) == [.subRip, nil, .pgs, nil, .ass])
         var demuxer = MatroskaDemuxer(
             file: file,
             tracks: [first, try #require(file.track(number: 5))]
@@ -207,11 +207,17 @@ struct MatroskaSubtitleTests {
             track: 7, time: 0, duration: 1, data: Data("x".utf8),
             isKeyframe: true, frameCount: nil, isPreroll: false
         )
-        let scripted = DTSDecodingDemuxerTests.Scripted(packets: [:], read: [7: [packet]])
+        let scripted = DTSDecodingDemuxerTests.Scripted(
+            packets: [:], read: [7: [packet]], earlier: [7: [[packet], []]]
+        )
         var dts = DTSDecodingDemuxer(scripted, decoding: [:])
         #expect(dts.takeRead(track: 7) == [packet])
         #expect(dts.takeRead(track: 7).isEmpty)
+        #expect(dts.readEarlier(track: 7) == [packet])
+        #expect(dts.readEarlier(track: 7) == [])
+        #expect(dts.readEarlier(track: 7) == nil)
         var wma = WMADecodingDemuxer(scripted, decoding: [:])
         #expect(wma.takeRead(track: 7) == [packet])
+        #expect(wma.readEarlier(track: 7) == [packet])
     }
 }

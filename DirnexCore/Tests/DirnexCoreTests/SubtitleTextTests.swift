@@ -107,12 +107,13 @@ struct SubtitleTextTests {
         #expect(ass("before{\\p2}m 0 0 l 5 5{\\p0} after") == [[Run("before after")]])
     }
 
-    @Test("the format of each Matroska codec: SubRip and ASS read, pictures and the rest not")
+    @Test("the format of each Matroska codec: SubRip, ASS and PGS read, and the rest not")
     func formats() {
         #expect(SubtitleFormat(matroskaCodecID: "S_TEXT/UTF8") == .subRip)
         #expect(SubtitleFormat(matroskaCodecID: "S_TEXT/ASS") == .ass)
         #expect(SubtitleFormat(matroskaCodecID: "S_TEXT/SSA") == .ass)
-        for codec in ["S_HDMV/PGS", "S_VOBSUB", "S_TEXT/WEBVTT", "S_TEXT/USF", "S_KATE"] {
+        #expect(SubtitleFormat(matroskaCodecID: "S_HDMV/PGS") == .pgs)
+        for codec in ["S_VOBSUB", "S_TEXT/WEBVTT", "S_TEXT/USF", "S_KATE"] {
             #expect(SubtitleFormat(matroskaCodecID: codec) == nil, "\(codec)")
         }
     }

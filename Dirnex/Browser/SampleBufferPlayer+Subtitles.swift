@@ -9,7 +9,8 @@ import DirnexCore
 ///
 /// Which cues show is asked twenty times a second while a track is picked, on a timer rather than the
 /// synchronizer's periodic report: that report stops while the clock does, and a seek made while paused
-/// lands before the feed has read the cues at its target, so the check has to go on after it.
+/// lands before the feed has read the cues at its target, so the check has to go on after it. Until then
+/// a PGS track leaves what is on screen there, as the picture is, rather than blink (§M45 ▸ Slice 8).
 extension SampleBufferPlayer {
     /// The file's subtitle tracks, for the header's menu.
     var subtitles: [QuickViewSubtitleTrack] { preparation.subtitles }
@@ -34,6 +35,7 @@ extension SampleBufferPlayer {
         if let id, preparation.subtitleFormats[id] == nil { return }
         guard id != showingSubtitle else { return }
         showingSubtitle = id
+        showPictureSubtitle(id)
         watchSubtitles()
         onChange?()
     }
@@ -63,8 +65,10 @@ extension SampleBufferPlayer {
 
     /// Tell `onSubtitles` the cues showing now, when they differ from the last told.
     func refreshSubtitles() {
+        // What has been read is from before a seek until the feed has made it.
+        if isSeeking, showingSubtitle.map({ preparation.subtitleFormats[$0] }) == .pgs { return }
         let cues = showingSubtitle.map { subtitleCues.showing(track: $0, at: currentSeconds) } ?? []
-        guard cues != shownCues else { return }
+        guard let cues, cues != shownCues else { return }
         shownCues = cues
         onSubtitles?(cues)
     }

@@ -14,6 +14,8 @@ struct DTSDecodingDemuxerTests {
         var seeks: [Int64] = []
         /// What `takeRead(track:)` hands over, by track.
         var read: [UInt64: [MediaPacket]] = [:]
+        /// What each call of `readEarlier(track:)` hands over, by track.
+        var earlier: [UInt64: [[MediaPacket]]] = [:]
 
         mutating func next(track: UInt64) throws -> MediaPacket? {
             let position = positions[track, default: 0]
@@ -30,6 +32,11 @@ struct DTSDecodingDemuxerTests {
         mutating func takeRead(track: UInt64) -> [MediaPacket] {
             defer { read[track] = nil }
             return read[track] ?? []
+        }
+
+        mutating func readEarlier(track: UInt64) -> [MediaPacket]? {
+            guard earlier[track]?.isEmpty == false else { return nil }
+            return earlier[track]?.removeFirst()
         }
     }
 

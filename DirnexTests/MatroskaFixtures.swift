@@ -232,7 +232,9 @@ extension MatroskaFixtures {
                     0xF0,
                     UInt64(relative)
                 )
-                if let length = packet.duration { position += uint(0xB2, UInt64(length)) }
+                if let length = packet.duration, length > 0 {
+                    position += uint(0xB2, UInt64(length))
+                }
                 points.append(
                     element(0xBB, uint(0xB3, UInt64(packet.milliseconds)) + element(0xB7, position))
                 )
@@ -267,6 +269,8 @@ extension MatroskaFixtures {
         if let name = track.name { body += element(0x536E, Array(name.utf8)) }
         if let codecPrivate = track.codecPrivate { body += element(0x63A2, [UInt8](codecPrivate)) }
         if let length = track.defaultDuration { body += uint(0x23E383, length) }
+        // An empty `ContentCompression`, which is zlib's, as mkvmerge writes for PGS.
+        if track.isZlib { body += element(0x6D80, element(0x6240, element(0x5034, []))) }
         if track.isVideo {
             var video = uint(0xB0, UInt64(track.width)) + uint(0xBA, UInt64(track.height))
             if track.isInterlaced { video += uint(0x9A, 1) }
@@ -369,5 +373,7 @@ extension MatroskaFixtures {
         var isSubtitle = false
         var name: String?
         var isForced = false
+        /// Whether its packets are zlib streams, which the track then says.
+        var isZlib = false
     }
 }

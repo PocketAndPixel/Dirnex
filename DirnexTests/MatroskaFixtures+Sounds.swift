@@ -20,6 +20,8 @@ extension MatroskaFixtures {
         var name: String?
         var isForced = false
         var cues: [Cue] = []
+        /// A PGS track's pictures, in place of `cues` (`MatroskaFixtures+Pictures`).
+        var pictures: [Picture] = []
     }
 
     /// A subtitle block: its start and end in milliseconds, and its text.
@@ -68,14 +70,15 @@ extension MatroskaFixtures {
                 isVideo: false,
                 codecID: subtitle.codecID,
                 codecPrivate: nil,
-                packets: subtitle.cues.map { cue in
+                packets: try subtitle.cues.map { cue in
                     Packet(
                         data: Data(cue.text.utf8),
                         milliseconds: cue.start,
                         duration: cue.end - cue.start
                     )
-                }
+                } + packets(subtitle.pictures)
             )
+            track.isZlib = subtitle.codecID == "S_HDMV/PGS"
             track.isSubtitle = true
             track.language = subtitle.language
             track.isDefault = false

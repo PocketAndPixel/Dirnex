@@ -125,4 +125,8 @@ public struct WMADecodingDemuxer: MediaDemuxing {
     public mutating func takeRead(track: UInt64) -> [MediaPacket] {
         base.takeRead(track: track)
     }
+
+    public mutating func readEarlier(track: UInt64) -> [MediaPacket]? {
+        base.readEarlier(track: track)
+    }
 }
