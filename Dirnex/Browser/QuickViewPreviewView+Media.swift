@@ -74,8 +74,11 @@ extension QuickViewPreviewView {
             let opened = await MediaSummary.load(asset)
             var refused: Refusal?
             var sounds: QuickViewAudibleOptions?
+            var subtitles: QuickViewMP4Subtitles.Opened?
             if opened?.isPlayable == true {
-                sounds = await QuickViewAudibleOptions.load(asset)
+                let file = await MP4File.load(asset)
+                sounds = await QuickViewAudibleOptions.load(asset, names: file)
+                subtitles = await QuickViewMP4Subtitles.Opened.load(asset, file: file)
             } else {
                 refused = await Self.refusal(for: url, opened?.summary, language: language)
             }
@@ -92,7 +95,12 @@ extension QuickViewPreviewView {
                 )
             case nil:
                 if let opened {
-                    view.show(AVPlayerItem(asset: asset), summary: opened.summary, sounds: sounds)
+                    view.show(
+                        AVPlayerItem(asset: asset),
+                        summary: opened.summary,
+                        sounds: sounds,
+                        subtitles: subtitles
+                    )
                 }
             }
             // Asked here, once the file is up, so a change in Settings applies from the next file.

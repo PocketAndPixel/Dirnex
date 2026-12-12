@@ -21,9 +21,7 @@ extension QuickViewMediaView {
     var playingSound: UInt64? {
         if let sampleBufferPlayer { return sampleBufferPlayer.playingSound }
         guard let audibleOptions, let item = player.currentItem else { return nil }
-        return audibleOptions.id(
-            of: item.currentMediaSelection.selectedMediaOption(in: audibleOptions.group)
-        )
+        return audibleOptions.playing(in: item)
     }
 
     /// Whether another sound can be played in place of this one, which is what the header's menu and
@@ -41,9 +39,9 @@ extension QuickViewMediaView {
             return
         }
         guard let audibleOptions, let item = player.currentItem,
-              let option = audibleOptions.option(id), option.isPlayable
+              audibleOptions.sounds.contains(where: { $0.id == id && $0.isDecodable })
         else { return }
-        item.select(option, in: audibleOptions.group)
+        audibleOptions.play(id, in: item)
         onReadoutChange?()
     }
 
@@ -60,29 +58,28 @@ extension QuickViewMediaView {
     /// Select on `item` the sound the app's language prefers among `audibleOptions`, before it is put
     /// up.
     ///
-    /// Left alone, AVPlayer picks by the system's languages rather than the app's: probed 2026-11-21, a
-    /// file whose default was Russian played English, the first of this Mac's languages. A selection
-    /// made here holds over that pick (`alternatives` in `QuickViewSoundTrackTests` passes for Russian
+    /// Left alone, AVPlayer picks among a group's by the system's languages rather than the app's:
+    /// probed 2026-11-21, a file whose default was Russian played English, the first of this Mac's
+    /// languages. Sounds in no group it plays all at once. A selection made here holds over that pick (`alternatives` in `QuickViewSoundTrackTests` passes for Russian
     /// with `appliesMediaSelectionCriteriaAutomatically` on, on that same Mac).
     func applyPreferredSound(to item: AVPlayerItem) {
         guard let audibleOptions,
               let choice = MediaSoundChoice.preferred(
                   audibleOptions.sounds.filter(\.isDecodable),
                   language: soundLanguage
-              ),
-              let option = audibleOptions.option(choice.id)
+              )
         else { return }
-        item.select(option, in: audibleOptions.group)
+        audibleOptions.play(choice.id, in: item)
     }
 
-    /// Tell the header when `item`'s sound changes by any hand, or stop telling it with `nil`. AVKit
-    /// draws its own menu of sounds for a file of alternatives, and a pick there while paused would
-    /// leave the header naming the old one until playback next moved.
+    /// Tell the header when `item`'s sound or subtitles change by any hand, or stop telling it with
+    /// `nil`. AVKit draws its own menus of both for a file of alternatives, and a pick there while paused
+    /// would leave the header naming the old one until playback next moved.
     ///
     /// Selector-based and scoped to the one item, as every observer in the app is: the system drops a
     /// selector observer with its object, where a block's token would need a `deinit` that cannot
     /// touch it, and `object: nil` would wake every surface's player for any item's change.
-    func observeSoundChanges(of item: AVPlayerItem?) {
+    func observeSelection(of item: AVPlayerItem?) {
         let center = NotificationCenter.default
         center.removeObserver(
             self,
@@ -92,16 +89,19 @@ extension QuickViewMediaView {
         guard let item else { return }
         center.addObserver(
             self,
-            selector: #selector(soundDidChange(_:)),
+            selector: #selector(selectionDidChange(_:)),
             name: AVPlayerItem.mediaSelectionDidChangeNotification,
             object: item
         )
     }
 
     /// On whatever thread AVFoundation posts from, so the header is told on the main one.
-    @objc nonisolated private func soundDidChange(_: Notification) {
+    @objc nonisolated private func selectionDidChange(_: Notification) {
         DispatchQueue.main.async { [weak self] in
-            MainActor.assumeIsolated { self?.onReadoutChange?() }
+            MainActor.assumeIsolated {
+                self?.mp4Subtitles?.followSelection()
+                self?.onReadoutChange?()
+            }
         }
     }
 

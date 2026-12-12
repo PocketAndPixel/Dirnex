@@ -250,7 +250,8 @@ sources and patents, and what each player does with subtitles today.
 - **Subtitles are text, drawn by Dirnex:**
   - SubRip and ASS in Matroska, over the core's player's picture. Italics, bold and underline are kept,
     and ASS's override tags and styles are dropped.
-  - An MP4's or MOV's text tracks through AVFoundation, which draws them once one is selected.
+  - An MP4's or MOV's text tracks through AVFoundation, which draws them once one is selected. (The
+    core reads them and Dirnex draws them instead, ▸ Added 2026-12-12.)
   - A menu in the header beside the sound menu, with Off, and a key that steps the tracks with Off
     after the last.
 - **Slices:**
@@ -266,8 +267,11 @@ sources and patents, and what each player does with subtitles today.
   5. **The line on screen after a seek, and lines that read** (core, then app): a seek also reads the
      line each text track has on screen at the target, which began before the key picture the reading
      starts from; and the lines are drawn solid white on their outline. Added 2026-12-11 (▸ below).
-  6. **Subtitles in MP4 and MOV** (app): the menu and the key drive AVFoundation's text tracks.
-  7. **PGS in Matroska** (core, then app): the reader undoes the tracks' zlib, and the core decodes
+  6. **One sound of several in an MP4** (core, then app): sounds in no alternate group that name two
+     languages are alternatives, not one mix. Added 2026-12-12 (▸ below).
+  7. **Subtitles in MP4 and MOV** (core, then app): the core reads the text tracks and Dirnex draws
+     them as it draws Matroska's. Changed 2026-12-12 (▸ below); it was to drive AVFoundation's.
+  8. **PGS in Matroska** (core, then app): the reader undoes the tracks' zlib, and the core decodes
      each display set into a picture the player draws over the movie. Added 2026-12-11 (▸ below).
 
 **Decided 2026-12-10 (Oleg):**
@@ -277,7 +281,7 @@ sources and patents, and what each player does with subtitles today.
   the subtitle track in the app's language shows instead. Anything else waits for the menu or the key.
 - **⌥⌘T** steps the subtitle tracks, with Off after the last.
 - **PGS and subtitle files beside the movie come later.** M45 leaves both out. (PGS joined M45 on
-  2026-12-11, ▸ Slice 7. Files beside the movie still come later.)
+  2026-12-11, ▸ Slice 8. Files beside the movie still come later.)
 
 **Added 2026-12-11 (Oleg):** two slices, after Slice 4's live run.
 
@@ -311,7 +315,7 @@ sources and patents, and what each player does with subtitles today.
   the fill with the shadow on both, so the shadow's blur lies over every letter. Drawn as Slice 4 draws
   it, a line has no pure white pixel at all (0 of 16 013 in a probe over mid grey). The outline and its
   shadow go first, and the white fill over them, which gives as much pure white as plain text does.
-- **Slice 7, PGS in Matroska.** "PGS comes later" (2026-12-10) is changed for PGS alone.
+- **Slice 8, PGS in Matroska.** "PGS comes later" (2026-12-10) is changed for PGS alone.
   - **Why it matters:** 101 files here carry a PGS track named "Forced", and 48 of them have no forced
     text track, so their forced lines show only as pictures. The episode is one: its Russian forced
     track is PGS, so a Russian sound opens with nothing shown.
@@ -335,6 +339,28 @@ sources and patents, and what each player does with subtitles today.
       cap of 5 s on a line with no end would cut a long one.
     - Whether a full track marks its forced lines with the composition's own flag.
     - Which colour matrix the palettes use.
+
+**Added 2026-12-12 (Oleg):** Slice 6's probe found that AVFoundation would show nothing for the only
+MP4s here that have subtitles, and that those films play all their sounds at once. So Slice 6 became
+two, the sounds first, since the subtitle at open depends on the sound playing.
+
+- **Probed**, over the 91 MP4, MOV and M4V files on this Mac and both shares, with files FFmpeg wrote
+  and the same files with their alternate groups cleared. What AVFoundation does is in NOTES.md ▸
+  Previews: Quick Look, PDF and images.
+  - **Four files have subtitles**, films of 24 to 31 GB from one muxer. Each has four to nine text
+    tracks and seven or nine sounds, every track enabled and none in an alternate group.
+  - **AVFoundation lists none of their subtitles and draws none**, whatever is enabled by hand. It draws
+    only for a file that puts its text in a group, as FFmpeg's do, and for a MOV's older format not
+    then either.
+  - **It plays all their sounds at once**: an audio tap on each of one film's seven heard every one.
+  - **It names no track.** The films keep "Dub", "Original", "Forced", "full" and "SDH" in the tracks'
+    handlers.
+- **Decided:**
+  - **Dirnex reads and draws the subtitles**, in every MP4 and MOV, so they look as Matroska's do, with
+    the same menu and key and the tracks' own names. AVFoundation is kept from drawing over them.
+  - **An MP4's ungrouped sounds are alternatives when they name two languages or more**: the film opens
+    on the app's language, and the menu and ⌥⌘P offer the rest. A recording with a microphone on a
+    track of its own names one language or none, and still plays together.
 
 **Slice 1, core pass (2026-12-10).** MS-MPEG-4 v3 key pictures decode in the core (`MSMPEG4Decoder`,
 `MSMPEG4PictureHeader`, `MSMPEG4PictureDecoder`), written from
@@ -701,6 +727,75 @@ that began before the key picture where reading starts (`MatroskaIndexedLines.sw
 - **Checks:** `swift test` passed (6 425), and `xcodebuild test` passed whole twice running (2 904,
   one known issue) after Slice 4's test was reworked. Both linters are clean, and the defaults domain
   was unchanged by content after the suites and the live run.
+
+**Slices 6 and 7, core pass (2026-12-12).** The core reads an MP4's and a MOV's tracks (`MP4File`,
+`MP4Track`) and its subtitle lines (`MP4SampleTable`, `MP4TimedText`, `MP4SubtitleReader`), and says
+when sounds in no group are a film's languages (`MediaSoundChoice.areLanguages`). The app is untouched.
+
+- **The tracks:** each one's kind, format, language, alternate group and flags, whether it is forced (by
+  `tx3g`'s display flag, or the role FFmpeg writes), and its name. The name is the track's own, or its
+  handler's unless that is a muxer's: one with "handler" in it, or starting "Core Media". That rule
+  came from 112 sounds in 130 files, 40 of which carry such a name. A chapter list is a text track
+  too, and is left out.
+- **The lines:** the time table, chunks, sizes and the edit list's start give every line's time and
+  place before one is read. The text is UTF-8, UTF-16 behind its mark, or Mac OS Roman, with italics,
+  bold and underline from the style box. A Macintosh language number is left for the app to have named.
+- **Held to FFmpeg on a real film:** 2 112 lines over its four text tracks, each the same in start, end
+  and text, with the same 79 lines in italics.
+- **Cost over the share:** opening each of the four films took 0.17 to 0.20 s and read 0.5 to 1.05 MB of
+  24 to 31 GB. A line is a read of its own, 5 to 10 ms, so lines are read as their time comes. A line
+  read once is not read again, and the gaps between them cost nothing.
+- **Fixtures:** three 20 s films from `scripts/generate_mp4_fixtures.py` with FFmpeg 9.1, 331 KB in all
+  and every line made up. `ungrouped.mp4` is laid out as the four films are, which FFmpeg cannot write,
+  so the script clears the groups and edit lists afterwards. The other two are FFmpeg's own MP4 and MOV.
+- **Negative controls:** 42 faults put in one at a time. 39 were caught, one of them by a crash. Two
+  showed a guard that did nothing, which is gone, and one a boundary with no test, which has one now.
+- **Checks:** `swift test` passed (6 442). Both linters are clean.
+
+**Slices 6 and 7, app pass (2026-12-12).** A film whose sounds are in no group plays one of them, and
+an MP4's and a MOV's subtitles show in Quick View, with the header's menus, ⌥⌘P and ⌥⌘T as for
+Matroska.
+
+- **The sounds** (`QuickViewAudibleOptions`): a file with a group is chosen from as before. One without
+  is asked `areLanguages`, and its other tracks are disabled before the film goes up, so none of them
+  is ever heard. The menu now has the names the file gives.
+- **The subtitles** (`QuickViewMP4Subtitles`): the core's lines, read up to 30 s ahead on a queue of
+  their own (`MP4SubtitleFeed`), drawn by Slice 4's view over AVKit's picture and under its controls.
+  The track at open follows Slice 4's rule, by the sound playing.
+- **A file with a group** keeps AVFoundation on the same track with its drawing suppressed, so AVKit's
+  own menu agrees, and a pick made there is followed. What is no track of the file, such as macOS 27's
+  machine translations, is left to AVFoundation to draw. The track is selected once the item is ready,
+  since the first such file of a process loses a selection made earlier (NOTES.md).
+- **Found live, and fixed here:**
+  - **The menu said "2.0" for 7.1 sounds.** Three of the four films mark E-AC-3 as AC-3 with nothing in
+    that codec's box, and AVFoundation then counts two channels. The core reads the count from the
+    track's description where it is above two (`MP4Track.channels`). The codec still reads "AC-3", as
+    the file has it.
+  - **Both buttons were missing beside the file list.** They gave way to the name before it gave way at
+    all, and a film's 58-letter name left them no width, in Matroska too. Each now keeps its symbol and
+    the name shortens (`QuickViewHeaderPriority.mediaMenu`). In a 440 pt pane that leaves almost
+    nothing of the name, which the file list beside it has.
+- **Tests:** `QuickViewMP4SubtitleTests` (13), and three more for the sounds and the header.
+- **Negative controls:** 35 faults in the wiring, then 7 in the two fixes above. All but one fail a
+  test, two of them only after a test was added. The last showed that the selection made before the
+  item was ready did nothing, and it is gone.
+- **Live, in `build/live-copy`**, muted, in Russian, from the mounted share:
+  - **One of the four films, 31 GB:** one sound on, the first Russian dub. Its forced line was drawn
+    at 1:45.7, where the file has it. After ⌥⌘T and ⌥⌘P while paused, the next track's line and the
+    next sound were on. The menus listed five subtitle tracks and nine sounds by name, each sound's
+    channels as FFmpeg counts them.
+  - **FFmpeg's grouped MP4, the first file of a fresh process,** showed its line once, with nothing of
+    AVFoundation's under it. The MOV showed its lines too.
+  - **AVKit's bar reaches the bottom few points of a line** while it shows over a 16:9 film that fills a
+    1150 pt view. Left as it is.
+  - **Not heard:** the run was muted, so which sound plays was read from the player's enabled tracks.
+  - **The run's own state:** tccd logged no prompt. The remote preview cache, copied aside first, went
+    back. The copy's socket, domain and fixtures were removed, and the temporary probes taken out.
+- **Checks:** `swift test` passed (6 443), and `xcodebuild test` passed whole three times (2 920, one
+  known issue). A run before those failed one new test, whose 60 s wait ran out while over 1 000 tests
+  shared the main thread. Its suite and the sounds' now wait up to 120 s, as others here do. Both
+  linters are clean. One defaults key differed afterwards, the left tabs, written an hour before the
+  last of those runs and by none of them, so it was left as the running release app had it.
 
 ### Still open
 

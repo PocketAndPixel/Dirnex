@@ -3908,6 +3908,10 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     side, and a first fix that set the strip at 470 and 490, reasoned as half that a point of header,
     moved nothing. Anything in a pane that may give way sits below 250, and siblings below it give
     way in priority order, the lowest wholly first (`QuickViewHeaderPriority`).
+  - **A button squeezed to nothing takes its menu with it.** Seen 2026-12-12: in a 560 pt pane, a
+    film's 58-letter name left the sound's and the subtitles' buttons no width, and nothing on screen
+    said they were there. A minimum width ranked above the name keeps each one's symbol
+    (`QuickViewHeaderPriority.mediaMenu`). Try such a header with a name as long as real files have.
   - **Press at 250.5 to test it.** A pane too wide to need squeezing passes whatever the priorities
     are: the header's English styles fit even a 260 pt pane once "(no JavaScript)" has gone, so the
     pane tests passed with the styles at 251. A width wanted at 250.5 is what every piece below the
@@ -4587,9 +4591,22 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   play at once.** Probed 2026-11-21 (PLAN.md §M42 ▸ Sound tracks) over two MP4s written by
   `AVAssetWriter`, two AAC tracks each. With an `AVAssetWriterInputGroup` the asset has an audible
   `AVMediaSelectionGroup`, one track enabled, and AVPlayer plays the option selected. Without one both
-  tracks are enabled, there is no group, and AVPlayer mixes them, as QuickTime Player does. So only a
-  group is a menu of languages. FFmpeg's MP4 muxer puts every sound in one group (the codec type is
-  the group number), so most files with several languages have one.
+  tracks are enabled, there is no group, and AVPlayer mixes them, as QuickTime Player does. FFmpeg's MP4
+  muxer puts every sound in one group (the codec type is the group number), so most files with several
+  languages have one.
+  - **Not every film does.** Found 2026-12-12: four MP4 films from Dolby's muxer (ftyp `mp42`, `dby1`)
+    enable every track and write `alternate_group` 0 everywhere, and AVPlayer played their seven to
+    nine dubs over one another (an audio tap on each ran). Dirnex takes sounds in no group for
+    alternatives when they name two languages or more (`MediaSoundChoice.areLanguages`).
+  - **One sound of an ungrouped file is chosen with `AVPlayerItemTrack.isEnabled`.** `item.tracks` is
+    filled as soon as the item is made from an asset that has loaded `.tracks`. Flags set before
+    `replaceCurrentItem` held through ready and play, so no other sound was ever heard. A switch while
+    playing or paused keeps the clock's place.
+  - **AVFoundation counts an AC-3 sound's channels from the codec's own box (`dac3`), and an empty box
+    reads as stereo.** Found 2026-12-12: those films mark 7.1 E-AC-3 `ac-3` and leave `dac3` all zero,
+    so the menu said "2.0" for it. The sample entry's own count was right (8). It is worth reading
+    only above two, since muxers write 2 there for any sound, and not from QuickTime's version 2
+    description, which always says 3 (`MP4Track.channels`).
   - **Left alone, AVPlayer selects by the system's languages, not the app's, and over the file's
     default.** The grouped file's default was Russian, and it played English, the first of the Mac's
     languages. An `AVPlayerItem.select(_:in:)` made before the item goes up holds over that pick, with
@@ -4600,6 +4617,35 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   - **`AVPlayerItem.mediaSelectionDidChangeNotification` is how a pick in AVKit's own menu is heard.**
     AVPlayerView's inline controls draw an audio menu of their own for a file with a group, and while
     paused nothing else changes to say the sound did.
+- **AVFoundation draws an MP4's or MOV's subtitles only from an alternate group, and an
+  `AVPlayerView` picks its own.** Probed 2026-12-12 (PLAN.md §M45 ▸ Slice 7) on FFmpeg's files, the
+  same with their groups cleared, and four real films. Ink was counted in a window's own pixels, with
+  a drawn word as the control.
+  - **With no group there is no legible `AVMediaSelectionGroup`, and nothing is drawn**, even with a
+    text track's `isEnabled` set by hand.
+  - **A grouped file lists every track twice**, whole and as "… Forced"
+    (`.containsOnlyForcedSubtitles`), which draws nothing when no sample is marked forced. That one
+    is what AVFoundation selects for itself.
+  - **Two things replace a selection made in code, and the second hid from the probe.** An
+    `AVPlayerView` does once the item is ready, with `appliesMediaSelectionCriteriaAutomatically` on:
+    18 of 18, against 0 of 18 for an `AVPlayer` with no view. Off, all 36 held, in one process that
+    opened the file again and again. The *first* grouped file a process opens loses its selection
+    while it gets ready all the same, in 24 fresh processes of 24, with the view made before the item
+    or after. Selecting again once the item is `.readyToPlay` held in 15 of 15. A sound's selection
+    held throughout. Run a probe of AVFoundation's defaults in a fresh process for each case.
+  - **An `AVPlayerItemLegibleOutput` with `suppressesPlayerRendering` stops the drawing and keeps the
+    selection**, so AVKit's own menu can stay on the track while the app draws it.
+  - **macOS 27 adds machine translations to the group** ("Ukrainian (Ukraine) Translated"): no
+    `mediaSubTypes`, characteristics `public.machine-generated` and `public.translation`, and a
+    persistent ID 100 above a track's. An awaited `item.seek` after selecting one never returned.
+  - **A MOV's `text` tracks are listed with `isPlayable == false` and nothing draws them**, selected or
+    not, where the same lines in FFmpeg's MP4 drew.
+  - **A track's name is nowhere in AVFoundation when a muxer keeps it in the handler** (`hdlr`), as
+    those films do: "Forced", "full", "SDH", "Dub". Of 112 sounds read here, 40 carry a muxer's own
+    name there ("SoundHandler", "Core Media Audio"), which is no name.
+  - **`AVPlayerView.contentOverlayView` has no superview and no size until the view is in a window.**
+    It then fills the player, between the picture and the controls. A test that lays a surface out
+    without a window reads a zero frame and finds nothing wrong.
 - **Foundation knows ISO 639-2's terminology codes and not its bibliographic ones**, which mkvmerge
   writes. Probed 2026-11-21: `Locale.LanguageCode("deu").identifier(.alpha2)` is `de` and
   `Locale.LanguageCode("ger")`'s is `nil`, and the same for all twenty codes that differ (`fre`,

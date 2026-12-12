@@ -17,12 +17,15 @@ enum QuickViewHeaderPriority {
     static let facts = NSLayoutConstraint.Priority(245)
     /// "(no JavaScript)" goes first beside a page: a note about it, and nothing a key selects.
     static let noJavaScriptMark = NSLayoutConstraint.Priority(245)
-    /// Then a movie's subtitles (PLAN.md §M45 ▸ Slice 4), and then its sound (§M42 ▸ Sound tracks): their
-    /// menus name them whole.
+    /// Then a movie's subtitles (PLAN.md §M45 ▸ Slice 4), and then its sound (§M42 ▸ Sound tracks), each
+    /// down to its symbol: their menus name them whole.
     static let subtitle = NSLayoutConstraint.Priority(245.25)
     static let sound = NSLayoutConstraint.Priority(245.5)
     /// Then the name.
     static let name = NSLayoutConstraint.Priority(246)
+    /// Those two symbols outlast the name. A film's own name runs to sixty characters, and beside it in
+    /// a pane both buttons went to nothing, and their menus with them (seen 2026-12-12).
+    static let mediaMenu = NSLayoutConstraint.Priority(246.5)
     /// The two styles last: the only place the `1` and `2` keys say what they do.
     static let styles = NSLayoutConstraint.Priority(247)
     /// The stack the styles sit in, just above them, so a style shortens before the stack clips it

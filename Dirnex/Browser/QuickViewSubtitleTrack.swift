@@ -4,14 +4,15 @@ import DirnexCore
 /// One subtitle track of the movie on screen (PLAN.md §M45 ▸ Slice 4), as the header's menu names it:
 /// "Russian · SubRip · Forced".
 ///
-/// Every subtitle track of the file is listed, and only text ones show: a PGS track carries pictures,
-/// which a later milestone reads, so it is named with "— can't show" and cannot be picked.
+/// Every subtitle track of a Matroska file is listed, and only text ones show: a PGS track carries
+/// pictures, which a later slice reads, so it is named with "— can't show" and cannot be picked. Of an
+/// MP4's or a MOV's, the text tracks the core reads are (§M45 ▸ Slice 7).
 struct QuickViewSubtitleTrack: Equatable {
-    /// The Matroska track's number, which the player shows by.
+    /// The Matroska track's number, or the MP4 track's ID, which the player shows by.
     let id: UInt64
     /// An ISO 639 code or a BCP 47 tag, or `nil` where the file names none.
     let language: String?
-    /// "SubRip", "ASS", "PGS": the format, as players name it.
+    /// "SubRip", "ASS", "PGS", "Timed Text": the format, as players name it.
     let format: String
     let name: String?
     let canShow: Bool
@@ -65,5 +66,18 @@ struct QuickViewSubtitleTrack: Equatable {
         case "S_DVBSUB": "DVB"
         default: codecID.hasPrefix("S_") ? String(codecID.dropFirst(2)) : codecID
         }
+    }
+}
+
+extension QuickViewSubtitleTrack {
+    /// A text track of an MP4 or a MOV, whose formats are 3GPP's Timed Text and QuickTime's older one.
+    init(mp4 track: MP4Track) {
+        self.init(
+            id: UInt64(track.id),
+            language: track.language,
+            format: track.format == "text" ? "QuickTime Text" : "Timed Text",
+            name: track.name,
+            canShow: true
+        )
     }
 }

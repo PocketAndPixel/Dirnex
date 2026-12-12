@@ -64,6 +64,15 @@ public enum SubtitleText {
         return scanner.builder.finish()
     }
 
+    /// `text`'s lines, each character in the style at its place in `styles`, or plain past its end: an
+    /// MP4's text keeps its styles beside it rather than in it (`MP4TimedText`). Nothing in it is read
+    /// as a tag.
+    static func lines(_ text: [Unicode.Scalar], styles: [SubtitleStyle]) -> [[SubtitleRun]] {
+        var scanner = Scanner(text)
+        scanner.readPlain(styles: styles)
+        return scanner.builder.finish()
+    }
+
     /// The text of a Matroska ASS block: the event's ninth field and what follows it, after
     /// `ReadOrder, Layer, Style, Name, MarginL, MarginR, MarginV, Effect`. A block with fewer fields is
     /// taken whole.
@@ -124,6 +133,16 @@ extension SubtitleText {
                     continue
                 }
                 append(scalar)
+                index += 1
+            }
+        }
+
+        mutating func readPlain(styles: [SubtitleStyle]) {
+            while index < scalars.count {
+                builder.set([.italic, .bold, .underline], false)
+                if let style = styles.at(index) { builder.set(style, true) }
+                if readLineBreak() { continue }
+                append(scalars[index])
                 index += 1
             }
         }

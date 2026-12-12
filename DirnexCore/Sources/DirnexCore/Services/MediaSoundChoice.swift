@@ -36,6 +36,17 @@ public enum MediaSoundChoice {
         return sounds.first(where: \.isDefault) ?? sounds.first
     }
 
+    /// Whether sounds a file marks to play together are one film's languages instead: they name two or
+    /// more (PLAN.md §M45 ▸ Slice 6, Oleg, 2026-12-12).
+    ///
+    /// An MP4's sounds in no alternate group all play at once, which is right for a recording with a
+    /// microphone beside the system's sound, and those name one language or none. The muxer behind four
+    /// films on Oleg's share puts nothing in a group either, and each of them played its dubs, seven to
+    /// nine of them, over one another.
+    public static func areLanguages<Sound: MediaSoundCandidate>(_ sounds: [Sound]) -> Bool {
+        Set(sounds.compactMap { MediaLanguage.primary($0.soundLanguage) }).count > 1
+    }
+
     /// Whether a track's name says it is a commentary. Most files say it no other way: Matroska's
     /// `FlagCommentary` is a late addition to the format, and no file on Oleg's Mac sets it, the film's
     /// "AC3 2.0 Commentary" among them. English alone, as release groups write it.

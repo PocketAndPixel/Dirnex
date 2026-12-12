@@ -5,6 +5,13 @@ import Foundation
 /// Files for Quick View's player tests (PLAN.md §M42), written by the system's own encoders so nothing
 /// binary is checked in, and small enough to make in a test's time.
 enum QuickViewMediaFixtures {
+    /// One of the core's MP4 and MOV fixtures (`scripts/generate_mp4_fixtures.py`): a 20 s film with
+    /// several sounds and text tracks, which `AVAssetWriter` cannot write.
+    nonisolated static func mp4(_ name: String) -> URL {
+        URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "DirnexCore/Tests/DirnexCoreTests/Fixtures/MP4/\(name)")
+    }
+
     /// An H.264 movie `seconds` long, 64 × 64 in `frames` frames, each frame a different grey so a decoder
     /// has something to decode, and each a key frame with `everyFrameKey`. One second unless a test
     /// needs playback to outlast a slow poll: under a full run the main actor has been seen to wait past

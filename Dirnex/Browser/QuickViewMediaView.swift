@@ -20,8 +20,9 @@ import DirnexCore
 /// can decode, which plays in `sampleBufferView` instead (Slices 4 and 5).
 ///
 /// A file with several sounds opens on the first in the app's language, and the header's menu or ⌥⌘P
-/// plays another (▸ Sound tracks, `QuickViewMediaView+Sound`). A Matroska file's subtitles show over
-/// its picture, and the header's menu or ⌥⌘T picks them (§M45 ▸ Slice 4, `+Subtitles`).
+/// plays another (▸ Sound tracks, `QuickViewMediaView+Sound`). A Matroska film's subtitles, an MP4's
+/// and a MOV's show over the picture, and the header's menu or ⌥⌘T picks them (§M45 ▸ Slices 4 and 7,
+/// `+Subtitles`).
 @MainActor
 final class QuickViewMediaView: NSView {
     let playerView = AVPlayerView()
@@ -41,6 +42,10 @@ final class QuickViewMediaView: NSView {
     /// The alternative sounds of the file `player` has up, or `nil` for one with fewer than two.
     /// Internal, for `QuickViewMediaView+Sound`.
     var audibleOptions: QuickViewAudibleOptions?
+    /// The subtitles of the file `player` has up, when the core reads any in it, and the view over the
+    /// picture they are drawn in. Internal, for `QuickViewMediaView+Subtitles`.
+    var mp4Subtitles: QuickViewMP4Subtitles?
+    let mp4SubtitleView = QuickViewSubtitleView()
     /// The language a file's sound is picked in: the app's, which a test may set to another.
     var soundLanguage = Bundle.main.preferredLocalizations.first
     /// Told whenever what the header says about the player may have moved: a second of playback, a
@@ -75,6 +80,12 @@ final class QuickViewMediaView: NSView {
         playerView.allowsPictureInPicturePlayback = false
         playerView.showsSharingServiceButton = false
         player.actionAtItemEnd = .pause
+        // Between the picture and AVKit's controls.
+        if let overlay = playerView.contentOverlayView {
+            mp4SubtitleView.frame = overlay.bounds
+            mp4SubtitleView.autoresizingMask = [.width, .height]
+            overlay.addSubview(mp4SubtitleView)
+        }
         // Laid out by frame in `layout()`, not pinned, so nothing inside them reaches the pane. AVKit's
         // inline control bar asks for 750 pt at priority 499, above the panes' 250, and a pinned player
         // pushed its pane out to 762 pt. Hidden, it went on holding the pane after Quick View closed,
@@ -135,8 +146,13 @@ final class QuickViewMediaView: NSView {
     var showsCard: Bool { !card.isHidden }
 
     /// Put `item` up, paused at its start, with what it holds for the header, on the sound `sounds`
-    /// prefers when it offers a choice.
-    func show(_ item: AVPlayerItem, summary: MediaSummary, sounds: QuickViewAudibleOptions? = nil) {
+    /// prefers when it offers a choice and with the subtitles that go with it.
+    func show(
+        _ item: AVPlayerItem,
+        summary: MediaSummary,
+        sounds: QuickViewAudibleOptions? = nil,
+        subtitles: QuickViewMP4Subtitles.Opened? = nil
+    ) {
         stopSampleBufferPlayer()
         isAwaitingNext = false
         card.isHidden = true
@@ -144,7 +160,8 @@ final class QuickViewMediaView: NSView {
         self.summary = summary
         audibleOptions = sounds
         applyPreferredSound(to: item)
-        observeSoundChanges(of: sounds == nil ? nil : item)
+        showSubtitles(subtitles, of: item)
+        observeSelection(of: item)
         player.replaceCurrentItem(with: item)
         observeTime()
         onReadoutChange?()
@@ -159,7 +176,8 @@ final class QuickViewMediaView: NSView {
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
         audibleOptions = nil
-        observeSoundChanges(of: nil)
+        showSubtitles(nil, of: nil)
+        observeSelection(of: nil)
         isAwaitingNext = false
         card.isHidden = true
         playerView.isHidden = true
@@ -204,7 +222,8 @@ final class QuickViewMediaView: NSView {
         summary = nil
         url = nil
         audibleOptions = nil
-        observeSoundChanges(of: nil)
+        showSubtitles(nil, of: nil)
+        observeSelection(of: nil)
         card.isHidden = true
         onReadoutChange?()
     }

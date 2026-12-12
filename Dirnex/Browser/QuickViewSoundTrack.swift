@@ -1,15 +1,15 @@
-import AppKit
-import AVFoundation
 import DirnexCore
+import Foundation
 
 /// One sound track of the movie on screen (PLAN.md §M42 ▸ Sound tracks), as the header's menu and the
 /// facts' tooltip name it: "Russian · AC-3 · 5.1 · Dub".
 ///
 /// The same for both players: the core's, where it describes a Matroska track or an AVI stream, and
-/// AVFoundation's, where it describes one option of the file's group of alternative sounds.
+/// AVFoundation's, where it describes one option of the file's group of alternative sounds, or one
+/// track of a file whose sounds are in no group (``QuickViewAudibleOptions``).
 struct QuickViewSoundTrack: Equatable, MediaSoundCandidate {
-    /// What the player switches by: a Matroska track's number, an AVI stream's, or the place of an
-    /// AVFoundation option in its group.
+    /// What the player switches by: a Matroska track's number, an AVI stream's, the place of an
+    /// AVFoundation option in its group, or the ID of a track in none.
     let id: UInt64
     /// An ISO 639 code or a BCP 47 tag, or `nil` where the file names none, as an AVI never does.
     let language: String?
@@ -81,82 +81,5 @@ struct QuickViewSoundTrack: Equatable, MediaSoundCandidate {
         case 8: "7.1"
         default: "\(channels).0"
         }
-    }
-}
-
-/// The sounds AVFoundation offers in a file as alternatives, one playing at a time, and the option
-/// behind each (PLAN.md §M42 ▸ Sound tracks).
-///
-/// **Only a group of alternatives is a choice.** Probed 2026-11-21 over MP4s written with and without
-/// an `AVAssetWriterInputGroup`: tracks sharing an alternate group come back as an audible
-/// `AVMediaSelectionGroup`, one track enabled, and AVPlayer plays the one selected. Tracks in no group
-/// are all enabled and AVPlayer plays them together, as QuickTime Player does, which is what a
-/// recording with a microphone on a track of its own means. Those are left to play as the file says.
-/// FFmpeg puts every sound of a file in one group, and so does everything built on it.
-struct QuickViewAudibleOptions {
-    let group: AVMediaSelectionGroup
-    /// One per option, in the group's order, each `id` its place there.
-    let sounds: [QuickViewSoundTrack]
-
-    /// The option behind `id`, or `nil` for one the file does not have.
-    func option(_ id: UInt64) -> AVMediaSelectionOption? {
-        Int(exactly: id).flatMap { group.options.indices.contains($0) ? group.options[$0] : nil }
-    }
-
-    /// The place of `option` in the group.
-    func id(of option: AVMediaSelectionOption?) -> UInt64? {
-        option.flatMap { group.options.firstIndex(of: $0) }.map(UInt64.init)
-    }
-
-    /// `asset`'s alternatives, or `nil` for a file with fewer than two.
-    @MainActor
-    static func load(_ asset: AVURLAsset) async -> QuickViewAudibleOptions? {
-        guard let group = try? await asset.loadMediaSelectionGroup(for: .audible),
-              group.options.count > 1
-        else { return nil }
-        var sounds: [QuickViewSoundTrack] = []
-        for (place, option) in group.options.enumerated() {
-            let track = await track(of: option, in: asset)
-            let name = track?.name
-            sounds.append(QuickViewSoundTrack(
-                id: UInt64(place),
-                language: option.extendedLanguageTag ?? option.locale?.identifier,
-                codec: option.mediaSubTypes.first.map {
-                    MediaCodecName.name(for: FourCharCode(truncating: $0))
-                } ?? "",
-                channels: track?.channels,
-                name: name,
-                isDecodable: option.isPlayable,
-                isDefault: option == group.defaultOption,
-                isSecondarySound: option.hasMediaCharacteristic(.isAuxiliaryContent)
-                    || option.hasMediaCharacteristic(.describesVideoForAccessibility)
-                    || MediaSoundChoice.namesCommentary(name)
-            ))
-        }
-        return QuickViewAudibleOptions(group: group, sounds: sounds)
-    }
-
-    /// What the option's track says that the option does not: its channels and its name. An option
-    /// names no track in public, and its property list does (`MediaSelectionOptionsPersistentID`,
-    /// probed 2026-11-21), so without that key the menu goes without the two.
-    @MainActor
-    private static func track(
-        of option: AVMediaSelectionOption,
-        in asset: AVURLAsset
-    ) async -> (channels: Int?, name: String?)? {
-        guard let properties = option.propertyList() as? [String: Any],
-              let id = (properties["MediaSelectionOptionsPersistentID"] as? NSNumber)?.int32Value,
-              let track = try? await asset.loadTrack(withTrackID: id),
-              let (descriptions, metadata) = try? await track.load(.formatDescriptions, .metadata)
-        else { return nil }
-        let channels = descriptions.first
-            .flatMap { CMAudioFormatDescriptionGetStreamBasicDescription($0)?.pointee.mChannelsPerFrame }
-            .map(Int.init)
-        let named = AVMetadataItem.metadataItems(
-            from: metadata,
-            filteredByIdentifier: .quickTimeUserDataTrackName
-        )
-        let name = try? await named.first?.load(.stringValue)
-        return (channels, name)
     }
 }

@@ -60,6 +60,13 @@ extension QuickViewHeaderView {
             subtitleButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             factsLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
+        for button in [soundButton, subtitleButton] {
+            let symbol = button.widthAnchor.constraint(
+                greaterThanOrEqualToConstant: Self.smallestMediaMenu
+            )
+            symbol.priority = QuickViewHeaderPriority.mediaMenu
+            symbol.isActive = true
+        }
         mediaConstraints = QuickViewHeaderMediaConstraints(
             nameClearsPlayback: nameLabel.leadingAnchor.constraint(
                 greaterThanOrEqualTo: playbackButton.trailingAnchor,
@@ -129,6 +136,10 @@ extension QuickViewHeaderView {
         showSounds(of: media)
         showSubtitles(of: media)
     }
+
+    /// The sound's and the subtitles' button at its narrowest: its symbol and "…". Under 24 pt it shows a
+    /// letter cut short instead.
+    private static let smallestMediaMenu: CGFloat = 26
 
     @objc private func playbackClicked(_ sender: NSButton) {
         onTogglePlayback?()
