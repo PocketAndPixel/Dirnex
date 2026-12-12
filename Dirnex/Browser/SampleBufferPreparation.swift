@@ -25,7 +25,7 @@ struct SampleBufferPreparation: @unchecked Sendable {
     }
 
     let video: Track?
-    /// The sound the file opens on, the first in the app's language (`MediaSoundChoice`).
+    /// The sound the file opens on: in the language last picked, else the app's (`MediaSoundChoice`).
     let audio: Track?
     /// Every sound this Mac decodes, by number, for a switch to another.
     let audioTracks: [UInt64: Track]
@@ -44,9 +44,14 @@ struct SampleBufferPreparation: @unchecked Sendable {
     /// The text track that shows as the file opens (`SubtitleChoice.atOpen`), or `nil` for none.
     var subtitle: UInt64?
 
-    /// `file` ready to play, with the sound in `language` where it has one that decodes, or `nil` when
-    /// it holds nothing this Mac decodes, which the card then says.
-    static func prepare(_ file: MatroskaFile, language: String?) -> SampleBufferPreparation? {
+    /// `file` ready to play, on the sound and the subtitles last picked (`picks`) or those in `language`,
+    /// the app's, where it has them, or `nil` when it holds nothing this Mac decodes, which the card then
+    /// says.
+    static func prepare(
+        _ file: MatroskaFile,
+        picks: MediaTrackPicks = MediaTrackPicks(),
+        language: String?
+    ) -> SampleBufferPreparation? {
         var formats: [UInt64: MediaSampleFormat] = [:]
         for track in file.tracks where track.isEnabled && (
             track.kind == .video || track.kind == .audio
@@ -59,7 +64,11 @@ struct SampleBufferPreparation: @unchecked Sendable {
             :
         ]
         let decoded = decodingDTS(&formats) { firstFrames[$0] }
-        let plan = MatroskaPlaybackPlan(tracks: file.tracks, language: language) { track in
+        let plan = MatroskaPlaybackPlan(
+            tracks: file.tracks,
+            picked: picks.sound,
+            language: language
+        ) { track in
             track.frameEncoding.isReadable
                 && formats[track.number].map(MediaSampleBridge.canDecode) == true
         }
@@ -98,7 +107,12 @@ struct SampleBufferPreparation: @unchecked Sendable {
             subtitleFormats: Dictionary(uniqueKeysWithValues: texts.compactMap { text in
                 text.showableSubtitleFormat.map { (text.number, $0) }
             }),
-            subtitle: SubtitleChoice.atOpen(texts, sound: plan.audio?.language, language: language)?.number
+            subtitle: SubtitleChoice.atOpen(
+                texts,
+                picked: picks.subtitle,
+                sound: plan.audio?.language,
+                language: language
+            )?.number
         )
     }
 
@@ -106,7 +120,11 @@ struct SampleBufferPreparation: @unchecked Sendable {
     /// read (PLAN.md §M42 ▸ Slice 5). Reads the index, which for a file with none means walking every
     /// chunk, and each picture and sound stream's first chunk, which carries an H.264 or MPEG-4
     /// stream's configuration and says how a sound's frames are packed.
-    static func prepare(_ file: AVIFile, language: String?) -> SampleBufferPreparation? {
+    static func prepare(
+        _ file: AVIFile,
+        picks: MediaTrackPicks = MediaTrackPicks(),
+        language: String?
+    ) -> SampleBufferPreparation? {
         guard let index = try? file.index() else { return nil }
         var formats: [Int: MediaSampleFormat] = [:]
         var firstChunks: [UInt64: Data] = [:]
@@ -120,7 +138,11 @@ struct SampleBufferPreparation: @unchecked Sendable {
         var numbered = Dictionary(uniqueKeysWithValues: formats.map { (UInt64($0.key), $0.value) })
         let decoded = decodingDTS(&numbered) { firstChunks[$0] }
         formats = Dictionary(uniqueKeysWithValues: numbered.map { (Int($0.key), $0.value) })
-        let plan = AVIPlaybackPlan(tracks: file.streams, language: language) { stream in
+        let plan = AVIPlaybackPlan(
+            tracks: file.streams,
+            picked: picks.sound,
+            language: language
+        ) { stream in
             formats[stream.number].map(MediaSampleBridge.canDecode) == true
         }
         let picture = plan.video

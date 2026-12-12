@@ -228,19 +228,18 @@ struct MP4SubtitleTests {
 
     // MARK: - The choice
 
-    @Test(
-        "the film opens on its forced track, or the app's language's full one under a foreign sound"
-    )
+    @Test("the film opens on the app's language's full track, else on the forced one for its sound")
     func atOpen() throws {
         let subtitles = try MP4FileTests.fixture("ungrouped.mp4").subtitles
         func opens(sound: String?, in language: String) -> UInt32? {
             SubtitleChoice.atOpen(subtitles, sound: sound, language: language)?.id
         }
-        #expect(opens(sound: "rus", in: "ru") == 5)
-        #expect(opens(sound: "rus", in: "en") == 7, "the full one, not the SDH one")
-        #expect(opens(sound: "eng", in: "ru") == 6)
-        #expect(opens(sound: "eng", in: "en") == nil)
+        for sound in ["rus", "eng"] {
+            #expect(opens(sound: sound, in: "ru") == 6, "the full one, not the forced one before it")
+            #expect(opens(sound: sound, in: "en") == 7)
+        }
         #expect(opens(sound: "rus", in: "de") == 5)
+        #expect(opens(sound: "eng", in: "de") == nil)
     }
 
     @Test(
@@ -251,6 +250,7 @@ struct MP4SubtitleTests {
             let soundLanguage: String?
             var isDefault = false
             var isSecondarySound = false
+            var name: String?
         }
         func areLanguages(_ codes: String?...) -> Bool {
             MediaSoundChoice.areLanguages(codes.map { Sound(soundLanguage: $0) })

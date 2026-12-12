@@ -45,7 +45,7 @@ enum MatroskaFixtures {
         guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
         var packets: [Packet] = []
         var record: Data?
-        while let sample = output.copyNextSampleBuffer() {
+        for sample in await QuickViewMediaFixtures.samples(of: output) {
             guard let block = CMSampleBufferGetDataBuffer(sample) else { continue }
             if record == nil, let description = CMSampleBufferGetFormatDescription(sample) {
                 let atoms = CMFormatDescriptionGetExtension(

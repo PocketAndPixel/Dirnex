@@ -23434,7 +23434,8 @@ which takes the front, a sound heard, and a translation of the two strings.
 **Sound tracks. Asked and landed 2026-11-21 (Oleg):** "an audio track picker for the quick view, and
 play it in the language of app by default". **Decided with him:** the picker is a menu in the header
 plus View ▸ Next Audio Track on ⌥⌘P, and a pick holds for the file on screen only; the next file opens
-in the app's language again. Probed first: the film's nine sounds (Russian ×6, Ukrainian, the English
+in the app's language again (changed 2026-12-12: the language picked is kept, PLAN.md §M45 ▸ Slice 9).
+Probed first: the film's nine sounds (Russian ×6, Ukrainian, the English
 DTS original, an English AC-3 commentary) and the first episode of each of three series (Russian
 default, English last, spelled `rus`/`eng` in two and `ru`/`en` in the third), Foundation's language
 codes, and AVFoundation's handling of an MP4 with two sounds (docs/NOTES.md ▸ Previews: Quick Look,

@@ -342,6 +342,14 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     nested archive, the code-page chooser's read) while synchronous tests held the cooperative
     threads. So CI runs the app tests one at a time (`-parallel-testing-enabled NO`, which Swift
     Testing honors: each test finishes before the next starts), and local runs stay parallel.
+  - **A fixture that reads through AVFoundation freezes a run on a Mac of any size, given enough of
+    them.** Seen 2026-12-12 on a Mac with 16 cooperative threads: with one more test added, sixteen built
+    a film at once, and the run stopped there and never finished. Each sat in
+    `AVAssetReaderTrackOutput.copyNextSampleBuffer`, which waits for Core Media to read the file on a
+    global queue, and that queue got no thread. `sample` on the host showed all 16 `…cooperative`
+    threads there, and `FigReadSchedulerExpediteRequest` in a `dispatch_group_wait`. The same suites
+    had passed without that test an hour before. The fixtures now read on a serial queue of their own
+    (`QuickViewMediaFixtures.samples`).
   - **A crash in CI says only "Test crashed with signal segv."** against the running test, and
     `xcodebuild` restarts the host for the rest. The stack is in the runner's crash report, which
     CI copies out and prints (`scripts/print_crash_reports.py`, the "Crash reports" step). The first

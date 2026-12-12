@@ -108,6 +108,8 @@ extension ASFStream: MediaPlaybackTrack {
     public var isDefault: Bool { false }
     public var soundLanguage: String? { language }
     public var isSecondarySound: Bool { false }
+    /// ASF gives a stream no name of its own.
+    public var name: String? { nil }
 }
 
 public typealias ASFPlaybackPlan = MediaPlaybackPlan<ASFStream>

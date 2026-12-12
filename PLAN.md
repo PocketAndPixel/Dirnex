@@ -273,12 +273,15 @@ sources and patents, and what each player does with subtitles today.
      them as it draws Matroska's. Changed 2026-12-12 (▸ below); it was to drive AVFoundation's.
   8. **PGS in Matroska** (core, then app): the reader undoes the tracks' zlib, and the core decodes
      each display set into a picture the player draws over the movie. Added 2026-12-11 (▸ below).
+  9. **Subtitles on by default, and picked tracks kept for the next file** (core, then app). Added
+     2026-12-12 (▸ below), and done before Slice 8.
 
 **Decided 2026-12-10 (Oleg):**
 
 - **Go ahead** with MS-MPEG-4 v3 and WMV1 on the probe as it stands.
 - **At open, the file's forced subtitle shows.** When the sound playing is not in the app's language,
   the subtitle track in the app's language shows instead. Anything else waits for the menu or the key.
+  (Changed 2026-12-12, ▸ Slice 9.)
 - **⌥⌘T** steps the subtitle tracks, with Off after the last.
 - **PGS and subtitle files beside the movie come later.** M45 leaves both out. (PGS joined M45 on
   2026-12-11, ▸ Slice 8. Files beside the movie still come later.)
@@ -361,6 +364,38 @@ two, the sounds first, since the subtitle at open depends on the sound playing.
   - **An MP4's ungrouped sounds are alternatives when they name two languages or more**: the film opens
     on the app's language, and the menu and ⌥⌘P offer the rest. A recording with a microphone on a
     track of its own names one language or none, and still plays together.
+
+**Added 2026-12-12 (Oleg), Slice 9:** subtitles on by default, as the sound is, a full track before the
+others, and the sound and subtitles picked in one file kept for the next, "because it's not convenient
+to select a sound track and subtitle each time when changing a file". It changes two decisions: the
+choice at open (2026-12-10), and that a pick holds for the file on screen only (2026-11-21, §M42).
+
+- **Surveyed**, over 611 videos on this Mac and both shares, 440 of them with text tracks (1 969 tracks):
+  - 433 have a full track in Russian and 411 in English. 24 have English for the hard of hearing alone.
+    Every text track names its language.
+  - 253 tracks say "Full" in their name, 21 of them in Russian, and no flag does.
+  - 150 times a file has more than one full track in a language. In two files the default one is the
+    songs or signs alone, beside one named full. The name changes the choice in five files.
+  - 341 of the 592 files with sound have two sounds or more in one language, mostly different studios'
+    dubs. The next file of the folder has one of the same name for 85 % of them.
+- **The subtitles at open** (`SubtitleChoice.atOpen`):
+  - Off, once picked, holds in every file until a track is picked again.
+  - Otherwise a full track shows, else one for the hard of hearing, in the language picked and then in
+    the app's, whatever the sound's. Once one for the hard of hearing is picked, that kind goes first.
+  - Among tracks alike, the one of the name picked goes first, then one named full, then the file's
+    default, then the first.
+  - A forced track shows once one is picked, or where the file has none of the film's lines in either
+    language. It is then the one that goes with the sound, as before.
+  - A commentary's lines wait for the menu or the key.
+- **The sound at open** (`MediaSoundChoice.preferred`): the language picked, then the app's, then the
+  file's default. In the language picked, the dub of the name picked goes first. A commentary picked is
+  for that film alone, and so is a sound with no language.
+- **What is kept** (`MediaTrackPicks`) is a language, a name and, for subtitles, a kind, not a track,
+  since each file numbers its own. It holds over a relaunch. There is no setting for it, since Off is
+  kept too.
+- **Left as it is:** in about five of the 440 files the choice lands on a track with a few lines, with
+  nothing in its name or flags to tell it. The index's count of lines would, at a median of 48 ms and up
+  to 430 ms a file over the share, so it is not read for that.
 
 **Slice 1, core pass (2026-12-10).** MS-MPEG-4 v3 key pictures decode in the core (`MSMPEG4Decoder`,
 `MSMPEG4PictureHeader`, `MSMPEG4PictureDecoder`), written from
@@ -796,6 +831,42 @@ Matroska.
   shared the main thread. Its suite and the sounds' now wait up to 120 s, as others here do. Both
   linters are clean. One defaults key differed afterwards, the left tabs, written an hour before the
   last of those runs and by none of them, so it was left as the running release app had it.
+
+**Slice 9, core and app (2026-12-12).** Quick View opens a film with subtitles on, and on the sound and
+the subtitles last picked.
+
+- **Core:** the rules above (`SubtitleChoice.atOpen`, `MediaSoundChoice.preferred`) and what is kept, as
+  plain strings (`MediaTrackPicks`).
+- **App:** one store for every pane and size (`QuickViewTrackPicksStore`, under
+  `Dirnex.quickView.trackPicks`). The header's menus, ⌥⌘P, ⌥⌘T and AVKit's own menus each count as a
+  pick, and a file opening does not. A preview nobody handed the store keeps its picks to itself, so no
+  test reads or writes the developer's.
+- **Found live, and fixed here: the language alone was not enough.** The first run's episode has three
+  Russian dubs by different studios, and the rule chose the first of them in every episode, whichever was
+  picked. The count above says over half the files are like it, so the name is kept too.
+- **Found by the new tests: sixteen films made at once stopped the test run for good.** The fixtures read
+  through AVFoundation on Swift's own threads, which this Mac has sixteen of. They read on a queue of
+  their own now (NOTES.md ▸ Testing).
+- **Negative controls:** 45 faults in the core's rules and 23 in the wiring, one at a time.
+  - Three core faults and one wiring fault had no test that failed, and have one now.
+  - One showed a guard that did nothing, which is gone.
+  - One went unnoticed in its first run, which kept no log, and failed its test when run again.
+  - One is still unseen: an ASF file's sound ignoring the pick. No fixture has an ASF with two sounds.
+- **Live, in `build/live-copy`**, paused throughout, in English:
+  - An episode opened on the English sound and the full English subtitles, past the forced English track
+    listed before them.
+  - With the second Russian dub picked and the subtitles off, the next episode opened on both. With the
+    full Russian subtitles picked, an MP4 opened on them and on its Russian sound.
+  - After a relaunch, the full window opened on the same, and drew a Russian line at 21:15.
+  - **Not seen:** a pick in AVKit's own menu and a hard-of-hearing one, which the tests cover, and
+    anything heard.
+  - tccd logged no prompt. The remote preview cache, copied aside first, went back, and the copy's socket,
+    domain and fixtures were removed.
+- **Checks:** `swift test` passed (6 457), and `xcodebuild test` passed whole on the finished code and on
+  the run before it (2 928, one known issue). One earlier run failed four tests on 60 s waits, while over
+  1 000 tests shared the main thread; they pass alone. Both linters are clean. Two defaults keys differed
+  afterwards, the right tabs and the folders visited. Both hold folders opened in the running release app
+  and none from a test, so they were left.
 
 ### Still open
 

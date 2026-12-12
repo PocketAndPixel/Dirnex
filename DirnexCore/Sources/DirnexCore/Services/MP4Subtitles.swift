@@ -4,6 +4,8 @@ extension MP4Track: SubtitleCandidate {
     public var subtitleLanguage: String? { language }
     public var isForcedSubtitle: Bool { isForced || SubtitleChoice.namesForced(name) }
     public var isHearingImpairedSubtitle: Bool { SubtitleChoice.namesHearingImpaired(name) }
+    public var isCommentarySubtitle: Bool { MediaSoundChoice.namesCommentary(name) }
+    public var isNamedFullSubtitle: Bool { SubtitleChoice.namesFull(name) }
     public var isDefault: Bool { isEnabled }
 
     /// Whether it is a subtitle track the core reads: text, in a format of `MP4TimedText`'s, with lines

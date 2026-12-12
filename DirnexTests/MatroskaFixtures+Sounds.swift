@@ -9,6 +9,7 @@ extension MatroskaFixtures {
         let codecID: String
         let language: String
         var isDefault = false
+        var name: String?
     }
 
     /// A subtitle track: its codec, language, name and flag, and its cues as start and end in
@@ -58,6 +59,7 @@ extension MatroskaFixtures {
             var track = try soundTrack(sound.codecID, number: UInt64(2 + offset), seconds: seconds)
             track.language = sound.language
             track.isDefault = sound.isDefault
+            track.name = sound.name
             tracks.append(track)
         }
         for (offset, subtitle) in subtitles.enumerated() {

@@ -15,6 +15,8 @@ struct QuickViewSubtitleTrack: Equatable {
     /// "SubRip", "ASS", "PGS", "Timed Text": the format, as players name it.
     let format: String
     let name: String?
+    /// What it carries, which a pick of it is remembered by.
+    let kind: SubtitleKind
     let canShow: Bool
 
     /// "Russian · SubRip · Forced": its language, format and name, as far as known.
@@ -49,6 +51,7 @@ struct QuickViewSubtitleTrack: Equatable {
                 language: track.language,
                 format: formatName(track.codecID),
                 name: track.name,
+                kind: track.subtitleKind,
                 canShow: track.showableSubtitleFormat != nil
             )
         }
@@ -77,6 +80,7 @@ extension QuickViewSubtitleTrack {
             language: track.language,
             format: track.format == "text" ? "QuickTime Text" : "Timed Text",
             name: track.name,
+            kind: track.subtitleKind,
             canShow: true
         )
     }

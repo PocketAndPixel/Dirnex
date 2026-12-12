@@ -95,7 +95,7 @@ public struct SubtitleCueList: Equatable, Sendable {
     }
 }
 
-/// A subtitle track a choice is made among: Matroska's text tracks.
+/// A subtitle track a choice is made among: Matroska's text tracks, and an MP4's.
 public protocol SubtitleCandidate {
     /// An ISO 639 code or a BCP 47 tag, or `nil` where the file names none.
     var subtitleLanguage: String? { get }
@@ -104,43 +104,81 @@ public protocol SubtitleCandidate {
     var isForcedSubtitle: Bool { get }
     /// Whether it describes the sound as well, for viewers who cannot hear it.
     var isHearingImpairedSubtitle: Bool { get }
+    /// Whether it carries a commentary's lines rather than the film's.
+    var isCommentarySubtitle: Bool { get }
+    /// Whether its name says it carries every line (`SubtitleChoice.namesFull`).
+    var isNamedFullSubtitle: Bool { get }
     var isDefault: Bool { get }
+    /// The track's own name, or `nil`.
+    var name: String? { get }
 }
 
-/// Which subtitle shows when a file opens, and which the key steps to (PLAN.md §M45 ▸ Slice 4).
+extension SubtitleCandidate {
+    public var subtitleKind: SubtitleKind {
+        if isForcedSubtitle { return .forced }
+        return isHearingImpairedSubtitle ? .hearingImpaired : .full
+    }
+}
+
+/// Which subtitle shows when a file opens, and which the key steps to (PLAN.md §M45 ▸ Slices 4 and 9).
 public enum SubtitleChoice {
-    /// The track that shows as `tracks`' file opens with the sound in `sound`, `language` being the
-    /// app's (Oleg, 2026-12-10), or `nil` for none.
+    /// The track that shows as `tracks`' file opens, or `nil` for none: `picked` is what the viewer last
+    /// picked, `sound` the language playing, and `language` the app's (Oleg, 2026-12-12).
     ///
-    /// - When the sound is not in the app's language, the app's language's subtitles show: a track in
-    ///   it that is not forced, one not for the hard of hearing first, the file's default first among
-    ///   equals.
-    /// - Otherwise the file's forced track shows, the one that goes with the sound: forced lines
-    ///   translate what the sound leaves foreign, so the ones for a dub are in the dub's language. With
-    ///   the sound's language unknown, the forced track in the app's language shows.
-    /// - Anything else waits for the menu or the key.
+    /// - **Off, once picked, holds**: no track shows until one is picked again.
+    /// - Otherwise the film's own lines show in the language picked, else in the app's: a full track
+    ///   before one for the hard of hearing, or the other way round once that is what was picked.
+    /// - **A forced track** shows when it is what was picked, in its language, and stands in for the
+    ///   lines above when the file has none of them. It is then the one that goes with the sound: forced
+    ///   lines translate what the sound leaves foreign, so the ones for a dub are in the dub's language.
+    ///   With the sound's language unknown, it is the one in the app's.
+    /// - A commentary's lines wait for the menu or the key.
     public static func atOpen<Track: SubtitleCandidate>(
         _ tracks: [Track],
+        picked: SubtitlePick? = nil,
         sound: String?,
         language: String?
     ) -> Track? {
-        let soundKnown = MediaLanguage.primary(sound) != nil
-        let isForeign = soundKnown && MediaLanguage.primary(language) != nil
-            && !MediaLanguage.matches(sound, language)
-        if isForeign {
-            let full = tracks.filter {
-                !$0.isForcedSubtitle && MediaLanguage.matches($0.subtitleLanguage, language)
+        if picked == .off { return nil }
+        let tracks = tracks.filter { !$0.isCommentarySubtitle }
+        func track(_ kind: SubtitleKind, in language: String?, named name: String? = nil) -> Track? {
+            best(of: tracks.filter {
+                $0.subtitleKind == kind
+                    && MediaLanguage.primary($0.subtitleLanguage) == MediaLanguage.primary(language)
+            }, named: name)
+        }
+        let isAppLanguageKnown = MediaLanguage.primary(language) != nil
+        if case .track(let language, .forced, let name) = picked {
+            if let found = track(.forced, in: language, named: name) { return found }
+        } else {
+            var kinds = [SubtitleKind.full, .hearingImpaired]
+            if case let .track(language, kind, name) = picked {
+                if kind == .hearingImpaired { kinds.reverse() }
+                for kind in kinds {
+                    if let found = track(kind, in: language, named: name) { return found }
+                }
             }
-            let plain = full.filter { !$0.isHearingImpairedSubtitle }
-            for group in [plain, full] where !group.isEmpty {
-                return group.first(where: \.isDefault) ?? group.first
+            for kind in kinds where isAppLanguageKnown {
+                if let found = track(kind, in: language) { return found }
             }
         }
-        let forcedLanguage = soundKnown ? sound : language
-        let forced = tracks.filter {
-            $0.isForcedSubtitle && MediaLanguage.matches($0.subtitleLanguage, forcedLanguage)
-        }
-        return forced.first(where: \.isDefault) ?? forced.first
+        if MediaLanguage.primary(sound) != nil { return track(.forced, in: sound) }
+        return isAppLanguageKnown ? track(.forced, in: language) : nil
+    }
+
+    /// The one of `tracks`, alike in kind and language, to show: the one of the name picked, else one named
+    /// full, else the file's default, else the first.
+    ///
+    /// "Full" in the name goes before the flag, since a file can mark a track of its songs or signs alone as
+    /// the default, beside one named "полные". Two of the 440 films with text tracks on this Mac and its
+    /// shares do (read 2026-12-12), and the name changes the choice in three more.
+    private static func best<Track: SubtitleCandidate>(
+        of tracks: [Track],
+        named picked: String?
+    ) -> Track? {
+        tracks.first { MediaTrackPicks.isNamed($0.name, picked) }
+            ?? tracks.first(where: \.isNamedFullSubtitle)
+            ?? tracks.first(where: \.isDefault) ?? tracks.first
     }
 
     /// What ⌥⌘T steps to after `current` among `tracks`, in the file's order: the next, then none
@@ -163,6 +201,12 @@ public enum SubtitleChoice {
     public static func namesHearingImpaired(_ name: String?) -> Bool {
         name?.range(of: "sdh", options: .caseInsensitive) != nil
     }
+
+    /// Whether a track's name says it carries every line: "Full", "Rus (Full)", "русские, полные". 253 of
+    /// those tracks say so, 21 of them in Russian, and no flag does.
+    public static func namesFull(_ name: String?) -> Bool {
+        ["full", "полн"].contains { name?.range(of: $0, options: .caseInsensitive) != nil }
+    }
 }
 
 extension MatroskaTrack: SubtitleCandidate {
@@ -171,6 +215,9 @@ extension MatroskaTrack: SubtitleCandidate {
     public var isHearingImpairedSubtitle: Bool {
         isHearingImpaired || SubtitleChoice.namesHearingImpaired(name)
     }
+
+    public var isCommentarySubtitle: Bool { isCommentary || MediaSoundChoice.namesCommentary(name) }
+    public var isNamedFullSubtitle: Bool { SubtitleChoice.namesFull(name) }
 
     /// The format of a subtitle track the core can show, or `nil`: it is text, enabled, and stored in
     /// a way the reader undoes. No text track on this Mac or its shares is compressed; mkvmerge

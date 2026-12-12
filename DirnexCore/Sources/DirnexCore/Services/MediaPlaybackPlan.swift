@@ -11,11 +11,11 @@ public protocol MediaPlaybackTrack: MediaSoundCandidate, Equatable, Sendable {
 /// Which of a file's tracks Quick View plays (PLAN.md §M42 ▸ Slice 4): one picture and one sound,
 /// among those this Mac can decode.
 ///
-/// The sound is the first in the app's language that can be decoded (`MediaSoundChoice`), else the
-/// file's default track when it can be, and otherwise the first that can, so a film whose default is
-/// DTS still plays with its AC-3 track rather than in silence. The film on this Mac carries five AC-3
-/// tracks and four DTS ones; its default is AC-3. An AVI marks no default and names no language, so
-/// its first sound that decodes plays (Slice 5).
+/// The sound is the first that can be decoded in the language last picked, else in the app's
+/// (`MediaSoundChoice`), else the file's default track when it can be, and otherwise the first that
+/// can, so a film whose default is DTS still plays with its AC-3 track rather than in silence. The film
+/// on this Mac carries five AC-3 tracks and four DTS ones; its default is AC-3. An AVI marks no default
+/// and names no language, so its first sound that decodes plays (Slice 5).
 public struct MediaPlaybackPlan<Track: MediaPlaybackTrack>: Equatable, Sendable {
     public let video: Track?
     public let audio: Track?
@@ -33,8 +33,13 @@ public struct MediaPlaybackPlan<Track: MediaPlaybackTrack>: Equatable, Sendable 
     }
 
     /// The plan for `tracks`, asking `canDecode` of each picture and sound track that is enabled, with
-    /// the sound in `language`, the app's, where there is one to play.
-    public init(tracks: [Track], language: String? = nil, canDecode: (Track) -> Bool) {
+    /// the sound `picked` last, or one in `language`, the app's, where there is one to play.
+    public init(
+        tracks: [Track],
+        picked: SoundPick? = nil,
+        language: String? = nil,
+        canDecode: (Track) -> Bool
+    ) {
         let pictures = tracks.filter { $0.isPicture && $0.isEnabled }
         video = pictures.first(where: canDecode)
         refusesPicture = !pictures.isEmpty && video == nil
@@ -43,6 +48,7 @@ public struct MediaPlaybackPlan<Track: MediaPlaybackTrack>: Equatable, Sendable 
         audioTracks = sounds
         audio = MediaSoundChoice.preferred(
             sounds.filter(\.isDecodable).map(\.track),
+            picked: picked,
             language: language
         )
     }

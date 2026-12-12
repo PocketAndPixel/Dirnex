@@ -86,21 +86,19 @@ struct QuickViewSubtitleTests {
         static let ass: UInt64 = 5
     }
 
-    @Test(
-        "it opens on the app's language's subtitles under a foreign sound, else on the forced track"
-    )
+    @Test("it opens on the app's language's full subtitles, else on the forced track for its sound")
     func atOpen() async throws {
         let tree = try TempDirectory()
         defer { tree.cleanup() }
         let url = try await film(in: tree)
-        let expected = ["ru": Track.russian, "en": Track.forced, "de": Track.forced]
+        let expected = ["ru": Track.russian, "en": Track.ass, "de": Track.forced]
         for (language, expected) in expected.sorted(by: { $0.key < $1.key }) {
             let media = try await show(url, on: surface(language: language))
             #expect(media.canShowSubtitles)
             #expect(media.showingSubtitle == expected, "in \(language)")
             media.stop()
         }
-        // Without a forced track, a sound in the app's language opens with none.
+        // With nothing in the app's language and no forced track, none shows.
         let plain = tree.root.appendingPathComponent("plain.mkv")
         try await MatroskaFixtures.writeFilm(
             to: plain,
@@ -124,7 +122,7 @@ struct QuickViewSubtitleTests {
         let items = header.subtitleMenu.items
         #expect(items.count == 6)
         #expect(items[0].title == QuickViewHeaderView.subtitlesOff && items[1].isSeparatorItem)
-        #expect(items.map(\.state) == [.off, .off, .on, .off, .off, .off])
+        #expect(items.map(\.state) == [.off, .off, .off, .off, .on, .off])
         #expect(items[5].title.contains("PGS") && !items[5].isEnabled)
         #expect(items[2].title.contains("SubRip") && items[2].title.contains("Forced"))
         header.subtitleMenu.performActionForItem(at: 0)
@@ -133,8 +131,8 @@ struct QuickViewSubtitleTests {
         #expect(
             header.subtitleButton.attributedTitle.string.hasPrefix(QuickViewHeaderView.subtitlesOff)
         )
-        header.subtitleMenu.performActionForItem(at: 4)
-        #expect(media.showingSubtitle == Track.ass)
+        header.subtitleMenu.performActionForItem(at: 2)
+        #expect(media.showingSubtitle == Track.forced)
         media.stop()
     }
 

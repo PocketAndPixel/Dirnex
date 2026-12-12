@@ -70,6 +70,7 @@ extension QuickViewPreviewView {
         flipGate.isLoading = true
         let asset = AVURLAsset(url: url)
         let language = view.soundLanguage
+        let picks = trackPicks.picks
         Task { [weak self] in
             let opened = await MediaSummary.load(asset)
             var refused: Refusal?
@@ -80,7 +81,12 @@ extension QuickViewPreviewView {
                 sounds = await QuickViewAudibleOptions.load(asset, names: file)
                 subtitles = await QuickViewMP4Subtitles.Opened.load(asset, file: file)
             } else {
-                refused = await Self.refusal(for: url, opened?.summary, language: language)
+                refused = await Self.refusal(
+                    for: url,
+                    opened?.summary,
+                    picks: picks,
+                    language: language
+                )
             }
             guard let self, token == loadToken else { return }
             let icon = NSWorkspace.shared.icon(forFile: url.path)
@@ -129,10 +135,11 @@ extension QuickViewPreviewView {
     /// The refusal for `url`, read off the main actor: its first bytes; for Matroska and WebM its head,
     /// and the first cluster when its picture is VP9; for an AVI its headers, its index and each
     /// stream's first chunk; for an ASF file its headers and each stream's first object. A file the core
-    /// plays opens on its sound in `language`, the app's.
+    /// plays opens on the tracks last picked (`picks`), or those in `language`, the app's.
     private static func refusal(
         for url: URL,
         _ summary: MediaSummary?,
+        picks: MediaTrackPicks,
         language: String?
     ) async -> Refusal {
         let core = await BlockingWork.run { () -> CoreRead in
@@ -160,7 +167,7 @@ extension QuickViewPreviewView {
         case let .matroska(file):
             let described = MediaSummary(matroska: file)
             if let preparation = await BlockingWork.run({
-                SampleBufferPreparation.prepare(file, language: language)
+                SampleBufferPreparation.prepare(file, picks: picks, language: language)
             }) {
                 return .sampleBuffer(preparation, described)
             }
@@ -168,7 +175,7 @@ extension QuickViewPreviewView {
         case let .avi(file):
             let described = MediaSummary(avi: file)
             if let preparation = await BlockingWork.run({
-                SampleBufferPreparation.prepare(file, language: language)
+                SampleBufferPreparation.prepare(file, picks: picks, language: language)
             }) {
                 return .sampleBuffer(preparation, described)
             }
@@ -176,7 +183,7 @@ extension QuickViewPreviewView {
         case let .asf(file):
             let described = MediaSummary(asf: file)
             if let preparation = await BlockingWork.run({
-                SampleBufferPreparation.prepare(file, language: language)
+                SampleBufferPreparation.prepare(file, picks: picks, language: language)
             }) {
                 return .sampleBuffer(preparation, described)
             }
@@ -268,10 +275,11 @@ extension QuickViewPreviewView {
         return view
     }
 
-    /// Make `view` this surface's player: pinned over the content, and telling this surface's header
-    /// what it plays.
+    /// Make `view` this surface's player: pinned over the content, telling this surface's header what it
+    /// plays, and keeping what is picked in it where this surface does.
     private func attachMediaView(_ view: QuickViewMediaView) {
         pin(view, inside: content)
+        view.trackPicks = trackPicks
         view.onReadoutChange = { [weak self] in self?.refreshCaption() }
         headerView?.onTogglePlayback = { [weak self] in self?.mediaView?.togglePlayback() }
         headerView?.onPickSound = { [weak self] id in self?.mediaView?.selectSound(id) }

@@ -19,10 +19,10 @@ import DirnexCore
 /// (PLAN.md §M42 ▸ Slice 2), unless it is a Matroska, WebM or AVI file the core can read and this Mac
 /// can decode, which plays in `sampleBufferView` instead (Slices 4 and 5).
 ///
-/// A file with several sounds opens on the first in the app's language, and the header's menu or ⌥⌘P
-/// plays another (▸ Sound tracks, `QuickViewMediaView+Sound`). A Matroska film's subtitles, an MP4's
-/// and a MOV's show over the picture, and the header's menu or ⌥⌘T picks them (§M45 ▸ Slices 4 and 7,
-/// `+Subtitles`).
+/// A file with several sounds opens on the first in the language last picked, else in the app's, and the
+/// header's menu or ⌥⌘P plays another (▸ Sound tracks, `QuickViewMediaView+Sound`). A Matroska film's
+/// subtitles, an MP4's and a MOV's show over the picture by the same rule, and the header's menu or ⌥⌘T
+/// picks them (§M45 ▸ Slices 4, 7 and 9, `+Subtitles`).
 @MainActor
 final class QuickViewMediaView: NSView {
     let playerView = AVPlayerView()
@@ -46,8 +46,15 @@ final class QuickViewMediaView: NSView {
     /// picture they are drawn in. Internal, for `QuickViewMediaView+Subtitles`.
     var mp4Subtitles: QuickViewMP4Subtitles?
     let mp4SubtitleView = QuickViewSubtitleView()
-    /// The language a file's sound is picked in: the app's, which a test may set to another.
+    /// The language a file's sound and subtitles are picked in while nobody has picked another: the
+    /// app's, which a test may set to another.
     var soundLanguage = Bundle.main.preferredLocalizations.first
+    /// The sound and the subtitles last picked by hand, which a file opens on (§M45 ▸ Slice 9). Kept
+    /// nowhere until the surface hands over its own.
+    var trackPicks = QuickViewTrackPicksStore(defaults: nil)
+    /// The sound made to play here, as the file opened or by a pick, against which a change made in
+    /// AVKit's own menu shows. Internal, for `QuickViewMediaView+Sound`.
+    var chosenSound: UInt64?
     /// Told whenever what the header says about the player may have moved: a second of playback, a
     /// start or a stop, a seek, a new file. Set by the surface, which redraws its caption.
     var onReadoutChange: (() -> Void)?

@@ -8,9 +8,9 @@ import DirnexCore
 /// A Matroska file's SubRip and ASS tracks, which the core's player reads with the rest of the film, and
 /// the text tracks of an MP4 or a MOV, which AVPlayer plays and the core reads beside it
 /// (`QuickViewMP4Subtitles`, §M45 ▸ Slice 7). Both are drawn over the picture the same way
-/// (`QuickViewSubtitleView`). A file opens on its forced track, or, with the sound in another language
-/// than the app's, on the app's language's subtitles (`SubtitleChoice.atOpen`), and a pick holds for
-/// the file on screen only.
+/// (`QuickViewSubtitleView`). A file opens on its full subtitles in the app's language, or on what was
+/// last picked, Off among it (`SubtitleChoice.atOpen`): a pick is kept for the files opened after it
+/// (`QuickViewTrackPicksStore`, §M45 ▸ Slice 9).
 extension QuickViewMediaView {
     /// The file's subtitle tracks, for the header's menu; empty for a file with none the core reads.
     var subtitles: [QuickViewSubtitleTrack] {
@@ -26,24 +26,42 @@ extension QuickViewMediaView {
     /// Whether a subtitle track can show, which the header's menu and ⌥⌘T need.
     var canShowSubtitles: Bool { sampleBufferPlayer?.canShowSubtitles ?? (mp4Subtitles != nil) }
 
-    /// Show the subtitle track `id`, or none with `nil`.
+    /// Show the subtitle track `id`, or none with `nil`, and keep the choice for the next file.
     func selectSubtitle(_ id: UInt64?) {
         if let sampleBufferPlayer {
             sampleBufferPlayer.selectSubtitle(id)
-            return
+        } else {
+            mp4Subtitles?.select(id)
+            onReadoutChange?()
         }
-        mp4Subtitles?.select(id)
-        onReadoutChange?()
+        if showingSubtitle == id { rememberSubtitle() }
     }
 
-    /// ⌥⌘T.
+    /// ⌥⌘T. Every step is a pick, so what is kept is where the stepping stops.
     func selectNextSubtitle() {
         if let sampleBufferPlayer {
             sampleBufferPlayer.selectNextSubtitle()
+        } else {
+            mp4Subtitles?.selectNext()
+            onReadoutChange?()
+        }
+        rememberSubtitle()
+    }
+
+    /// Keep the track showing, just picked, by its language, kind and name, or Off with none showing.
+    /// Nothing for a file with no subtitles to pick among.
+    func rememberSubtitle() {
+        guard canShowSubtitles else { return }
+        guard let showingSubtitle else {
+            trackPicks.picks.subtitle = .off
             return
         }
-        mp4Subtitles?.selectNext()
-        onReadoutChange?()
+        guard let track = subtitles.first(where: { $0.id == showingSubtitle }) else { return }
+        trackPicks.picks.subtitle = .track(
+            language: MediaLanguage.primary(track.language),
+            kind: track.kind,
+            name: track.name
+        )
     }
 
     /// Show the subtitles of `item`, an MP4's or a MOV's, before it goes up, or stand the last file's
@@ -66,6 +84,7 @@ extension QuickViewMediaView {
         let subtitles = QuickViewMP4Subtitles(
             opened,
             of: item,
+            picked: trackPicks.picks.subtitle,
             sound: sound,
             language: soundLanguage
         )

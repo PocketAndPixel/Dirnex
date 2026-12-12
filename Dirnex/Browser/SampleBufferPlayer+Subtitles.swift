@@ -5,7 +5,7 @@ import DirnexCore
 /// cues of it to draw as the clock moves.
 ///
 /// The file opens on the track `SubtitleChoice.atOpen` picked, or on none, and the header's menu or
-/// ⌥⌘T shows another; a pick holds for the file on screen only, as a sound's does.
+/// ⌥⌘T shows another, which `QuickViewMediaView` keeps for the next file, as it does a sound.
 ///
 /// Which cues show is asked twenty times a second while a track is picked, on a timer rather than the
 /// synchronizer's periodic report: that report stops while the clock does, and a seek made while paused

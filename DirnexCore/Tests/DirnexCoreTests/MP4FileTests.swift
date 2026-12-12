@@ -59,6 +59,9 @@ struct MP4FileTests {
         #expect(file.subtitles.map(\.id) == [5, 6, 7, 8])
         #expect(file.subtitles.map(\.isForcedSubtitle) == [true, false, false, false])
         #expect(file.subtitles.map(\.isHearingImpairedSubtitle) == [false, false, false, true])
+        #expect(file.subtitles.map(\.subtitleKind) == [.forced, .full, .full, .hearingImpaired])
+        #expect(file.subtitles.map(\.isNamedFullSubtitle) == [false, true, true, false])
+        #expect(file.subtitles.allSatisfy { !$0.isCommentarySubtitle })
         #expect(file.track(id: 4)?.name == "Original" && file.track(id: 9) == nil)
     }
 
@@ -145,6 +148,14 @@ struct MP4FileTests {
         }
         let file = try MP4File(source: DataByteSource(film))
         #expect(file.tracks.map(\.channels) == [nil, 8, 6, nil, nil, nil, nil, nil])
+    }
+
+    @Test("a commentary's subtitles are told by their name, as no flag says so")
+    func commentary() throws {
+        var track = MP4TestWriter.TextTrack()
+        #expect(try !minted(track).isCommentarySubtitle)
+        track.handlerName = Array("Director's commentary".utf8) + [0]
+        #expect(try minted(track).isCommentarySubtitle)
     }
 
     @Test("only timed text with lines is a subtitle the core reads")

@@ -39,6 +39,21 @@ struct MatroskaSubtitleTests {
         #expect(subtitles.map(\.isForcedSubtitle) == [false, false, true, false])
         #expect(subtitles.map(\.isHearingImpaired) == [false, false, false, true])
         #expect(subtitles.map(\.isHearingImpairedSubtitle) == [false, false, false, true])
+        #expect(subtitles.map(\.subtitleKind) == [.full, .full, .forced, .hearingImpaired])
+    }
+
+    @Test("a commentary by flag or by name, and a track named full")
+    func commentaryAndFull() {
+        func track(_ name: String?, isCommentary: Bool = false) -> MatroskaTrack {
+            var track = MatroskaTrack()
+            track.name = name
+            track.isCommentary = isCommentary
+            return track
+        }
+        #expect(track(nil, isCommentary: true).isCommentarySubtitle)
+        #expect(track("Full, Commentary #1").isCommentarySubtitle)
+        #expect(!track("Full").isCommentarySubtitle && !track(nil).isCommentarySubtitle)
+        #expect(track("русские, полные").isNamedFullSubtitle && !track(nil).isNamedFullSubtitle)
     }
 
     /// Every cue of every subtitle track, read by pulling the picture alone and taking what came with

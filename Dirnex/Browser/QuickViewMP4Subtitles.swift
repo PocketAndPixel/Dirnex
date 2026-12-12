@@ -45,15 +45,22 @@ final class QuickViewMP4Subtitles {
     /// Until the item is ready, when the track showing is selected in it (`settle`).
     private var readiness: NSKeyValueObservation?
 
-    /// The subtitles of `item`, which is not up yet, on the track that shows as it opens: `sound` is the
-    /// language playing, and `language` the app's.
-    init(_ opened: Opened, of item: AVPlayerItem, sound: String?, language: String?) {
+    /// The subtitles of `item`, which is not up yet, on the track that shows as it opens: `picked` is what
+    /// was last picked, `sound` the language playing, and `language` the app's.
+    init(
+        _ opened: Opened,
+        of item: AVPlayerItem,
+        picked: SubtitlePick? = nil,
+        sound: String?,
+        language: String?
+    ) {
         self.opened = opened
         self.item = item
         tracks = opened.tracks.map(QuickViewSubtitleTrack.init(mp4:))
         feed = MP4SubtitleFeed(file: opened.file, tracks: opened.tracks)
         showing = SubtitleChoice.atOpen(
             opened.tracks,
+            picked: picked,
             sound: sound ?? opened.soundLanguage,
             language: language
         ).map { UInt64($0.id) }
@@ -98,14 +105,18 @@ final class QuickViewMP4Subtitles {
     }
 
     /// Show the track picked in AVKit's own menu, when the selection is no longer the one made here. Not
-    /// before the item has settled, when a change is AVFoundation's own.
-    func followSelection() {
-        guard let group = opened.group, isSettled else { return }
+    /// before the item has settled, when a change is AVFoundation's own. Returns whether a track of the
+    /// file's or Off was picked, rather than one left to AVFoundation.
+    @discardableResult
+    func followSelection() -> Bool {
+        guard let group = opened.group, isSettled else { return false }
         let option = item.currentMediaSelection.selectedMediaOption(in: group)
-        guard option != showingOption else { return }
+        guard option != showingOption else { return false }
         let picked = opened.options.first { $0.value == option }?.key
-        output.suppressesPlayerRendering = option == nil || picked != nil
+        let isOurs = option == nil || picked != nil
+        output.suppressesPlayerRendering = isOurs
         show(picked)
+        return isOurs
     }
 
     /// Stop checking, for good.

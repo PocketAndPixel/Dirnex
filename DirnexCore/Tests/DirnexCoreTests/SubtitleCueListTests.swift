@@ -3,9 +3,8 @@ import Testing
 
 @testable import DirnexCore
 
-/// Cues kept as they are read, once each, and found by time (PLAN.md §M45 ▸ Slice 4); and which track
-/// shows as a file opens, and which the key steps to.
-@Suite("Subtitle cues and choice")
+/// Cues kept as they are read, once each, and found by time (PLAN.md §M45 ▸ Slice 4).
+@Suite("Subtitle cues")
 struct SubtitleCueListTests {
     private static let second: Int64 = 1_000_000_000
 
@@ -84,95 +83,5 @@ struct SubtitleCueListTests {
         #expect(SubtitleCue(packet("x", duration: nil), format: .subRip)?.end == nil)
         #expect(SubtitleCue(packet("  \r\n", duration: 1), format: .subRip) == nil)
         #expect(SubtitleCue(packet("0,0,Default,,0,0,0,,{\\an8}", duration: 1), format: .ass) == nil)
-    }
-
-    // MARK: - Choice
-
-    private struct Track: SubtitleCandidate, Equatable {
-        var subtitleLanguage: String?
-        var isForcedSubtitle = false
-        var isHearingImpairedSubtitle = false
-        var isDefault = false
-        var name = ""
-    }
-
-    @Test("sound in the app's language: the forced track in it shows, nothing else does")
-    func forcedInSoundLanguage() {
-        let tracks = [
-            Track(subtitleLanguage: "rus", isDefault: true, name: "full"),
-            Track(subtitleLanguage: "eng", isForcedSubtitle: true, name: "eng forced"),
-            Track(subtitleLanguage: "ru-RU", isForcedSubtitle: true, name: "rus forced")
-        ]
-        #expect(SubtitleChoice.atOpen(tracks, sound: "rus", language: "ru")?.name == "rus forced")
-        #expect(SubtitleChoice.atOpen(tracks, sound: "en-US", language: "en")?.name == "eng forced")
-        #expect(SubtitleChoice.atOpen(Array(tracks.prefix(1)), sound: "rus", language: "ru") == nil)
-    }
-
-    @Test("sound not in the app's language: its plain subtitles show, then SDH, never forced")
-    func appLanguageSubtitles() {
-        let tracks = [
-            Track(subtitleLanguage: "rus", isForcedSubtitle: true, name: "rus forced"),
-            Track(subtitleLanguage: "rus", isHearingImpairedSubtitle: true, name: "rus sdh"),
-            Track(subtitleLanguage: "rus", name: "rus full"),
-            Track(subtitleLanguage: "eng", isForcedSubtitle: true, name: "eng forced")
-        ]
-        #expect(SubtitleChoice.atOpen(tracks, sound: "eng", language: "ru")?.name == "rus full")
-        #expect(
-            SubtitleChoice.atOpen(Array(tracks.prefix(2)), sound: "eng", language: "ru")?.name == "rus sdh"
-        )
-        // No full track in the app's language: the forced one that goes with the sound.
-        #expect(
-            SubtitleChoice.atOpen([tracks[0], tracks[3]], sound: "eng", language: "ru")?.name == "eng forced"
-        )
-    }
-
-    @Test("the file's default goes first among equals, then the file's order")
-    func defaults() {
-        let tracks = [
-            Track(subtitleLanguage: "fre", name: "first"),
-            Track(subtitleLanguage: "fr-CA", isDefault: true, name: "default")
-        ]
-        #expect(SubtitleChoice.atOpen(tracks, sound: "eng", language: "fr")?.name == "default")
-        #expect(SubtitleChoice.atOpen([tracks[0]], sound: "eng", language: "fr")?.name == "first")
-    }
-
-    @Test("a sound of unknown language takes the forced track in the app's language, and no other")
-    func unknownSound() {
-        let tracks = [
-            Track(subtitleLanguage: "eng", name: "eng full"),
-            Track(subtitleLanguage: "eng", isForcedSubtitle: true, name: "eng forced")
-        ]
-        for sound in [nil, "und"] as [String?] {
-            #expect(
-                SubtitleChoice.atOpen(tracks, sound: sound, language: "en")?.name == "eng forced"
-            )
-            #expect(SubtitleChoice.atOpen(tracks, sound: sound, language: "de") == nil)
-            #expect(SubtitleChoice.atOpen(tracks, sound: sound, language: nil) == nil)
-        }
-        #expect(SubtitleChoice.atOpen(tracks, sound: "deu", language: nil) == nil, "no app language")
-    }
-
-    @Test("the key steps through the tracks, to none after the last, and from none to the first")
-    func stepping() {
-        #expect(SubtitleChoice.next(after: nil, in: [3, 4, 5]) == 3)
-        #expect(SubtitleChoice.next(after: 3, in: [3, 4, 5]) == 4)
-        #expect(SubtitleChoice.next(after: 5, in: [3, 4, 5]) == nil)
-        #expect(SubtitleChoice.next(after: 9, in: [3, 4, 5]) == 3, "one no longer listed")
-        #expect(SubtitleChoice.next(after: nil, in: [Int]()) == nil)
-    }
-
-    @Test("names that say forced and SDH, as release groups write them")
-    func names() {
-        for name in ["Forced", "forced", "Русский (Forced)", "English [Forced]", "FORCED (HDRezka)"] {
-            #expect(SubtitleChoice.namesForced(name), "\(name)")
-        }
-        for name in ["Full", "SDH", "", "Signs"] {
-            #expect(!SubtitleChoice.namesForced(name), "\(name)")
-        }
-        #expect(!SubtitleChoice.namesForced(nil))
-        for name in ["SDH", "English [SDH]", "english (sdh)"] {
-            #expect(SubtitleChoice.namesHearingImpaired(name), "\(name)")
-        }
-        #expect(!SubtitleChoice.namesHearingImpaired("Full"))
     }
 }

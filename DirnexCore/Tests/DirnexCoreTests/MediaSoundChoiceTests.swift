@@ -70,6 +70,7 @@ struct MediaSoundChoiceTests {
         let soundLanguage: String?
         var isDefault = false
         var isSecondarySound = false
+        var name: String?
     }
 
     @Test(

@@ -115,7 +115,7 @@ enum QuickViewMediaFixtures {
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         writer.startSession(atSourceTime: .zero)
         for (input, output) in sources {
-            while let sample = output.copyNextSampleBuffer() {
+            for sample in await samples(of: output) {
                 while !input.isReadyForMoreMediaData {
                     try await Task.sleep(for: .milliseconds(2))
                 }
@@ -127,6 +127,26 @@ enum QuickViewMediaFixtures {
         readers.removeAll()
         guard writer.status == .completed else {
             throw writer.error ?? CocoaError(.fileWriteUnknown)
+        }
+    }
+
+    private nonisolated static let readQueue = DispatchQueue(label: "QuickViewMediaFixtures.read")
+
+    /// Every sample `output` has, read one file at a time off Swift's own threads.
+    ///
+    /// `copyNextSampleBuffer` blocks until Core Media has read the file, which it does on a global queue,
+    /// and that gets no thread while every one of Swift's is blocked. Sixteen tests each making a film
+    /// at once, on a Mac with sixteen, stopped the run for good (2026-12-12, docs/NOTES.md ▸ Testing).
+    nonisolated static func samples(of output: AVAssetReaderTrackOutput) async -> [CMSampleBuffer] {
+        nonisolated(unsafe) let output = output
+        return await withCheckedContinuation { continuation in
+            readQueue.async {
+                nonisolated(unsafe) var samples: [CMSampleBuffer] = []
+                while let sample = output.copyNextSampleBuffer() {
+                    samples.append(sample)
+                }
+                continuation.resume(returning: samples)
+            }
         }
     }
 

@@ -81,11 +81,13 @@ struct QuickViewMP4SubtitleTests {
         cues.flatMap(\.lines).map { $0.map(\.text).joined() }
     }
 
-    @Test("it opens on the forced track of the sound playing, or the app's language's full one")
+    @Test(
+        "it opens on the app's language's full track, else on the forced one for the sound playing"
+    )
     func atOpen() async throws {
-        // In Russian the film plays its Russian dub, whose forced lines show; in English its original,
-        // which has none; in German the dub again, the first sound.
-        for (language, expected) in [("ru", Track.forced), ("en", nil), ("de", Track.forced)] {
+        // In German the film plays its Russian dub, the first sound, whose forced lines show.
+        let expected = [("ru", Track.russian), ("en", Track.english), ("de", Track.forced)]
+        for (language, expected) in expected {
             let media = try await show("ungrouped.mp4", on: surface(language: language))
             #expect(media.canShowSubtitles)
             #expect(media.showingSubtitle == expected, "in \(language)")
@@ -94,23 +96,23 @@ struct QuickViewMP4SubtitleTests {
         // Its lines show with nothing picked.
         let media = try await show("ungrouped.mp4", on: surface(language: "ru"))
         _ = try await ready(media)
-        seek(media, to: 3)
-        try await settleUntil(within: Self.budget) { drawn(media) == ["Надпись на стене"] }
+        seek(media, to: 2.5)
+        try await settleUntil(within: Self.budget) { drawn(media) == ["Русская строка"] }
         media.stop()
     }
 
-    @Test("a film whose one sound the app does not speak opens on the app's language's subtitles")
+    @Test("a film with one sound opens on the forced track for it where the app's language has none")
     func foreignSound() async throws {
         let tree = try TempDirectory()
         defer { tree.cleanup() }
         let url = tree.root.appendingPathComponent("foreign.mp4")
-        // The film without its two Russian sounds.
+        // The film without its Russian "VO" and its English sound, which leaves the dub.
         var film = try Data(contentsOf: QuickViewMediaFixtures.mp4("ungrouped.mp4"))
-        for track in try tracks(in: film)[1...2] {
+        for track in try tracks(in: film)[2...3] {
             film.replaceSubrange(track, with: Data("free".utf8))
         }
         try film.write(to: url)
-        for (language, expected) in [("ru", Track.russian), ("en", nil)] {
+        for (language, expected) in [("en", Track.english), ("de", Track.forced)] {
             let media = try await show(url, on: surface(language: language))
             #expect(media.sounds.isEmpty)
             #expect(media.showingSubtitle == expected, "in \(language)")
@@ -132,13 +134,13 @@ struct QuickViewMP4SubtitleTests {
         let items = header.subtitleMenu.items
         // Asked for an item it has not got, a menu raises, and the run then waits for good.
         try #require(items.count == 6)
-        #expect(items.map(\.state) == [.off, .off, .on, .off, .off, .off])
+        #expect(items.map(\.state) == [.off, .off, .off, .on, .off, .off])
         let russian = try #require(QuickViewSoundTrack.languageName("ru"))
         #expect(items[2].title == "\(russian) · Timed Text · Forced")
         #expect(items.map(\.isEnabled) == [true, false, true, true, true, true])
-        header.subtitleMenu.performActionForItem(at: 3)
-        #expect(media.showingSubtitle == Track.russian)
-        #expect(header.subtitleMenu.items[3].state == .on)
+        header.subtitleMenu.performActionForItem(at: 4)
+        #expect(media.showingSubtitle == Track.english)
+        #expect(header.subtitleMenu.items[4].state == .on)
         header.subtitleMenu.performActionForItem(at: 0)
         #expect(media.showingSubtitle == nil)
         #expect(header.subtitleMenu.items[0].state == .on)
@@ -157,9 +159,9 @@ struct QuickViewMP4SubtitleTests {
             seen.append(media.showingSubtitle)
         }
         #expect(seen == [
-            Track.forced, Track.russian, Track.english, Track.hearingImpaired, nil, Track.forced
+            Track.russian, Track.english, Track.hearingImpaired, nil, Track.forced, Track.russian
         ])
-        #expect(view.headerView?.caption?.media?.showingSubtitle == Track.forced)
+        #expect(view.headerView?.caption?.media?.showingSubtitle == Track.russian)
         media.stop()
     }
 
@@ -404,7 +406,7 @@ extension QuickViewMP4SubtitleTests {
     func pickedElsewhere() async throws {
         let view = surface(language: "en")
         let media = try await show("lavf-grouped.mp4", on: view)
-        #expect(media.showingSubtitle == nil)
+        #expect(media.showingSubtitle == Grouped.english)
         let item = try await ready(media)
         let group = try await group(item)
         func option(_ id: UInt64, forcedOnly: Bool = false) throws -> AVMediaSelectionOption {

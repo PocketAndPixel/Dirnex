@@ -5,11 +5,15 @@ import DirnexCore
 /// MS-MPEG-4 v3 (§M45 ▸ Slice 2), which the core decodes. Other Windows Media Video, and WMV3 with a
 /// tool the core does not decode, keep the card.
 extension SampleBufferPreparation {
-    /// `file` ready to play, with the sound in `language` where it has one that decodes, or `nil` when
-    /// it holds nothing this Mac decodes. Reads each picture and sound stream's first object from the
-    /// file's first packets, as an AVI's first chunk is read: an H.264 picture's parameter sets, an MP3
-    /// frame's header.
-    static func prepare(_ file: ASFFile, language: String?) -> SampleBufferPreparation? {
+    /// `file` ready to play, with the sound last picked (`picks`) or one in `language`, the app's, where it
+    /// has one that decodes, or `nil` when it holds nothing this Mac decodes. Reads each picture and sound
+    /// stream's first object from the file's first packets, as an AVI's first chunk is read: an H.264
+    /// picture's parameter sets, an MP3 frame's header.
+    static func prepare(
+        _ file: ASFFile,
+        picks: MediaTrackPicks = MediaTrackPicks(),
+        language: String?
+    ) -> SampleBufferPreparation? {
         let candidates = file.streams.filter { stream in
             stream.isEnabled && (stream.kind == .video || stream.kind == .audio)
         }
@@ -26,7 +30,11 @@ extension SampleBufferPreparation {
         }
         let decoded = decodingDTS(&formats) { firstObjects[Int($0)] }
         let wma = decodingWMA(&formats, streams: candidates)
-        let plan = ASFPlaybackPlan(tracks: file.streams, language: language) { stream in
+        let plan = ASFPlaybackPlan(
+            tracks: file.streams,
+            picked: picks.sound,
+            language: language
+        ) { stream in
             formats[UInt64(stream.number)].map(MediaSampleBridge.canDecode) == true
         }
         guard plan.isPlayable else { return nil }
