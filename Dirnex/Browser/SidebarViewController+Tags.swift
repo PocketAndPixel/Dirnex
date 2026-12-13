@@ -45,7 +45,7 @@ extension SidebarViewController {
     /// A tag row: its color as a dot where the other sections put an icon, and its name.
     ///
     /// The dot is **not** a template image, unlike every other glyph in the sidebar — those are
-    /// tinted to match their label, which for a tag would erase the one thing it has to say. It is
+    /// tinted by whose row they are, which for a tag would erase the one thing it has to say. It is
     /// the same `TagDotStyle` the name-cell dots and the ⌃T menu items draw, so a color reads
     /// identically everywhere; a colorless custom tag gets that style's hollow ring.
     func tagCell(for tag: FinderTag) -> NSView {

@@ -158,6 +158,45 @@ struct SidebarPlacesTests {
         }
     }
 
+    // MARK: - Whose place it is
+
+    @Test("searches, servers, vaults and the user's own pins are theirs, and the rest is built in")
+    func userAddedPlaces() {
+        let home = "/Users/jane"
+        for place in [
+            SidebarPlace.savedSearch(search),
+            .server(server),
+            .vault(vault),
+            .favorite(favorite)
+        ] {
+            #expect(place.isUserAdded(home: home), "\(place)")
+        }
+        for place in [
+            SidebarPlace.recents,
+            .trash,
+            .photos,
+            iCloud,
+            mount,
+            .volume(volume),
+            .tag(tag)
+        ] {
+            #expect(!place.isUserAdded(home: home), "\(place)")
+        }
+    }
+
+    @Test("a standard folder is built in under any name, and a folder inside one is the user's")
+    func standardFoldersAreNotUserAdded() {
+        func isUserAdded(_ path: String, name: String = "Pin") -> Bool {
+            SidebarPlace.favorite(FavoriteEntry(name: name, path: .local(path)))
+                .isUserAdded(home: "/Users/jane")
+        }
+        #expect(!isUserAdded("/Users/jane"))
+        #expect(!isUserAdded("/Users/jane/Downloads", name: "Dl"))
+        #expect(!isUserAdded("/Applications"))
+        #expect(isUserAdded("/Users/jane/Downloads/Invoices"))
+        #expect(isUserAdded("/Users/other/Downloads"))
+    }
+
     // MARK: - Folding is not an input
 
     @Test("a section holding places is always present — folding cannot reach this list")

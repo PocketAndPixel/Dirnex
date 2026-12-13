@@ -25709,6 +25709,35 @@ what ⌘P does, at every Quick View size, for a film and for a sound.
 - **Checks:** `swift test` passed (6 490), and `xcodebuild test` passed whole (2 948, one known issue). Both
   linters are clean, and the defaults domain was unchanged by content afterwards.
 
+**2026-12-13: the sidebar's icons are blue for what the user added and gray for what is built in** (asked
+by Oleg, after the close; core and app). An update to macOS 27 had turned every icon blue, where only the
+selected row's used to be: the code set no color, and what AppKit draws then had changed.
+
+- **Blue, in the accent:** saved searches, servers, vaults, and the user's own pinned folders. **Gray:**
+  Recents, the Trash, the Cloud rows, the volumes, and the standard folders Favorites starts with. Tags keep
+  their dots. The rule is `SidebarPlace.isUserAdded`, in the core.
+- **A standard folder the user removed and pinned again is gray**, since the pin list doesn't record who added
+  an entry.
+- **A selected built-in row's icon takes its label's color** once the focus is in a pane (Oleg's second request,
+  the same evening, after seeing it in the accent). A row the user added stays in the accent. With a cursor
+  color set, either kind takes that instead, and with the sidebar focused both are white.
+- **The gray is `systemGray`.** `secondaryLabelColor`, the first choice, came out at 2.4:1 against the sidebar,
+  fainter than its headers. `systemGray` is 7.0:1 in dark and 3.5:1 in light (NOTES.md ▸ Drawing rows and
+  cells). **The label's color is `textColor`**, as `labelColor` on an icon is far lighter than the name beside it.
+- **Tests (9):** two in the core and seven in `SidebarIconTintTests`. **Negative controls:** three faults, one at a
+  time, each failed a test.
+- **Live, in `build/live-copy`:** a row of every kind except a provider's cloud mount, in dark, and with a yellow
+  cursor color. A selected built-in row in both appearances, without the sidebar's focus and with it, and a
+  selected pinned folder in light. **Not seen:** macOS 14 to 26.
+- **Found and left alone:** the "All Tags…" row has no icon. It asks for an SF Symbol named
+  `circle.on.circle`, and there is none on 27.2.
+- **Checks:** `swift test` passed (6 492), and `xcodebuild test` passed whole (2 955, one known issue). Both
+  linters are clean, and the defaults domain was unchanged by content afterwards.
+  - **The first three full app runs each failed two or three tests**, in `CompareWatchTests` and
+    `ArchiveNameEncodingGestureTests`, at their 60 s first waits (NOTES.md ▸ Waits, run loops and timing). The
+    committed tree then passed once, which read as the change's doing. Four more runs in one folder, with and
+    without it in turn, all passed, and those tests took 51 s with it against 54 and 60 s without.
+
 ### After M19 — the follow-on log (2026-08-07 → 2026-09-21)
 
 Ninety-one dated passes that landed outside a milestone of their own, between M18's close on

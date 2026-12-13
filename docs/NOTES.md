@@ -3155,6 +3155,28 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
       asked for, in the one place the user reads rather than scans. Push the glyph's color and the
       label's separately: the label is then untouched in every state but the pill, and the sidebar's
       text reads the same whatever palette is set.
+  - **What AppKit draws for a source list's icon with no tint set changes with macOS, so state the
+    color.** Reported 2026-12-13: an update to macOS 27 turned every sidebar icon blue, where only the
+    selected row's had been. The code set no tint and had taken the old gray for a rule. Measured on
+    27.2.1 in an off-screen `.sourceList` table: an explicit `contentTintColor` is what is drawn on a
+    plain row and on a selected one without the focus, in both appearances, and the emphasized row
+    draws white whatever it is (next note). `SidebarCellView.applyIconTint` sets it on every pass.
+    - **`NSTintConfiguration` is no help to a table.** Only `NSOutlineViewDelegate` is asked for one
+      (`outlineView(_:tintConfigurationForItem:)`); `NSTableViewDelegate` has no such method.
+    - **The same probe with no tint drew white on dark and black on light, not blue**, its window not
+      being key. So an off-screen window cannot show what the default looks like in the app.
+    - **`secondaryLabelColor` on an icon is far dimmer in the sidebar than on anything else.** The
+      material's vibrancy takes it to 2.4:1 against the background in dark and 1.9:1 in light, fainter
+      than the section headers set in the same color. `systemGray` gave 7.0 and 3.5. Read off
+      captures of the running app, where every candidate sat on a row of its own.
+    - **An icon given `labelColor` does not match a label given `labelColor`.** On the selected row in
+      light the name's ink is `#19191B` (12:1 on the pill) and the icon's `#6F7170` (3.4:1), and
+      `controlTextColor` gives `#3F3F41`. `textColor` gives `#030305`, close enough to pass for the
+      same color. Drawn by an image view that answers `false` to `allowsVibrancy`, `controlTextColor`
+      gives `#212121`, the only closer one found.
+    - **Compare such colors in an active window.** In an inactive one macOS dims the labels, the accent
+      and `systemGray` (3.1 there in dark) and leaves `secondaryLabelColor` as it was, so the choice
+      looks closer than it is.
   - **`NSImageView.contentTintColor` is ignored for a template image in an *emphasized*
     `NSTableCellView`** — the cell draws it white regardless, pixel-identical to an untinted control,
     in either assignment order (probed both). It works while the cell is `.normal`, which is the
