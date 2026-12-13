@@ -169,7 +169,7 @@ struct QuickViewMatroskaTests {
         #expect(view.timeline.effectiveAppearance.bestMatch(from: names) == .darkAqua)
     }
 
-    @Test("the timeline takes the mouse, while the picture keeps swallowing it")
+    @Test("the timeline takes the mouse, and the picture above it takes a click")
     func timelineTakesTheMouse() async throws {
         let tree = try TempDirectory()
         defer { tree.cleanup() }
@@ -194,8 +194,8 @@ struct QuickViewMatroskaTests {
             "a click on the timeline must reach it"
         )
         #expect(
-            view.hitTest(NSPoint(x: 400, y: 300)) === view,
-            "over the picture the surface swallows"
+            view.hitTest(NSPoint(x: 400, y: 300)) === media.sampleBufferView.clickView,
+            "over the picture a click plays and pauses"
         )
     }
 

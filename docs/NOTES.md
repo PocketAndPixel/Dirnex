@@ -4510,6 +4510,15 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     `AVMovableView` in the tree. A temporary probe that sent `mouseEntered(with:)` to the owner of every
     tracking area under the player built it with no pointer at all. The regression test puts a
     stand-in with the bar's constraints into the player (`QuickViewMediaWidthTests`).
+  - **A click on the picture needs a recognizer in `contentOverlayView`; `mouseDown` there hears none.**
+    Probed 2026-12-13 with presses sent through a window. On macOS 27.2 AVKit keeps an
+    `NSClickGestureRecognizer` on the view around the overlay, and a `mouseDown` override in the overlay
+    got drags and not one click. On 26.6 it got both. An `NSClickGestureRecognizer` on a view in the
+    overlay fired for every click on both, each half of a double-click included, and left a drag alone.
+    The overlay takes every hit over the picture that AVKit's controls don't, so the play button, the
+    scrubber and the bar's bare background never reach it (`QuickViewPictureClickView`).
+    - **Off screen, or in a window that is not key, the recognizer gets nothing**, as with any view that
+      does not accept first mouse. A probe read "AVKit swallows it" from that until its view accepted one.
 - **Matroska muxers leave out every element whose value is the default, so an absent element means its
   default, not "unknown".** Read 2026-11-20 across mkvmerge 3.4, 6.8, 57 and 88, libwebm, Lavf and NCH
   Prism (PLAN.md §M42 ▸ Slice 3). mkvmerge omits `Language` for an English track (default `eng`) and

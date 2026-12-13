@@ -25688,6 +25688,27 @@ table came over.
   films from the disk. Both linters are clean, and the defaults domain was unchanged by content after the
   suites and the live run.
 
+**2026-12-13: a click on the picture plays and pauses** (asked by Oleg, after the close; app). It does
+what ⌘P does, at every Quick View size, for a film and for a sound.
+
+- **Both halves of the player:** one clear view, `QuickViewPictureClickView`, lies over AVKit's picture
+  (in its `contentOverlayView`, under its controls) and over the core's picture above the timeline. The
+  black around a picture counts as the picture. The controls, the timeline and the strip beside it do not.
+- **It is a click recognizer**, since on macOS 27.2 AVKit claims the press and a `mouseDown` there hears no
+  click (NOTES.md ▸ Previews: Quick Look, PDF and images). Probed on 27.2 and, in a clone of the CI VM, on
+  26.6.
+- **Every click counts at once**, so a double-click ends where it began. A drag and a ⌃-click do nothing,
+  and a click that only brings the window forward does nothing else.
+- In full screen the click brings the faded header back, as ⌘P does, so the change can be seen.
+- **Tests (6):** real presses through the window, for an MP4, a Matroska film and a WAV, and after a change
+  of size. **Negative controls:** four faults, one at a time, each failed a test.
+- **Live, in `build/live-copy`:** an AVI and an MP4 with no sound played and paused by a click on the
+  picture and on the black above it, in the pane, and the AVI in the full window. AVKit's own play button
+  still worked, its bar's background did nothing, and ↑ and ↓ went on moving the file list after a click.
+  **Not seen:** full screen, and macOS 14 and 15.
+- **Checks:** `swift test` passed (6 490), and `xcodebuild test` passed whole (2 948, one known issue). Both
+  linters are clean, and the defaults domain was unchanged by content afterwards.
+
 ### After M19 — the follow-on log (2026-08-07 → 2026-09-21)
 
 Ninety-one dated passes that landed outside a milestone of their own, between M18's close on

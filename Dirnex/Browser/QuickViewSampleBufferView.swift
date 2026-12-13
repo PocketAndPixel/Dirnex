@@ -5,8 +5,8 @@ import AVFoundation
 /// picture, or its icon for a sound alone, over a slim timeline the mouse can click and drag.
 ///
 /// AVKit's controls belong to `AVPlayer`, which cannot open these files, so the timeline is the one
-/// control drawn here. Play and pause are the header's button and ⌘P, as for every other movie, and
-/// the ⇧-keys move along the timeline from the file table.
+/// control drawn here. Play and pause are a click on the picture, the header's button and ⌘P, as for
+/// every other movie, and the ⇧-keys move along the timeline from the file table.
 @MainActor
 final class QuickViewSampleBufferView: NSView {
     /// Hosts the player's display layer. Internal, for the tests.
@@ -14,8 +14,9 @@ final class QuickViewSampleBufferView: NSView {
     /// The subtitles, over the picture (PLAN.md §M45 ▸ Slice 4). Internal, for the media view.
     let subtitleView = QuickViewSubtitleView()
     private let iconView = NSImageView()
-    /// The file's place, which a click or a drag moves. Internal, for the tests and the surface's hit
-    /// test, which lets the mouse through to it alone.
+    /// Takes a click on the picture or the icon. Internal, for the media view and the tests.
+    let clickView = QuickViewPictureClickView()
+    /// The file's place, which a click or a drag moves. Internal, for the tests.
     let timeline = NSSlider(value: 0, minValue: 0, maxValue: 1, target: nil, action: nil)
     private let timelineStrip = NSView()
     private var displayLayer: AVSampleBufferDisplayLayer?
@@ -44,12 +45,13 @@ final class QuickViewSampleBufferView: NSView {
         // live 2026-11-21: following a light window's, its track and its played part were dark on
         // black, and only the knob could be seen.
         timelineStrip.appearance = NSAppearance(named: .darkAqua)
-        for view in [pictureView, subtitleView, iconView, timelineStrip, timeline] {
+        for view in [pictureView, subtitleView, iconView, clickView, timelineStrip, timeline] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
         addSubview(pictureView)
         addSubview(subtitleView)
         addSubview(iconView)
+        addSubview(clickView)
         addSubview(timelineStrip)
         timelineStrip.addSubview(timeline)
         NSLayoutConstraint.activate([
@@ -65,6 +67,10 @@ final class QuickViewSampleBufferView: NSView {
             iconView.centerYAnchor.constraint(equalTo: pictureView.centerYAnchor),
             iconView.widthAnchor.constraint(equalToConstant: 128),
             iconView.heightAnchor.constraint(equalToConstant: 128),
+            clickView.leadingAnchor.constraint(equalTo: pictureView.leadingAnchor),
+            clickView.trailingAnchor.constraint(equalTo: pictureView.trailingAnchor),
+            clickView.topAnchor.constraint(equalTo: pictureView.topAnchor),
+            clickView.bottomAnchor.constraint(equalTo: pictureView.bottomAnchor),
             timelineStrip.leadingAnchor.constraint(equalTo: leadingAnchor),
             timelineStrip.trailingAnchor.constraint(equalTo: trailingAnchor),
             timelineStrip.bottomAnchor.constraint(equalTo: bottomAnchor),

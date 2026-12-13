@@ -416,7 +416,7 @@ final class QuickViewPreviewView: NSView {
                 tableSurface,
                 treeSurface,
                 mediaView?.playerView,
-                mediaView?.sampleBufferView.timeline,
+                mediaView?.sampleBufferView,
                 headerView,
                 placeholderCard?.downloadButton,
                 placeholderCard?.stopButton

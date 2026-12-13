@@ -222,8 +222,8 @@ extension QuickViewPreviewView {
         return caption
     }
 
-    /// ⌘P, and a click on the header's readout: play or pause, and bring a faded full-screen header back
-    /// so the change can be seen.
+    /// ⌘P, and a click on the picture: play or pause, and bring a faded full-screen header back so the
+    /// change can be seen.
     func toggleMediaPlayback() {
         mediaView?.togglePlayback()
         revealFloatingHeader()
@@ -281,6 +281,7 @@ extension QuickViewPreviewView {
         pin(view, inside: content)
         view.trackPicks = trackPicks
         view.onReadoutChange = { [weak self] in self?.refreshCaption() }
+        view.onPictureClick = { [weak self] in self?.toggleMediaPlayback() }
         headerView?.onTogglePlayback = { [weak self] in self?.mediaView?.togglePlayback() }
         headerView?.onPickSound = { [weak self] id in self?.mediaView?.selectSound(id) }
         headerView?.onPickSubtitle = { [weak self] id in self?.mediaView?.selectSubtitle(id) }
