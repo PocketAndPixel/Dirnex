@@ -11,8 +11,8 @@ import DirnexCore
 /// A placeholder whose bytes are still in the cloud is left alone: reading its headers would download
 /// it, which Get Info has no business doing.
 extension AttributesController {
-    /// The names Get Info reads as films. Matroska's sound-only `.mka` and an `.m4a` wait for Slice 2's
-    /// Audio tab.
+    /// The names Get Info reads as films. Matroska's sound-only `.mka` and an `.m4a` have the Audio tab
+    /// (``AttributesController+Sound``).
     static let filmExtensions: Set<String> = [
         "mkv", "mk3d", "webm", "mp4", "m4v", "mov", "qt", "3gp", "3g2", "avi", "divx", "wmv", "asf"
     ]
@@ -27,25 +27,48 @@ extension AttributesController {
 
     /// The tab's content: a note while the headers are read, then the film's facts and its tracks.
     func makeFilmTab() -> NSView {
+        makeMediaTab(
+            reading: String(
+                localized: "Reading the film’s tracks…",
+                comment: "Get Info's Video tab, while the film's headers are being read."
+            ),
+            failure: String(
+                localized: "Couldn’t read this film’s tracks.",
+                comment: "Get Info's Video tab, when the file is damaged or not the film its name says."
+            ),
+            read: { try MediaDetails(source: FileByteSource(url: $0)) },
+            pane: { $0.makeFilmPane($1) }
+        )
+    }
+
+    /// A media tab: `reading` while `read` runs off the main thread, then what `pane` makes of its
+    /// result, or `failure` when it throws. The Video and Audio tabs differ only in what they read and
+    /// show.
+    func makeMediaTab<Payload: Sendable>(
+        reading: String,
+        failure: String,
+        read: @escaping @Sendable (URL) throws -> Payload,
+        pane: @escaping @MainActor (AttributesController, Payload) -> NSView
+    ) -> NSView {
         let container = NSView()
-        show(AttributeRow.pane([AttributeRow.note(String(
-            localized: "Reading the film’s tracks…",
-            comment: "Get Info's Video tab, while the film's headers are being read."
-        ))], width: Self.contentWidth), in: container)
+        show(
+            AttributeRow.pane([AttributeRow.note(reading)], width: Self.contentWidth),
+            in: container
+        )
 
         let url = URL(fileURLWithPath: snapshot.entry.path.path)
         Task { [weak self, weak container] in
-            let result = await BlockingWork.run { () -> Result<MediaDetails, any Error> in
-                Result { try MediaDetails(source: FileByteSource(url: url)) }
+            let result = await BlockingWork.run { () -> Result<Payload, any Error> in
+                Result { try read(url) }
             }
             guard let self, let container else { return }
             switch result {
-            case let .success(details): show(makeFilmPane(details), in: container)
+            case let .success(payload): show(pane(self, payload), in: container)
             case .failure:
-                show(AttributeRow.pane([AttributeRow.note(String(
-                    localized: "Couldn’t read this film’s tracks.",
-                    comment: "Get Info's Video tab, when the file is damaged or not the film its name says."
-                ))], width: Self.contentWidth), in: container)
+                show(
+                    AttributeRow.pane([AttributeRow.note(failure)], width: Self.contentWidth),
+                    in: container
+                )
             }
         }
         return container
@@ -53,32 +76,7 @@ extension AttributesController {
 
     /// The facts on top, then the tracks.
     private func makeFilmPane(_ details: MediaDetails) -> NSView {
-        var rows: [NSView] = [AttributeRow.make(
-            label: String(
-                localized: "Container:",
-                comment: "Get Info's Video tab: the film's file format."
-            ),
-            value: details.container.displayName
-        )]
-        if let duration = details.duration, duration.isFinite, duration > 0 {
-            rows.append(AttributeRow.make(
-                label: String(
-                    localized: "Duration:",
-                    comment: "Get Info's Video tab: how long the film runs."
-                ),
-                value: FilmDetailsText.duration(duration)
-            ))
-        }
-        if let rate = details.overallBitRate(fileSize: UInt64(max(0, snapshot.entry.byteSize))) {
-            rows.append(AttributeRow.make(
-                label: String(
-                    localized: "Bit rate:",
-                    comment: "Get Info's Video tab: the whole file's bits a second, all its tracks together."
-                ),
-                value: FilmDetailsText.bitRate(rate)
-            ))
-        }
-        rows += makeProvenanceRows(details)
+        var rows = makeFormatRows(details) + makeProvenanceRows(details)
         if !details.tracks.isEmpty {
             let table = MediaTrackTableController(tracks: details.tracks)
             mediaTrackTable = table
@@ -90,14 +88,45 @@ extension AttributesController {
         return AttributeRow.pane(rows, width: Self.contentWidth)
     }
 
-    /// The title, when it was made, and what made it: as much of each as the file says.
-    private func makeProvenanceRows(_ details: MediaDetails) -> [NSView] {
+    /// The container, the length and the whole file's bit rate.
+    func makeFormatRows(_ details: MediaDetails) -> [NSView] {
+        var rows: [NSView] = [AttributeRow.make(
+            label: String(
+                localized: "Container:",
+                comment: "Get Info's Video and Audio tabs: the file's format."
+            ),
+            value: details.container.displayName
+        )]
+        if let duration = details.duration, duration.isFinite, duration > 0 {
+            rows.append(AttributeRow.make(
+                label: String(
+                    localized: "Duration:",
+                    comment: "Get Info's Video and Audio tabs: how long the film or the sound runs."
+                ),
+                value: FilmDetailsText.duration(duration)
+            ))
+        }
+        if let rate = details.overallBitRate(fileSize: UInt64(max(0, snapshot.entry.byteSize))) {
+            rows.append(AttributeRow.make(
+                label: String(
+                    localized: "Bit rate:",
+                    comment: "Get Info's Video and Audio tabs: the whole file's bits a second, all tracks together."
+                ),
+                value: FilmDetailsText.bitRate(rate)
+            ))
+        }
+        return rows
+    }
+
+    /// The title, when it was made, and what made it: as much of each as the file says. The Audio tab
+    /// shows the title among the tags, and asks for the rest alone.
+    func makeProvenanceRows(_ details: MediaDetails, includesTitle: Bool = true) -> [NSView] {
         var rows: [NSView] = []
-        if let title = details.title, !title.isEmpty {
+        if includesTitle, let title = details.title, !title.isEmpty {
             rows.append(AttributeRow.make(
                 label: String(
                     localized: "Title:",
-                    comment: "Get Info's Video tab: the title the file gives the film."
+                    comment: "Get Info's Video and Audio tabs: the title the file gives the film or the song."
                 ),
                 value: title
             ))
@@ -106,7 +135,7 @@ extension AttributesController {
             rows.append(AttributeRow.make(
                 label: String(
                     localized: "Encoded:",
-                    comment: "Get Info's Video tab: when the file says it was made."
+                    comment: "Get Info's Video and Audio tabs: when the file says it was made."
                 ),
                 value: date.formatted(date: .abbreviated, time: .shortened)
             ))
@@ -115,7 +144,7 @@ extension AttributesController {
             rows.append(AttributeRow.make(
                 label: String(
                     localized: "Application:",
-                    comment: "Get Info's Video tab: the program that wrote the file, \"mkvmerge v88.0\"."
+                    comment: "Get Info's Video and Audio tabs: the program that wrote the file, \"mkvmerge v88.0\"."
                 ),
                 value: application
             ))
@@ -124,7 +153,7 @@ extension AttributesController {
             rows.append(AttributeRow.make(
                 label: String(
                     localized: "Library:",
-                    comment: "Get Info's Video tab: the library under the program that wrote the file, \"libebml\"."
+                    comment: "Get Info's Video and Audio tabs: the library under the writing program, \"libebml\"."
                 ),
                 value: library
             ))
@@ -133,7 +162,7 @@ extension AttributesController {
     }
 
     /// Puts `content` in `container` in place of whatever was there, edge to edge.
-    private func show(_ content: NSView, in container: NSView) {
+    func show(_ content: NSView, in container: NSView) {
         container.subviews.forEach { $0.removeFromSuperview() }
         content.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(content)

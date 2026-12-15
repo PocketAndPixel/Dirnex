@@ -1140,6 +1140,7 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info: owner and group | yes | yes | read-only<sup>tt</sup> | editable with an exec channel<sup>tt</sup> | read-only<sup>tt</sup> | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: ACLs, extended attributes | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: what a film holds (Video tab) | yes<sup>aaz</sup> | yes, limited<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | n/a | no<sup>aaz</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: a song's tags and sound (Audio tab) | yes<sup>aba</sup> | yes, limited<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Privilege escalation for a root-only change | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes | yes |
 | Finder tags (`⌃T`, tag dots) | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Cloud sync badges | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | no<sup>ooo</sup> | yes | yes |
@@ -1346,6 +1347,11 @@ or a mounted share, and fills after the panel opens: over the share the read is 
 cloud placeholder gets no tab, since reading its headers downloads it. A server's file, an archive's
 member and a Photos original get none in M46: the readers take any random-access source, and the remote
 backends' ranged reads could feed them, but M46 scheduled no slice for it.
+
+<sup>aba</sup> A fifth tab, Audio, on the Video tab's terms (<sup>aaz</sup>), for a file named as FLAC,
+MP3, MP2, M4A, M4B, Matroska sound or WMA (PLAN.md §M46 Slice 2): the tags with their cover, the sound,
+and the tags with no row of their own. A Matroska file shows its sound and title, and a WMA file its
+sound alone, since the core reads neither's tags yet.
 
 ## 6. Transfer behaviour
 

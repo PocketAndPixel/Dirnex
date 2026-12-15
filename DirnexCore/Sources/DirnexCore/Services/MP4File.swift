@@ -21,6 +21,10 @@ public struct MP4File: Sendable {
     public var duration: Double?
     /// When the movie header says it was made, or `nil` where it says nothing (zero).
     public var creationDate: Date?
+    /// What the file says of itself in tags (`MP4Metadata`, PLAN.md §M46 ▸ Slice 2).
+    public var tags = MediaTags()
+    /// The program that wrote the file, as `©too` names it ("Lavf61.7.100").
+    public var encoder: String?
     let source: any RandomAccessByteSource
 
     /// Seconds from QuickTime's epoch, 1904, to 1970's.
@@ -57,6 +61,11 @@ public struct MP4File: Sendable {
         )
         let timescale = MP4Bytes.uint32(header, at: MP4Bytes.uint8(header, at: 0) == 1 ? 20 : 12)
         (duration, creationDate) = Self.lengthAndCreation(header, timescale: timescale)
+        // Tags a file gets wrong cost the tags, never the film.
+        if let metadata = try? MP4Metadata(movie: children, reader: &reader) {
+            tags = metadata.tags
+            encoder = metadata.encoder
+        }
         var tracks: [MP4Track] = []
         var chapterLists: Set<UInt32> = []
         for child in children where child.type == "trak" {

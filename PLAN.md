@@ -373,6 +373,98 @@ share (`AttributesController+Media`).
   passes alone. An earlier run, with the core suite and a corpus probe running beside it, had waits run
   out in 22 suites. The defaults domain was unchanged across every run.
 
+**Slice 2, core pass (2026-12-16).** The core reads a song: FLAC (`FLACFile`), MPEG audio with its ID3
+tags (`MPEGAudioFile`, `ID3v2Tag`, `ID3v1Tag`), and an MP4's or a MOV's tags (`MP4Metadata`), all through
+`MediaDetails(source:)`. Its `tags` (`MediaTags`) hold the fields Get Info will show (title, artist,
+album, album artist, track and disc with their counts, date, genre, composer, comment, copyright,
+publisher), every other tag by name, and the pictures, found but not read until asked for. The app is
+untouched, but an MP4 film's Video tab now gets its Title and Application rows from its tags.
+
+- **FLAC:** `STREAMINFO`, the Vorbis comments in UTF-8 (Latin-1 if not), the `PICTURE` blocks, and an
+  ID3v2 tag before `fLaC` stepped over. The bit rate is over the frames alone.
+- **MP3, MPEG-1, 2 and 2.5, layers I to III.** The first frame counts only where the next two agree, so
+  bytes before it are skipped. Timed by the `Xing`, `Info` or `VBRI` header's frame count less LAME's delay
+  and padding where LAME or FFmpeg wrote them, as FFmpeg does. With no header, by the size over the first
+  frame's rate, or over the average length of 30 frames where their rates differ.
+- **ID3v2.2 to 2.4**, with both kinds of unsynchronisation, the extended header and iTunes' plain frame
+  sizes in 2.4. Compressed and encrypted frames are skipped. **ID3v1 and 1.1** fill only what ID3v2 left
+  empty, in Latin-1 as the spec has it. An APEv2 tag is stepped over, not read.
+- **MP4 and MOV:** iTunes' items with their numbers (`trkn`, `disk`, `gnre`, `tmpo`), freeform `----`
+  items, QuickTime's keyed items as a phone writes them, and the old `©` text atoms in Mac OS Roman. The
+  encoder is `©too`, or `©enc` where it is alone, as one converter on the share writes it.
+- **The other tags are named as Mp3tag names them** (`TBPM` is BPM, `TSRC` ISRC, `USLT` UNSYNCEDLYRICS),
+  and a `TXXX` by its description. Where two spellings say one thing (DATE and YEAR, TDRC and TYER,
+  ALBUMARTIST and ALBUM ARTIST) the first wins, and the other is listed only when it differs.
+- **YEAR fills an empty date.** 97 FLAC files on the share carry YEAR alone, which ffprobe does not map.
+- **Probed the same day.** Every FLAC starts with `fLaC`, none behind an ID3 tag, and every comment is
+  UTF-8 (102 values in Cyrillic). 85 have an all-zero checksum, and 29 spell a field name in lower or
+  mixed case. Of the MP3s, 41 have ID3v2 (39 v2.3, 2 v2.4), none unsynchronised or with an extended
+  header. 57 have ID3v1, two of them in CP1251 behind a correct ID3v2 in UTF-16. 18 open with an `Info`
+  header carrying LAME's fields, 2 with `Xing`, 47 with none, and 4 have bytes before the first frame.
+- **Held to ffprobe over 1 224 files** (1 157 FLAC, 67 MP3): channels, rate, depth, length, the MP3's bit
+  rate, the picture count, and every field above. What differs:
+  - **97 FLAC dates**, from YEAR, above.
+  - **40 MP3s with no header** run 128 bytes' worth shorter: FFmpeg counts the ID3v1 tag as sound.
+  - **2 MP3 genres read "Other"**, from ID3v1 where ID3v2 has no `TCON`. FFmpeg ignores ID3v1 beside an
+    ID3v2 tag; TagLib, like this, does not.
+  - **Read time:** 28 ms at the median and 111 ms at most, share included.
+- **Over 184 MP4 and MOV files**, titles and encoders match ffprobe's, after the `©enc` rule above
+  fixed 2. The 68 that did not read before still don't (raw MPEG-4 streams among the fixtures, and 2
+  security-camera files with a header of their own), and none is taken for MP3.
+- **Fixtures** in `Sound/`, from `scripts/generate_sound_details_fixtures.py` (FFmpeg 9.1 and LAME 4.0,
+  made twice byte for byte the same): a FLAC (23 899 B), two MP3s (5 420 B and 3 426 B) and an M4A
+  (3 487 B), with made-up tags. What they cannot hold (ID3v2.2, unsynchronisation, `VBRI`, MPEG-2,
+  skipped frames, keyed items, Mac OS Roman) is minted in the tests (`SoundTestWriter`).
+- **Negative controls:** without LAME's delay and padding, the whole tag's resynchronisation, `gnre`
+  counting from one, Mac OS Roman, or ID3v1 losing quietly, each failed 1 to 3 tests.
+- **Not read:** Matroska's `Tags` (so an `.mka` has its sound and its title, not its artist), WMA's,
+  Ogg's and WAV's tags.
+- **Checks:** `swift test` passed (6 566). Both linters are clean.
+
+**Slice 2, app pass (2026-12-16).** Get Info has an Audio tab for a song on this Mac or a mounted share
+(`AttributesController+Sound`).
+
+- **The Video tab's sibling, on its terms:** last, offered by the name (`soundExtensions`: `.flac`,
+  `.mp3`, `.mp2`, `.m4a`, `.m4b`, `.mka`, `.wma`), not for a folder, a symlink or a cloud placeholder, and
+  filled from a read on `BlockingWork`. A file whose bytes are not what its name says gets a note in the
+  tab. The two tabs share the loader (`makeMediaTab`) and the rows for the container, the length, the bit
+  rate and the programs that wrote the file.
+- **Rows:** the cover in a 128-point square (the front cover, else the first picture; one over 16 MB is
+  not read), then title, artist, album, album artist, track, disc, date, genre, composer, comment,
+  copyright and publisher, as far as the file has them (`SoundDetailsText`). Under them the container,
+  length and bit rate, the sound on one line ("FLAC · 2.0 · 44.1 kHz · 24-bit · 1.7 Mb/s", with "Variable
+  rate" for a VBR MP3), and the program and library. **The other tags** go in a table of names and values
+  (`MediaTagTableController`) that shows eight rows before it scrolls.
+  - A track or a disc reads "3 / 12", as a tag writes it, the same in every language. A value's line
+    breaks become spaces in its row, and its tooltip keeps them.
+  - An `.mka` shows the title from its `Info`, and a `.wma` its sound alone.
+- **Words:** 17 new entries in 13 languages. Eight of the Video tab's captions now name both tabs in
+  their comments, and `Audio`, the tab's name, shares its key with the track kind.
+- **Found live, and fixed here:**
+  - **The pane opened 50 points down, with the top of the cover out of sight.** Switching tabs gives the
+    focus to the new tab's first focusable view, which was the other-tags table at the bottom, and the
+    pane scrolls to whatever has the focus (`FocusFollowingScrollView`). The table no longer takes the
+    focus, and its values can still be selected with the pointer.
+  - **"Album artist:" was cut short in Russian and Ukrainian, and "Other tags:" in French.** All 21
+    captions were then measured in all 13 languages against the 130-point column. Russian and Ukrainian now
+    say «Артист альбома» and «Артист альбому», French says "tags" throughout, and the one Japanese caption
+    a point too wide drops its colon. The General tab's Russian «Последнее открытие» is cut the same way
+    and was before this slice; it is left as it was.
+  - **A link frame with no description was listed as WXXX.** It is now Mp3tag's WWW (core).
+- **Tests:** `SoundDetailsTextTests` (9): the rows' order and what is left out, the positions, the
+  sound's line, the line breaks, the cover chosen, and the tab for FLAC, MP3, M4A, WMA and Matroska sound,
+  for a song's bytes under another name, a folder named as a song, and a damaged file.
+- **Negative control:** with the cover not read, the FLAC tab's test fails.
+- **Live, in `build/live-copy`**, from the mounted share, in English and in Russian: a FLAC with a JPEG
+  cover and three other tags, a FLAC with Cyrillic tags, and an MP3 with ID3v2.3. Their title, artist,
+  album, track, length and sample rate matched ffprobe's. tccd logged no prompt over four launches. The remote preview cache, copied aside first, went
+  back; the copy's domain was removed and the temporary probe taken out. **Not seen live:** the reading
+  note, which the read was too quick to show, and the placeholder rule, since the copy had no cloud rows.
+- **Checks:** `swift test` passed (6 566). Both linters are clean, and `check_localization_keys.py` found
+  all 1 453 keys. The full `xcodebuild test` passed (2 975 tests). In an earlier full run its one failure was
+  `RowIconLoaderTests`' thumbnail test, which ran out of time after 36 s and passes alone. The defaults
+  domain matched its backup after both runs.
+
 ### Still open
 
 Everything through M45 is shipped, and the record of it — the milestone checklists, the dated

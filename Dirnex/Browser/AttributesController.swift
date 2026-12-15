@@ -24,6 +24,10 @@ final class AttributesController: NSViewController {
     private var extendedAttributeTable: ExtendedAttributeTableController?
     /// The Video tab's track list, once its film has been read (``AttributesController+Media``).
     var mediaTrackTable: MediaTrackTableController?
+    /// The Audio tab's other tags, once its file has been read (``AttributesController+Sound``).
+    var mediaTagTable: MediaTagTableController?
+    /// The Audio tab's rows of tags, once its file has been read: what the tab says, for its tests.
+    var soundFields: [SoundDetailsText.Field]?
 
     /// The ACL as the Sharing tab currently has it, or what was read when that tab built no editor.
     var workingAccessControlList: AccessControlList {
@@ -291,6 +295,14 @@ private extension AttributesController {
                     comment: "Get Info: the tab with a film's tracks, and the kind of a picture track in its table."
                 ),
                 view: makeFilmTab()
+            )
+        } else if offersSoundTab {
+            addTab(
+                title: String(
+                    localized: "Audio",
+                    comment: "Get Info: the tab with a song's tags, and the kind of a sound track in a film's table."
+                ),
+                view: makeSoundTab()
             )
         }
 

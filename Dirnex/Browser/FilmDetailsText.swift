@@ -101,7 +101,10 @@ enum FilmDetailsText {
                 comment: "Get Info: the tab with a film's tracks, and the kind of a picture track in its table."
             )
         case .audio:
-            String(localized: "Audio", comment: "Get Info's Video tab: the kind of a sound track.")
+            String(
+                localized: "Audio",
+                comment: "Get Info: the tab with a song's tags, and the kind of a sound track in a film's table."
+            )
         case .subtitle:
             String(
                 localized: "Subtitle",

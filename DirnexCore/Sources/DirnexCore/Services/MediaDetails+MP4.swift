@@ -6,9 +6,16 @@ extension MediaDetails {
     /// will not open.
     ///
     /// An MP4 has no default flag: a track's being enabled is the nearest it comes, and that is shown
-    /// as itself. Its title and tags are Slice 2's.
+    /// as itself. Its title and the program that wrote it are its tags' (Slice 2).
     public init(mp4 file: MP4File, container: MediaContainer) {
-        self.init(container: container, duration: file.duration, encodedDate: file.creationDate)
+        self.init(
+            container: container,
+            duration: file.duration,
+            title: file.tags.title,
+            writingApp: file.encoder,
+            encodedDate: file.creationDate
+        )
+        tags = file.tags
         tracks = file.tracks.enumerated().map { index, track in Self.track(
             track,
             position: index + 1

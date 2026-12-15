@@ -20,6 +20,9 @@ public struct MediaDetails: Equatable, Sendable {
     public var encodedDate: Date?
     /// In the file's order.
     public var tracks: [MediaTrackDetails]
+    /// What a song says of itself, and an MP4 film (PLAN.md §M46 ▸ Slice 2). Empty for a Matroska, AVI
+    /// or ASF file, whose tags are not read.
+    public var tags = MediaTags()
 
     public init(
         container: MediaContainer,
@@ -78,6 +81,8 @@ public struct MediaTrackDetails: Equatable, Sendable {
     /// Bits a second, where the file states it: mkvmerge's statistics, an MP4's decoder
     /// configuration, an AVI's or an ASF's average bytes a second.
     public var bitRate: Int?
+    /// Whether `bitRate` is an average over a rate that varies, where the file says: an MP3's does.
+    public var isVariableBitRate: Bool?
     public var video: VideoDetails?
     public var audio: AudioDetails?
 

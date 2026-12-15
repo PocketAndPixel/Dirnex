@@ -1,0 +1,122 @@
+import AppKit
+import DirnexCore
+
+/// The Audio tab: a song's tags, its cover and its sound, read from its own headers (PLAN.md §M46 ▸
+/// Slice 2).
+///
+/// The Video tab's sibling, on its terms (``AttributesController+Media``): last, so ⌘1 to ⌘4 keep the
+/// four every item has; offered by the name and filled once the read is done; and never for a cloud
+/// placeholder, which reading would download. A name is a film's or a song's, so an item has one of the
+/// two tabs at most.
+extension AttributesController {
+    /// The names Get Info reads as sound. A `.mka` is Matroska and a `.wma` ASF, whose tags the core
+    /// does not read yet: the first shows its sound and title, the second its sound alone.
+    static let soundExtensions: Set<String> = ["flac", "mp3", "mp2", "m4a", "m4b", "mka", "wma"]
+
+    /// Whether the item gets an Audio tab.
+    var offersSoundTab: Bool {
+        snapshot.entry.kind == .file && !snapshot.entry.isDataless && !snapshot.isSymlink
+            && Self.soundExtensions.contains(
+                (snapshot.entry.name as NSString).pathExtension.lowercased()
+            )
+    }
+
+    /// The tab's content: a note while the file is read, then its tags and its sound.
+    func makeSoundTab() -> NSView {
+        makeMediaTab(
+            reading: String(
+                localized: "Reading the file’s tags…",
+                comment: "Get Info's Audio tab, while the song's tags are being read."
+            ),
+            failure: String(
+                localized: "Couldn’t read this file’s tags.",
+                comment: "Get Info's Audio tab, when the file is damaged or not the sound its name says."
+            ),
+            read: SoundRead.init(url:),
+            pane: { $0.makeSoundPane($1) }
+        )
+    }
+
+    /// The cover and the tags on top, then the sound and what wrote it, then the tags with no row.
+    private func makeSoundPane(_ read: SoundRead) -> NSView {
+        let details = read.details
+        var rows: [NSView] = []
+        if let data = read.cover, let image = NSImage(data: data), image.isValid {
+            rows.append(AttributeRow.make(
+                label: String(
+                    localized: "Cover:",
+                    comment: "Get Info's Audio tab: the picture the file carries, its album's cover."
+                ),
+                view: Self.coverView(image)
+            ))
+        }
+        // A Matroska file's title is its `Info`'s, which the tags leave out.
+        var tags = details.tags
+        if tags.title == nil { tags.title = details.title }
+        let fields = SoundDetailsText.fields(tags)
+        soundFields = fields
+        for field in fields {
+            let value = AttributeRow.valueField(SoundDetailsText.oneLine(field.value))
+            value.toolTip = field.value
+            rows.append(AttributeRow.make(label: field.label, field: value))
+        }
+        if !rows.isEmpty { rows.append(AttributeRow.separator()) }
+
+        rows += makeFormatRows(details)
+        if let track = details.tracks.first(where: { $0.kind == .audio }) {
+            rows.append(AttributeRow.make(
+                label: String(
+                    localized: "Sound:",
+                    comment: "Get Info's Audio tab: the sound's codec, channels, sample rate, depth and bit rate."
+                ),
+                value: SoundDetailsText.sound(track)
+            ))
+        }
+        rows += makeProvenanceRows(details, includesTitle: false)
+
+        if !details.tags.other.isEmpty {
+            let table = MediaTagTableController(entries: details.tags.other)
+            mediaTagTable = table
+            rows.append(AttributeRow.make(
+                label: String(
+                    localized: "Other tags:",
+                    comment: "Get Info's Audio tab: the list of the tags that have no row of their own (ISRC, BPM)."
+                ),
+                view: table.makeView(
+                    width: AttributesControllerLayout.noteWidth - AttributeRow.labelWidth - 8
+                )
+            ))
+        }
+        return AttributeRow.pane(rows, width: Self.contentWidth)
+    }
+
+    /// The cover, fitted into a square the height of a few rows.
+    private static func coverView(_ image: NSImage) -> NSView {
+        let view = NSImageView(image: image)
+        view.imageScaling = .scaleProportionallyUpOrDown
+        view.imageAlignment = .alignTopLeft
+        view.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            view.widthAnchor.constraint(equalToConstant: 128),
+            view.heightAnchor.constraint(equalToConstant: 128)
+        ])
+        return view
+    }
+}
+
+/// What the Audio tab reads off the main thread: the details, and the bytes of the picture it shows.
+private struct SoundRead: Sendable {
+    /// A cover bigger than this is not read for a 128-point square.
+    static let coverLimit: UInt64 = 16 << 20
+
+    let details: MediaDetails
+    let cover: Data?
+
+    init(url: URL) throws {
+        let source = try FileByteSource(url: url)
+        details = try MediaDetails(source: source)
+        cover = SoundDetailsText.cover(details.tags.pictures).flatMap { picture in
+            picture.storedSize <= Self.coverLimit ? try? picture.data(from: source) : nil
+        }
+    }
+}
