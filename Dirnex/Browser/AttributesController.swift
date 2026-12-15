@@ -22,6 +22,8 @@ final class AttributesController: NSViewController {
     /// also where the Sharing tab's working list lives, so Save reads its edits back through it.
     var accessControlTable: AccessControlTableController?
     private var extendedAttributeTable: ExtendedAttributeTableController?
+    /// The Video tab's track list, once its film has been read (``AttributesController+Media``).
+    var mediaTrackTable: MediaTrackTableController?
 
     /// The ACL as the Sharing tab currently has it, or what was read when that tab built no editor.
     var workingAccessControlList: AccessControlList {
@@ -280,6 +282,17 @@ private extension AttributesController {
             ),
             view: extended.makeView(width: Self.contentWidth)
         )
+
+        // Last, so the four every item has keep ⌘1 to ⌘4.
+        if offersFilmTab {
+            addTab(
+                title: String(
+                    localized: "Video",
+                    comment: "Get Info: the tab with a film's tracks, and the kind of a picture track in its table."
+                ),
+                view: makeFilmTab()
+            )
+        }
 
         tabView.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([

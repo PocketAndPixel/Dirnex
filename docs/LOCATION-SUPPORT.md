@@ -1139,6 +1139,7 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info: permissions, flags, dates | yes | yes | read-only<sup>tt</sup> | mode editable<sup>tt</sup> | mode + date editable<sup>tt</sup> | read-only<sup>tt</sup> | read-only<sup>tt</sup> | read-only<sup>tt</sup> | read-only<sup>tt</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: owner and group | yes | yes | read-only<sup>tt</sup> | editable with an exec channel<sup>tt</sup> | read-only<sup>tt</sup> | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: ACLs, extended attributes | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: what a film holds (Video tab) | yes<sup>aaz</sup> | yes, limited<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | n/a | no<sup>aaz</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Privilege escalation for a root-only change | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes | yes |
 | Finder tags (`⌃T`, tag dots) | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Cloud sync badges | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | no<sup>ooo</sup> | yes | yes |
@@ -1338,6 +1339,13 @@ volumes. A server without the extension (`sftp-server -P statvfs`, or one that i
 the address alone and is not asked again until relaunch. FTP has no standard verb for it. A cloud
 folder sits on the startup disk, whose own row shows its space, and a provider's account quota is not
 read.
+
+<sup>aaz</sup> A fifth tab, Video, last so ⌘1 to ⌘4 keep their tabs, for a file named as Matroska, WebM,
+MP4, MOV, AVI or ASF (PLAN.md §M46 Slice 1). It reads the file's headers on this Mac, from a local disk
+or a mounted share, and fills after the panel opens: over the share the read is a few round trips. A
+cloud placeholder gets no tab, since reading its headers downloads it. A server's file, an archive's
+member and a Photos original get none in M46: the readers take any random-access source, and the remote
+backends' ranged reads could feed them, but M46 scheduled no slice for it.
 
 ## 6. Transfer behaviour
 

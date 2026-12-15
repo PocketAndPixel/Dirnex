@@ -42,7 +42,10 @@ public enum MediaCodecName {
         "lpcm": "PCM", "twos": "PCM", "sowt": "PCM", "in24": "PCM", "in32": "PCM",
         "fl32": "PCM", "fl64": "PCM",
         "ulaw": "μ-law", "alaw": "A-law", "ima4": "IMA ADPCM",
-        "samr": "AMR", "sawb": "AMR-WB", "Qclp": "QCELP", "QDM2": "QDesign"
+        "samr": "AMR", "sawb": "AMR-WB", "Qclp": "QCELP", "QDM2": "QDesign",
+        // Subtitles, which Get Info lists (PLAN.md §M46 ▸ Slice 1).
+        "tx3g": "Timed Text", "text": "QuickTime Text", "wvtt": "WebVTT", "stpp": "TTML",
+        "c608": "CEA-608", "c708": "CEA-708"
     ]
 
     /// A code with no name here, shown as the code with its padding trimmed (`"vp10"`, `"xyz"`), or as

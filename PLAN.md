@@ -156,9 +156,9 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 ### Next
 
-**No milestone is open.** M45 (MS-MPEG-4 v3, WMV1 and subtitles in Quick View), asked 2026-12-10, closed
-2026-12-13. It is archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M44 and the 2026-11-24 pass
-over what the update to macOS 27.2 broke.
+M45 (MS-MPEG-4 v3, WMV1 and subtitles in Quick View), asked 2026-12-10, closed 2026-12-13. It is
+archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M44 and the 2026-11-24 pass over what the
+update to macOS 27.2 broke. **M46 is open.**
 
 The app's share of selling Dirnex (the private companion repo `dirnex-home`, milestones C1–C15) was
 two milestones, **M29** (a license, and the reminder it removes) and **M30** (Report a Bug), both
@@ -167,6 +167,211 @@ stays open source, fully usable without paying, and it never asks a server wheth
 real. Before the store opens (the private repo's C12), the licensing switch goes on for stable, and
 two small changes are proposed: Help ▸ Release Notes opening the website's changelog, and a "Lost
 your key?" link in Settings ▸ License.
+
+### M46 — What a film, a song or a photo holds, in Get Info, and editing it (L)
+
+**Asked 2026-12-15 (Oleg):** Get Info says nothing of what a media file holds: a film's tracks, a
+song's tags, a photo's camera and place. Asked for that first, and then for the metadata to be
+editable. Opened the same day with its probes: the corpus, where each format keeps its metadata and
+how much room it leaves beside it, and what ImageIO does to a photo it rewrites.
+
+**What there is today.**
+
+- Get Info has four tabs (General, Permissions, Sharing, Attributes), and ⌘1–⌘4 pick them by their
+  place (`TabShortcuts`).
+- **The core already reads most of a film's head**, for Quick View. `MatroskaFile` gives the title,
+  the app that wrote it and the length, and per track the codec, picture and display size,
+  interlacing, channels, sample rate, language, name, and the default, forced, commentary and
+  hearing-impaired flags. `MP4File` and the AVI and ASF readers give less. Quick View shows one line
+  of it (`MediaSummary.facts`), and the app reads AVFoundation's answer for MP4 and MOV
+  (`MediaSummary.load`).
+- **Nothing reads a photo's EXIF, GPS or IPTC, or a song's tags.** The core imports neither ImageIO
+  nor AVFoundation.
+- **Spotlight cannot stand in.** Indexing is off on the NAS share, so `mdls` on a film there gives
+  the file-system fields alone, and no Spotlight importer reads Matroska anyway.
+
+**Probed 2026-12-15** (P0, nothing shipped), over the home folder and the NAS share, reading headers
+only:
+
+- **The corpus.** 525 Matroska files (386 on the share), 17 MP4, 5 MOV and 1 M4V, 1 157 FLAC, 66 MP3,
+  1 285 JPEGs and one HEIC outside the Photos library. `ffprobe` reads a 4.9 GB film's head over the
+  share in 0.14 s. Two of the `.mp4` files are not ISO media at all.
+- **Matroska leaves room after its tracks.** 523 of the 524 files read were written by mkvmerge, and
+  every one of those has a `Void` straight after `Tracks`: 652 bytes at least, 1 369 at the median.
+  The one from another muxer has none, and one file did not parse.
+  - 507 also have a `Void` of about 4 KB after the `SeekHead`, and `Info`, which holds the title,
+    comes straight after it. Only 16 have a `Void` after `Info` itself. So a longer title moves
+    `Info` back into the `Void` before it, and the `SeekHead` is written again.
+  - **Almost every file leaves fields at their defaults.** 518 omit `Language` on some track, 520
+    `FlagDefault` and 521 `FlagForced`. So most edits *add* an element (4 bytes for a flag), and the
+    room after `Tracks` is what takes it.
+  - No `CRC-32` element anywhere, no element of unknown size, and every file has a `SeekHead`.
+    `Tags` lies past the clusters in 332 files and ends the file in all of them, so a tag edit is a
+    write at the end.
+  - Not counted yet: `LanguageBCP47`, which wins over `Language` where a track has both.
+- **MP4 and MOV.** 14 of the 23 keep `moov` last, where it can grow by a write at the end. The rest
+  put it before `mdat` with no `free` box beside it (4 carry one inside `moov`), so a longer title
+  there moves `mdat` and every chunk offset: a rewrite of the whole file. A track's language
+  (`mdhd`) and its enabled flag (`tkhd`) are fields of fixed size, editable in place in any file.
+  13 carry iTunes-style tags (`ilst`), 2 QuickTime's `keys`.
+- **FLAC leaves room too.** All 1 157 have a `PADDING` block, of 1 007 bytes at least and 8 192 at
+  the median, and a `VORBIS_COMMENT`. 763 carry a picture.
+- **MP3 mostly does not.** 40 of 66 have an ID3v2 tag with padding, 186 bytes at the median (39 are
+  v2.3, one v2.4). 26 have no ID3v2, and 57 an ID3v1 at the end. An MP3 is a few megabytes, so
+  writing one whole costs little.
+- **ImageIO rewrites a photo's metadata without encoding the picture again, and drops what it does
+  not know.** `CGImageDestinationCopyImageSource`, given a caption, a new date taken and
+  `kCGImageMetadataShouldExcludeGPS`, on copies:
+  - **An Android phone's JPEG:** the scan bytes identical, GPS gone, the caption and the date in,
+    in 1–7 ms. **And 21 APP6 segments of the maker's own, about 1 MB, gone without a word.**
+  - **An iPhone's HEIC:** every item kept (93 tiles, 3 grids, the gain map's `tmap`, Exif), the
+    decoded pixels identical, one XMP item added, in 8–12 ms.
+  - **The date has to go in by its property** (`CGImageMetadataSetValueMatchingImageProperty`).
+    Setting `exif:DateTimeOriginal` by path with merging on changed nothing, in both files.
+  - So a HEIC can go through ImageIO, and a JPEG needs a writer of the core's own that replaces the
+    Exif and XMP segments and copies every other segment byte for byte.
+- **No reference writer is installed**: no `mkvpropedit`, `exiftool` or `AtomicParsley`. `ffprobe`
+  reads every format here and is the oracle for reading back.
+
+**Proposed:**
+
+- **A fifth tab, after the four**, so ⌘1–⌘4 never move, present only for a file Dirnex can read, and
+  named for it: Video, Audio or Image. Rows on top (length, container, overall bit rate, title,
+  the app that wrote it; for a photo the camera, exposure, date taken and place, with Show in Maps),
+  then for a film a table of its tracks, like the Sharing tab's.
+- **The parse is the core's, the frameworks are the app's.** The containers' readers grow what the
+  tab shows: MP4 tags, FLAC and ID3 tags, the AVC and HEVC profile, frame rate and colour. ImageIO
+  and AVFoundation stay in the app, and the core turns their property dictionaries into rows,
+  tested against dictionaries made by hand.
+- **The tab fills after the window opens**, from a read off the main thread, so a file on a share
+  never holds the panel. A cloud placeholder (`FileEntry.isDataless`) is not read, since reading one
+  downloads it. Local folders and mounted shares only. A server's file (SFTP, FTP, WebDAV, S3), an
+  archive's member and Photos have no tab, and LOCATION-SUPPORT.md gets the row.
+- **What can be edited is what a person writes, not what the camera measured.**
+  - **Matroska:** the title, and each track's name, language, and default, forced, commentary and
+    hearing-impaired flags.
+  - **MP4 and MOV:** each track's language and enabled flag in any file, and the title and tags
+    where `moov` is last.
+  - **FLAC, MP3 and M4A:** title, artist, album, album artist, track and disc, year, genre, composer
+    and comment. The cover picture comes later.
+  - **JPEG and HEIC:** date taken with its offset, location set or removed, title, caption,
+    keywords, rating, creator and copyright. PNG and TIFF once probed. The camera, the lens and the
+    exposure stay read-only, and so do RAW files.
+  - **Read-only:** AVI, ASF, and any file the reader does not fully understand.
+- **A film is written in place or not at all.** An edit that does not fit the room beside it (the
+  `Void` after `Tracks` or the `SeekHead`, `Tags` or `moov` at the end) is refused with the reason
+  before anything is written, and the field says so before Save. A song or a photo may be written
+  whole when its format leaves no room, since it is megabytes, but into the same file
+  (`InPlaceFileWrite` under `CoordinatedFileWrite`), so the inode, Finder tags, ACL, extended
+  attributes and hard links stay (NOTES.md ▸ Keeping a file's previous bytes).
+- **Read back before reporting.** The same reader reads the file again, and Save reports success
+  only when it reads as the edit asked, and everything else as it was.
+- **Undo.** An edit in place journals the bytes it wrote over and the bytes it wrote, with a witness
+  (size and modification time), so ⌘Z and ⇧⌘Z exchange the two and refuse if the file has changed
+  since. A whole write keeps the old bytes as a clone in the archive-undo store, as an archive
+  rewrite does (`ArchiveUndoStore`, `ArchiveUndoWitness`).
+- **The modification date moves**, as with any write, unless the General tab's Modified field is
+  edited in the same Save, which then wins. Keeping it would hide the edit from Synchronize, which
+  compares size and date, and an edit in place keeps the size.
+- **Slices:**
+  1. **Film details, read-only** (core, then app): the tab and the track table, for Matroska, MP4,
+     MOV, AVI and ASF.
+  2. **Sound details, read-only** (core, then app): FLAC, ID3 and MP4 tags.
+  3. **Photo details, read-only** (core, then app): EXIF, GPS, IPTC and XMP through ImageIO, turned
+     into rows in the core, and Show in Maps.
+  4. **Editing Matroska** (core, then app): an EBML writer that writes `Tracks` or `Info` into the
+     room beside it, the read-back, undo, and Save beside the attributes'.
+  5. **Editing photos** (core, then app): HEIC through ImageIO, JPEG by the core's segment writer.
+  6. **Editing sound tags** (core, then app): FLAC into its padding, ID3v2 into its padding or whole,
+     and M4A.
+  7. **Editing MP4 and MOV** (core, then app): the fixed-size fields in any file, the rest where
+     `moov` is last.
+  8. **Several files at once** (app): shift the date taken by an offset, set or clear the location,
+     and set an album or an artist across a selection.
+  9. **PDFs and apps, read-only** (core, then app): pages, page size, title, author, encryption and
+     whether there is text; an app's version, bundle id, architectures, minimum macOS and signer.
+
+**To decide (Oleg), before Slice 4:**
+
+- **A film is never rewritten.** Proposed: an edit that does not fit is refused, so an MP4 with
+  `moov` first keeps its title. The alternative is a copy of the whole file, 4.9 GB for the film
+  above, over the share.
+- **The modification date moves on a metadata save.** Proposed as above. The alternative keeps it,
+  which Synchronize would then miss.
+- **Reading first.** Proposed: Slices 1–3 before any editing, since every editor stands on its
+  reader and on the tab. The alternative takes Matroska from reading to editing first.
+
+**Slice 1, core pass (2026-12-15).** The core reads what Get Info shows of a film (`MediaDetails`,
+`MediaDetails(source:)`): its container, length, title, date and the programs that wrote it, and for
+each track its kind, codec with profile and level, language, name, flags and bit rate; a picture's size,
+shape, frame rate, scan, depth and range; a sound's channels, sample rate and depth. Matroska, WebM, MP4,
+MOV, AVI and ASF. The app is untouched.
+
+- **Profiles** from the codecs' records: H.264, HEVC, AV1 and MPEG-2 (`VideoCodecProfile`), and AAC from
+  its AudioSpecificConfig, so HE-AAC v2 is named as such (`AACAudioConfiguration`).
+- **HEVC from its sequence parameters, not the record's head** (`HEVCSequenceParameters`, H.265
+  §7.3.2.2). Some files on the share carry records whose heads say level 1 or 2, 8-bit or monochrome over
+  a Main 10 stream. The SPS gives the transfer too, which 40 PQ films state nowhere else: no Matroska
+  `Colour`, no `colr`.
+- **Bit rates:** Matroska's from the statistics tags mkvmerge writes (`MatroskaStatistics`). An MP4's from
+  `dac3` or `dec3`, else measured from the sample sizes over the track's length as FFmpeg does, and the
+  rate `esds` or `btrt` declares only last: the action cameras' MP4s on this Mac declare 48 kbit/s for
+  sound that holds 188.
+- **E-AC-3 in MP4** from `dec3`, with its dependent substreams' channels, so 7.1 reads as 8. An all-zero
+  `dac3` says nothing rather than "2.0 at 32 kbit/s".
+- **Held to ffprobe over 546 files and 5 443 tracks**, on this Mac and the share. All 92 MP4 picture and
+  sound bit rates match. What differs:
+  - **8 episodes of one series keep their HEVC parameter sets in the stream only**, so their HDR is not
+    shown. Reading the first frame would find it.
+  - **2 phone clips read Dolby Vision profile 8 where ffprobe names HLG.** Both are right: profile 8.4
+    rides on HLG.
+  - **10 QuickTime tracks with Macintosh language 0** are not named English, as `MP4Track` already did.
+  - **A phone clip's frame rate** reads 29.872 against ffprobe's 29.903. **VP8's profile 0** is not shown,
+    and **an MP4 subtitle track** has no bit rate.
+  - **Read time:** 29 ms at the median and 238 ms at most, share included.
+- **Fixtures:** `lavf-hevc-hdr.mp4` and `.mkv`, 21 KB and 20 KB, from
+  `scripts/generate_media_details_fixtures.py` (FFmpeg 9.1, x265 4.3, made twice byte for byte the
+  same): 64×36 HEVC Main 10 in PQ, E-AC-3 5.1 and AC-3 stereo, a made-up title. What FFmpeg cannot write
+  (Dolby Vision, interlace, E-AC-3 7.1, QuickTime's version 2 sound, a phone's turned picture) is minted
+  in the tests.
+- **Negative controls:** with the SPS and the measured rate turned off, 6 expectations failed in 4 tests.
+  The MP4 fixture's PQ comes only from its SPS.
+- **Checks:** `swift test` passed (6 523). Both linters are clean.
+
+**Slice 1, app pass (2026-12-15).** Get Info has a fifth tab, Video, for a film on this Mac or a mounted
+share (`AttributesController+Media`).
+
+- **Last of the tabs**, so ⌘1 to ⌘4 keep theirs. It is offered by the name (`filmExtensions`), not for
+  a folder, a symlink or a cloud placeholder, and fills after the panel opens from a read on
+  `BlockingWork`. A file the name promised and the bytes do not deliver keeps the tab, which says it
+  couldn't be read.
+- **Rows** for the container, length, the whole file's bit rate, title, date made, and the program and
+  library that wrote it. **The tracks** in a table of four columns (`MediaTrackTableController`): number,
+  kind, language with the track's name under it, and details in two lines, the codec and shape on top
+  ("HEVC Main 10@L5.1 · 1920 × 804 · 2.39:1 · 23.976 fps"), depth, range, rate and flags under them. A
+  cell's tooltip is the whole of it.
+- **Words** (`FilmDetailsText`): Foundation's units, so "кбит" and "kbit" need no entry; only the "/s",
+  which reuses the queue bar's key, "fps", "-bit" and the flags do. 25 new entries in 13 languages.
+- **Found live, and fixed here:**
+  - **Every SubRip track read "0 kb/s".** mkvmerge's tags give them 5 to 32 bit/s, which kilobits round
+    away. A rate under a kilobit is said in bits.
+  - **An MP4's E-AC-3 sounds had no channels**: the all-zero `dac3` above. They now take the sample
+    description's count above two, as Quick View does (`MP4Track.channels`, §M45 Slices 6 and 7), and
+    the 62 such tracks in the corpus all match ffprobe's 8.
+- **Tests:** `FilmDetailsTextTests` (11): the words in any language, the tab last, four tabs for anything
+  else, and the failure note. One more in `MP4TrackShapeTests` for the count.
+- **Negative control:** without the description's count, the new core test fails.
+- **Live, in `build/live-copy`**, from the mounted share, in English and in Russian: a 46-track Matroska
+  film (Dolby Vision profile 8, five sounds, forced and SDH subtitles), whose table scrolls, and a 27 GB
+  MP4 with Dolby Vision whose E-AC-3 sounds read 7.1. tccd logged no prompt. The remote preview cache, copied aside
+  first, went back. The copy's domain was removed and the temporary probe taken out. **Not seen live:** the
+  placeholder rule, since the copy had no cloud rows, and the "Reading…" note, which the read was too
+  quick to show.
+- **Checks:** `swift test` passed (6 523). Both linters are clean, and `check_localization_keys.py`
+  found all 1 436 keys. Two full `xcodebuild test` runs (2 966 tests) failed only on
+  `CompareWatchTests`' waits, as NOTES.md ▸ Testing records them doing in a full run, and that suite
+  passes alone. An earlier run, with the core suite and a corpus probe running beside it, had waits run
+  out in 22 suites. The defaults domain was unchanged across every run.
 
 ### Still open
 

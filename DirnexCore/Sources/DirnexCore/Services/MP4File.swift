@@ -17,7 +17,35 @@ public enum MP4Error: Error, Equatable, Sendable {
 public struct MP4File: Sendable {
     /// In the file's order.
     public var tracks: [MP4Track]
+    /// The movie's length in seconds, from its header.
+    public var duration: Double?
+    /// When the movie header says it was made, or `nil` where it says nothing (zero).
+    public var creationDate: Date?
     let source: any RandomAccessByteSource
+
+    /// Seconds from QuickTime's epoch, 1904, to 1970's.
+    static let epochOffset: Double = 2_082_844_800
+
+    /// `mvhd`'s length in seconds and its creation time: 32-bit fields in version 0, 64-bit in 1. A
+    /// length of all ones is unknown, and a creation time of zero says nothing, which is what FFmpeg
+    /// writes when told to be reproducible.
+    private static func lengthAndCreation(_ header: Data, timescale: UInt32) -> (Double?, Date?) {
+        let isLong = MP4Bytes.uint8(header, at: 0) == 1
+        let length: UInt64
+        let created: UInt64
+        if isLong {
+            length = MP4Bytes.uint64(header, at: 24)
+            created = MP4Bytes.uint64(header, at: 4)
+        } else {
+            length = UInt64(MP4Bytes.uint32(header, at: 16))
+            created = UInt64(MP4Bytes.uint32(header, at: 4))
+        }
+        let unknown = isLong ? UInt64.max : UInt64(UInt32.max)
+        return (
+            timescale > 0 && length > 0 && length != unknown ? Double(length) / Double(timescale) : nil,
+            created > 0 ? Date(timeIntervalSince1970: Double(created) - epochOffset) : nil
+        )
+    }
 
     public init(source: any RandomAccessByteSource) throws {
         self.source = source
@@ -28,6 +56,7 @@ public struct MP4File: Sendable {
         let header = try children.first { $0.type == "mvhd" }.flatMap { try reader.body($0) } ?? Data(
         )
         let timescale = MP4Bytes.uint32(header, at: MP4Bytes.uint8(header, at: 0) == 1 ? 20 : 12)
+        (duration, creationDate) = Self.lengthAndCreation(header, timescale: timescale)
         var tracks: [MP4Track] = []
         var chapterLists: Set<UInt32> = []
         for child in children where child.type == "trak" {
@@ -92,6 +121,8 @@ public struct MP4Track: Equatable, Sendable {
     public let channels: Int?
     /// The text's samples; empty for every other kind.
     let samples: MP4SampleTable
+    /// What the track says of its picture or its sound (PLAN.md §M46 ▸ Slice 1).
+    public let shape: MP4TrackShape
 
     /// `tx3g`'s display flag for a track whose every sample is forced.
     private static let allSamplesForced: UInt32 = 0x8000_0000
@@ -129,6 +160,14 @@ public struct MP4Track: Equatable, Sendable {
         // `tx3g`'s flags follow the entry's six reserved bytes and its data reference.
         let flags = format == "tx3g" ? MP4Bytes.uint32(descriptions, at: 24) : 0
         isForced = flags & Self.allSamplesForced != 0 || role == "forced-subtitle"
+        shape = try MP4TrackShape(
+            box,
+            header: header,
+            media: media,
+            descriptions: descriptions,
+            kind: kind,
+            with: &reader
+        )
         guard kind == .text, let table else {
             samples = .empty
             return

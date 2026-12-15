@@ -26,6 +26,9 @@ public struct MatroskaInfo: Equatable, Sendable {
     public var title: String?
     public var muxingApp: String?
     public var writingApp: String?
+    /// When the file was made (`DateUTC`), which Matroska counts in nanoseconds from 2001, Foundation's
+    /// own reference date.
+    public var dateUTC: Date?
 
     public init() {}
 
@@ -54,6 +57,8 @@ public struct MatroskaFile: Sendable {
     public let firstClusterOffset: UInt64?
     /// Where the `Cues` element starts, when the file has one.
     public let cuesOffset: UInt64?
+    /// Where the first `Tags` element starts, before the clusters or wherever the `SeekHead` says.
+    public let tagsOffset: UInt64?
 
     let source: any RandomAccessByteSource
     /// Where the segment's data starts, which every position the file records is counted from.
@@ -87,6 +92,7 @@ public struct MatroskaFile: Sendable {
         self.tracks = tracks
         firstClusterOffset = head.firstClusterOffset
         cuesOffset = head.cuesOffset
+        tagsOffset = head.tagsOffset
     }
 
     /// The track blocks name `number` by.
@@ -135,6 +141,7 @@ struct MatroskaHead {
     var tracks: [MatroskaTrack]?
     var firstClusterOffset: UInt64?
     var cuesOffset: UInt64?
+    var tagsOffset: UInt64?
     /// Absolute offsets the `SeekHead`s name, by element ID, in the order they name them.
     var seekPositions: [UInt32: [UInt64]] = [:]
     /// Whether the walk ran into the end of the file before a cluster.
@@ -145,6 +152,7 @@ struct MatroskaHead {
     static let info: UInt32 = 0x1549A966
     static let tracks: UInt32 = 0x1654AE6B
     static let cues: UInt32 = 0x1C53BB6B
+    static let tags: UInt32 = 0x1254C367
     static let cluster: UInt32 = 0x1F43B675
 
     /// Walks the segment's level-one elements from `start` to the first cluster.
@@ -184,6 +192,8 @@ struct MatroskaHead {
             tracks = try Self.readTracks(element, with: &reader)
         case Self.cues where cuesOffset == nil:
             cuesOffset = element.offset
+        case Self.tags where tagsOffset == nil:
+            tagsOffset = element.offset
         case Self.seekHead:
             try readSeekHead(element, with: &reader)
         default:
@@ -217,6 +227,7 @@ struct MatroskaHead {
             pending += (seekPositions[Self.seekHead] ?? []).dropFirst(before)
         }
         if cuesOffset == nil { cuesOffset = seekPositions[Self.cues]?.first }
+        if tagsOffset == nil { tagsOffset = seekPositions[Self.tags]?.first }
         for (id, missing) in [(Self.info, info == nil), (Self.tracks, tracks == nil)] where missing {
             guard let position = seekPositions[id]?.first, position < segmentEnd,
                   let element = try? reader.element(at: position), element.id == id,
@@ -257,6 +268,10 @@ struct MatroskaHead {
             case 0x7BA9: info.title = try reader.string(child)
             case 0x4D80: info.muxingApp = try reader.string(child)
             case 0x5741: info.writingApp = try reader.string(child)
+            case 0x4461:
+                info.dateUTC = try reader.signed(child).map {
+                    Date(timeIntervalSinceReferenceDate: Double($0) / 1_000_000_000)
+                }
             default: break
             }
         }
