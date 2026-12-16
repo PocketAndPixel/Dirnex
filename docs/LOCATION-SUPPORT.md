@@ -1140,6 +1140,7 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info: owner and group | yes | yes | read-only<sup>tt</sup> | editable with an exec channel<sup>tt</sup> | read-only<sup>tt</sup> | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: ACLs, extended attributes | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: what a film holds (Video tab) | yes<sup>aaz</sup> | yes, limited<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | n/a | no<sup>aaz</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: change a Matroska film's title and tracks (Video tab) | yes<sup>abc</sup> | not checked<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | n/a | no<sup>abc</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a song's tags and sound (Audio tab) | yes<sup>aba</sup> | yes, limited<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a photo's camera, date, place and words (Image tab) | yes<sup>abb</sup> | yes, limited<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | n/a | no<sup>abb</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Privilege escalation for a root-only change | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes | yes |
@@ -1360,6 +1361,15 @@ rating, creator and copyright, when and where it was taken with Show in Maps, th
 exposure, and the picture's size and colour. ImageIO reads the file here, so it is limited to a local
 disk and a mounted share like the other two tabs. A Photos original gets none: Photos keeps its own
 copy of these facts, and PhotoKit hands over an original only by exporting it.
+
+<sup>abc</sup> A Matroska or WebM film's title, and each track's name, language and Default, Forced,
+Commentary and hard-of-hearing marks (PLAN.md §M46 Slice 4). A change that fits the room the film keeps
+beside its header is written there in place; one that does not asks first and then writes the whole
+film again as a job in the window's queue, undoable while the copy fits the archive undo budget. Both
+write through a local path, so a mounted share takes them too. A cloud mount's downloaded film should
+take them as any local write, but no write to a provider's file has been checked. A server's film gets
+no fields: the core's writer patches and rewrites a file on this Mac, and M46 scheduled no remote
+slice.
 
 ## 6. Transfer behaviour
 

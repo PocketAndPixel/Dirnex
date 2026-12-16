@@ -611,6 +611,64 @@ and by writing the whole file again where it has none. The app is untouched.
   thumbnail and `ArchiveNameEncodingCallSiteTests`' nested archive. The three suites pass alone (25
   tests). The defaults domain matched its backup.
 
+**Slice 4, app pass (2026-12-16).** Get Info's Video tab changes a Matroska or WebM film: its title, and
+the selected track's name, language and four marks. Save writes them beside the attributes, as one undo.
+
+- **Decided (Oleg), 2026-12-16:** a whole-file rewrite runs in the window's queue, with the bar, pause and
+  Stop (`MatroskaRewriteJob`, `.matroskaRewrite`). Get Info asks, then closes, and the undo is journaled
+  when the job finishes.
+- **The tab** (`FilmMetadataEditor`). The title is the first row. A row picked in the track list shows its
+  name, its language with the language in words, and the four marks. A language is written as a tag
+  (`MatroskaLanguage.canonicalTag`: "fr-ca" becomes "fr-CA"); a changed text that is not one is named
+  so in orange, and Save is off. Fields come only for a film on this Mac or a mounted share, and only
+  when the core reads as many tracks as `MediaDetails`.
+- **Save** (`AttributesController+FilmSave`). The film first, in place, off the main thread. Then the
+  panel's attribute edits go over the attributes as that write left them (`AttributeDiff.applied(to:)`),
+  so a date nobody touched is not set back. One `.changeAttributes` record holds both, **the film's step
+  last**: a record's steps run in order, and the film's undo looks for the date its own write left. With
+  the film's step first, the core test failed with `archiveChangedSinceRewrite`.
+- **The rewrite.** The question gives the film's size and says whether Undo can put it back
+  (`ArchiveUndoStorage.willBeUndoable`). A no writes nothing and leaves Save live. The attributes are
+  saved at once, and the job sets the date they set after its swap (`modified`). The job asks the undo
+  store for its live snapshots when it swaps, not when Save queued it, since a stale list could evict a
+  newer snapshot.
+- **A read-only film is refused before the question** (`writeRefusal`). The in-place write fails when it
+  opens the film. The rewrite was refused too, by `replaceItemAt`, but only after writing the whole copy.
+  Found reading the code over.
+- **The stamp allows 2 µs** (`FileStamp.matchesFile`). Undo puts the date the film's write left back
+  through a `Date`, up to 179 ns off, and `utimes`, which keeps whole microseconds, so it can land about
+  1.2 µs from the stamp (4 ns on the run measured). The rewrite's own date setter cuts the same way.
+- **Live**, in `build/live-copy`, on two made-up films: FFmpeg's test pattern with a tone and a subtitle
+  (10 MB), and 300 copies of it joined (2.8 GB).
+  - In place: the title, the subtitle's name, "fr-ca" and Forced. Same inode and size; ffprobe read them
+    back, and the file holds `fr-CA`. `edit.undo` gave back the bytes and the date.
+  - Rewritten: the question named 3.05 GB and Undo. Cancel left the film as it was. Write Again put
+    "Rewriting long-pattern.mkv" in the bar, and the film came back with a new inode, 11 052 bytes
+    longer, the 6 972-byte title, and the same packets as the copy in the store (the first 400, 200 after
+    a seek to 50 minutes, and the count of each track). `edit.undo` gave back its SHA-256 and date.
+  - A read-only film with a long title got "Couldn’t change" at once, with no question, and nothing was
+    written. The sheet stayed up with Save live.
+  - "fr_CA" warned in orange and turned Save off, but its row said French: Foundation names an identifier
+    with an underscore. The row now names no language the field refuses.
+  - **Not seen:** the bar's bytes moving, since 2.8 GB took under 5 s and the one capture caught "Zero KB
+    of Zero KB"; Stop and pause on a rewrite (`MatroskaRewriteJobTests` stops one); a film on a share or a
+    cloud mount; a film in a Save that asks for an administrator, whose film half runs unprivileged.
+  - tccd logged no request. The remote preview cache and the undo store were put back as found, and the
+    copy's domain was removed.
+- **Tests:** `FilmMetadataEditingTests` (8), `MatroskaRewriteJobTests` (8), `MatroskaReadOnlySaveTests`
+  (1) and one more in `MatroskaLanguageTests`.
+- **Negative controls:** each broke its test. The film's step first in the record failed
+  `FilmMetadataEditingTests` on the order (and the core's round trip on the undo, above). The read-only
+  check taken out of `saveInPlace` failed its test; taken out of `rewrite`, the test passed, since the
+  swap refuses too, until it also asked that no byte be written. A 1 µs tolerance failed the test that
+  pins it, and passed the round trip, whose 4 ns is far from the worst case. The row's old line named
+  "fr_CA" as French.
+- **Checks:** `swift test` passed (6 626). Both linters are clean, the three scripts pass, and
+  `check_localization_keys.py` found all 1 511 keys. The 26 new strings are in all 13 languages. The full
+  `xcodebuild test` ran 2 997 tests twice. The first run, beside a 3 GB `ffmpeg` join, had 18 waits run
+  out; the second had 7 (`CompareWatchTests`, `ArchiveNameEncodingGestureTests`, `QuickViewASFTests`).
+  Every suite that failed passes alone. The defaults domain matched its backup.
+
 ### Still open
 
 Everything through M45 is shipped, and the record of it — the milestone checklists, the dated

@@ -76,7 +76,9 @@ extension AttributesController {
         let changed = !AttributeDiff(from: snapshot.attributes, to: working).isEmpty
             || accessControlListChanged
             || recursiveOptions?.isRecursive == true
+            || filmEditor?.hasChanges == true
         saveButton?.isEnabled = changed && accessControlTable?.isValid != false
+            && filmEditor?.isValid != false
     }
 
     // MARK: - Recursion
@@ -108,9 +110,33 @@ extension AttributesController {
     /// does not need root, run the ordered plan, journal it for ⌘Z, re-list the pane, and close. An
     /// empty diff just closes; a root-only change (a system-immutable file) is refused with an
     /// explanation rather than the bare `EPERM` it would otherwise hit.
+    ///
+    /// A film the Video tab changed is written first (``AttributesController+FilmSave``), and this
+    /// goes on from there.
     @objc func saveAttributes(_ sender: Any?) {
-        let old = snapshot.attributes
-        let diff = AttributeDiff(from: old, to: working)
+        if let editor = filmEditor, editor.hasChanges {
+            saveFilm(editor, sender: sender)
+            return
+        }
+        commitAttributes(sender, film: nil)
+    }
+
+    /// The attributes' half of Save, after the film's half when there was one.
+    func commitAttributes(_ sender: Any?, film: FilmSave?) {
+        var old = snapshot.attributes
+        var new = working
+        // The film's write moved the modification date. The panel's edits go over the attributes as
+        // the write left them, so a date nobody touched is not set back, and ⌘Z puts back the one the
+        // write left for the film's own undo to find.
+        if case .written = film, let reread = try? FileAttributeIO.read(at: snapshot.entry.path).attributes {
+            new = AttributeDiff(from: old, to: working).applied(to: reread)
+            old = reread
+        }
+        if case .rewrite = film, !filmIsAsRead() {
+            presentFilmFailure(.changedSinceRead)
+            return
+        }
+        let diff = AttributeDiff(from: old, to: new)
         // The ACL rides beside the diff rather than inside it: it is an ordered list, not a field,
         // so "changed" is a whole-value comparison and the change is a whole-list replacement.
         let aclChanged = accessControlListChanged
@@ -119,20 +145,28 @@ extension AttributesController {
         // "Apply to enclosed items" replaces the flat write rather than running beside it, so the
         // item on screen and everything under it are one operation with one undo record. Doing the
         // root here and the tree there would take two Cmd+Z to reverse one gesture. It comes before
-        // the empty-diff check because the ticked box is a request even with nothing edited.
+        // the empty-diff check because the ticked box is a request even with nothing edited. A
+        // folder has no Video tab, so no film comes this way.
         if let job = recursiveJob() {
             confirmRecursive(job, sender)
             return
         }
-        guard !diff.isEmpty || aclChanged else { dismiss(sender); return }
+        guard !diff.isEmpty || aclChanged else {
+            finishFilm(film, attributeSteps: [], modified: nil)
+            if film != nil { onApplied?() }
+            dismiss(sender)
+            return
+        }
 
         let reasons = AttributePrivilege.reasons(
             for: diff, current: old, actor: actor, changesAccessControlList: aclChanged
         )
         // A change that needs root — a file the user does not own, or a system-immutable one they do
         // — is offered the escalation instead of refused (Slice 5): the same edit, run as an
-        // administrator. The dialog builds the elevated command from this exact diff and ACL.
+        // administrator. The dialog builds the elevated command from this exact diff and ACL. The
+        // film's half is journaled, or queued, on its own first: the escalation keeps its own record.
         guard reasons.isEmpty else {
+            finishFilm(film, attributeSteps: [], modified: nil)
             presentEscalation(
                 diff: diff,
                 old: old,
@@ -154,20 +188,22 @@ extension AttributesController {
                 accessControlList: aclChanged ? newList : nil
             )
             try FileAttributeIO.apply(plan, to: snapshot.entry.path)
-            if let record = UndoRecord.attributeChange(
+            let record = UndoRecord.attributeChange(
                 at: snapshot.entry.path,
                 actsOnLink: snapshot.isSymlink,
                 from: old,
-                to: working,
+                to: new,
                 accessControlList: aclChanged
                     ? (old: snapshot.accessControlList, new: newList)
                     : nil
-            ) {
-                recordUndo?(record)
-            }
+            )
+            finishFilm(film, attributeSteps: record?.steps ?? [], modified: diff.modificationDate)
             onApplied?()
             dismiss(sender)
         } catch {
+            // The film's half landed whatever the attributes did, so ⌘Z still reaches it.
+            finishFilm(film, attributeSteps: [], modified: nil)
+            if film != nil { onApplied?() }
             presentApplyFailure(error)
         }
     }

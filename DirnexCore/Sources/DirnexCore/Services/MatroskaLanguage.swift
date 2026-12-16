@@ -47,6 +47,37 @@ public enum MatroskaLanguage {
         return Locale.Language(identifier: terminology).languageCode?.identifier(.alpha2) ?? lowered
     }
 
+    /// `tag` as BCP 47 writes it, the language in small letters, a two-letter region in capitals and a
+    /// four-letter script with one ("fr-ca" gives "fr-CA", "zh-hant-tw" gives "zh-Hant-TW"), or `nil`
+    /// when it is not a tag. A tag here is subtags of one to eight ASCII letters and digits joined by
+    /// hyphens, the first of two to eight letters; past a one-letter subtag ("x", "u") the rest are
+    /// an extension's and stay in small letters. Get Info's Language field is checked by it.
+    public static func canonicalTag(_ tag: String) -> String? {
+        let subtags = tag.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        let isAlphanumeric = { (text: String) in
+            !text.isEmpty && text.count <= 8 && text.allSatisfy { $0.isASCII && (
+                $0.isLetter || $0.isNumber
+            ) }
+        }
+        guard let first = subtags.first, (2...8).contains(first.count),
+              first.allSatisfy({ $0.isASCII && $0.isLetter }),
+              subtags.allSatisfy(isAlphanumeric)
+        else { return nil }
+        var extended = false
+        return subtags.enumerated().map { index, subtag in
+            if index == 0 || extended { return subtag.lowercased() }
+            if subtag.count == 1 {
+                extended = true
+                return subtag.lowercased()
+            }
+            let letters = subtag.allSatisfy(\.isLetter)
+            if letters, subtag.count == 2 { return subtag.uppercased() }
+            if letters, subtag.count == 4 { return subtag.prefix(1).uppercased() + subtag.dropFirst().lowercased(
+            ) }
+            return subtag.lowercased()
+        }.joined(separator: "-")
+    }
+
     /// Whether `Language` alone says all of `tag`: a tag with a region or a script ("fr-CA") does not.
     static func legacyCodeHolds(_ tag: String) -> Bool {
         tag.lowercased() == self.tag(forStored: legacyCode(for: tag)).lowercased()

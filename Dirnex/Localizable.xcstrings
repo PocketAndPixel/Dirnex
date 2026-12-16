@@ -18876,6 +18876,95 @@
         }
       }
     },
+    "Another app has “%@” open and didn’t let go of it. Close it there and try again.": {
+      "comment": "A film's metadata was not saved: an app with the file open kept it. %@ is its name.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein anderes Programm hat „%@“ geöffnet und nicht freigegeben. Schließen Sie die Datei dort und versuchen Sie es erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another app has “%@” open and didn’t let go of it. Close it there and try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra app tiene “%@” abierto y no lo ha soltado. Ciérralo allí e inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une autre app a ouvert « %@ » et ne l’a pas libéré. Fermez-le dans cette app, puis réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un’altra app ha aperto “%@” e non l’ha rilasciato. Chiudilo lì e riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のアプリが“%@”を開いたまま解放しませんでした。そのアプリで閉じてから、やり直してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 앱이 “%@”을(를) 연 채로 놓아 주지 않았습니다. 해당 앱에서 닫은 후 다시 시도하십시오."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een andere app heeft ‘%@’ geopend en gaf het niet vrij. Sluit het daar en probeer het opnieuw."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inna aplikacja ma otwarty „%@” i go nie zwolniła. Zamknij go tam i spróbuj ponownie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outro app está com “%@” aberto e não o liberou. Feche-o lá e tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другая программа открыла «%@» и не отпустила его. Закройте его там и повторите попытку."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інша програма відкрила «%@» і не відпустила його. Закрийте його там і повторіть спробу."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一个 App 打开了“%@”且未释放。请在那里关闭它，然后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一個 App 開啟了「%@」且未釋放。請在那裡關閉它，然後重試。"
+          }
+        }
+      }
+    },
     "Another saved search already uses that name. Pick a different one.": {
       "comment": "Body of the saved-search rename-collision alert.",
       "localizations": {
@@ -41625,6 +41714,95 @@
         }
       }
     },
+    "Language:": {
+      "comment": "Get Info's Video tab: the selected track's language, as a tag like \"fr-CA\".",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprache:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language:"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langue :"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lingua:"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言語:"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "언어:"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taal:"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Język:"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma:"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Язык:"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мова:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语言："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "語言："
+          }
+        }
+      }
+    },
     "Lens:": {
       "comment": "Get Info's Image tab: the lens the photo was taken with.",
       "localizations": {
@@ -41710,6 +41888,362 @@
           "stringUnit": {
             "state": "translated",
             "value": "鏡頭："
+          }
+        }
+      }
+    },
+    "Marked as:": {
+      "comment": "Get Info's Video tab: caption of the selected track's flags, Default and Forced among them.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markiert als:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marked as:"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcada como:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marquée comme :"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contrassegnata come:"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フラグ:"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시:"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemarkeerd als:"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oznaczona jako:"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcada como:"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отмечена как:"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Позначена як:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标记为："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標記為："
+          }
+        }
+      }
+    },
+    "No name": {
+      "comment": "Get Info's Video tab: placeholder of a track's name field, for a track that has none.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Name"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No name"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin nombre"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun nom"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun nome"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前なし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름 없음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen naam"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak nazwy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem nome"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без названия"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без назви"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无名称"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無名稱"
+          }
+        }
+      }
+    },
+    "No title": {
+      "comment": "Get Info's Video tab: placeholder of the title field, for a film that names none.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Titel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No title"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin título"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun titre"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun titolo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイトルなし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제목 없음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen titel"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak tytułu"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem título"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без названия"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без назви"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无标题"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無標題"
+          }
+        }
+      }
+    },
+    "Not a language tag, like “en” or “fr-CA”": {
+      "comment": "Get Info's Video tab: beside a track's language field holding something that is not a tag.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Sprach-Tag wie „en“ oder „fr-CA“"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a language tag, like “en” or “fr-CA”"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No es una etiqueta de idioma como “en” o “fr-CA”"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas une balise de langue comme « en » ou « fr-CA »"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è un tag di lingua come “en” o “fr-CA”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“en” や “fr-CA” のような言語タグではありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“en”이나 “fr-CA” 같은 언어 태그가 아닙니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen taaltag zoals ‘en’ of ‘fr-CA’"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To nie jest znacznik języka, jak „en” lub „fr-CA”"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é uma etiqueta de idioma como “en” ou “fr-CA”"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не языковой тег вроде «en» или «fr-CA»"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це не мовний тег на кшталт «en» або «fr-CA»"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不是语言标签，例如“en”或“fr-CA”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不是語言標籤，例如「en」或「fr-CA」"
           }
         }
       }
@@ -42426,6 +42960,362 @@
         }
       }
     },
+    "Rewrite %@": {
+      "comment": "Queue row label; %@ is the film being written again whole with its new title or names.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ neu schreiben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rewrite %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reescribir %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réécrire %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riscrivi %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ を書き直す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 다시 쓰기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ herschrijven"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przepisz %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regravar %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезаписать %@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезаписати %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重写 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重寫 %@"
+          }
+        }
+      }
+    },
+    "Rewrite…": {
+      "comment": "Queue row label for a film rewrite with no current item yet.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu schreiben…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rewrite…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reescribir…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réécriture…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riscrittura…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き直し…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 쓰기…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herschrijven…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przepisywanie…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regravando…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезапись…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезапис…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重写…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重寫…"
+          }
+        }
+      }
+    },
+    "Rewriting %@": {
+      "comment": "Queue-bar status; %@ is the film being written again whole with its new title or names.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wird neu geschrieben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rewriting %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reescribiendo %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réécriture de %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riscrittura di %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ を書き直し中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 다시 쓰는 중"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wordt herschreven"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przepisywanie %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regravando %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезапись %@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезапис %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重写 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重寫 %@"
+          }
+        }
+      }
+    },
+    "Rewriting…": {
+      "comment": "Queue-bar status while a film rewrite is being prepared.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird neu geschrieben…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rewriting…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reescribiendo…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réécriture…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riscrittura…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き直し中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 쓰는 중…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herschrijven…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przepisywanie…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regravando…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезапись…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезапис…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重写…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重寫…"
+          }
+        }
+      }
+    },
     "Show in Maps": {
       "comment": "Get Info's Image tab: the button that opens the photo's place in the Maps app.",
       "localizations": {
@@ -42782,6 +43672,896 @@
         }
       }
     },
+    "The change doesn’t fit in the room the film keeps for it, so the whole film, %@, is written again in the background. This can’t be undone.": {
+      "comment": "Get Info's rewrite question when the film is too large to keep for Undo. %@ is its size.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Änderung passt nicht in den Platz, den der Film dafür freihält. Deshalb wird der ganze Film (%@) im Hintergrund neu geschrieben. Dies kann nicht rückgängig gemacht werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change doesn’t fit in the room the film keeps for it, so the whole film, %@, is written again in the background. This can’t be undone."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El cambio no cabe en el espacio que el vídeo reserva para él, así que todo el vídeo (%@) se vuelve a escribir en segundo plano. No se puede deshacer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La modification ne tient pas dans l’espace que le film lui réserve : le film entier (%@) est donc réécrit en arrière-plan. Cette opération ne peut pas être annulée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La modifica non sta nello spazio che il filmato le riserva, quindi l’intero filmato (%@) viene riscritto in background. L’operazione non può essere annullata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更がビデオ内の予約領域に収まらないため、ビデオ全体（%@）をバックグラウンドで書き直します。取り消せません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "변경 사항이 비디오에 마련된 공간에 맞지 않아 비디오 전체(%@)를 백그라운드에서 다시 씁니다. 이 작업은 실행 취소할 수 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De wijziging past niet in de ruimte die de film ervoor vrijhoudt, dus de hele film (%@) wordt op de achtergrond opnieuw geschreven. Dit kan niet ongedaan worden gemaakt."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmiana nie mieści się w miejscu, które film na nią rezerwuje, więc cały film (%@) zostanie zapisany od nowa w tle. Tego nie można cofnąć."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A alteração não cabe no espaço que o vídeo reserva para ela, então o vídeo inteiro (%@) é regravado em segundo plano. Isto não pode ser desfeito."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменение не помещается в место, отведённое для него в фильме, поэтому весь фильм (%@) будет перезаписан в фоне. Это действие нельзя отменить."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зміна не вміщується в місце, яке фільм для неї залишає, тому весь фільм (%@) буде перезаписано у фоні. Цю дію не можна скасувати."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此更改超出了视频为其预留的空间，因此将在后台重写整个视频（%@）。此操作无法撤销。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此更改超出了影片為其保留的空間，因此會在背景重寫整部影片（%@）。此操作無法還原。"
+          }
+        }
+      }
+    },
+    "The change doesn’t fit in the room the film keeps for it, so the whole film, %@, is written again in the background. Undo puts it back.": {
+      "comment": "Get Info's rewrite question when the old film can be kept for Undo. %@ is the film's size.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Änderung passt nicht in den Platz, den der Film dafür freihält. Deshalb wird der ganze Film (%@) im Hintergrund neu geschrieben. „Widerrufen“ stellt ihn wieder her."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change doesn’t fit in the room the film keeps for it, so the whole film, %@, is written again in the background. Undo puts it back."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El cambio no cabe en el espacio que el vídeo reserva para él, así que todo el vídeo (%@) se vuelve a escribir en segundo plano. «Deshacer» lo restaura."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La modification ne tient pas dans l’espace que le film lui réserve : le film entier (%@) est donc réécrit en arrière-plan. « Annuler » le rétablit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La modifica non sta nello spazio che il filmato le riserva, quindi l’intero filmato (%@) viene riscritto in background. “Annulla” lo ripristina."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更がビデオ内の予約領域に収まらないため、ビデオ全体（%@）をバックグラウンドで書き直します。「取り消す」で元に戻せます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "변경 사항이 비디오에 마련된 공간에 맞지 않아 비디오 전체(%@)를 백그라운드에서 다시 씁니다. ‘실행 취소’로 되돌릴 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De wijziging past niet in de ruimte die de film ervoor vrijhoudt, dus de hele film (%@) wordt op de achtergrond opnieuw geschreven. ‘Herstel’ zet hem terug."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmiana nie mieści się w miejscu, które film na nią rezerwuje, więc cały film (%@) zostanie zapisany od nowa w tle. „Cofnij” go przywróci."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A alteração não cabe no espaço que o vídeo reserva para ela, então o vídeo inteiro (%@) é regravado em segundo plano. “Desfazer” o restaura."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменение не помещается в место, отведённое для него в фильме, поэтому весь фильм (%@) будет перезаписан в фоне. «Отменить» вернёт его обратно."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зміна не вміщується в місце, яке фільм для неї залишає, тому весь фільм (%@) буде перезаписано у фоні. «Скасувати» поверне його назад."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此更改超出了视频为其预留的空间，因此将在后台重写整个视频（%@）。“撤销”可将其还原。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此更改超出了影片為其保留的空間，因此會在背景重寫整部影片（%@）。「還原」可將其復原。"
+          }
+        }
+      }
+    },
+    "The film holds no picture or sound after its header, so there is nothing to write again.": {
+      "comment": "A film's metadata was not saved: it has no clusters for a rewrite to keep.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dem Kopfbereich enthält der Film weder Bild noch Ton. Es gibt also nichts neu zu schreiben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The film holds no picture or sound after its header, so there is nothing to write again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El vídeo no tiene imagen ni sonido tras su cabecera, así que no hay nada que volver a escribir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le film ne contient ni image ni son après son en-tête : il n’y a donc rien à réécrire."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il filmato non contiene né immagine né suono dopo l’intestazione, quindi non c’è nulla da riscrivere."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヘッダの後に映像も音声もないため、書き直すものがありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "헤더 뒤에 영상이나 소리가 없어 다시 쓸 내용이 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na de header bevat de film geen beeld of geluid, dus er is niets opnieuw te schrijven."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za nagłówkiem film nie zawiera obrazu ani dźwięku, więc nie ma czego zapisać od nowa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O vídeo não tem imagem nem som após o cabeçalho, então não há nada para regravar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После заголовка в фильме нет ни изображения, ни звука, поэтому перезаписывать нечего."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Після заголовка у фільмі немає ні зображення, ні звуку, тому перезаписувати нічого."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频文件头之后没有画面或声音，因此没有可重写的内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片檔頭之後沒有畫面或聲音，因此沒有可重寫的內容。"
+          }
+        }
+      }
+    },
+    "The film is damaged: a size or a position in it runs past its end.": {
+      "comment": "A film's metadata was not saved: the file is malformed.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Film ist beschädigt: Eine Größe oder Position darin reicht über sein Ende hinaus."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The film is damaged: a size or a position in it runs past its end."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El vídeo está dañado: un tamaño o una posición sobrepasa su final."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le film est endommagé : une taille ou une position dépasse sa fin."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il filmato è danneggiato: una dimensione o una posizione va oltre la sua fine."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビデオが破損しています。サイズまたは位置がファイルの末尾を超えています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비디오가 손상되었습니다. 크기 또는 위치가 파일 끝을 넘어갑니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De film is beschadigd: een grootte of positie erin loopt voorbij het einde."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Film jest uszkodzony: rozmiar lub położenie wykracza poza jego koniec."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O vídeo está danificado: um tamanho ou uma posição ultrapassa o seu fim."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильм повреждён: размер или позиция в нём выходят за его конец."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фільм пошкоджено: розмір або позиція в ньому виходять за його кінець."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频已损坏：其中的大小或位置超出了文件末尾。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片已損壞：其中的大小或位置超出了檔案結尾。"
+          }
+        }
+      }
+    },
+    "The film was written as a stream, with sizes left open, so its header can’t be changed.": {
+      "comment": "A film's metadata was not saved: its header has an element of unknown size.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Film wurde als Stream ohne festgelegte Größen geschrieben. Sein Kopfbereich kann daher nicht geändert werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The film was written as a stream, with sizes left open, so its header can’t be changed."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El vídeo se escribió como un flujo, con tamaños sin cerrar, así que su cabecera no se puede cambiar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le film a été écrit comme un flux, avec des tailles laissées ouvertes ; son en-tête ne peut donc pas être modifié."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il filmato è stato scritto come flusso, con dimensioni lasciate aperte, quindi la sua intestazione non può essere modificata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このビデオはサイズ未確定のストリームとして書き込まれているため、ヘッダを変更できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 비디오는 크기가 정해지지 않은 스트림으로 작성되어 헤더를 변경할 수 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De film is als stream geschreven, met open gelaten groottes, dus de header kan niet worden gewijzigd."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Film zapisano jako strumień z nieokreślonymi rozmiarami, więc nie można zmienić jego nagłówka."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O vídeo foi gravado como um fluxo, com tamanhos em aberto, então seu cabeçalho não pode ser alterado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильм записан как поток, без указанных размеров, поэтому его заголовок нельзя изменить."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фільм записано як потік, без зазначених розмірів, тому його заголовок не можна змінити."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该视频以未定大小的流方式写入，因此无法更改其文件头。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這部影片以未定大小的串流方式寫入，因此無法更改其檔頭。"
+          }
+        }
+      }
+    },
+    "The film’s header carries a checksum Dirnex can’t work out again, so it is left as it is.": {
+      "comment": "A film's metadata was not saved: a CRC-32 sits where it cannot be recomputed.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Kopfbereich des Films enthält eine Prüfsumme, die Dirnex nicht neu berechnen kann. Er bleibt daher unverändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The film’s header carries a checksum Dirnex can’t work out again, so it is left as it is."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cabecera del vídeo lleva una suma de comprobación que Dirnex no puede recalcular, así que se deja como está."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’en-tête du film contient une somme de contrôle que Dirnex ne sait pas recalculer ; il est donc laissé tel quel."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’intestazione del filmato contiene un checksum che Dirnex non sa ricalcolare, quindi resta com’è."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビデオのヘッダに Dirnex が再計算できないチェックサムがあるため、変更しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비디오 헤더에 Dirnex가 다시 계산할 수 없는 체크섬이 있어 그대로 둡니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De header van de film bevat een controlesom die Dirnex niet opnieuw kan berekenen, dus blijft hij zoals hij is."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nagłówek filmu zawiera sumę kontrolną, której Dirnex nie potrafi przeliczyć, więc pozostaje bez zmian."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O cabeçalho do vídeo tem uma soma de verificação que o Dirnex não consegue recalcular, então ele fica como está."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В заголовке фильма есть контрольная сумма, которую Dirnex не может пересчитать, поэтому он оставлен как есть."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У заголовку фільму є контрольна сума, яку Dirnex не може перерахувати, тому його залишено як є."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频文件头含有 Dirnex 无法重新计算的校验和，因此保持原样。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片檔頭含有 Dirnex 無法重新計算的校驗和，因此保持原狀。"
+          }
+        }
+      }
+    },
+    "The film’s header is laid out in an order Dirnex doesn’t write.": {
+      "comment": "A film's metadata was not saved: Info or Tracks after the clusters, or cues before them.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Kopfbereich des Films ist in einer Reihenfolge angelegt, die Dirnex nicht schreibt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The film’s header is laid out in an order Dirnex doesn’t write."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cabecera del vídeo está dispuesta en un orden que Dirnex no escribe."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’en-tête du film est organisé dans un ordre que Dirnex n’écrit pas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’intestazione del filmato è disposta in un ordine che Dirnex non scrive."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビデオのヘッダが Dirnex の書き込まない順序で配置されています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비디오 헤더가 Dirnex가 쓰지 않는 순서로 배치되어 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De header van de film is ingedeeld in een volgorde die Dirnex niet schrijft."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nagłówek filmu ma układ, którego Dirnex nie zapisuje."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O cabeçalho do vídeo está organizado em uma ordem que o Dirnex não grava."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заголовок фильма устроен в порядке, который Dirnex не записывает."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заголовок фільму впорядковано так, як Dirnex не записує."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频文件头的排列顺序是 Dirnex 不会写入的。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片檔頭的排列順序是 Dirnex 不會寫入的。"
+          }
+        }
+      }
+    },
+    "The film’s parts record where each of them lies, so it can’t be written again with a larger header.": {
+      "comment": "A film's metadata was not saved: its clusters carry Position elements a rewrite would break.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Teile des Films speichern jeweils ihre eigene Position. Er kann daher nicht mit einem größeren Kopfbereich neu geschrieben werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The film’s parts record where each of them lies, so it can’t be written again with a larger header."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las partes del vídeo registran dónde está cada una, así que no se puede volver a escribir con una cabecera mayor."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les parties du film enregistrent chacune leur position ; il ne peut donc pas être réécrit avec un en-tête plus grand."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le parti del filmato registrano ciascuna la propria posizione, quindi non può essere riscritto con un’intestazione più grande."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビデオの各部分が自身の位置を記録しているため、より大きなヘッダで書き直すことはできません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비디오의 각 부분이 자신의 위치를 기록하고 있어 더 큰 헤더로 다시 쓸 수 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De delen van de film leggen elk hun eigen positie vast, dus hij kan niet opnieuw worden geschreven met een grotere header."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Części filmu zapisują swoje położenie, więc nie można go zapisać od nowa z większym nagłówkiem."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As partes do vídeo registram onde cada uma fica, então ele não pode ser regravado com um cabeçalho maior."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Части фильма хранят свои позиции, поэтому его нельзя перезаписать с более крупным заголовком."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Частини фільму зберігають свої позиції, тому його не можна перезаписати з більшим заголовком."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频的各个部分记录了各自的位置，因此无法以更大的文件头重写。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片的各個部分記錄了各自的位置，因此無法以更大的檔頭重寫。"
+          }
+        }
+      }
+    },
+    "The film’s tracks are not the ones Get Info read. Open Get Info again to change them.": {
+      "comment": "A film's metadata was not saved: the edit names tracks the file does not have.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Spuren des Films sind nicht die, die in den Informationen gelesen wurden. Öffnen Sie die Informationen erneut, um sie zu ändern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The film’s tracks are not the ones Get Info read. Open Get Info again to change them."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las pistas del vídeo no son las que se leyeron en la información. Vuelve a abrir la información para cambiarlas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les pistes du film ne sont plus celles lues dans les informations. Rouvrez les informations pour les modifier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le tracce del filmato non sono quelle lette nelle informazioni. Riapri le informazioni per modificarle."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビデオのトラックが情報で読み込んだものと異なります。変更するには、情報をもう一度開いてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비디오의 트랙이 정보에서 읽은 것과 다릅니다. 변경하려면 정보를 다시 여십시오."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De sporen van de film zijn niet die welke de info heeft gelezen. Open de info opnieuw om ze te wijzigen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ścieżki filmu nie są tymi, które odczytano w informacjach. Otwórz informacje ponownie, aby je zmienić."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As faixas do vídeo não são as que foram lidas nas informações. Abra as informações de novo para alterá-las."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дорожки фильма не те, что были прочитаны в свойствах. Откройте свойства снова, чтобы изменить их."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доріжки фільму не ті, що були прочитані у властивостях. Відкрийте властивості знову, щоб змінити їх."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频的轨道与简介读取的不一致。请重新打开简介进行更改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片的軌道與簡介讀取的不一致。請重新打開簡介進行更改。"
+          }
+        }
+      }
+    },
+    "The title or a track’s name is too long to write.": {
+      "comment": "A film's metadata was not saved: a title or name over 64 KB.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Titel oder der Name einer Spur ist zu lang zum Schreiben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The title or a track’s name is too long to write."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El título o el nombre de una pista es demasiado largo para escribirlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le titre ou le nom d’une piste est trop long pour être écrit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il titolo o il nome di una traccia è troppo lungo da scrivere."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイトルまたはトラック名が長すぎて書き込めません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제목 또는 트랙 이름이 너무 길어 쓸 수 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De titel of de naam van een spoor is te lang om te schrijven."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tytuł lub nazwa ścieżki jest zbyt długa, by ją zapisać."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O título ou o nome de uma faixa é longo demais para ser gravado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название фильма или дорожки слишком длинное для записи."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назва фільму або доріжки задовга для запису."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标题或轨道名称过长，无法写入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標題或軌道名稱過長，無法寫入。"
+          }
+        }
+      }
+    },
     "Timeline": {
       "comment": "Accessibility label of the slider under a playing Matroska, WebM or AVI movie in Quick View.",
       "localizations": {
@@ -42867,6 +44647,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "時間軸"
+          }
+        }
+      }
+    },
+    "Track name:": {
+      "comment": "Get Info's Video tab: the selected track's name, \"Director's commentary\".",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spurname:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Track name:"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre de la pista:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom de la piste :"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome della traccia:"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トラック名:"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "트랙 이름:"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spoornaam:"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nazwa ścieżki:"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome da faixa:"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название дорожки:"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назва доріжки:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轨道名称："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "軌道名稱："
           }
         }
       }
@@ -43045,6 +44914,184 @@
           "stringUnit": {
             "state": "translated",
             "value": "可變位元率"
+          }
+        }
+      }
+    },
+    "Write Again": {
+      "comment": "Get Info's rewrite question: the button that writes the whole film again.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu schreiben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write Again"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a escribir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réécrire"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riscrivi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き直す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 쓰기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnieuw schrijven"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz od nowa"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regravar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезаписать"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезаписати"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重写"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重寫"
+          }
+        }
+      }
+    },
+    "Write “%@” again?": {
+      "comment": "Get Info, before a film is rewritten whole to fit a longer title or name. %@ is its name.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ neu schreiben?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write “%@” again?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Volver a escribir “%@”?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réécrire « %@ » ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riscrivere “%@”?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”を書き直しますか?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”을(를) 다시 쓰시겠습니까?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’ opnieuw schrijven?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisać „%@” od nowa?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regravar “%@”?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезаписать «%@»?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезаписати «%@»?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要重写“%@”吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要重寫「%@」嗎？"
           }
         }
       }
@@ -43405,6 +45452,273 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一個字幕軌道"
+          }
+        }
+      }
+    },
+    "“%@” can no longer be read as a Matroska film.": {
+      "comment": "A film's metadata was not saved: the file no longer reads as Matroska. %@ is its name.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ kann nicht mehr als Matroska-Film gelesen werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” can no longer be read as a Matroska film."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” ya no se puede leer como vídeo Matroska."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » ne peut plus être lu comme un film Matroska."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” non può più essere letto come filmato Matroska."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”はもう Matroska ビデオとして読み込めません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”을(를) 더 이상 Matroska 비디오로 읽을 수 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’ kan niet meer als Matroska-film worden gelezen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@” nie daje się już odczytać jako film Matroska."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” não pode mais ser lido como vídeo Matroska."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» больше не читается как фильм Matroska."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» більше не читається як фільм Matroska."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”无法再作为 Matroska 视频读取。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」無法再作為 Matroska 影片讀取。"
+          }
+        }
+      }
+    },
+    "“%@” didn’t read back as changed, so it was put back as it was.": {
+      "comment": "A film's metadata was written, read back wrong, and undone. %@ is its name.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ ließ sich nach dem Schreiben nicht wie geändert lesen und wurde deshalb wiederhergestellt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” didn’t read back as changed, so it was put back as it was."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” no se leyó como modificado tras escribirlo, así que se ha restaurado tal como estaba."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » ne s’est pas relu comme modifié ; il a donc été remis tel qu’il était."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” non risultava modificato alla rilettura, quindi è stato ripristinato com’era."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”を読み直すと変更が反映されていなかったため、元の状態に戻しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”을(를) 다시 읽었을 때 변경 사항이 확인되지 않아 원래대로 되돌렸습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’ las na het schrijven niet als gewijzigd terug en is daarom teruggezet zoals het was."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po zapisie „%@” nie dał się odczytać jako zmieniony, więc przywrócono go do poprzedniego stanu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” não foi lido de volta como alterado, por isso foi restaurado como estava."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После записи «%@» не прочитался как изменённый, поэтому он возвращён в прежний вид."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Після запису «%@» не прочитався як змінений, тому його повернуто до попереднього вигляду."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新读取时“%@”未显示为已更改，因此已恢复原样。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新讀取時「%@」未顯示為已更改，因此已恢復原狀。"
+          }
+        }
+      }
+    },
+    "“%@” has changed since Get Info read it. Open Get Info again to change it as it is now.": {
+      "comment": "A film's metadata was not saved: the file was written to after Get Info read it. %@ is its name.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ wurde geändert, nachdem die Informationen gelesen wurden. Öffnen Sie die Informationen erneut, um die Datei in ihrem jetzigen Zustand zu ändern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” has changed since Get Info read it. Open Get Info again to change it as it is now."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” ha cambiado desde que se leyó su información. Vuelve a abrir la información para cambiarlo tal como está ahora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » a changé depuis la lecture de ses informations. Rouvrez les informations pour le modifier tel qu’il est maintenant."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” è cambiato da quando ne sono state lette le informazioni. Riapri le informazioni per modificarlo così com’è ora."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "情報の読み込み後に“%@”が変更されました。現在の状態で変更するには、情報をもう一度開いてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정보를 읽은 후 “%@”이(가) 변경되었습니다. 현재 상태로 변경하려면 정보를 다시 여십시오."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’ is gewijzigd sinds de info werd gelezen. Open de info opnieuw om het te wijzigen zoals het nu is."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@” zmienił się od odczytania informacji. Otwórz informacje ponownie, aby zmienić go w obecnym stanie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” mudou desde que suas informações foram lidas. Abra as informações de novo para alterá-lo como está agora."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» изменился после того, как были прочитаны его свойства. Откройте свойства снова, чтобы изменить его в нынешнем виде."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» змінився після того, як було прочитано його властивості. Відкрийте властивості знову, щоб змінити його в нинішньому вигляді."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取简介后，“%@”已被更改。请重新打开简介，按其当前状态进行更改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讀取簡介後，「%@」已被更改。請重新打開簡介，依其目前狀態進行更改。"
           }
         }
       }

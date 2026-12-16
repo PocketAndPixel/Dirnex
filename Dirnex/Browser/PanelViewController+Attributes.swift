@@ -158,10 +158,28 @@ extension PanelViewController {
             controller.enqueueRecursive = { [weak self] job, sources in
                 self?.enqueueRecursiveAttributes(job, sources: sources)
             }
+            controller.enqueueFilmRewrite = { [weak self] job, film in
+                self?.enqueueFilmRewrite(job, film: film)
+            }
             presentAsMovableWindow(controller)
         } catch {
             presentUnreadable(named: entry.name, error: error)
         }
+    }
+
+    /// Hand a film rewrite Get Info's Save asked for to the window's queue (PLAN.md §M46 ▸ Slice 4).
+    /// The film's folder is the job's destination, which the queue reads only for the volume.
+    private func enqueueFilmRewrite(_ job: MatroskaRewriteJob, film: FileEntry) {
+        host?.enqueue(
+            FileOperation(
+                kind: .matroskaRewrite(job),
+                sources: [film],
+                destinationDirectory: film.path.parent ?? panel.path
+            ),
+            conflictPolicy: .fail,
+            resolveConflict: nil,
+            onError: nil
+        )
     }
 
     /// One spelling of the failure for both callers, so the catalog has one key and one comment.

@@ -24,6 +24,9 @@ final class AttributesController: NSViewController {
     private var extendedAttributeTable: ExtendedAttributeTableController?
     /// The Video tab's track list, once its film has been read (``AttributesController+Media``).
     var mediaTrackTable: MediaTrackTableController?
+    /// The Video tab's editing half, once a Matroska or WebM film has been read
+    /// (``FilmMetadataEditor``). Save writes its edit first (``AttributesController+FilmSave``).
+    var filmEditor: FilmMetadataEditor?
     /// The Audio tab's other tags, once its file has been read (``AttributesController+Sound``).
     var mediaTagTable: MediaTagTableController?
     /// The Audio tab's rows of tags, once its file has been read: what the tab says, for its tests.
@@ -73,6 +76,9 @@ final class AttributesController: NSViewController {
     /// the sheet's to run: it can cover a hundred thousand items and needs the determinate bar,
     /// pause and cancel a copy gets, so the sheet only ever describes the job.
     var enqueueRecursive: ((AttributeApplyJob, [FileEntry]) -> Void)?
+    /// Hand a film rewrite to the window's operation queue — set by the pane. Writing a film again
+    /// whole takes minutes over a share, and the sheet is app-modal (PLAN.md §M46 ▸ Slice 4).
+    var enqueueFilmRewrite: ((MatroskaRewriteJob, FileEntry) -> Void)?
 
     /// The footer's "Apply to enclosed items" control, present only for a directory — there is
     /// nothing enclosed in a file. Retained for the sheet's lifetime; `NSControl.target` is weak.

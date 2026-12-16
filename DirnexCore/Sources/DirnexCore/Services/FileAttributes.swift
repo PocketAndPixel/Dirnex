@@ -81,6 +81,23 @@ public struct AttributeDiff: Sendable, Equatable, Codable {
         if new.creationDate != old.creationDate { creationDate = new.creationDate }
     }
 
+    /// `attributes` with every field this diff changes set to its value, and the rest as they are.
+    ///
+    /// For Get Info's Save after it wrote a film's metadata (PLAN.md §M46 ▸ Slice 4): the write moved
+    /// the modification date, so the panel's edits are laid over the attributes read again after it,
+    /// and an untouched date follows the write rather than being set back.
+    public func applied(to attributes: FileAttributes) -> FileAttributes {
+        var result = attributes
+        if let permissions { result.permissions = permissions }
+        if let flags { result.flags = flags }
+        if let ownerID { result.ownerID = ownerID }
+        if let groupID { result.groupID = groupID }
+        if let accessDate { result.accessDate = accessDate }
+        if let modificationDate { result.modificationDate = modificationDate }
+        if let creationDate { result.creationDate = creationDate }
+        return result
+    }
+
     /// No field was changed — applying it is a no-op the caller can skip entirely.
     public var isEmpty: Bool {
         permissions == nil && flags == nil && ownerID == nil && groupID == nil

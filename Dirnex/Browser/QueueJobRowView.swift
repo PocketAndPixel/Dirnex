@@ -219,6 +219,11 @@ final class QueueJobRowView: NSView {
                 localized: "Upload \(name)",
                 comment: "Queue row label; %@ is the edited file being uploaded back to its server."
             )
+        case .matroskaRewrite:
+            return String(
+                localized: "Rewrite \(name)",
+                comment: "Queue row label; %@ is the film being written again whole with its new title or names."
+            )
         }
     }
 
@@ -263,6 +268,11 @@ final class QueueJobRowView: NSView {
             return String(
                 localized: "Upload…",
                 comment: "Queue row label for a save-back job with no current item yet."
+            )
+        case .matroskaRewrite:
+            return String(
+                localized: "Rewrite…",
+                comment: "Queue row label for a film rewrite with no current item yet."
             )
         }
     }

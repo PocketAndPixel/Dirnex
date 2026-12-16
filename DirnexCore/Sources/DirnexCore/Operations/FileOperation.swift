@@ -78,6 +78,12 @@ public struct FileOperation: Sendable {
         /// since M21 Slice 10. What it does produce rides home on ``OperationReport/writtenBack``,
         /// because the caller has to re-baseline exactly the items that landed.
         case writeBack(WriteBackJob)
+        /// Write a Matroska or WebM film again whole with the metadata Get Info's Save gave it, when its
+        /// head has no room for the edit (PLAN.md §M46 ▸ Slice 4).
+        ///
+        /// It produces no `outcomes`, since nothing moves: the film is replaced where it stands. Its
+        /// answer, the undo step among it, rides home on ``OperationReport/matroskaRewrite``.
+        case matroskaRewrite(MatroskaRewriteJob)
     }
 
     public let kind: Kind
@@ -399,6 +405,11 @@ public struct OperationReport: Sendable, Equatable {
     /// every other kind's already do.
     public let writtenBack: [VFSPath]?
 
+    /// What a `.matroskaRewrite` job came to: the film saved with its undo step, or why it was not.
+    /// `nil` for every other kind. A failure is here rather than in ``failures``, which a window words
+    /// as a copy's.
+    public let matroskaRewrite: Result<MatroskaMetadataSave.Outcome, MatroskaMetadataSave.Failure>?
+
     public init(
         completedItems: Int,
         completedBytes: Int64,
@@ -412,7 +423,8 @@ public struct OperationReport: Sendable, Equatable {
         pack: PackOutcome? = nil,
         materialized: [MaterializedFile]? = nil,
         writtenBack: [VFSPath]? = nil,
-        metadataLoss: RemoteMetadataLoss? = nil
+        metadataLoss: RemoteMetadataLoss? = nil,
+        matroskaRewrite: Result<MatroskaMetadataSave.Outcome, MatroskaMetadataSave.Failure>? = nil
     ) {
         self.completedItems = completedItems
         self.completedBytes = completedBytes
@@ -427,6 +439,7 @@ public struct OperationReport: Sendable, Equatable {
         self.materialized = materialized
         self.writtenBack = writtenBack
         self.metadataLoss = metadataLoss
+        self.matroskaRewrite = matroskaRewrite
     }
 
     public var succeeded: Bool { failures.isEmpty && !wasCancelled }

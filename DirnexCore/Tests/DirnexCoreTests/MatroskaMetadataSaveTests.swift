@@ -204,12 +204,13 @@ struct MatroskaMetadataSaveTests {
             edited,
             fileAt: path,
             expecting: FileStamp.current(ofFileAt: path)?.witness,
-            undoCopy: .init(store: store, live: [])
-        ) { written, total in
-            reports.append(written)
-            #expect(written <= total)
-            return true
-        }
+            undoCopy: { .init(store: store, live: []) },
+            progress: { written, total in
+                reports.append(written)
+                #expect(written <= total)
+                return true
+            }
+        )
         guard case let .success(.saved(undo?)) = outcome else {
             Issue.record("not rewritten: \(outcome)")
             return
@@ -260,11 +261,12 @@ struct MatroskaMetadataSaveTests {
             edited,
             fileAt: path,
             expecting: nil,
-            undoCopy: nil
-        ) { _, _ in false }
+            undoCopy: { nil },
+            progress: { _, _ in false }
+        )
         #expect(outcome == .failure(.cancelled))
         #expect(Self.bytes(path) == original)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: tree.path("")) == ["film.mkv"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: tree.root.path) == ["film.mkv"])
     }
 
     @Test("A file whose clusters record their positions is not rewritten")

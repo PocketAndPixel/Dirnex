@@ -101,8 +101,18 @@ public struct FileStamp: Sendable, Equatable, Codable {
         )
     }
 
+    /// Whether the file at `path` has this size and a modification time within two microseconds of
+    /// this one.
+    ///
+    /// The two microseconds are for Get Info's undo of a Save that set the Modified date too. It puts
+    /// back the date the film write left before the film write's own undo runs, and puts it back
+    /// through a `Date`, up to 179 ns off, by `utimes`, which keeps whole microseconds (measured
+    /// 2026-12-16: 4 ns apart on one run, and the truncation alone can cost 999). A write by anyone
+    /// else moves the time by far more.
     public func matchesFile(at path: String) -> Bool {
-        Self.current(ofFileAt: path) == self
+        guard let current = Self.current(ofFileAt: path), current.byteSize == byteSize else { return false }
+        let apart = (current.seconds - seconds) * 1_000_000_000 + current.nanoseconds - nanoseconds
+        return abs(apart) < 2000
     }
 
     var modification: timespec {

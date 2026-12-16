@@ -67,4 +67,30 @@ struct MatroskaLanguageTests {
         #expect(!MatroskaLanguage.legacyCodeHolds("zh-Hans"))
         #expect(!MatroskaLanguage.legacyCodeHolds("es-419"))
     }
+
+    @Test("A tag is written in BCP 47's cases, and anything else is not a tag")
+    func canonical() {
+        #expect(MatroskaLanguage.canonicalTag("fr-ca") == "fr-CA")
+        #expect(MatroskaLanguage.canonicalTag("ZH-hant-tw") == "zh-Hant-TW")
+        #expect(MatroskaLanguage.canonicalTag("es-419") == "es-419")
+        #expect(MatroskaLanguage.canonicalTag("und") == "und")
+        #expect(MatroskaLanguage.canonicalTag("de-CH-1996") == "de-CH-1996")
+        #expect(MatroskaLanguage.canonicalTag("en-x-AB-cd") == "en-x-ab-cd")
+        #expect(MatroskaLanguage.canonicalTag("sr-Latn") == "sr-Latn")
+        for bad in [
+            "",
+            "e",
+            "fr_CA",
+            "fr--CA",
+            "-fr",
+            "fr-",
+            "français",
+            "abcdefghi",
+            "12",
+            "en-abcdefghi",
+            " en"
+        ] {
+            #expect(MatroskaLanguage.canonicalTag(bad) == nil, "\(bad)")
+        }
+    }
 }

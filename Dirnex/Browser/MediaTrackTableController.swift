@@ -7,14 +7,31 @@ import DirnexCore
 /// track's number and kind, its language with its name under it, and its details, the codec and shape
 /// on top and the depth, range, rate and flags under them (``FilmDetailsText``). Each cell's tooltip is
 /// the whole of it, for a line a long name cuts short.
+///
+/// A Matroska film's rows can be selected (PLAN.md §M46 ▸ Slice 4): the editor under the table changes
+/// the selected track, and puts what it changed back here for the row to show.
 @MainActor
 final class MediaTrackTableController: NSObject {
-    let tracks: [MediaTrackDetails]
-    private let tableView = StripedTableView()
+    private(set) var tracks: [MediaTrackDetails]
+    let tableView = StripedTableView()
+    /// Whether a row can be selected, for a film whose tracks can be changed.
+    var allowsSelection = false
+    /// Hears the selected row, `nil` for none.
+    var onSelect: ((Int?) -> Void)?
 
     init(tracks: [MediaTrackDetails]) {
         self.tracks = tracks
         super.init()
+    }
+
+    /// Shows `track` in row `row`, as the editor changed it.
+    func update(_ track: MediaTrackDetails, at row: Int) {
+        guard tracks.indices.contains(row) else { return }
+        tracks[row] = track
+        tableView.reloadData(
+            forRowIndexes: IndexSet(integer: row),
+            columnIndexes: IndexSet(integersIn: 0..<tableView.numberOfColumns)
+        )
     }
 
     /// The table in its scroll view, `width` wide and `height` tall.
@@ -78,10 +95,19 @@ final class MediaTrackTableController: NSObject {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 1
-        stack.toolTip = [first, second].compactMap(\.self).filter { !$0.isEmpty }.joined(
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let cell = TrackCellView()
+        cell.lines = views.compactMap { $0 as? NSTextField }
+        cell.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: cell.leadingAnchor),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor),
+            stack.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
+        ])
+        cell.toolTip = [first, second].compactMap(\.self).filter { !$0.isEmpty }.joined(
             separator: "\n"
         )
-        return stack
+        return cell
     }
 
     private static func label(_ text: String, color: NSColor) -> NSTextField {
@@ -114,6 +140,28 @@ extension MediaTrackTableController: NSTableViewDataSource, NSTableViewDelegate 
         }
     }
 
-    /// Rows are for reading, and a selection would only hide the secondary line's colour.
-    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
+    /// Rows are for reading, unless the editor below changes the selected one.
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { allowsSelection }
+
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        let row = tableView.selectedRow
+        onSelect?(row >= 0 ? row : nil)
+    }
+}
+
+/// A cell whose lines turn to the selection's text colour on a selected row, as a table cell's own text
+/// field does: the secondary line in its usual grey would be hard to read on the accent colour.
+private final class TrackCellView: NSTableCellView {
+    var lines: [NSTextField] = []
+
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet {
+            let emphasized = backgroundStyle == .emphasized
+            for (index, line) in lines.enumerated() {
+                line.textColor = emphasized
+                    ? .alternateSelectedControlTextColor.withAlphaComponent(index == 0 ? 1 : 0.75)
+                    : index == 0 ? .labelColor : .secondaryLabelColor
+            }
+        }
+    }
 }

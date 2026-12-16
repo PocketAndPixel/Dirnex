@@ -24,6 +24,8 @@ extension FileOperationQueue {
         let onProgress: @Sendable (OperationProgress) -> Void
         let isCancelled: @Sendable () -> Bool
         let resolvers: Resolvers
+        /// Where a `.matroskaRewrite` keeps the old film for ⌘Z, asked just before its swap.
+        let rewriteUndo: @Sendable () -> ComparedFileSave.UndoCopy?
     }
 
     /// Run `operation` to completion on the calling thread, which is a `BlockingWork` thread.
@@ -86,6 +88,13 @@ extension FileOperationQueue {
             report = WriteBackRunner.run(
                 operation,
                 using: backend,
+                onProgress: { onProgress($0) },
+                isCancelled: { isCancelled() }
+            )
+        case .matroskaRewrite:
+            report = MatroskaRewriteRunner.run(
+                operation,
+                undoCopy: context.rewriteUndo,
                 onProgress: { onProgress($0) },
                 isCancelled: { isCancelled() }
             )

@@ -79,6 +79,11 @@ extension QueueBarView {
                 localized: "Uploading \(name)",
                 comment: "Queue-bar status; %@ is the edited file being uploaded back to its server."
             )
+        case .matroskaRewrite:
+            return String(
+                localized: "Rewriting \(name)",
+                comment: "Queue-bar status; %@ is the film being written again whole with its new title or names."
+            )
         }
     }
 
@@ -127,6 +132,11 @@ extension QueueBarView {
             return String(
                 localized: "Uploading…",
                 comment: "Queue-bar status while a save-back batch is being prepared."
+            )
+        case .matroskaRewrite:
+            return String(
+                localized: "Rewriting…",
+                comment: "Queue-bar status while a film rewrite is being prepared."
             )
         }
     }

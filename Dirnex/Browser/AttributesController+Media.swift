@@ -36,9 +36,15 @@ extension AttributesController {
                 localized: "Couldn’t read this film’s tracks.",
                 comment: "Get Info's Video tab, when the file is damaged or not the film its name says."
             ),
-            read: { try MediaDetails(source: FileByteSource(url: $0)) },
+            read: { [editable = canEditFilm] in try FilmRead(url: $0, editable: editable) },
             pane: { $0.makeFilmPane($1) }
         )
+    }
+
+    /// Whether the film's metadata can be changed here: a file on this disk, a share's included, whose
+    /// container turns out to be Matroska or WebM (PLAN.md §M46 ▸ Slice 4).
+    var canEditFilm: Bool {
+        snapshot.entry.path.backend == .local && canEdit
     }
 
     /// A media tab: `reading` while `read` runs off the main thread, then what `pane` makes of its
@@ -74,17 +80,33 @@ extension AttributesController {
         return container
     }
 
-    /// The facts on top, then the tracks.
-    private func makeFilmPane(_ details: MediaDetails) -> NSView {
-        var rows = makeFormatRows(details) + makeProvenanceRows(details)
-        if !details.tracks.isEmpty {
-            let table = MediaTrackTableController(tracks: details.tracks)
-            mediaTrackTable = table
+    /// The facts on top, then the tracks. A Matroska or WebM film's title is a field, and the track
+    /// selected in the list has its fields under it.
+    private func makeFilmPane(_ read: FilmRead) -> NSView {
+        let details = read.details
+        let table = details.tracks.isEmpty ? nil : MediaTrackTableController(tracks: details.tracks)
+        mediaTrackTable = table
+        var editor: FilmMetadataEditor?
+        if let editing = read.editing, let table {
+            editor = FilmMetadataEditor(
+                path: snapshot.entry.path.path,
+                witness: editing.witness,
+                metadata: editing.metadata,
+                table: table
+            )
+        }
+        filmEditor = editor
+        editor?.onChange = { [weak self] in self?.refreshSaveEnabled() }
+
+        var rows = editor.map { [$0.makeTitleRow()] } ?? []
+        rows += makeFormatRows(details) + makeProvenanceRows(details, includesTitle: editor == nil)
+        if let table {
             rows.append(table.makeView(
                 width: AttributesControllerLayout.noteWidth,
                 height: AttributesControllerLayout.mediaTableHeight
             ))
         }
+        rows += editor?.makeTrackRows() ?? []
         return AttributeRow.pane(rows, width: Self.contentWidth)
     }
 
@@ -172,5 +194,35 @@ extension AttributesController {
             content.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             content.bottomAnchor.constraint(equalTo: container.bottomAnchor)
         ])
+    }
+}
+
+/// What the Video tab reads off the main thread: the film's details, and for a Matroska or WebM film
+/// that can be changed here, its metadata as the editor starts from.
+struct FilmRead: Sendable {
+    struct Editing: Sendable {
+        let metadata: MatroskaMetadata
+        /// Taken before the read, so a write while the tab read the film is found at Save.
+        let witness: ArchiveUndoWitness?
+    }
+
+    let details: MediaDetails
+    let editing: Editing?
+
+    init(url: URL, editable: Bool) throws {
+        let witness = ArchiveUndoWitness.current(ofFileAt: url.path)
+        let source = try FileByteSource(url: url)
+        details = try MediaDetails(source: source)
+        guard editable, [.matroska, .webM].contains(details.container),
+              let file = try? MatroskaFile(source: source)
+        else {
+            editing = nil
+            return
+        }
+        // The list's rows are the file's tracks in its order, which the editor relies on.
+        let metadata = MatroskaMetadata(file)
+        editing = metadata.tracks.count == details.tracks.count
+            ? Editing(metadata: metadata, witness: witness)
+            : nil
     }
 }

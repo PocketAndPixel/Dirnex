@@ -4,19 +4,30 @@ import Foundation
 /// once the user has said yes to writing the whole file again.
 extension MatroskaMetadataSave {
     /// Writes the file at `path` again whole with the metadata `edited`, and puts the new file in its
-    /// place. `witness` is the file as it was read, `nil` to skip that check; `undoCopy` is where the old
-    /// file is kept for ⌘Z, `nil` for a rewrite that cannot be undone. `progress` hears the bytes written
-    /// and the new file's length, and stops the rewrite by answering `false`.
+    /// place. `witness` is the file as it was read, `nil` to skip that check. `undoCopy` says where the
+    /// old file is kept for ⌘Z, `nil` for a rewrite that cannot be undone; it is asked just before the
+    /// swap, so the journal's snapshots it names are the ones live then and not when the job was queued.
+    /// `modified` is a modification date to give the new file, for a Save that also set one; `nil` lets
+    /// the date move. `progress` hears the bytes written and the new file's length, and stops the
+    /// rewrite by answering `false`.
     ///
     /// The file is read while the new one is written, outside any coordination, since a film takes
     /// minutes over a share; its stamp is checked again before the swap, so a write made meanwhile is
     /// found and nothing is replaced. An edit that turns out to fit after all is saved in place.
     /// Blocking; call it off the main thread.
+    /// Why a film the user could not write in place is not written whole either, or `nil` when it can
+    /// be: a read-only or locked film is replaced through its folder otherwise, which the folder allows.
+    /// The in-place write meets the same refusal when it opens the film for writing.
+    static func writeRefusal(at path: String) -> Failure? {
+        access(path, W_OK) == 0 ? nil : .failed(.fromErrno(errno, path: .local(path)))
+    }
+
     public static func rewrite(
         _ edited: MatroskaMetadata,
         fileAt path: String,
         expecting witness: ArchiveUndoWitness?,
-        undoCopy: ComparedFileSave.UndoCopy?,
+        undoCopy: () -> ComparedFileSave.UndoCopy?,
+        modified: Date? = nil,
         progress: @escaping (_ written: UInt64, _ total: UInt64) -> Bool = { _, _ in true }
     ) -> Result<Outcome, Failure> {
         // `replaceItemAt` replaces a symlink rather than the file it names.
@@ -33,6 +44,7 @@ extension MatroskaMetadataSave {
             case .inPlace: return saveInPlace(edited, toFileAt: path, expecting: before.witness)
             case let .rewrite(plan): rewrite = plan
             }
+            if let refusal = writeRefusal(at: path) { return .failure(refusal) }
         } catch let refusal as MatroskaEditRefusal {
             return .failure(.refused(refusal))
         } catch {
@@ -54,7 +66,7 @@ extension MatroskaMetadataSave {
             try? FileManager.default.removeItem(at: temporary)
             return .failure(.notReadBack)
         }
-        return swap(temporary, into: path, before: before, undoCopy: undoCopy)
+        return swap(temporary, into: path, before: before, undoCopy: undoCopy(), modified: modified)
     }
 
     /// Puts the rewritten file in place of the old one, keeping the old one for ⌘Z first.
@@ -62,7 +74,8 @@ extension MatroskaMetadataSave {
         _ temporary: URL,
         into path: String,
         before: FileStamp,
-        undoCopy: ComparedFileSave.UndoCopy?
+        undoCopy: ComparedFileSave.UndoCopy?,
+        modified: Date?
     ) -> Result<Outcome, Failure> {
         guard before.matchesFile(at: path) else {
             try? FileManager.default.removeItem(at: temporary)
@@ -88,6 +101,7 @@ extension MatroskaMetadataSave {
             if let snapshot { undoCopy?.store.discard(snapshot.snapshot) }
             return .failure(swapped.flatMap(\.self) ?? .heldByAnotherApp)
         }
+        if let modified { setModification(modified, ofFileAt: path) }
         guard let snapshot, let current = ArchiveUndoWitness.current(ofFileAt: path) else {
             if let snapshot { undoCopy?.store.discard(snapshot.snapshot) }
             return .success(.saved(undo: nil))
@@ -98,6 +112,19 @@ extension MatroskaMetadataSave {
             expected: current,
             restored: snapshot.restored
         )))
+    }
+
+    /// Gives the file at `path` the modification date `date`, leaving its access date alone. Cut to the
+    /// microsecond, as `FileAttributeIO`'s `utimes` cuts it, so the date reads back as Get Info set it.
+    private static func setModification(_ date: Date, ofFileAt path: String) {
+        let interval = date.timeIntervalSince1970
+        let seconds = interval.rounded(.down)
+        let microseconds = Int((interval - seconds) * 1_000_000)
+        var times = [
+            timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)),
+            timespec(tv_sec: Int(seconds), tv_nsec: microseconds * 1000)
+        ]
+        _ = utimensat(AT_FDCWD, path, &times, 0)
     }
 
     /// Whether the rewritten file at `path` reads as the edit asked, with its tracks and its

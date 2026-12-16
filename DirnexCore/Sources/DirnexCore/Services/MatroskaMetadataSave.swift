@@ -34,7 +34,7 @@ public enum MatroskaMetadataSave {
         case cancelled
     }
 
-    public enum Outcome: Equatable {
+    public enum Outcome: Equatable, Sendable {
         /// The edit changes nothing in the file, so nothing was written.
         case unchanged
         /// The edit landed. `undo` reverses it, `nil` where the old file could not be kept.
@@ -84,7 +84,9 @@ public enum MatroskaMetadataSave {
             }
             switch plan {
             case .unchanged: return .success(.unchanged)
-            case .rewrite: return .success(.needsRewrite)
+            case .rewrite:
+                if let refusal = writeRefusal(at: path) { return .failure(refusal) }
+                return .success(.needsRewrite)
             case let .inPlace(patches):
                 return write(
                     patches,

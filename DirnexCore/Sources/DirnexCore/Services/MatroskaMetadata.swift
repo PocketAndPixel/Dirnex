@@ -69,8 +69,9 @@ public struct MatroskaMetadata: Equatable, Sendable {
         self.init(title: file.info.title, tracks: file.tracks.map(Track.init))
     }
 
-    /// The metadata as an edit compares it, with empty strings read as none.
-    var normalized: MatroskaMetadata {
+    /// The metadata as an edit compares it, with empty strings read as none: two values that are equal
+    /// here write the same file.
+    public var normalized: MatroskaMetadata {
         MatroskaMetadata(
             title: title?.isEmpty == true ? nil : title,
             tracks: tracks.map(\.normalized)
