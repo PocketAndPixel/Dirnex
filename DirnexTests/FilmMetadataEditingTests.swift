@@ -210,7 +210,7 @@ struct FilmMetadataEditingTests {
         let date = Date(timeIntervalSince1970: 1_400_000_000.5)
         controller.working.modificationDate = date
 
-        controller.commitAttributes(nil, film: .rewrite(edited))
+        controller.commitAttributes(nil, metadata: .rewrite(edited))
 
         let (job, entry) = try #require(queued.first)
         #expect(queued.count == 1)

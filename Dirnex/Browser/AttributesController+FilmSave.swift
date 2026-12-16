@@ -12,10 +12,10 @@ import DirnexCore
 /// as a job of its own (``MatroskaRewriteJob``): Get Info is app-modal, and over a share a film takes
 /// minutes to write again. The attributes are saved at once, and the rewrite keeps the date they set.
 extension AttributesController {
-    /// What the film's half of a Save came to, for the attributes' half to finish with.
-    enum FilmSave {
-        /// Written in place; the step undoes it.
-        case written(UndoStep)
+    /// What a film's or a photo's half of a Save came to, for the attributes' half to finish with.
+    enum MetadataSave {
+        /// Written in place; the step undoes it, `nil` where the old bytes could not be kept.
+        case written(UndoStep?)
         /// No room in place, and the user said yes: the film is written again whole, after the
         /// attributes, with this metadata.
         case rewrite(MatroskaMetadata)
@@ -35,9 +35,9 @@ extension AttributesController {
             guard let self else { return }
             switch outcome {
             case .success(.unchanged), .success(.saved(undo: nil)):
-                commitAttributes(sender, film: nil)
+                commitAttributes(sender, metadata: nil)
             case let .success(.saved(undo?)):
-                commitAttributes(sender, film: .written(undo))
+                commitAttributes(sender, metadata: .written(undo))
             case .success(.needsRewrite):
                 askRewrite(edited, sender: sender)
             case let .failure(failure):
@@ -85,7 +85,7 @@ extension AttributesController {
         let answer: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard let self else { return }
             if response == .alertFirstButtonReturn {
-                commitAttributes(sender, film: .rewrite(edited))
+                commitAttributes(sender, metadata: .rewrite(edited))
             } else {
                 refreshSaveEnabled()
             }
@@ -97,16 +97,16 @@ extension AttributesController {
         }
     }
 
-    /// Journals what the Save did, the film's step last, and queues a rewrite the user said yes to.
-    /// `attributeSteps` are the attributes' own undo steps; `modified` is a Modified date the panel set,
-    /// for the rewrite to keep.
-    func finishFilm(_ film: FilmSave?, attributeSteps: [UndoStep], modified: Date?) {
+    /// Journals what the Save did, the film's or the photo's step last, and queues a rewrite the user
+    /// said yes to. `attributeSteps` are the attributes' own undo steps; `modified` is a Modified date the
+    /// panel set, for the rewrite to keep.
+    func finishMetadata(_ metadata: MetadataSave?, attributeSteps: [UndoStep], modified: Date?) {
         var steps = attributeSteps
-        if case let .written(step) = film { steps.append(step) }
+        if case let .written(step?) = metadata { steps.append(step) }
         if !steps.isEmpty {
             recordUndo?(UndoRecord(label: .changeAttributes, steps: steps))
         }
-        guard case let .rewrite(edited) = film else { return }
+        guard case let .rewrite(edited) = metadata else { return }
         let path = snapshot.entry.path.path
         enqueueFilmRewrite?(
             MatroskaRewriteJob(

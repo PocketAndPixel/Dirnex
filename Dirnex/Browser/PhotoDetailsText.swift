@@ -16,33 +16,23 @@ enum PhotoDetailsText {
         [words(details), placeAndTime(details), camera(details), picture(details)].filter { !$0.isEmpty }
     }
 
-    /// Title, caption, keywords, rating, creator and copyright: what Slice 5 will let a person edit.
+    /// Title, caption, keywords, rating, creator and copyright: what a person may edit (Slice 5).
     static func words(_ details: PhotoDetails) -> [Field] {
         var fields: [Field] = []
-        add(&fields, String(
-            localized: "Title:",
-            comment: "Get Info's Video, Audio and Image tabs: the title the file gives itself."
-        ), details.title)
-        add(&fields, String(
-            localized: "Caption:",
-            comment: "Get Info's Image tab: the description written for the photo."
-        ), details.caption)
-        add(&fields, String(
-            localized: "Keywords:",
-            comment: "Get Info's Image tab: the words the photo is tagged with, \"harbour, boats\"."
-        ), details.keywords.isEmpty ? nil : details.keywords.joined(separator: ", "))
-        add(&fields, String(
-            localized: "Rating:",
-            comment: "Get Info's Image tab: the photo's rating, in stars."
-        ), details.rating.map(rating))
-        add(&fields, String(
-            localized: "Creator:",
-            comment: "Get Info's Image tab: who took or made the photo."
-        ), details.creators.isEmpty ? nil : details.creators.joined(separator: ", "))
-        add(&fields, String(
-            localized: "Copyright:",
-            comment: "Get Info's Audio and Image tabs: the copyright notice the file carries."
-        ), details.copyright)
+        add(&fields, titleLabel, details.title)
+        add(&fields, captionLabel, details.caption)
+        add(
+            &fields,
+            keywordsLabel,
+            details.keywords.isEmpty ? nil : details.keywords.joined(separator: ", ")
+        )
+        add(&fields, ratingLabel, details.rating.map(rating))
+        add(
+            &fields,
+            creatorLabel,
+            details.creators.isEmpty ? nil : details.creators.joined(separator: ", ")
+        )
+        add(&fields, copyrightLabel, details.copyright)
         return fields
     }
 
@@ -213,12 +203,7 @@ extension PhotoDetailsText {
 
     /// "★★★★☆", or the word for a photo rejected.
     static func rating(_ stars: Int) -> String {
-        guard stars > 0 else {
-            return String(
-                localized: "Rejected",
-                comment: "Get Info's Image tab: the photo's rating says it was rejected (marked as a reject)."
-            )
-        }
+        guard stars > 0 else { return rejectedWord }
         let filled = min(stars, 5)
         return String(repeating: "★", count: filled) + String(repeating: "☆", count: 5 - filled)
     }
@@ -304,6 +289,50 @@ extension PhotoDetailsText {
 
 /// The captions the tab checks for, and the helpers the rows share.
 extension PhotoDetailsText {
+    static var titleLabel: String {
+        String(
+            localized: "Title:",
+            comment: "Get Info's Video, Audio and Image tabs: the title the file gives itself."
+        )
+    }
+
+    static var captionLabel: String {
+        String(
+            localized: "Caption:",
+            comment: "Get Info's Image tab: the description written for the photo."
+        )
+    }
+
+    static var keywordsLabel: String {
+        String(
+            localized: "Keywords:",
+            comment: "Get Info's Image tab: the words the photo is tagged with, \"harbour, boats\"."
+        )
+    }
+
+    static var ratingLabel: String {
+        String(localized: "Rating:", comment: "Get Info's Image tab: the photo's rating, in stars.")
+    }
+
+    static var creatorLabel: String {
+        String(localized: "Creator:", comment: "Get Info's Image tab: who took or made the photo.")
+    }
+
+    static var copyrightLabel: String {
+        String(
+            localized: "Copyright:",
+            comment: "Get Info's Audio and Image tabs: the copyright notice the file carries."
+        )
+    }
+
+    /// The rating of a photo marked as a reject, and the box that marks one.
+    static var rejectedWord: String {
+        String(
+            localized: "Rejected",
+            comment: "Get Info's Image tab: the photo's rating says it was rejected (marked as a reject)."
+        )
+    }
+
     static var takenLabel: String {
         String(localized: "Taken:", comment: "Get Info's Image tab: when the photo was taken.")
     }

@@ -770,6 +770,51 @@ keeps of each, and ImageIO only reads. The app is untouched.
   tests, and its one failure was `RowIconLoaderTests`' thumbnail, a wait that ran out with the corpus run
   beside it. The suite passes alone (5 tests). The defaults domain matched its backup.
 
+**Slice 5, app pass (2026-12-17).** Get Info's Image tab changes a JPEG's or a HEIC's title, caption,
+keywords, rating, creator, copyright, date taken and place, on this Mac or a mounted share. Save writes
+them beside the attributes, as one undo.
+
+- **The tab** (`PhotoMetadataEditor`). Fields come for a local file whose first bytes the core can edit
+  (`PhotoMetadataSave.canEdit`); any other picture keeps Slice 3's rows. Title and Copyright are one line
+  and Caption three; Keywords and Creator are token fields split at a comma; Rating is five stars and a
+  Rejected box. The camera and the picture stay rows under the fields.
+- **The date** (`PhotoMetadataEditor+When`): a box, a picker showing the clock as written, and a zone
+  pop-up offering no zone, every hour from −12 to +14, the twelve zones on a half or a quarter hour, and
+  the file's own offset. A new zone keeps the clock. A date read without a time of day is written with
+  one only once the picker is touched, and a photo with no date starts the picker at its modification
+  date.
+- **The place**: one field, which takes decimal degrees, hemispheres, or degrees, minutes and seconds,
+  as the maps copy them, and a Chinese or Japanese comma (`PhotoLocation(coordinates:)`, in the core).
+  Under it is the place in degrees with its altitude; text that names no place is named in orange and
+  turns Save off. A new place has no altitude. Show in Maps follows the field.
+- **Save** (`AttributesController+PhotoSave`). The photo first, off the main thread, through the core's
+  save with ImageIO as its reader (`PhotoRead.details(at:)`). Then the attributes go over what the write
+  left, in one `.changeAttributes` record with the photo's step last, as a film's (Slice 4). `FilmSave`
+  is `MetadataSave` now and carries both. The undo store is the pane's to give (`photoUndoCopy`), so a
+  test cannot reach the developer's own.
+- **The undo needed a core change.** The attributes' undo puts back the date the photo's write left
+  through a `Date` and `utimes`, and `restoreSavedFile`'s exact witness then refused the photo's step.
+  An in-place exchange now allows 2 µs, as `FileStamp.matchesFile` does
+  (`ArchiveUndoWitness.closelyMatchesFile`); a millisecond is still refused.
+- **Live, in part**, in `build/live-copy` on made-up pictures written by ImageIO. A JPEG's Image tab drew
+  its fields with the values read: the title, keywords and creator as tokens, four stars, the date in
+  GMT+2, the place with its altitude and Show in Maps, and the camera rows under them, with the pane
+  scrolling to the colour row. Typing a title, a caption and a copyright turned Save on.
+  - **Not seen:** the place field, the zone pop-up, Save and ⌘Z. This session's own window lay over the
+    copy's, and every later press was refused (LIVE-VERIFICATION.md). The tests drive each through the
+    same controller.
+  - tccd logged no request. The preview cache, the undo store (empty) and the defaults domain were put
+    back as found, and the copy's domain was removed.
+- **Tests:** `PhotoMetadataEditingTests` (5) and `PhotoMetadataEditingWordsTests` (2) save through the
+  real controller and read the JPEG or the HEIC back through ImageIO; `PhotoLocationParsingTests` (4);
+  and one more in `SavedFileUndoTests`.
+- **Negative controls:** without the 2 µs allowance, the Save with a Modified date failed its undo and
+  its redo; with the photo's step first in the record, the test's order check failed. The core test for
+  the allowance failed before the change.
+- **Checks:** `swift test` passed (6 682). Both linters are clean, the four scripts pass, and
+  `check_localization_keys.py` found all 1 521 keys. The ten new strings are in all 13 languages. The full
+  `xcodebuild test` passed 3 004 tests. The defaults domain matched its backup.
+
 ### Still open
 
 Everything through M45 is shipped, and the record of it — the milestone checklists, the dated

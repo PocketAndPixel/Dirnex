@@ -35,6 +35,9 @@ final class AttributesController: NSViewController {
     var photoFields: [PhotoDetailsText.Field]?
     /// Where the Image tab's Show in Maps goes, once the file has been read and named a place.
     var mapsURL: URL?
+    /// The Image tab's editing half, once a JPEG or a HEIC has been read (``PhotoMetadataEditor``). Save
+    /// writes its edit first (``AttributesController+PhotoSave``).
+    var photoEditor: PhotoMetadataEditor?
 
     /// The ACL as the Sharing tab currently has it, or what was read when that tab built no editor.
     var workingAccessControlList: AccessControlList {
@@ -79,6 +82,10 @@ final class AttributesController: NSViewController {
     /// Hand a film rewrite to the window's operation queue — set by the pane. Writing a film again
     /// whole takes minutes over a share, and the sheet is app-modal (PLAN.md §M46 ▸ Slice 4).
     var enqueueFilmRewrite: ((MatroskaRewriteJob, FileEntry) -> Void)?
+    /// Where a photo's old bytes are kept for ⌘Z — set by the pane to the app's undo store. Unset, a
+    /// photo's save cannot be undone, which keeps a test away from the developer's own store
+    /// (``ArchiveUndoStorage/Request``).
+    var photoUndoCopy: (@Sendable () -> ComparedFileSave.UndoCopy?)?
 
     /// The footer's "Apply to enclosed items" control, present only for a directory — there is
     /// nothing enclosed in a file. Retained for the sheet's lifetime; `NSControl.target` is weak.

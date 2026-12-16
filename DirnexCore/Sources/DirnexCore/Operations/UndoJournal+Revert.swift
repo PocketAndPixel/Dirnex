@@ -313,7 +313,9 @@ extension UndoJournal {
         expecting expected: ArchiveUndoWitness,
         inPlace: Bool
     ) -> VFSError? {
-        guard expected.matchesFile(at: archive.path) else {
+        let unchanged = inPlace
+            ? expected.closelyMatchesFile(at: archive.path) : expected.matchesFile(at: archive.path)
+        guard unchanged else {
             return .unsupported(.archiveChangedSinceRewrite(archive: archive.lastComponent))
         }
         do {

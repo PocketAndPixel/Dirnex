@@ -161,6 +161,7 @@ extension PanelViewController {
             controller.enqueueFilmRewrite = { [weak self] job, film in
                 self?.enqueueFilmRewrite(job, film: film)
             }
+            controller.photoUndoCopy = { ArchiveUndoStorage.request().undoCopy }
             presentAsMovableWindow(controller)
         } catch {
             presentUnreadable(named: entry.name, error: error)

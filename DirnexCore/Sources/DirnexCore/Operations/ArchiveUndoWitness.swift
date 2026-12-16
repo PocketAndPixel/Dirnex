@@ -47,4 +47,16 @@ public struct ArchiveUndoWitness: Sendable, Equatable, Codable {
     public func matchesFile(at path: String) -> Bool {
         Self.current(ofFileAt: path) == self
     }
+
+    /// Whether the file at `path` has this size and a modification time within two microseconds of this
+    /// one: the check an undo that writes a saved file back in place makes.
+    ///
+    /// Get Info's undo of a Save that changed a photo and its Modified date puts back the date the photo's
+    /// write left before the photo's own step runs, and puts it back through a `Date` and `utimes`, which
+    /// keeps whole microseconds (PLAN.md §M46 ▸ Slice 5; ``FileStamp/matchesFile(at:)`` allows the same
+    /// for a film). A write by anyone else moves the time by far more.
+    public func closelyMatchesFile(at path: String) -> Bool {
+        guard let current = Self.current(ofFileAt: path), current.byteSize == byteSize else { return false }
+        return abs(current.modified.timeIntervalSince(modified)) < 0.000_002
+    }
 }

@@ -158,9 +158,7 @@ struct PhotoTabTests {
         let container = try #require(tabs.tabViewItems.last?.view)
         let buttons = views(in: container).compactMap { $0 as? NSButton }
         #expect(
-            buttons.count == 1 && buttons.first?.action == #selector(
-                AttributesController.showPhotoInMaps(_:)
-            )
+            buttons.count { $0.action == #selector(AttributesController.showPhotoInMaps(_:)) } == 1
         )
     }
 

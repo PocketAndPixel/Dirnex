@@ -564,6 +564,14 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   and System Events needs assistive access the shell lacks. A display-scope `left_click_drag` moved
   it, which needs full-screen control and Oleg's approval. To check only that a saved frame comes
   back, quit the app and seed `NSWindow Frame <name>` with `defaults write` instead.
+- **A window of another app lying over the copy's stops every background press, presses by element
+  included, and this session's own window can be the one.** Seen 2026-12-17 on Get Info in
+  `build/live-copy`, with Oleg in a full-screen Space. The first steps worked: the Image tab, and typing
+  into the focused title, the caption and an empty field. Then every click, key and press by element
+  index was refused as belonging to "a different process", and `app_focus` was refused whenever the copy
+  was in front. `CGWindowListCopyWindowInfo` at the window's points named the Claude window above it. A
+  field that holds text but not the focus took no typing either. Read the window order before a run that
+  needs more than the focused field, and plan the rest for Oleg's hands.
 - **A drag out to another app can be driven with full-screen control, one way.** Measured 2026-10-24
   dragging rows from Dirnex into a Finder window: `left_click_drag` from a row to the target ran a
   real drag session, and Finder took the drop and the promise was fulfilled. Pressing the button,

@@ -1143,6 +1143,7 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info: change a Matroska film's title and tracks (Video tab) | yes<sup>abc</sup> | not checked<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | n/a | no<sup>abc</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a song's tags and sound (Audio tab) | yes<sup>aba</sup> | yes, limited<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a photo's camera, date, place and words (Image tab) | yes<sup>abb</sup> | yes, limited<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | n/a | no<sup>abb</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: change a JPEG's or a HEIC's words, date and place (Image tab) | yes<sup>abd</sup> | not checked<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | n/a | no<sup>abd</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Privilege escalation for a root-only change | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes | yes |
 | Finder tags (`⌃T`, tag dots) | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Cloud sync badges | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | no<sup>ooo</sup> | yes | yes |
@@ -1370,6 +1371,14 @@ write through a local path, so a mounted share takes them too. A cloud mount's d
 take them as any local write, but no write to a provider's file has been checked. A server's film gets
 no fields: the core's writer patches and rewrites a file on this Mac, and M46 scheduled no remote
 slice.
+
+<sup>abd</sup> A JPEG's or a HEIC's title, caption, keywords, rating, creator, copyright, date taken with its
+zone, and place (PLAN.md §M46 Slice 5). The core writes every copy the file keeps of each (EXIF, XMP and
+IPTC) in place, and ImageIO reads the file back before the save counts; ⌘Z puts the old bytes back while
+they fit the archive undo budget. Any other picture keeps the read-only rows, a PNG and a RAW file among
+them. The write goes through a local path, so a mounted share takes it too. A cloud mount's downloaded
+photo should take it as any local write, but no write to a provider's file has been checked. A server's
+photo gets no fields, as a film's (<sup>abc</sup>), and a Photos original no tab (<sup>abb</sup>).
 
 ## 6. Transfer behaviour
 

@@ -18877,7 +18877,7 @@
       }
     },
     "Another app has “%@” open and didn’t let go of it. Close it there and try again.": {
-      "comment": "A film's metadata was not saved: an app with the file open kept it. %@ is its name.",
+      "comment": "Film or photo metadata not saved: an app with the file open kept it. %@ is its name.",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -41803,6 +41803,95 @@
         }
       }
     },
+    "Latitude, longitude": {
+      "comment": "Get Info's Image tab: placeholder of the place field, which takes \"48.8582, 2.2945\".",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Breitengrad, Längengrad"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latitude, longitude"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latitud, longitud"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latitude, longitude"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latitudine, longitudine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "緯度、経度"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위도, 경도"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Breedtegraad, lengtegraad"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Szerokość, długość geograficzna"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latitude, longitude"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Широта, долгота"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Широта, довгота"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "纬度，经度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "緯度，經度"
+          }
+        }
+      }
+    },
     "Lens:": {
       "comment": "Get Info's Image tab: the lens the photo was taken with.",
       "localizations": {
@@ -42070,6 +42159,95 @@
         }
       }
     },
+    "No time zone": {
+      "comment": "Get Info's Image tab: the zone pop-up's item for a date taken that names no zone.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Zeitzone"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No time zone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin zona horaria"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun fuseau horaire"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun fuso orario"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイムゾーンなし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시간대 없음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen tijdzone"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bez strefy czasowej"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem fuso horário"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без часового пояса"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без часового поясу"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无时区"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無時區"
+          }
+        }
+      }
+    },
     "No title": {
       "comment": "Get Info's Video tab: placeholder of the title field, for a film that names none.",
       "localizations": {
@@ -42248,6 +42426,95 @@
         }
       }
     },
+    "Not a place, like “48.8582, 2.2945”": {
+      "comment": "Get Info's Image tab: under a place field holding something that is not coordinates.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Koordinaten wie „48.8582, 2.2945“"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a place, like “48.8582, 2.2945”"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No son coordenadas como “48.8582, 2.2945”"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas des coordonnées comme « 48.8582, 2.2945 »"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non sono coordinate come “48.8582, 2.2945”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“48.8582, 2.2945” のような座標ではありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“48.8582, 2.2945” 같은 좌표가 아닙니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen coördinaten zoals ‘48.8582, 2.2945’"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To nie są współrzędne, jak „48.8582, 2.2945”"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não são coordenadas como “48.8582, 2.2945”"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не координаты вроде «48.8582, 2.2945»"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це не координати на кшталт «48.8582, 2.2945»"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不是坐标，例如“48.8582, 2.2945”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不是座標，例如「48.8582, 2.2945」"
+          }
+        }
+      }
+    },
     "Off": {
       "comment": "Quick View subtitle menu and button: no subtitles show.",
       "localizations": {
@@ -42333,6 +42600,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "關閉"
+          }
+        }
+      }
+    },
+    "Only a JPEG’s or a HEIC’s details can be changed, and this picture is neither.": {
+      "comment": "A photo's metadata was not saved: the file is not a JPEG or a HEIC.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur die Details eines JPEG- oder HEIC-Bildes lassen sich ändern, und dieses Bild ist keines von beiden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only a JPEG’s or a HEIC’s details can be changed, and this picture is neither."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo se pueden cambiar los detalles de una imagen JPEG o HEIC, y esta no es ninguna de las dos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seuls les détails d’une image JPEG ou HEIC peuvent être modifiés, et cette image n’est ni l’un ni l’autre."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si possono modificare solo i dettagli di un’immagine JPEG o HEIC, e questa non è né l’una né l’altra."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細を変更できるのは JPEG または HEIC の画像だけで、この画像はどちらでもありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세부 정보는 JPEG 또는 HEIC 이미지에서만 변경할 수 있는데, 이 이미지는 둘 다 아닙니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alleen de details van een JPEG- of HEIC-afbeelding kunnen worden gewijzigd, en deze afbeelding is geen van beide."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmienić można tylko szczegóły obrazu JPEG lub HEIC, a ten obraz nie jest żadnym z nich."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só é possível alterar os detalhes de uma imagem JPEG ou HEIC, e esta imagem não é nenhuma das duas."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить сведения можно только у изображения JPEG или HEIC, а это изображение — ни то, ни другое."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Змінити відомості можна лише в зображенні JPEG або HEIC, а це зображення — ні те, ні інше."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只能更改 JPEG 或 HEIC 图像的详细信息，而此图像两者都不是。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只能更改 JPEG 或 HEIC 影像的詳細資訊，而此影像兩者皆非。"
           }
         }
       }
@@ -44473,6 +44829,451 @@
         }
       }
     },
+    "The picture keeps its details in a way Dirnex doesn’t write, such as in a sequence of pictures.": {
+      "comment": "A photo's metadata was not saved: a HEIF with a picture sequence, or metadata stored oddly.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Bild speichert seine Details auf eine Weise, die Dirnex nicht schreibt, etwa in einer Bildfolge."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The picture keeps its details in a way Dirnex doesn’t write, such as in a sequence of pictures."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La imagen guarda sus detalles de una forma que Dirnex no escribe, por ejemplo en una secuencia de imágenes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’image conserve ses détails d’une manière que Dirnex n’écrit pas, par exemple dans une séquence d’images."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’immagine conserva i suoi dettagli in un modo che Dirnex non scrive, ad esempio in una sequenza di immagini."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この画像は、画像シーケンス内など、Dirnex が書き込まない方法で詳細を保持しています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 이미지는 이미지 시퀀스 안처럼 Dirnex가 쓰지 않는 방식으로 세부 정보를 저장합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De afbeelding bewaart haar details op een manier die Dirnex niet schrijft, bijvoorbeeld in een reeks afbeeldingen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obraz przechowuje szczegóły w sposób, którego Dirnex nie zapisuje, na przykład w sekwencji obrazów."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A imagem guarda seus detalhes de um jeito que o Dirnex não grava, como em uma sequência de imagens."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изображение хранит сведения так, как Dirnex не записывает, — например, в последовательности изображений."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зображення зберігає відомості так, як Dirnex не записує, — наприклад, у послідовності зображень."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此图像以 Dirnex 不写入的方式保存详细信息，例如在图像序列中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此影像以 Dirnex 不寫入的方式儲存詳細資訊，例如在影像序列中。"
+          }
+        }
+      }
+    },
+    "The picture’s details would no longer fit in the 64 KB a JPEG keeps for them.": {
+      "comment": "A photo's metadata was not saved: an EXIF, XMP or IPTC block would pass 64 KB.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Details des Bildes passten nicht mehr in die 64 KB, die ein JPEG dafür vorsieht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The picture’s details would no longer fit in the 64 KB a JPEG keeps for them."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los detalles de la imagen ya no cabrían en los 64 KB que un JPEG reserva para ellos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les détails de l’image ne tiendraient plus dans les 64 Ko qu’un JPEG leur réserve."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I dettagli dell’immagine non starebbero più nei 64 KB che un JPEG riserva loro."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像の詳細が、JPEG がそのために確保している 64 KB に収まらなくなります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지의 세부 정보가 JPEG가 이를 위해 두는 64KB에 더 이상 들어가지 않습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De details van de afbeelding zouden niet meer passen in de 64 KB die een JPEG ervoor heeft."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Szczegóły obrazu nie zmieściłyby się już w 64 KB, które JPEG na nie przeznacza."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os detalhes da imagem não caberiam mais nos 64 KB que um JPEG reserva para eles."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сведения об изображении больше не поместятся в 64 КБ, которые JPEG отводит для них."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відомості про зображення більше не вмістяться в 64 КБ, які JPEG відводить для них."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图像的详细信息将超出 JPEG 为其预留的 64 KB。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影像的詳細資訊將超出 JPEG 為其預留的 64 KB。"
+          }
+        }
+      }
+    },
+    "The picture’s EXIF data is damaged, so it is left as it is.": {
+      "comment": "A photo's metadata was not saved: its EXIF block does not read.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die EXIF-Daten des Bildes sind beschädigt. Es bleibt daher unverändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The picture’s EXIF data is damaged, so it is left as it is."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los datos EXIF de la imagen están dañados, así que se deja como está."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les données EXIF de l’image sont endommagées ; elle est donc laissée telle quelle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I dati EXIF dell’immagine sono danneggiati, quindi resta com’è."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像の EXIF データが破損しているため、変更しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지의 EXIF 데이터가 손상되어 그대로 둡니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De EXIF-gegevens van de afbeelding zijn beschadigd, dus blijft ze zoals ze is."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dane EXIF obrazu są uszkodzone, więc pozostaje on bez zmian."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os dados EXIF da imagem estão danificados, então ela fica como está."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные EXIF изображения повреждены, поэтому оно оставлено как есть."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дані EXIF зображення пошкоджено, тому його залишено як є."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图像的 EXIF 数据已损坏，因此保持原样。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影像的 EXIF 資料已損毀，因此保持原狀。"
+          }
+        }
+      }
+    },
+    "The picture’s IPTC data is damaged, so it is left as it is.": {
+      "comment": "A photo's metadata was not saved: its IPTC records do not read.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die IPTC-Daten des Bildes sind beschädigt. Es bleibt daher unverändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The picture’s IPTC data is damaged, so it is left as it is."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los datos IPTC de la imagen están dañados, así que se deja como está."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les données IPTC de l’image sont endommagées ; elle est donc laissée telle quelle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I dati IPTC dell’immagine sono danneggiati, quindi resta com’è."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像の IPTC データが破損しているため、変更しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지의 IPTC 데이터가 손상되어 그대로 둡니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De IPTC-gegevens van de afbeelding zijn beschadigd, dus blijft ze zoals ze is."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dane IPTC obrazu są uszkodzone, więc pozostaje on bez zmian."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os dados IPTC da imagem estão danificados, então ela fica como está."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные IPTC изображения повреждены, поэтому оно оставлено как есть."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дані IPTC зображення пошкоджено, тому його залишено як є."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图像的 IPTC 数据已损坏，因此保持原样。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影像的 IPTC 資料已損毀，因此保持原狀。"
+          }
+        }
+      }
+    },
+    "The picture’s XMP data is damaged, so it is left as it is.": {
+      "comment": "A photo's metadata was not saved: its XMP packet does not read.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die XMP-Daten des Bildes sind beschädigt. Es bleibt daher unverändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The picture’s XMP data is damaged, so it is left as it is."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los datos XMP de la imagen están dañados, así que se deja como está."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les données XMP de l’image sont endommagées ; elle est donc laissée telle quelle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I dati XMP dell’immagine sono danneggiati, quindi resta com’è."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像の XMP データが破損しているため、変更しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미지의 XMP 데이터가 손상되어 그대로 둡니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De XMP-gegevens van de afbeelding zijn beschadigd, dus blijft ze zoals ze is."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dane XMP obrazu są uszkodzone, więc pozostaje on bez zmian."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os dados XMP da imagem estão danificados, então ela fica como está."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные XMP изображения повреждены, поэтому оно оставлено как есть."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дані XMP зображення пошкоджено, тому його залишено як є."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图像的 XMP 数据已损坏，因此保持原样。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影像的 XMP 資料已損毀，因此保持原狀。"
+          }
+        }
+      }
+    },
     "The title or a track’s name is too long to write.": {
       "comment": "A film's metadata was not saved: a title or name over 64 KB.",
       "localizations": {
@@ -45545,8 +46346,97 @@
         }
       }
     },
+    "“%@” can no longer be read as a picture.": {
+      "comment": "A photo's metadata was not saved: the file no longer reads as a picture. %@ is its name.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ kann nicht mehr als Bild gelesen werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” can no longer be read as a picture."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” ya no se puede leer como imagen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » ne peut plus être lu comme une image."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” non può più essere letto come immagine."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”はもう画像として読み込めません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”을(를) 더 이상 이미지로 읽을 수 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’ kan niet meer als afbeelding worden gelezen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@” nie daje się już odczytać jako obraz."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” não pode mais ser lido como imagem."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» больше не читается как изображение."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» більше не читається як зображення."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”无法再作为图像读取。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」無法再作為影像讀取。"
+          }
+        }
+      }
+    },
     "“%@” didn’t read back as changed, so it was put back as it was.": {
-      "comment": "A film's metadata was written, read back wrong, and undone. %@ is its name.",
+      "comment": "A film's or a photo's metadata was written, read back wrong, and undone. %@ is its name.",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -45635,7 +46525,7 @@
       }
     },
     "“%@” has changed since Get Info read it. Open Get Info again to change it as it is now.": {
-      "comment": "A film's metadata was not saved: the file was written to after Get Info read it. %@ is its name.",
+      "comment": "Film or photo metadata not saved: the file changed after Get Info read it. %@ is its name.",
       "localizations": {
         "de": {
           "stringUnit": {

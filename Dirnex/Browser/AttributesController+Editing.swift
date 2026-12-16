@@ -77,8 +77,9 @@ extension AttributesController {
             || accessControlListChanged
             || recursiveOptions?.isRecursive == true
             || filmEditor?.hasChanges == true
+            || photoEditor?.hasChanges == true
         saveButton?.isEnabled = changed && accessControlTable?.isValid != false
-            && filmEditor?.isValid != false
+            && filmEditor?.isValid != false && photoEditor?.isValid != false
     }
 
     // MARK: - Recursion
@@ -111,28 +112,35 @@ extension AttributesController {
     /// empty diff just closes; a root-only change (a system-immutable file) is refused with an
     /// explanation rather than the bare `EPERM` it would otherwise hit.
     ///
-    /// A film the Video tab changed is written first (``AttributesController+FilmSave``), and this
-    /// goes on from there.
+    /// A film the Video tab changed, or a photo the Image tab changed, is written first
+    /// (``AttributesController+FilmSave``, ``AttributesController+PhotoSave``), and this goes on from
+    /// there.
     @objc func saveAttributes(_ sender: Any?) {
+        // A field still being typed in hands over what it holds, a token field its last token.
+        view.window?.makeFirstResponder(nil)
         if let editor = filmEditor, editor.hasChanges {
             saveFilm(editor, sender: sender)
             return
         }
-        commitAttributes(sender, film: nil)
+        if let editor = photoEditor, editor.hasChanges {
+            savePhoto(editor, sender: sender)
+            return
+        }
+        commitAttributes(sender, metadata: nil)
     }
 
-    /// The attributes' half of Save, after the film's half when there was one.
-    func commitAttributes(_ sender: Any?, film: FilmSave?) {
+    /// The attributes' half of Save, after the film's or the photo's half when there was one.
+    func commitAttributes(_ sender: Any?, metadata: MetadataSave?) {
         var old = snapshot.attributes
         var new = working
-        // The film's write moved the modification date. The panel's edits go over the attributes as
-        // the write left them, so a date nobody touched is not set back, and ⌘Z puts back the one the
-        // write left for the film's own undo to find.
-        if case .written = film, let reread = try? FileAttributeIO.read(at: snapshot.entry.path).attributes {
+        // The film's or the photo's write moved the modification date. The panel's edits go over the
+        // attributes as the write left them, so a date nobody touched is not set back, and ⌘Z puts back
+        // the one the write left for the file's own undo to find.
+        if case .written = metadata, let reread = try? FileAttributeIO.read(at: snapshot.entry.path).attributes {
             new = AttributeDiff(from: old, to: working).applied(to: reread)
             old = reread
         }
-        if case .rewrite = film, !filmIsAsRead() {
+        if case .rewrite = metadata, !filmIsAsRead() {
             presentFilmFailure(.changedSinceRead)
             return
         }
@@ -146,14 +154,14 @@ extension AttributesController {
         // item on screen and everything under it are one operation with one undo record. Doing the
         // root here and the tree there would take two Cmd+Z to reverse one gesture. It comes before
         // the empty-diff check because the ticked box is a request even with nothing edited. A
-        // folder has no Video tab, so no film comes this way.
+        // folder has no Video or Image tab, so no film or photo comes this way.
         if let job = recursiveJob() {
             confirmRecursive(job, sender)
             return
         }
         guard !diff.isEmpty || aclChanged else {
-            finishFilm(film, attributeSteps: [], modified: nil)
-            if film != nil { onApplied?() }
+            finishMetadata(metadata, attributeSteps: [], modified: nil)
+            if metadata != nil { onApplied?() }
             dismiss(sender)
             return
         }
@@ -164,9 +172,10 @@ extension AttributesController {
         // A change that needs root — a file the user does not own, or a system-immutable one they do
         // — is offered the escalation instead of refused (Slice 5): the same edit, run as an
         // administrator. The dialog builds the elevated command from this exact diff and ACL. The
-        // film's half is journaled, or queued, on its own first: the escalation keeps its own record.
+        // film's or the photo's half is journaled, or queued, on its own first: the escalation keeps its
+        // own record.
         guard reasons.isEmpty else {
-            finishFilm(film, attributeSteps: [], modified: nil)
+            finishMetadata(metadata, attributeSteps: [], modified: nil)
             presentEscalation(
                 diff: diff,
                 old: old,
@@ -197,13 +206,17 @@ extension AttributesController {
                     ? (old: snapshot.accessControlList, new: newList)
                     : nil
             )
-            finishFilm(film, attributeSteps: record?.steps ?? [], modified: diff.modificationDate)
+            finishMetadata(
+                metadata,
+                attributeSteps: record?.steps ?? [],
+                modified: diff.modificationDate
+            )
             onApplied?()
             dismiss(sender)
         } catch {
-            // The film's half landed whatever the attributes did, so ⌘Z still reaches it.
-            finishFilm(film, attributeSteps: [], modified: nil)
-            if film != nil { onApplied?() }
+            // The film's or the photo's half landed whatever the attributes did, so ⌘Z still reaches it.
+            finishMetadata(metadata, attributeSteps: [], modified: nil)
+            if metadata != nil { onApplied?() }
             presentApplyFailure(error)
         }
     }

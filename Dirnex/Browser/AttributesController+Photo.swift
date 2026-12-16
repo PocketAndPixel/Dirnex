@@ -39,22 +39,31 @@ extension AttributesController {
                 localized: "Couldn’t read this picture’s details.",
                 comment: "Get Info's Image tab, when the file is damaged or not the picture its name says."
             ),
-            read: PhotoRead.init(url:),
-            pane: { $0.makePhotoPane($1.details) }
+            read: { [editable = canEditPhoto] in try PhotoRead(url: $0, editable: editable) },
+            pane: { $0.makePhotoPane($1) }
         )
     }
 
-    /// The rows in their groups, a line between two groups, and Show in Maps under the place.
-    private func makePhotoPane(_ details: PhotoDetails) -> NSView {
+    /// Whether the photo's metadata can be changed here: a file on this disk, a share's included, whose
+    /// bytes turn out to be a JPEG or a HEIC (PLAN.md §M46 ▸ Slice 5).
+    var canEditPhoto: Bool {
+        snapshot.entry.path.backend == .local && canEdit
+    }
+
+    /// The rows in their groups, a line between two groups, and Show in Maps under the place. A JPEG or
+    /// a HEIC that can be changed here has fields for its words, date and place instead of their rows.
+    private func makePhotoPane(_ read: PhotoRead) -> NSView {
+        let details = read.details
         let sections = PhotoDetailsText.sections(details)
         photoFields = sections.flatMap(\.self)
+        if let editing = read.editing {
+            return makePhotoEditingPane(details, editing: editing)
+        }
         var rows: [NSView] = []
         for section in sections {
             if !rows.isEmpty { rows.append(AttributeRow.separator()) }
             for field in section {
-                let value = AttributeRow.valueField(SoundDetailsText.oneLine(field.value))
-                value.toolTip = field.value
-                rows.append(AttributeRow.make(label: field.label, field: value))
+                rows.append(Self.photoRow(field))
                 if field.label == PhotoDetailsText.placeLabel, let location = details.location {
                     rows.append(AttributeRow.make(label: "", control: mapsButton(for: location)))
                 }
@@ -63,8 +72,41 @@ extension AttributesController {
         return AttributeRow.pane(rows, width: Self.contentWidth)
     }
 
+    /// The words, the date and the place as fields, then the camera's and the picture's rows.
+    private func makePhotoEditingPane(_ details: PhotoDetails, editing: PhotoRead.Editing) -> NSView {
+        let editor = PhotoMetadataEditor(
+            path: snapshot.entry.path.path,
+            witness: editing.witness,
+            metadata: editing.metadata,
+            fallbackDate: snapshot.attributes.modificationDate
+        )
+        photoEditor = editor
+        editor.onChange = { [weak self] in self?.refreshSaveEnabled() }
+        let maps = mapsButton(for: details.location)
+        let name = snapshot.entry.name
+        editor.onPlaceChange = { [weak self, weak maps] place in
+            self?.mapsURL = place.flatMap { PhotoDetailsText.mapsURL($0, name: name) }
+            maps?.isEnabled = place != nil
+        }
+        var rows = editor.makeWordRows()
+        rows.append(AttributeRow.separator())
+        rows += editor.makeWhenRows(maps: maps)
+        for section in [PhotoDetailsText.camera(details), PhotoDetailsText.picture(details)] where !section.isEmpty {
+            rows.append(AttributeRow.separator())
+            rows += section.map(Self.photoRow)
+        }
+        return AttributeRow.pane(rows, width: Self.contentWidth)
+    }
+
+    /// A row of the tab, its value on one line with the whole of it in the tooltip.
+    private static func photoRow(_ field: PhotoDetailsText.Field) -> NSView {
+        let value = AttributeRow.valueField(SoundDetailsText.oneLine(field.value))
+        value.toolTip = field.value
+        return AttributeRow.make(label: field.label, field: value)
+    }
+
     /// The button that opens the place in Maps.
-    private func mapsButton(for location: PhotoLocation) -> NSButton {
+    private func mapsButton(for location: PhotoLocation?) -> NSButton {
         let button = NSButton(
             title: String(
                 localized: "Show in Maps",
@@ -76,7 +118,7 @@ extension AttributesController {
         button.bezelStyle = .push
         button.controlSize = .small
         button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        mapsURL = PhotoDetailsText.mapsURL(location, name: snapshot.entry.name)
+        mapsURL = location.flatMap { PhotoDetailsText.mapsURL($0, name: snapshot.entry.name) }
         return button
     }
 
@@ -87,16 +129,33 @@ extension AttributesController {
 }
 
 /// What the Image tab reads off the main thread: ImageIO's answer for the picture shown, read into the
-/// core's terms there, so no dictionary crosses to the main thread.
-private struct PhotoRead: Sendable {
-    let details: PhotoDetails
+/// core's terms there, so no dictionary crosses to the main thread; and for a JPEG or a HEIC that can be
+/// changed here, its metadata as the editor starts from.
+struct PhotoRead: Sendable {
+    struct Editing: Sendable {
+        let metadata: PhotoMetadata
+        /// Taken before the read, so a write while the tab read the photo is found at Save.
+        let witness: ArchiveUndoWitness?
+    }
 
-    init(url: URL) throws {
+    let details: PhotoDetails
+    let editing: Editing?
+
+    init(url: URL, editable: Bool) throws {
+        let witness = ArchiveUndoWitness.current(ofFileAt: url.path)
+        guard let details = Self.details(at: url) else { throw CocoaError(.fileReadCorruptFile) }
+        self.details = details
+        editing = editable && PhotoMetadataSave.canEdit(fileAt: url.path)
+            ? Editing(metadata: PhotoMetadata(details), witness: witness)
+            : nil
+    }
+
+    /// ImageIO's reading of the picture at `url`, `nil` where it reads none. The save reads the photo
+    /// back through this too, so a save lands only where the tab will read it as asked.
+    static func details(at url: URL) -> PhotoDetails? {
         // No cache: the tab reads the headers once and never draws the picture.
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, options) else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, options) else { return nil }
         let count = CGImageSourceGetCount(source)
         // A HEIF's picture is its primary one, which need not be the first.
         let index = CGImageSourceGetPrimaryImageIndex(source)
@@ -104,9 +163,9 @@ private struct PhotoRead: Sendable {
               let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [
                   String: Any
               ]
-        else { throw CocoaError(.fileReadCorruptFile) }
+        else { return nil }
         let contents = CGImageSourceCopyProperties(source, nil) as? [String: Any] ?? [:]
-        details = PhotoDetails(
+        return PhotoDetails(
             properties: properties,
             fileContents: contents,
             imageIndex: index,
