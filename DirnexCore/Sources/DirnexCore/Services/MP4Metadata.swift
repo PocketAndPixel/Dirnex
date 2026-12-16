@@ -22,7 +22,7 @@ struct MP4Metadata {
 
     /// iTunes' items that fill `MediaTags`' fields, `©nam` and its kin. `trkn`, `disk` and `gnre` are
     /// numbers and are read apart.
-    private static let fields: [String: MediaTagsBuilder.Field] = [
+    static let fields: [String: MediaTagsBuilder.Field] = [
         "©nam": .title, "©ART": .artist, "©alb": .album, "aART": .albumArtist, "©day": .date,
         "©gen": .genre, "©wrt": .composer, "©cmt": .comment, "cprt": .copyright, "©cpy": .copyright
     ]
@@ -37,7 +37,7 @@ struct MP4Metadata {
     ]
 
     /// QuickTime's keys that fill a field.
-    private static let keyedFields: [String: MediaTagsBuilder.Field] = [
+    static let keyedFields: [String: MediaTagsBuilder.Field] = [
         "com.apple.quicktime.title": .title, "com.apple.quicktime.artist": .artist,
         "com.apple.quicktime.author": .artist, "com.apple.quicktime.album": .album,
         "com.apple.quicktime.genre": .genre, "com.apple.quicktime.comment": .comment,
@@ -47,6 +47,9 @@ struct MP4Metadata {
 
     /// The largest item read for its text.
     private static let textLimit: UInt64 = 1024 * 1024
+
+    /// No tags yet: what an editor reads one item into (PLAN.md §M46 ▸ Slice 6).
+    init() {}
 
     /// The tags in `movie`, a `moov` box's children.
     init(movie: [MP4Box], reader: inout MP4BoxReader) throws {
@@ -99,7 +102,7 @@ struct MP4Metadata {
     }
 
     /// A `keys` box's names: its version and flags, a count, then each key's size, namespace and name.
-    private static func keys(_ body: Data) -> [String] {
+    static func keys(_ body: Data) -> [String] {
         var keys: [String] = []
         var cursor = 8
         let count = Int(MP4Bytes.uint32(body, at: 4))
@@ -118,7 +121,7 @@ struct MP4Metadata {
     // MARK: - Items
 
     /// One of iTunes' items, by its box's name.
-    private mutating func readItem(_ item: MP4Box, reader: inout MP4BoxReader) throws {
+    mutating func readItem(_ item: MP4Box, reader: inout MP4BoxReader) throws {
         if item.type == "----" {
             try readFreeform(item, reader: &reader)
             return

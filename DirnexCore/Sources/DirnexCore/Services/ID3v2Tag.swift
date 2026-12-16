@@ -142,7 +142,7 @@ struct ID3v2Tag: Sendable {
     /// A frame's size. 2.4 writes it in seven-bit bytes, and iTunes wrote 2.4 tags with plain sizes for
     /// years, so a size that only makes sense read plainly is read that way: the next frame must start
     /// where it says, or the padding or the end.
-    private static func frameSize(
+    static func frameSize(
         _ head: [UInt8],
         version: Int,
         at cursor: Int,
@@ -166,7 +166,7 @@ struct ID3v2Tag: Sendable {
     }
 
     /// Whether a frame, the padding or the end of the tag starts at `position`.
-    private static func isFrameBoundary(_ position: Int, end: Int, reader: BodyReader) -> Bool {
+    static func isFrameBoundary(_ position: Int, end: Int, reader: BodyReader) -> Bool {
         if position == end { return true }
         guard position < end, let next = try? [UInt8](reader.bytes(at: position, count: 4)), next.count == 4
         else { return false }
@@ -175,7 +175,7 @@ struct ID3v2Tag: Sendable {
 
     /// The part of a frame's bytes that is its content: after the extra bytes its flags announce, or
     /// `nil` for a compressed or encrypted frame, which is not read.
-    private static func frameBody(_ head: [UInt8], version: Int, body: Range<Int>) -> Range<Int>? {
+    static func frameBody(_ head: [UInt8], version: Int, body: Range<Int>) -> Range<Int>? {
         guard version >= 3 else { return body }
         let flags = head[9]
         var skip = 0
@@ -191,7 +191,7 @@ struct ID3v2Tag: Sendable {
     }
 
     /// Whether `bytes` are a frame's name: upper-case letters and digits.
-    private static func isFrameName(_ bytes: ArraySlice<UInt8>) -> Bool {
+    static func isFrameName(_ bytes: ArraySlice<UInt8>) -> Bool {
         !bytes.isEmpty && bytes.allSatisfy { (0x41...0x5A).contains($0) || (0x30...0x39).contains($0) }
     }
 
@@ -281,7 +281,7 @@ struct ID3v2Tag: Sendable {
 }
 
 /// Reads a tag's body from the file, or from memory for a tag read whole.
-private struct BodyReader {
+struct BodyReader {
     let source: any RandomAccessByteSource
     let start: UInt64
     var memory: Data?

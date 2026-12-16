@@ -53,7 +53,7 @@ struct VorbisComments: Equatable, Sendable {
     /// The names that fill `MediaTags`' fields, upper-cased, each with its rank among those of its
     /// field: `DATE` before `YEAR`, `COMMENT` before `DESCRIPTION`. The spellings are those of the
     /// share's files and of the taggers that write them (foobar2000, Mp3tag, EAC, FFmpeg).
-    private static let fields: [String: (MediaTagsBuilder.Field, Int)] = [
+    static let fields: [String: (MediaTagsBuilder.Field, Int)] = [
         "TITLE": (.title, 0),
         "ARTIST": (.artist, 0),
         "ALBUM": (.album, 0),
@@ -72,7 +72,7 @@ struct VorbisComments: Equatable, Sendable {
     ]
 
     /// Names whose values are a picture or a file in base64, which no list can show: Ogg's covers.
-    private static let encodedPictures: Set<String> = [
+    static let encodedPictures: Set<String> = [
         "METADATA_BLOCK_PICTURE",
         "COVERART",
         "COVERARTMIME"

@@ -10,7 +10,7 @@ import Foundation
 /// left out.
 extension ID3v2Tag {
     /// The frames that fill `MediaTags`' fields, with their rank among those of a field.
-    private static let fields: [String: (MediaTagsBuilder.Field, Int)] = [
+    static let fields: [String: (MediaTagsBuilder.Field, Int)] = [
         "TIT2": (.title, 0), "TPE1": (.artist, 0), "TALB": (.album, 0), "TPE2": (.albumArtist, 0),
         "TRCK": (.track, 0), "TPOS": (.disc, 0), "TDRC": (.date, 0), "TYER": (.date, 1),
         "TCON": (.genre, 0), "TCOM": (.composer, 0), "TCOP": (.copyright, 0),
@@ -18,7 +18,7 @@ extension ID3v2Tag {
     ]
 
     /// Mp3tag's names for the other frames people write.
-    private static let names: [String: String] = [
+    static let names: [String: String] = [
         "TIT1": "CONTENTGROUP", "TIT3": "SUBTITLE", "TPE3": "CONDUCTOR", "TPE4": "MIXARTIST",
         "TEXT": "LYRICIST", "TOLY": "ORIGLYRICIST", "TOPE": "ORIGARTIST", "TOAL": "ORIGALBUM",
         "TOFN": "ORIGFILENAME", "TORY": "ORIGYEAR", "TDOR": "ORIGYEAR", "TBPM": "BPM",
@@ -76,7 +76,7 @@ extension ID3v2Tag {
         }
     }
 
-    private func add(_ frame: Frame, to builder: inout MediaTagsBuilder) throws {
+    func add(_ frame: Frame, to builder: inout MediaTagsBuilder) throws {
         let content = try content(of: frame)
         switch frame.id {
         case "TXXX", "WXXX":

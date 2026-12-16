@@ -13,6 +13,12 @@ enum ID3Genre {
         names.indices.contains(number) ? names[number] : nil
     }
 
+    /// The number of the genre named `name`, in any case, or `nil` for a name the table lacks: what an
+    /// ID3v1 tag can say of it (PLAN.md §M46 ▸ Slice 6).
+    static func number(_ name: String) -> Int? {
+        names.firstIndex { $0.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
     private static let names: [String] = [
         "Blues", "Classic Rock", "Country", "Dance", "Disco", "Funk", "Grunge", "Hip-Hop", "Jazz",
         "Metal",

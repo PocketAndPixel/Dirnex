@@ -815,6 +815,91 @@ them beside the attributes, as one undo.
   `check_localization_keys.py` found all 1 521 keys. The ten new strings are in all 13 languages. The full
   `xcodebuild test` passed 3 004 tests. The defaults domain matched its backup.
 
+**Probed 2026-12-17, before Slice 6**, read only, over the 1 232 sound files on this Mac and the share:
+1 158 FLAC, 73 MP3 and one M4A, the repository's fixture.
+
+- **FLAC.** Every file ends its metadata with `PADDING`, 1 007 bytes at least and 8 192 at the median, and
+  the comment block is 243 bytes at the median. 763 put a picture after the comments, so a longer block
+  moves it: what lies between the comments and the padding is 50 KB at the median and 7.2 MB at most,
+  and 1 113 files keep it under 256 KiB. No name is written twice in a file, and none has `DATE` and
+  `YEAR` together. 504 write the track zero-padded ("03"); 9 tracks and 34 discs are "3/12" in one entry;
+  622 spell their names in lower case, as FFmpeg does.
+- **MP3.** 45 have an ID3v2 tag (42 are 2.3, three 2.4) and 28 none. None is unsynchronised, has an
+  extended header or a footer. The padding is 1.1 KB at the median, from none to 4 KB. Of 278 text frames
+  239 are Latin-1, 25 UTF-16 and 14 UTF-8. 59 have an ID3v1 tag, 18 of them alone.
+- **M4A.** None of the user's own, so the shapes are made here. FFmpeg puts `moov` last, and with
+  `+faststart` first with an 8-byte `free` after it; `afconvert` puts it first with 2 873 bytes of `free`.
+
+**Slice 6, core pass (2026-12-17).** The core writes a song's title, artist, album, album artist, track and
+disc with their counts, date, genre, composer and comment (`SoundMetadata`, `SoundMetadataSave`) into a
+FLAC file's comments, an MP3's ID3v2 and ID3v1 tags and an M4A's iTunes items. The app is untouched. The
+choices below were not asked about; each is a convention of the format or of TagLib and Mutagen, and can
+be overruled.
+
+- **Which entries an edit replaces** (`SoundTagEditing`), the same in all three forms. A field is written
+  into every entry Get Info showed it from: the first-ranked spelling the file has, and any other that only
+  repeated its value, which the reader hid. An entry Get Info listed apart under its own name stays, unless
+  the edit empties the field: left in place, `YEAR=1999` would fill the date the person cleared. New entries
+  stand where the first one they replace stood, and a field the file did not have goes at the end.
+- **FLAC** (`FLACMetadataWrite`, `VorbisCommentBlock`). The blocks are laid out again in their order, the
+  comment block edited, and the last padding block grown or shrunk so they end where they did. A picture
+  after the comments moves with them. Past the padding the file is written whole, with 8 KiB of padding.
+  Each kept entry keeps its bytes, and a replaced one its name (`YEAR`, `DESCRIPTION`, `Album Artist`), its
+  zero-padding and its "3/12" form. New names are upper case, or lower case where every name is.
+- **ID3v2** (`ID3v2TagEdit`). A tag keeps its version, and a frame the edit leaves keeps its bytes. Text
+  goes in Latin-1 where it can, else UTF-16 in 2.3 and UTF-8 in 2.4. 2.3 writes a full date as `TYER` and
+  `TDAT`, and a replaced year takes the old `TDAT` and `TIME` with it. A comment keeps its language and
+  description, and iTunes' own figures are never one. Where the frames outgrow the tag it gets 4 KiB of
+  padding and the sound moves. Refused (`unusualTag`), none of which the share has: 2.2, a tag
+  unsynchronised as a whole, an extended header, a footer.
+- **A file with no ID3v2 tag gets a 2.3 one holding every field**, not only the changed ones. FFmpeg reads
+  ID3v1 only where there is no ID3v2 tag, so a tag of the edit alone hid the title, artist, album and genre
+  of three files with only ID3v1 (`ffprobe` on the copies below).
+- **ID3v1 follows** (`ID3v1Tag.edited`): Latin-1, cut to its field, and a text Latin-1 cannot hold is left
+  out rather than turned into question marks. A changed comment is cut to 28 bytes to keep the track,
+  since ID3v2 holds it whole. Two MP3s on the share hold their track in ID3v1.1 alone, and the corpus run
+  lost it there before this rule.
+- **M4A** (`MP4MetadataWrite`, `MP4Edit`). `moov` is edited in memory: the replaced items written again
+  (text as UTF-8, `trkn` and `disk` as numbers up to 65 535), the rest byte for byte, and every box around
+  them given its size. Then it goes back in the same bytes where a `free` box after `ilst` or after `moov`
+  takes the difference; at the end where `moov` is last; or, where `moov` comes first with no room, before
+  the sound, moved by the difference and 4 KiB, with every `stco` and `co64` offset past it moved as much.
+  Refused: a fragmented file (`unusualLayout`), and a field QuickTime's keyed items or old text atoms also
+  hold (`unusualTag`), which is Slice 7's.
+- **The save** (`SoundMetadataSave`, `SoundFileEdit`, `SoundFileWrite`), under `CoordinatedFileWrite`, into
+  the same file. An edit that keeps every stretch's length is written as patches and journaled with their
+  inverse up to 256 KiB (`restorePatchedFile`), as a film's is; past that, or where the sound moves, the old
+  file goes to the undo store (`restoreSavedFile`). A whole write over 1 GiB is refused. Read back: the
+  new bytes where the plan put them, the moved ones unchanged, the core's reader finding the edit with
+  everything else as it was, and every picture byte for byte. Anything else puts the old bytes back.
+- **An MP3's tags have to be read before the write.** `MPEGAudioFile` reads its ID3 tag from the file each
+  time it is asked, so the read-back compared the new tag with itself and refused every whole MP3 write.
+  The in-memory tests read the old bytes and missed it; the test on disk found it.
+- **Held to the corpus.** Three edits of each of the 1 232 files were planned and read through a view of the
+  file as written, with nothing written: a title and track, a 24 KB comment, and the date and genre
+  cleared with a new album artist. Every one read back. A small FLAC edit went in place 1 158 times, 45 of
+  them into the store because the picture moved more than 256 KiB; the long comment was written whole 749
+  times. An MP3 went in place 40 times and whole 33. Then each edit was saved, on local copies, into 34
+  files (the three smallest of each FLAC layout and MP3 shape) and 5 M4As (both fixtures, FFmpeg's,
+  `+faststart`'s and `afconvert`'s). `ffprobe` read each edit with every other tag as before, FFmpeg decoded
+  the same sound from all 78, and `afinfo` read each as its original. Every undo gave back the old bytes,
+  28 from the journal and 50 from the store, and each of the 50 redone gave back the edit.
+- **The reader** gave up a little: `MediaTagsBuilder` keeps each value's rank (`added`), and the tables and
+  frame walk of `ID3v2Tag`, `VorbisComments` and `MP4Metadata` are internal, so the writers sort entries as
+  the reader does. `ID3Genre.number` finds a genre's number.
+- **Tests:** `FLACMetadataWriteTests` (11), `MPEGAudioMetadataWriteTests` (5), `ID3TagWriteTests` (6),
+  `MP4MetadataWriteTests` (6), `MP4ItemWriteTests` (4), `SoundMetadataSaveTests` (7) and
+  `SoundMetadataSaveFailureTests` (3), over the fixtures and files made by hand. A new fixture,
+  `lavf-faststart.m4a`, is `lavf-tagged.m4a` moved by `+faststart`; the other four came out byte for byte
+  the same from the generator.
+- **Negative controls:** each of four made a test fail: an emptied field keeping the entry listed apart,
+  chunk offsets not moved, no putting back after a read-back fails, and an old `TDAT` kept. Two more were
+  faults first: the MP3 read-back above, and the ID3v1 track, whose test failed before its fix.
+- **Left for the app pass:** the Audio tab's fields and Save beside the attributes, the refusals'
+  sentences in 13 languages, LOCATION-SUPPORT.md, and a live check.
+- **Checks:** `swift test` passed (6 724). Both linters are clean. The app is untouched, so `xcodebuild
+  test` waits for the app pass.
+
 ### Still open
 
 Everything through M45 is shipped, and the record of it — the milestone checklists, the dated

@@ -130,8 +130,10 @@ struct MediaTagsBuilder {
         let value: String
     }
 
-    private struct Entry {
+    /// One value as added, mapped or not.
+    struct Entry {
         let field: Field?
+        let rank: Int
         let name: String
         let value: String
         /// Whether it is listed in `other` when its field took another value.
@@ -155,10 +157,24 @@ struct MediaTagsBuilder {
     ) {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines.union(.controlCharacters))
         guard !trimmed.isEmpty else { return }
-        order.append(Entry(field: field, name: name, value: trimmed, isListedUnused: isListedUnused))
+        order.append(
+            Entry(
+                field: field,
+                rank: rank,
+                name: name,
+                value: trimmed,
+                isListedUnused: isListedUnused
+            )
+        )
         if let field {
             candidates[field, default: []].append(Candidate(rank: rank, name: name, value: trimmed))
         }
+    }
+
+    /// Every value added, in order, with the field it was offered to: what an editor reads of one entry
+    /// of a tag, added alone (PLAN.md §M46 ▸ Slice 6).
+    var added: [Entry] {
+        order
     }
 
     /// The tags, every field from its best-ranked name, and every other entry in order.

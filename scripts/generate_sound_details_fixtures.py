@@ -18,6 +18,8 @@ checked-in ones, with every bit-exact flag FFmpeg has, and wrote the same bytes 
   LAME with its delay and padding, an ID3v2.3 tag in UTF-16 with a JPEG cover in `APIC`, a numbered genre
   and a `TXXX`, and LAME's ID3v1 tag.
 - `Sound/lavf-tagged.m4a`: AAC at 44.1 kHz, iTunes' `ilst` items (`trkn`, `disk`, `©too`) and a PNG `covr`.
+- `Sound/lavf-faststart.m4a`: the same, its `moov` moved before the sound by `+faststart` with an eight-byte
+  `free` after it, as an edit of the tags must move the sound and its chunk offsets (PLAN.md §M46 ▸ Slice 6).
 """
 
 import os
@@ -95,6 +97,11 @@ def main():
             "-map", "0:a", "-map", "1:v", "-c:a", "aac", "-b:a", "64k", "-c:v", "copy",
             "-disposition:v", "attached_pic", *metadata(dict(TAGS, track="3/12", disc="1/2")), *EXACT,
             os.path.join(ROOT, "lavf-tagged.m4a"),
+        ], check=True)
+
+        subprocess.run([
+            *QUIET, "-i", os.path.join(ROOT, "lavf-tagged.m4a"), "-map", "0", "-c", "copy",
+            "-movflags", "+faststart", *EXACT, os.path.join(ROOT, "lavf-faststart.m4a"),
         ], check=True)
 
 
