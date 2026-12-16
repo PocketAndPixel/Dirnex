@@ -1141,6 +1141,7 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info: ACLs, extended attributes | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: what a film holds (Video tab) | yes<sup>aaz</sup> | yes, limited<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | n/a | no<sup>aaz</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a song's tags and sound (Audio tab) | yes<sup>aba</sup> | yes, limited<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: a photo's camera, date, place and words (Image tab) | yes<sup>abb</sup> | yes, limited<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | n/a | no<sup>abb</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Privilege escalation for a root-only change | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes | yes |
 | Finder tags (`⌃T`, tag dots) | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Cloud sync badges | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | no<sup>ooo</sup> | yes | yes |
@@ -1352,6 +1353,13 @@ backends' ranged reads could feed them, but M46 scheduled no slice for it.
 MP3, MP2, M4A, M4B, Matroska sound or WMA (PLAN.md §M46 Slice 2): the tags with their cover, the sound,
 and the tags with no row of their own. A Matroska file shows its sound and title, and a WMA file its
 sound alone, since the core reads neither's tags yet.
+
+<sup>abb</sup> A fifth tab, Image, on the Video tab's terms (<sup>aaz</sup>), for a file named as any
+picture ImageIO reads, RAW files among them (PLAN.md §M46 Slice 3): the title, caption, keywords,
+rating, creator and copyright, when and where it was taken with Show in Maps, the camera and the
+exposure, and the picture's size and colour. ImageIO reads the file here, so it is limited to a local
+disk and a mounted share like the other two tabs. A Photos original gets none: Photos keeps its own
+copy of these facts, and PhotoKit hands over an original only by exporting it.
 
 ## 6. Transfer behaviour
 

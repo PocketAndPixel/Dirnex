@@ -22,7 +22,7 @@ enum SoundDetailsText {
         }
         add(String(
             localized: "Title:",
-            comment: "Get Info's Video and Audio tabs: the title the file gives the film or the song."
+            comment: "Get Info's Video, Audio and Image tabs: the title the file gives itself."
         ), tags.title)
         add(String(
             localized: "Artist:",
@@ -62,7 +62,7 @@ enum SoundDetailsText {
         ), tags.comment)
         add(String(
             localized: "Copyright:",
-            comment: "Get Info's Audio tab: the copyright notice the tag carries."
+            comment: "Get Info's Audio and Image tabs: the copyright notice the file carries."
         ), tags.copyright)
         add(String(
             localized: "Publisher:",

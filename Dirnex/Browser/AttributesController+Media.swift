@@ -126,7 +126,7 @@ extension AttributesController {
             rows.append(AttributeRow.make(
                 label: String(
                     localized: "Title:",
-                    comment: "Get Info's Video and Audio tabs: the title the file gives the film or the song."
+                    comment: "Get Info's Video, Audio and Image tabs: the title the file gives itself."
                 ),
                 value: title
             ))
@@ -144,7 +144,7 @@ extension AttributesController {
             rows.append(AttributeRow.make(
                 label: String(
                     localized: "Application:",
-                    comment: "Get Info's Video and Audio tabs: the program that wrote the file, \"mkvmerge v88.0\"."
+                    comment: "Get Info's Video, Audio and Image tabs: the program that wrote the file."
                 ),
                 value: application
             ))

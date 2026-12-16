@@ -301,6 +301,10 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   sandbox was not it. `xcrun --kill-cache` fixed it, after which `xcrun -v --find metal` resolved
   through `$TMPDIR/xcrun_db` to that mount. Don't reach for the `-downloadComponent` the error
   suggests: nothing was missing.
+  - **After an Xcode update the toolchain really is missing.** Met 2026-12-16: Xcode 27.3 arrived
+    overnight, and the next build stopped at `PictureDeinterlacer.metal` with the same error.
+    `xcodebuild -downloadComponent MetalToolchain` fetched 839 MB and installed a new version, and the
+    build then passed. Read `-showComponent` first to tell this case from the cache above.
 - **An Objective-C exception raised inside a Swift Testing body does not fail the test — it wedges
   the test host, and `xcodebuild` sits there until something kills it.** Measured 2026-09-14: a test
   read `textStorage.attribute(_:at:6:)` before an asynchronous RTF read had landed, the storage was

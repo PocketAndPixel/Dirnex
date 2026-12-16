@@ -28,6 +28,10 @@ final class AttributesController: NSViewController {
     var mediaTagTable: MediaTagTableController?
     /// The Audio tab's rows of tags, once its file has been read: what the tab says, for its tests.
     var soundFields: [SoundDetailsText.Field]?
+    /// The Image tab's rows, once its file has been read (``AttributesController+Photo``).
+    var photoFields: [PhotoDetailsText.Field]?
+    /// Where the Image tab's Show in Maps goes, once the file has been read and named a place.
+    var mapsURL: URL?
 
     /// The ACL as the Sharing tab currently has it, or what was read when that tab built no editor.
     var workingAccessControlList: AccessControlList {
@@ -303,6 +307,14 @@ private extension AttributesController {
                     comment: "Get Info: the tab with a song's tags, and the kind of a sound track in a film's table."
                 ),
                 view: makeSoundTab()
+            )
+        } else if offersPhotoTab {
+            addTab(
+                title: String(
+                    localized: "Image",
+                    comment: "Get Info: the tab with a photo's size, camera, date, place and description."
+                ),
+                view: makePhotoTab()
             )
         }
 

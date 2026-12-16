@@ -465,6 +465,87 @@ untouched, but an MP4 film's Video tab now gets its Title and Application rows f
   `RowIconLoaderTests`' thumbnail test, which ran out of time after 36 s and passes alone. The defaults
   domain matched its backup after both runs.
 
+**Slice 3, core pass (2026-12-16).** The core reads what Get Info shows of a photo (`PhotoDetails`) from
+ImageIO's property dictionaries, which the app reads and hands over. The core does not import ImageIO:
+the names it reads them by (`ImageIOKey`) are held to ImageIO's constants by the app's tests.
+
+- **What it reads:** the size, turned by the orientation; the colour model, depth, profile and alpha; a
+  gain map beside the picture, which makes it HDR; and the count of frames. Then the camera (`Make` and
+  `Model` as one name, "NIKON D5500" or "Apple iPhone 17 Pro"), the lens (EXIF's, or a Nikon's in
+  `{ExifAux}`), the exposure time, f-number, ISO, bias, focal length with its 35 mm equivalent, and the
+  flash. Then the date taken with its offset (`PhotoDate`) and the place with its signs (`PhotoLocation`),
+  and the title, caption, keywords, rating, creators, copyright and software.
+- **Probed the same day**, over 3 482 pictures on this Mac and the share: 1 285 JPEGs, 1 265 NEF, 904
+  PNG, 12 DNG, a few ARW, RW2, CR2 and WebP, and one HEIC.
+  - **ImageIO folds XMP into its IPTC part.** A JPEG whose title, caption, keywords, creator, copyright
+    and rating are in XMP alone reads all six from `{IPTC}`, and its `photoshop:DateCreated` as EXIF's
+    `DateTimeOriginal`, without its offset. So nothing here reads XMP.
+  - **One photo in 1 811 with a date carries its offset**: the iPhone's HEIC. 241 have GPS, none at 0, 0.
+    Every NEF writes a rating of 0, which means none.
+  - **The TIFF's `ImageDescription` and EXIF's `UserComment` are not read as a caption.** The three
+    descriptions were a GoPro's file name and "image description", and the comments NULs, "Screenshot"
+    or a firmware's version.
+  - **Read time:** about 20 ms at the median and 120 ms at most, share included.
+- **Held to ffprobe's own EXIF parser over the 1 285 JPEGs.** Make, model, software, exposure, f-number,
+  ISO, bias, focal lengths, flash, altitude and orientation all agree. What differs:
+  - **41 coordinates in the fifth decimal**, about a metre: ImageIO's rounding. The tab shows a tenth of
+    a second, about 3 m.
+  - **27 dates that ffprobe does not find**: they are XMP's, which ImageIO folds in.
+  - **1 creator** from IPTC's byline where the TIFF names no artist, as intended.
+  - **1 JPEG whose `{TIFF}` ImageIO leaves out entirely**, its `Software` ("Picasa") with it, though
+    ImageIO's XMP view of the same file names it. Not chased.
+- **Tests:** `PhotoDetailsTests` (10) and `PhotoDateTests` (4), over dictionaries made by hand in the
+  shapes the probe met, with made-up values and landmarks for places.
+- **Negative controls:** without the orientation's turn, the hemispheres' signs, the `{ExifAux}` lens,
+  the rule that a rating of 0 is none, or IPTC's date, 6 expectations failed in 4 tests.
+- **Checks:** `swift test` passed (6 580). Both linters are clean.
+
+**Slice 3, app pass (2026-12-16).** Get Info has an Image tab for a picture on this Mac or a mounted
+share (`AttributesController+Photo`).
+
+- **Offered like its two siblings:** last, by the name, for every type ImageIO reads
+  (`photoExtensions`, from `CGImageSourceCopyTypeIdentifiers`: JPEG, HEIC, PNG, GIF, TIFF, WebP and the
+  RAW formats among them). Not for a folder, a symlink or a cloud placeholder. It is filled through the
+  Video and Audio tabs' loader (`makeMediaTab`) from the primary picture, read without a cache. A file
+  whose bytes are not a picture gets a note in the tab.
+- **Rows, in four groups** (`PhotoDetailsText`), each left out when the file says nothing for it:
+  - **Words:** title, caption, keywords, rating as stars or "Rejected", creator and copyright.
+  - **When and where:** the date taken, with its zone ("GMT+2") when the file has an offset and as the
+    clock read otherwise. The place in degrees, minutes and seconds with each hemisphere a word, a
+    **Show in Maps** button under it, and the altitude.
+  - **Camera:** the camera, the lens, the exposure on one line ("1/125 s · f/8 · ISO 200 · -0.7 EV",
+    with no bias when there was none), the focal length with its 35 mm equivalent, and the flash.
+  - **Picture:** the size as shown, with megapixels from 1 MP up, and the colour on one line ("RGB ·
+    8-bit · Display P3 · Alpha channel · HDR"). Then the frames of an animated picture, or the images of
+    a file with several, and the program that wrote it.
+- **Show in Maps** opens `maps://?ll=…&q=<file name>`, the coordinates to six places. EXIF's rationals
+  read 48.858222 back as 48.858221666666665.
+- **Words:** 32 new entries in 13 languages. Four existing comments now name the Image tab too.
+- **Found while checking, and fixed here:**
+  - **Russian «Фокусное расстояние:» needed 147 points of the 130-point column.** All 19 captions were
+    measured in all 13 languages. It now reads «Фокусное расст.:» (113); the next widest is Dutch
+    "Brandpuntsafstand:" at 123.
+  - **The tests' English expectations assumed a full stop for the decimal point.** This Mac's region
+    writes "0,5 s", as `FilmDetailsTextTests` had already met, so they take the region's separator.
+  - **`kCGImageAuxiliaryDataTypeISOGainMap` is macOS 15 only**, and the app runs on 14. The core
+    matches it as a string; the test that holds the name to ImageIO's checks it under `#available`.
+- **Tests:** `PhotoDetailsTextTests` (10): every `ImageIOKey` against ImageIO's constant, the names the
+  tab is offered for, the exposure, rating, place, date and size words, the Maps link and the groups.
+  `PhotoTabTests` (4), over pictures ImageIO writes: a JPEG with a camera, place and words, a PNG with
+  alpha, a three-frame GIF, a picture's bytes named `.txt`, a folder named `.jpg`, and a damaged file.
+- **Negative controls:** with the tab offered for a folder, 2 expectations failed; with the groups in
+  reverse order, 2 tests failed.
+- **Live, in `build/live-copy`**, in English and Russian: a made-up JPEG (turned, with a camera, a place
+  at the Eiffel Tower and IPTC words), a PNG with alpha, a three-frame GIF, a damaged JPEG, and a Canon
+  HEIC from a third-party test suite (10-bit, BT.2100 PQ, offset +00:00, shown as GMT+0). Show in Maps
+  opened Maps with a pin named after the file at 48.85822° N, 2.29450° E. tccd logged no prompt over two
+  launches. The remote preview cache, copied aside first, went back; the copy's domain was removed and the
+  temporary probe taken out. **Not seen live:** the HDR word, since no picture with a gain map was at hand
+  outside a protected folder (the core's iPhone test holds it), and the reading note.
+- **Checks:** `swift test` passed (6 580). Both linters are clean, and `check_localization_keys.py` found
+  all 1 485 keys. The full `xcodebuild test` ran 2 989 tests; its one failure was again `RowIconLoaderTests`'
+  thumbnail test, which ran out of time and passes alone. The defaults domain matched its backup.
+
 ### Still open
 
 Everything through M45 is shipped, and the record of it — the milestone checklists, the dated

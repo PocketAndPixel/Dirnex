@@ -62,7 +62,7 @@ enum FilmDetailsText {
     static func bitDepth(_ bits: Int) -> String {
         String(
             localized: "\(bits)-bit",
-            comment: "Get Info's Video tab: bits a sample or a colour channel; %lld is the count, 8, 10, 24."
+            comment: "Get Info's Video, Audio and Image tabs: bits a sample or a colour channel; %lld is 8, 10, 24."
         )
     }
 
