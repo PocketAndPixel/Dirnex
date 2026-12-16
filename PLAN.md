@@ -205,10 +205,11 @@ only:
   - **Almost every file leaves fields at their defaults.** 518 omit `Language` on some track, 520
     `FlagDefault` and 521 `FlagForced`. So most edits *add* an element (4 bytes for a flag), and the
     room after `Tracks` is what takes it.
-  - No `CRC-32` element anywhere, no element of unknown size, and every file has a `SeekHead`.
+  - No `CRC-32` element at level one (but see Slice 4: FFmpeg's files carry one inside each level-one
+    element), no element of unknown size, and every file has a `SeekHead`.
     `Tags` lies past the clusters in 332 files and ends the file in all of them, so a tag edit is a
     write at the end.
-  - Not counted yet: `LanguageBCP47`, which wins over `Language` where a track has both.
+  - `LanguageBCP47`, which wins over `Language` where a track has both, was counted in Slice 4.
 - **MP4 and MOV.** 14 of the 23 keep `moov` last, where it can grow by a write at the end. The rest
   put it before `mdat` with no `free` box beside it (4 carry one inside `moov`), so a longer title
   there moves `mdat` and every chunk offset: a rewrite of the whole file. A track's language
@@ -291,15 +292,13 @@ only:
   9. **PDFs and apps, read-only** (core, then app): pages, page size, title, author, encryption and
      whether there is text; an app's version, bundle id, architectures, minimum macOS and signer.
 
-**To decide (Oleg), before Slice 4:**
+**Decided (Oleg), 2026-12-16, before Slice 4:**
 
-- **A film is never rewritten.** Proposed: an edit that does not fit is refused, so an MP4 with
-  `moov` first keeps its title. The alternative is a copy of the whole file, 4.9 GB for the film
-  above, over the share.
-- **The modification date moves on a metadata save.** Proposed as above. The alternative keeps it,
-  which Synchronize would then miss.
-- **Reading first.** Proposed: Slices 1–3 before any editing, since every editor stands on its
-  reader and on the tab. The alternative takes Matroska from reading to editing first.
+- **A film that has no room for an edit is rewritten, if the user agrees.** Save asks first, saying
+  the whole file will be written again, and writes nothing on a no. This replaces the proposal above
+  that refused such an edit.
+- **The modification date moves on a metadata save**, as proposed above.
+- **Reading first**, as proposed: Slices 1–3 landed before any editing.
 
 **Slice 1, core pass (2026-12-15).** The core reads what Get Info shows of a film (`MediaDetails`,
 `MediaDetails(source:)`): its container, length, title, date and the programs that wrote it, and for
@@ -545,6 +544,72 @@ share (`AttributesController+Photo`).
 - **Checks:** `swift test` passed (6 580). Both linters are clean, and `check_localization_keys.py` found
   all 1 485 keys. The full `xcodebuild test` ran 2 989 tests; its one failure was again `RowIconLoaderTests`'
   thumbnail test, which ran out of time and passes alone. The defaults domain matched its backup.
+
+**Slice 4, core pass (2026-12-16).** The core writes a Matroska film's title and each track's name,
+language and four flags (`MatroskaMetadata`, `MatroskaMetadataSave`): in place where the head has room,
+and by writing the whole file again where it has none. The app is untouched.
+
+- **The edit** (`MatroskaHeadEdit`, `EBMLNode`). `Info` and `Tracks` are read as nodes and only the fields
+  that changed are written. Everything else goes back byte for byte, and a size or a number keeps the width
+  the file wrote it in. A flag the file left out is added only when it differs from its default.
+- **Languages** (`MatroskaLanguage`), counted over the 542 files' 5 401 tracks: 2 006 have `Language`
+  alone, 1 699 both, 834 `LanguageBCP47` alone (617 "en" and 217 "en-US": mkvmerge 51 and later leave
+  `Language` out for English), 862 neither. A track keeps the spellings it has, and gains `LanguageBCP47`
+  where `Language` can't say the whole tag ("fr-CA"). `Language` holds the bibliographic code ("ger",
+  "fre"), which Foundation does not give, so the twenty languages with two codes are listed.
+- **In place** (`MatroskaHeadLayout`, `MatroskaEditPlan`). The head between elements that stay put is
+  laid out again, first with each element where it was and then packed, and the room left is filled
+  with `Void`s. A gap of one byte, which no element can be, is taken up by writing a size one byte wider.
+  Every `SeekHead` is written again with the new places. The plan is a list of patches (`FilePatch`),
+  256 KiB at most.
+- **Written into the same file** (`FilePatchWrite`, under `CoordinatedFileWrite`), so the inode,
+  attributes, ACL and hard links stay. A write that fails partway puts back what it wrote and the old
+  date. The file is then read again, and the edit is taken back (`notReadBack`) unless it reads as asked
+  with everything else as it was.
+- **Undo** (`UndoStep.restorePatchedFile`): the patches' inverse, refused if the file has changed since.
+  The stamp is exact to the nanosecond (`FileStamp`), since `ArchiveUndoWitness` cannot set a time back.
+  Over the corpus a record is 1.6 to 12.9 KB of journal.
+- **Writing the whole file again** (`MatroskaRewrite`, `MatroskaRewritePlanner`, `rewrite`): the new head
+  with 4 KiB of room after `Info` and `Tracks`, the clusters copied, and the cues and any `SeekHead` past
+  the head written with the clusters' new places. It goes to a hidden sibling, reports progress and stops
+  when told to. The copy is read back (metadata, statistics, the cue count, a sample of cues landing on
+  clusters, the first cluster's bytes), the old file is kept in the archive-undo store, and
+  `replaceItemAt` swaps them. Its undo is `restoreArchive`.
+- **Refused** (`MatroskaEditRefusal`): a `CRC-32` anywhere but first in its parent, clusters that record
+  their own `Position` (none of the 542 do), cues before the clusters, a text over 64 KiB, an element of
+  unknown size, and an edit whose tracks are not the file's.
+- **P0 was wrong about `CRC-32`.** 12 files, all FFmpeg's, open the `SeekHead`, `Info`, `Tracks`, `Tags`,
+  `Cues` and every cluster with one; P0 had read the level-one headers only. The writer works the sum out
+  again over the children after it (RFC 8794 §11.3.1), and Python's zlib agreed with every sum written.
+  FFmpeg is no judge of them: a copy with a title byte flipped read without a word.
+- **Held to the corpus.**
+  - All 542 files (386 on the share, read only) plan a test edit in place: a longer title, a name,
+    "fr-CA" on the second track and two flags. All read back as edited through a patched view, with 294
+    to 5 729 bytes written, 778 at the median. All 542 plan a rewrite for a 6 800-byte title.
+  - APFS clones of the 156 on this Mac took the edit through `saveInPlace`. ffprobe read each back with
+    the title, names, flags and languages as asked. The first 200 packets with their positions, and a
+    seek to the middle, were identical to the original's.
+  - Three clones were written whole (a 3.4 GB mkvmerge film, Prism's and Lavf's). Every packet was
+    identical (216 602 in the largest), the seek too, and the undo gave the clone back byte for byte.
+    The clones were deleted.
+- **Time:** a rewrite's plan for a film with 34 136 cues takes 1.1 s in a Debug build. It took 3.6 s
+  before the encoder measured each child once: a size asked its children for theirs twice at every level,
+  and `Cues` are four deep. Writing the 3.4 GB took 1.6 s.
+- **Tests:** `MatroskaEditPlanTests` (15), `MatroskaMetadataSaveTests` (8), `EBMLEncodingTests` (9) and
+  `MatroskaLanguageTests` (4), over a file in mkvmerge's shape (`MatroskaEditFixture`), the Lavf fixture
+  and the two mkvmerge captures.
+- **Negative controls:** each of seven broke 1 to 4 tests: no sum worked out again, no wider size,
+  `SeekHead` or cue positions not moved, no putting back after a failed write, an undo that ignores a
+  changed file, and a read-back that passes anything. Two needed a test first. The one-byte gap's test
+  passed without the wider size, since with room elsewhere the head packs round the gap; it now has no
+  other room. And no test made a write land wrong until one with a writer that changes a byte.
+- **Left for the app pass:** Save beside the attributes', a question before a whole-file write with its
+  progress, `.changeAttributes` as the undo's label, the refusals' sentences in 13 languages,
+  LOCATION-SUPPORT.md, and a live check.
+- **Checks:** `swift test` passed (6 616). Both linters are clean. The full `xcodebuild test` ran 2 989
+  tests, and its five failures were waits that ran out: `CompareWatchTests` (three), `RowIconLoaderTests`'
+  thumbnail and `ArchiveNameEncodingCallSiteTests`' nested archive. The three suites pass alone (25
+  tests). The defaults domain matched its backup.
 
 ### Still open
 

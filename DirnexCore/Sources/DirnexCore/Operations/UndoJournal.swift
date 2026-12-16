@@ -146,6 +146,22 @@ public enum UndoStep: Sendable, Equatable, Codable {
         restored: ArchiveUndoWitness
     )
 
+    /// Undo/redo an edit written into a file as patches: a film's metadata saved from Get Info (PLAN.md
+    /// §M46 ▸ Slice 4).
+    ///
+    /// The edit changed a few kilobytes of the file's head, so the step carries those bytes rather than
+    /// a copy of the file: `patches` write this direction's bytes over the other's, and `inverse` swaps
+    /// the two sides. The file has to be `expected` to the nanosecond and hold each patch's original
+    /// before anything is written, which is the guard ``restoreSavedFile(file:snapshot:expected:restored:)``
+    /// takes from its witness, and it is given `restored`'s modification time afterwards, so the step
+    /// back finds the file as it expects.
+    case restorePatchedFile(
+        file: VFSPath,
+        patches: [FilePatch],
+        expected: FileStamp,
+        restored: FileStamp
+    )
+
     /// The step that reverses this one — the heart of Redo (see `UndoRecord.inverted`).
     var inverse: UndoStep {
         switch self {
@@ -182,6 +198,13 @@ public enum UndoStep: Sendable, Equatable, Codable {
             return .restoreSavedFile(
                 file: file,
                 snapshot: snapshot,
+                expected: restored,
+                restored: expected
+            )
+        case let .restorePatchedFile(file, patches, expected, restored):
+            return .restorePatchedFile(
+                file: file,
+                patches: patches.inverse,
                 expected: restored,
                 restored: expected
             )

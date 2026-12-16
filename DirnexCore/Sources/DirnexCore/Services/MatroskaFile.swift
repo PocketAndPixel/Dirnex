@@ -65,6 +65,10 @@ public struct MatroskaFile: Sendable {
     let segmentDataOffset: UInt64
     /// Where the segment ends: its size, or the end of the file when that is unknown or cut short.
     let segmentEnd: UInt64
+    /// Where the segment's header starts, and the size it declares, `nil` when unknown: what a rewrite
+    /// of the file writes again (PLAN.md §M46 ▸ Slice 4).
+    let segmentOffset: UInt64
+    let segmentSize: UInt64?
 
     /// The most this reader holds in memory of one element of the head (`Info`, `Tracks`, a
     /// `SeekHead`, a codec's private data). A film's `Tracks` with thirteen tracks is 1.3 KiB.
@@ -77,6 +81,8 @@ public struct MatroskaFile: Sendable {
         self.source = source
         segmentDataOffset = segment.dataOffset
         segmentEnd = min(segment.end ?? source.length, source.length)
+        segmentOffset = segment.offset
+        segmentSize = segment.size
         var head = try MatroskaHead.read(
             from: segment.dataOffset,
             to: segmentEnd,

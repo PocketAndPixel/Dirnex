@@ -57,6 +57,11 @@ extension UndoJournal {
                 restoreArchive(
                     file, from: snapshot, expecting: expected, inPlace: true, failures: &failures
                 )
+            case let .restorePatchedFile(file, patches, expected, restored):
+                restorePatchedFile(
+                    file, patches: patches, expecting: expected, restoring: restored,
+                    failures: &failures
+                )
             }
         }
         return UndoReport(failures: failures)
@@ -266,6 +271,39 @@ extension UndoJournal {
             return
         }
         if let error = outcome { failures.append(.init(path: archive, error: error)) }
+    }
+
+    /// Write a patched file's bytes back, inside one coordinated write as the edit was.
+    ///
+    /// Refused unless the file is the one the edit or the last undo left, to the nanosecond, and holds
+    /// the bytes the patches expect: anything else means something wrote to it since, and undo keeps
+    /// the newer file over completing the reversal, as every other step does.
+    private static func restorePatchedFile(
+        _ file: VFSPath,
+        patches: [FilePatch],
+        expecting expected: FileStamp,
+        restoring restored: FileStamp,
+        failures: inout [OperationItemFailure]
+    ) {
+        let name = file.lastComponent
+        let outcome = CoordinatedFileWrite.run(file.path) { path -> VFSError? in
+            guard expected.matchesFile(at: path),
+                  FilePatchWrite.holdsOriginals(of: patches, fileAt: path)
+            else { return .unsupported(.archiveChangedSinceRewrite(archive: name)) }
+            do throws(InPlaceWriteFailure) {
+                try FilePatchWrite.apply(patches, toFileAt: path, modified: restored.modification)
+                return nil
+            } catch {
+                return .fromErrno(error.code, path: file)
+            }
+        }
+        guard let outcome else {
+            failures.append(
+                .init(path: file, error: .unsupported(.fileHeldByAnotherApp(name: name)))
+            )
+            return
+        }
+        if let error = outcome { failures.append(.init(path: file, error: error)) }
     }
 
     /// The witness check and the swap itself: `nil` when the swap landed, else why not.
