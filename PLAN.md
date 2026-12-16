@@ -669,6 +669,107 @@ the selected track's name, language and four marks. Save writes them beside the 
   out; the second had 7 (`CompareWatchTests`, `ArchiveNameEncodingGestureTests`, `QuickViewASFTests`).
   Every suite that failed passes alone. The defaults domain matched its backup.
 
+**Probed 2026-12-16, before Slice 5**, over the 1 321 JPEGs on this Mac and the share and the 5 HEICs
+outside the Photos library, on copies:
+
+- **ImageIO's JPEG rewrite keeps the picture and damages the metadata.** `CGImageDestinationCopyImageSource`
+  with a caption added left everything from the scan on identical in all 1 321. It dropped the maker note in
+  all 453 that had one, the whole EXIF in 33, Artist in 58, Copyright in 5 and the Interop IFD in 550; it
+  re-encoded the GPS and exposure rationals; and it dropped the comments (16), the phones' APP6 segments
+  (233 Motorola, 2 GoPro) and Ducky (35).
+- **ImageIO's HEIC rewrite does not land a date or a place.** With merging, every item stayed byte for byte
+  and an XMP item was added, but the date and the place went into the XMP alone, and ImageIO read back the
+  old date and no place from the EXIF item. Without merging they landed, and the EXIF item was rebuilt:
+  Apple's maker note lost a tag (`0x5e`), another shrank, and the shutter speed's rational changed. The Live
+  Photo's content identifier was kept.
+- **ImageIO reconciles the copies a file holds**, as the MWG guidelines have it, so an edit reads back only
+  where every copy is written. On made JPEGs: EXIF's `ImageDescription`, `Artist`, `Copyright` and date win
+  over XMP's; XMP wins over IPTC's IIM; an IIM whose digest (`8BIM 0x0425`) does not match wins over both,
+  the date included. With no EXIF, XMP's `photoshop:DateCreated` reads as the date taken and its
+  `exif:GPSLatitude` as the place.
+- **What the files hold.** 939 JPEGs have EXIF (577 big-endian), 382 none; 504 a thumbnail; 419 GPS; no
+  `OffsetTimeOriginal`. The largest EXIF segment is 62 522 bytes. 153 have XMP, none extended; 66 an
+  APP13, 49 with IIM, 65 with a digest. 3 carry MPF, the Ultra HDR one with its XMP before it. ImageIO
+  writes UTF-8 into EXIF's ASCII fields and reads it back.
+- **The HEICs** are `ftyp`, `meta`, `mdat`, with 4-byte `iloc` offsets. The iPhone's has no XMP item for
+  its primary picture: its two XMP items describe the auxiliary pictures.
+
+**Decided (Oleg), 2026-12-16, before Slice 5:** **the core writes JPEG and HEIC both**, and ImageIO only
+reads. This replaces "HEIC through ImageIO" above. One EXIF editor serves both, leaving every byte the file
+has where it is; XMP is always written, and IIM only where the file has one, with its digest; a HEIC's
+`meta` is built again around the new items. A date taken moves the digitized date only where the two were
+equal, and a new place replaces the whole old GPS record.
+
+**Slice 5, core pass (2026-12-16).** The core writes a JPEG's and a HEIC's date taken, place, title, caption,
+keywords, rating, creators and copyright (`PhotoMetadata`, `PhotoMetadataSave`) into every copy the file
+keeps of each, and ImageIO only reads. The app is untouched.
+
+- **EXIF** (`EXIFBlock`, `EXIFBlockEditor`, `PhotoEXIFEdit`). The TIFF block is edited where it lies. An
+  entry the edit leaves alone keeps its four bytes, so its value, a maker note among them, is found where it
+  was. A table or value that still fits goes back in its old place, so IFD0 stays after the header; the
+  rest goes into room the edit freed, or after the end. Freed bytes are set to zero, so a place taken away is
+  gone from the file. The date and the place are always written here, in a block made for a file that has
+  none, carrying the orientation ImageIO read. The caption, creators and copyright are written only where the
+  file has them.
+- **XMP** (`XMPPacket`, through `XMLDocument`). A property is removed in every form and description it has,
+  and written as an element of the first description, under the prefix the packet binds to its namespace.
+  Every other namespace stays, and a language alternative keeps its other languages. A packet is made where
+  the file has none and the words change, but not for a date or a place alone.
+- **IPTC** (`IPTCRecords`, `PhotoshopResources`), only where the file has records. A data set the edit names
+  is replaced where the first one stood, and the rest stay byte for byte. Text past ASCII in Latin-1 records
+  turns the block to UTF-8 (1:90), with the old text written again as it read. The digest (`8BIM 0x0425`) is
+  worked out again only where it matched; a stale one stays stale, which keeps ImageIO's choice of copy.
+- **A cleared date takes every copy of it away**: EXIF's two dates and their offsets, XMP's four dates, and
+  IPTC's 2:55, 2:60, 2:62 and 2:63. The corpus gave the reason. ImageIO reads IPTC's digital creation date
+  as the date digitized, which the reader falls back to, so 10 files whose 2:62 differed from 2:55 still
+  showed a date after the first clear.
+- **JPEG** (`JPEGMetadataFile`, `JPEGMetadataWrite`). The three segments are replaced where they are, or
+  added after APP0 with XMP after EXIF; every other segment, and everything from the scan on, is copied. An
+  MPF index has its first picture's size grown with the head, and each later picture's offset moved by as
+  much as the stretch between the index and the scan. An XMP packet gives up padding to fit 64 KiB, and
+  past that, or with EXIF or the APP13 over it, the edit is refused.
+- **HEIC** (`HEIFMetadataFile`, `HEIFMetadataWrite`). The new items' bytes go after the end of the last
+  `mdat`, and the old ones are set to zero where no other item uses them. `meta` is built again: an `infe`
+  (version 2 and hidden, as the files' own are) and a `cdsc` reference for an item the file did not have,
+  and an `iloc` whose offsets follow the boxes they point into. The iPhone's primary picture gets an XMP
+  item. Refused: a picture sequence (`moov`), metadata in `idat` or in another file, and AVIF and the other
+  brands until probed.
+- **The save** (`PhotoMetadataSave`), under `CoordinatedFileWrite`: the witness check, the new bytes made
+  from the file as it is, the old ones into the archive-undo store, and `InPlaceFileWrite`, so the inode,
+  tags, ACL and hard links stay. It is read back twice. The core finds every other segment, box and item's
+  bytes as they were, and the reader the app passes in (ImageIO) has to read the edit as asked and every
+  other detail as before. Anything else puts the old bytes back (`notReadBack`). The undo is
+  `restoreSavedFile`.
+- **ImageIO keeps GPS minutes to four decimals**, so 2° 17′ 40.1316″ reads back as 17.6689′, 6.7 × 10⁻⁷°
+  off. The read-back allows 10⁻⁶° (11 cm).
+- **One Ultra HDR photo here came with an MPF index that already pointed elsewhere**: its second picture's
+  offset lands on no SOI. The read-back compares each later picture with the original's instead of looking
+  for one.
+- **Held to the corpus**, on copies: 1 334 photos, 661 on this Mac (13 of them an iPhone's HEICs) and 673
+  JPEGs on the share, read only. Each took four edits: new words in every field, a date taken, a place, and
+  everything cleared. Every edit read back as asked, through the core and through ImageIO, with every other
+  detail as before. The clear changed 578 and found nothing to take from 756. The first runs had failed on
+  all 13 HEICs' places (ImageIO's minutes), on 10 clears (IPTC's 2:62) and on the MPF file, all above.
+  - A JPEG grew by 168 bytes at the median for a place, 112 for a date and 2.9 KB for words, mostly the
+    new packet's 2 KiB of padding. A packet written again keeps 2 KiB, so a file whose packet carried
+    more came back up to 10 KB smaller.
+  - A HEIC grows by its new items each time, 3 to 6 KB, since the old ones stay in `mdat` as zeros.
+- **Tests:** `EXIFBlockEditorTests` (9), `PhotoMetadataEditTests` (10), `PhotoMetadataEditXMPTests` (8),
+  `PhotoFileWriteTests` (7), `PhotoHEIFWriteTests` (4), `PhotoMetadataSaveTests` (7) and `XMPPacketTests`
+  (6), over files made by hand (`PhotoTestWriter`). The save's tests read through a stand-in for ImageIO.
+- **Negative controls:** each of seven made a test fail: MPF offsets not moved, a HEIC's old bytes not
+  cleared, its offsets not moved, no putting back after a read-back fails, a digest not worked out again, a
+  cleared date keeping 2:62 and 2:63, and tables not going back to their old places. A HEIC's offsets not
+  moved passes the plain HEIC test, whose `meta` keeps its size; the tests that add an item catch it. The
+  last control was a fault before it was a control: a plain date edit moved IFD0 to the end of the block and
+  grew it by 102 bytes, and ImageIO read every such file of the corpus without a word.
+- **Left for the app pass:** the Image tab's fields and Save, the ImageIO reader with an app test that reads
+  a saved file through ImageIO, the refusals' sentences in 13 languages, LOCATION-SUPPORT.md, and a live
+  check.
+- **Checks:** `swift test` passed (6 677). Both linters are clean. The full `xcodebuild test` ran 2 997
+  tests, and its one failure was `RowIconLoaderTests`' thumbnail, a wait that ran out with the corpus run
+  beside it. The suite passes alone (5 tests). The defaults domain matched its backup.
+
 ### Still open
 
 Everything through M45 is shipped, and the record of it — the milestone checklists, the dated
