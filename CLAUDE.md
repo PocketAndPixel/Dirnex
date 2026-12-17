@@ -60,7 +60,7 @@ The sections, and when each one matters:
   into `####` topics.
 - **Release pipeline**: a release, the workflows, Sparkle.
 - **Distribution and licensing**: the license, `NOTICE`, license keys, bug reports.
-- **macOS system gates**: App Intents, Vision and OCR.
+- **macOS system gates**: App Intents, reading an app bundle and its signature, Vision and OCR.
 - **Design lessons that generalize**: designing a gesture, an undo, a batch, a guard or a backend
   change, one `###` per topic.
 

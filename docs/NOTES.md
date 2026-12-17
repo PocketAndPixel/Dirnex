@@ -4874,6 +4874,26 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     messages said bottom field first, while the order counts and FFmpeg's `idet` said top first for
     all 100. FFmpeg's H.264 decoder takes the counts first and the message only where they are alike,
     and `PictureFieldReader` does the same.
+- **What CoreGraphics says of a PDF's facts, for Get Info's PDF tab** (PLAN.md §M46 ▸ Slice 9, probed
+  2026-12-18 over the 124 PDFs on this Mac and the share).
+  - **On a PDF that needs a password to open, `CGPDFDocument.info` hands back ciphertext.** A made-up
+    file with a user password: `isEncrypted` true, `isUnlocked` false, `numberOfPages` 3, `page(at:)`
+    `nil`, and its Title read as binary noise with no error. Read no Info string unless `isUnlocked`.
+  - **`accessPermissions` is every bit set (`0xFFFFFFFF`) on a file that is not encrypted**, and only
+    the granted bits on one that is: 3 (printing), 35, 140 and 32 were met. So "withheld" is the eight
+    known bits less the granted ones, and only for an encrypted file.
+  - **`CGPDFStringCopyDate` drops the offset and misreads ISO 8601.** It answers a moment, so where a
+    document was written is lost, and "2023-01-23T12:18:24Z" (which Microsoft's sensitivity labels write
+    into a PDF's custom fields) came back as 1 January. The core reads the text (`PhotoDate(pdf:)`) and
+    agreed with CoreGraphics on the other 180 dates that carry an offset.
+  - **`CGPDFStringCopyTextString` decodes PDFDocEncoding right**, ™ (0x92) and © (0xA9) included, and
+    UTF-16BE with its BOM. No Info string in the corpus was UTF-8 without a BOM.
+  - **`getVersion` already takes the catalog's `/Version`** where it is later than the header's: the 6
+    files whose header said 1.3 or 1.4 and whose catalog said one later read as the catalog's.
+  - **`CGPDFScanner` does not step into a form XObject**, so counting text operators on a page misses
+    text drawn inside a form: 2 files read as having none where PDFKit's `PDFPage.string` found text.
+    Whether the page's resources, its forms' included, name a font agreed with PDFKit on all 124, and
+    cost 67 ms over a 959-page scan's every page.
 
 ### Previews: web views
 
@@ -11897,6 +11917,36 @@ the same cases (`Fixtures/bug-report-vectors.json`, from the private repo's
   `log show --last 2m --predicate 'process == "linkd"'`. To verify locally, re-sign **all** nested
   Mach-O first (a missed `*.debug.dylib` crashes launch with "different Team IDs"). Release
   pipelines satisfy both gates automatically, so this is a local-verification problem only.
+
+### Reading an app bundle: Info.plist, Mach-O and the signature
+
+For Get Info's App tab (PLAN.md §M46 ▸ Slice 9), probed 2026-12-18 over the 244 apps in
+`/Applications`, `/System/Applications`, `~/Applications` and CoreServices.
+
+- **`CFBundleExecutable` can be missing, and CoreFoundation then takes the bundle's own name.** macOS
+  27's `/System/Library/CoreServices/PassViewer.app` has no such key and runs `Contents/MacOS/PassViewer`.
+  A reader that gives up there reads no processors for it.
+- **macOS 27's own apps carry `arm64e` and a second slice, subtype 12 with the pointer-authentication
+  bit, which `codesign` and `file` call `arm64e.x1`.** `lipo -detailed_info` lists it as an "unknown
+  arm64 cpusubtype". 182 of the 244 apps carry the pair.
+- **`LSMinimumSystemVersion` and the executable's minimum disagree, and the later one holds.** In 7 apps:
+  Xcode declares 26.6 over a binary built for 14.0, which LaunchServices enforces, and VLC 10.7.5 over an
+  arm64 slice that cannot run before 11.0. A Mac Catalyst slice's `LC_BUILD_VERSION` minimum is an
+  iOS version (14.0 for macOS 11) and is no help; only the Info.plist says the macOS one. An iPhone app
+  installed from the App Store keeps its real bundle behind a `WrappedBundle` link, with `Info.plist` and
+  the executable at its top.
+- **Four apps' executables are shell scripts** (Google Drive's shortcuts, Python's IDLE). The Security
+  framework still reads their signatures, which a script keeps in extended attributes, so a reader of the
+  Mach-O code directory alone calls them unsigned.
+- **`SecCodeCopySigningInformation` with `kSecCSSigningInformation` and no validation is cheap**: 0 ms at
+  the median and 110 ms at most, Xcode included. `SecStaticCodeCheckValidity` hashes every file in the
+  bundle, which is minutes for Xcode. The signer's certificate summary names the kind: "macOS Software
+  Signing" (Apple's own, "Software Signing" before 10.15), "Apple Mac OS Application Signing" (Mac App
+  Store), "Apple iPhone OS Application Signing", "Developer ID Application: <name> (<team>)". An ad hoc
+  signature has no certificates and the `kSecCodeSignatureAdhoc` flag (`0x2`); Chrome's web apps are
+  ad hoc with the hardened runtime (`0x10A02`). An unsigned bundle answers no identifier at all.
+- **8 apps write their version as an empty string**, and one as "0.4.26+4". Every value read was a
+  string.
 
 ### Vision, and reading a PDF page that is a picture (OCR)
 

@@ -1188,6 +1188,87 @@ job in the window's queue.
 - **Checks:** `swift test` passed (6 773) and `xcodebuild test` (3 028, one known issue). Both linters are
   clean, the key check finds all 1 569 keys, and the defaults domain matched its backup after the suites.
 
+**Probed 2026-12-18, before Slice 9**, read only, over the 124 PDFs in the home folder and on the share and
+the 244 apps in `/Applications`, `/System/Applications`, `~/Applications` and CoreServices:
+
+- **PDFs.** Versions 1.3 to 1.7. 32 end in a cross-reference stream and 41 hold object streams, so a reader
+  of the core's own would need Flate; 8 are encrypted, all opening without a password, so their Info strings
+  would need RC4 or AES too. CoreGraphics read each in 2 ms at the median and 303 ms at most.
+  - **Info:** Producer in 117, the dates in about 100, Creator 91, Title 75 (24 of them empty), Author 43,
+    Keywords 30 (29 empty), Subject 12. Written in ASCII, UTF-16BE, and PDFDocEncoding, whose ™ and ©
+    CoreGraphics decodes right. The dates come in five shapes: `D:YYYYMMDDHHmmSS` with `+HH'mm'`, `-HH'mm'`,
+    `Z00'00'`, `Z` or nothing. CoreGraphics' own date parse drops the offset.
+  - **A file that needs a password to open** (made up, none here): CoreGraphics counts its pages and reads
+    no page, and **its Info strings come back as ciphertext**, so nothing reads them on a locked file.
+  - **Text:** whether a page's resources name a font, its forms' included, agreed with PDFKit's
+    `PDFPage.string` on 124 of 124 files and on the count of pages with text in 120. Over every page it
+    took 67 ms on a 959-page scan and 189 ms at most. 12 files have no text at all; several 140-page
+    scans have text on a page or two.
+  - **Pages:** 105 come in one size; A4 (595 × 842, and 596 × 842) leads, then Letter and A4 turned. 3
+    crop the first page, 2 turn it.
+- **Apps.** Info.plist gives the bundle id in 243, the version in 236, the build in 238 and
+  `LSMinimumSystemVersion` in 233; one is an iPhone app in a `WrappedBundle`.
+  - **The executable:** 182 are arm64e and arm64e.x1 (subtype 12, macOS 27's own apps), 29 arm64 and
+    x86_64, 20 arm64, 4 x86_64. **Four are shell scripts.** 38 slices are Mac Catalyst, whose minimum is an
+    iOS version.
+  - **Minimum macOS:** `LSMinimumSystemVersion` and the slices' agree in 206. Where they differ, the later
+    one is what holds: Xcode says 26.6 against its binary's 14.0, and VLC 10.7.5 against an arm64 slice's
+    11.0.
+  - **Signature,** read with `SecCodeCopySigningInformation` and no validation, 0 ms at the median and 110
+    ms at most, scripts included: 187 Apple's own, 33 Developer ID, 11 Mac App Store, 1 App Store for
+    iPhone, 9 ad hoc (Chrome's web apps among them) and 2 unsigned. Its identifier and team matched the
+    code directory's bytes in every Mach-O.
+
+**Decided (Oleg), 2026-12-18, before Slice 9**, each on a recommendation:
+
+- **CoreGraphics reads a PDF**, in the app, as ImageIO reads a photo, and the core turns its answer into
+  what the tab shows: the dates with their offsets, the page sizes and their paper names, the pages with
+  text, and what the encryption allows.
+- **The Security framework reads an app's signature, without validating it**, in the app. The core reads
+  Info.plist and the Mach-O headers itself, and says what the signature is (Apple's own, an App Store's, a
+  Developer ID with its team, ad hoc, none).
+- **`.app` bundles only.** Other bundles and command-line tools later.
+
+**Slice 9, core pass (2026-12-18).** The core reads what Get Info will show of a PDF (`PDFDetails`) from
+the values CoreGraphics gives, and of an app (`AppDetails`) from its Info.plist and its executable's
+Mach-O headers (`MachOFile`), with who signed it (`CodeSignature`) from the values the Security framework
+gives. The app is untouched.
+
+- **A PDF:** its version; its pages and the sizes they come in, turned by their rotation, two within a point
+  being one, and named for their paper (`PaperSize`: A0 to A6, B4, B5 and five North American sizes,
+  within 2 points, which names 93 of the 124 first pages); how many pages have text; the title, author,
+  subject and keywords; the program it was made in and the one that wrote the PDF, named once where they
+  are one; the dates with their offsets; and what the encryption withholds, or that it needs a password,
+  in which case the sizes and the text are unknown.
+- **The dates** (`PhotoDate(pdf:)`) read the five shapes the corpus holds and the near misses (no `D:`,
+  `+0200`, `+02`, a missing apostrophe, ISO 8601). A date with no hour is a date alone. **Held to
+  CoreGraphics' own parse** over every Info date of the 124: 180 agree to the second, 14 have no offset to
+  compare by, 6 ISO 8601 dates CoreGraphics reads as 1 January, and one `D:00000101000000Z` the core
+  refuses as no date.
+- **An app:** its bundle id, version, build and copyright; its processors as `codesign` names them,
+  `arm64e.x1` included, and their kinds (Apple silicon, Intel, 32-bit Intel, PowerPC); and the oldest macOS
+  it runs on, the later of `LSMinimumSystemVersion` and the oldest of its macOS slices'. A Mac Catalyst
+  slice's iOS-numbered minimum is left out. An iPhone app behind its `WrappedBundle` has its iOS minimum
+  instead, and a link out of the bundle is not followed. An executable that is a script has its
+  interpreter.
+- **The signature:** Apple's own, the Mac App Store's, the App Store's for iPhone, TestFlight's, Developer ID
+  with the developer's name, a development or distribution certificate's, ad hoc, or none; the hardened
+  runtime; and when it was signed, Apple's timestamp before the signing Mac's clock.
+- **Held to the 244 apps**: the processors matched the Security framework's own list in all 237 whose
+  signature names them. The 2 unsigned apps have no list to compare, the 4 scripts no slices, and one
+  CoreServices bundle has no Info.plist, which is an error the tab will report. **Found:** PassViewer.app
+  names no `CFBundleExecutable`, so the bundle's own name is taken, as CoreFoundation does.
+- **Tests:** `PDFDetailsTests` (10) and `AppDetailsTests` (13), over Mach-O headers `MachOTestWriter` mints
+  (thin and universal, 32- and 64-bit tables, both byte orders) and bundles made in a temporary folder.
+- **Negative controls:** each of seven made the suite fail, with 1 to 4 issues: pages never turned, the
+  minimum from Info.plist alone, no fallback to the bundle's name, a link allowed out of the bundle, `Z` read
+  as no zone, the capability bits kept in a subtype, and sizes compared exactly.
+- **Left for the app pass:** the PDF and App tabs, with CoreGraphics' read (the fonts check over every page,
+  no Info string on a locked file) and the Security framework's; the permission bits held to
+  `CGPDFAccessPermissions` and the flags to Security's constants by the app's tests; the words in 13
+  languages; LOCATION-SUPPORT.md; and a live check.
+- **Checks:** `swift test` passed (6 796). Both linters are clean.
+
 ### Still open
 
 Everything through M45 is shipped, and the record of it — the milestone checklists, the dated
