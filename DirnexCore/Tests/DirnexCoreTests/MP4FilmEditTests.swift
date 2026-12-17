@@ -157,7 +157,7 @@ struct MP4FilmEditTests {
     }
 
     @Test(
-        "An elng the track has is written again, and a Macintosh language is kept unless one is typed"
+        "An elng the track has is written again, and a Macintosh number is kept until the language changes"
     )
     func extendedAndMacintosh() throws {
         var track = Writer.TextTrack()
@@ -188,15 +188,27 @@ struct MP4FilmEditTests {
         )
 
         let movie = try Film.bytes("lavf-text.mov")
-        #expect(try Film.metadata(movie).track(id: 2)?.language == nil, "Macintosh 0")
-        #expect(
-            try Film.plan(Film.metadata(movie), movie) == nil,
-            "left empty, it is the file's own"
-        )
+        #expect(try Film.metadata(movie).track(id: 2)?.language == "en", "Macintosh 0")
+        #expect(try Film.plan(Film.metadata(movie), movie) == nil, "as read, it is the file's own")
         let russian = try Film.edited(movie, track: 2) { $0.language = "ru" }
         let (typed, _) = try Film.saved(russian, movie)
         #expect(try Film.metadata(typed).track(id: 2)?.language == "ru")
-        #expect(try Film.metadata(typed).track(id: 4)?.language == nil, "the others keep theirs")
+        #expect(try Film.packedLanguage(track: 2, in: typed) == Int(MP4Edit.packedLanguage("rus")))
+        #expect(try Film.packedLanguage(track: 4, in: typed) == 0, "the others keep their numbers")
+        let emptied = try Film.edited(movie, track: 4) { $0.language = nil }
+        #expect(try Film.metadata(Film.saved(emptied, movie).0).track(id: 4)?.language == "und")
+
+        var unset = Writer.TextTrack()
+        unset.language = 0
+        unset.samples = track.samples
+        unset.chunks = [1]
+        let camera = Writer.file(unset)
+        #expect(try Film.metadata(camera).track(id: 2)?.language == nil, "an MP4's 0 is no language")
+        let disabled = try Film.edited(camera, track: 2) { $0.isEnabled = false }
+        #expect(
+            try Film.packedLanguage(track: 2, in: Film.saved(disabled, camera).0) == 0,
+            "left empty, it is the file's own"
+        )
     }
 
     // MARK: - Refusals

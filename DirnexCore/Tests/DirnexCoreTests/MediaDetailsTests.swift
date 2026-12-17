@@ -97,10 +97,11 @@ struct MediaDetailsTests {
         #expect(texts.allSatisfy { $0.bitRate == nil }, "a subtitle's rate means nothing")
     }
 
-    @Test("a MOV is QuickTime, its Macintosh language numbers not named")
+    @Test("a MOV is QuickTime, its Macintosh language numbers named")
     func quickTime() throws {
         let details = try Self.fixture("lavf-text.mov", folder: "MP4")
         #expect(details.container == .quickTime)
+        #expect(details.tracks.map(\.language) == [nil, "en", "ru", "en", "ru", "ru"])
         #expect(details.tracks.first?.codec == "H.264")
         #expect(
             details.tracks.filter { $0.kind == .subtitle }.map(\.codec).allSatisfy { $0 == "QuickTime Text" }

@@ -67,7 +67,7 @@ enum FilmFields: Equatable, Sendable {
     }
 
     /// The track's language as a tag, `nil` where an MP4 names none the reader knows (a Macintosh
-    /// language number).
+    /// language number in an MP4, or one no language has).
     func language(at row: Int) -> String? {
         switch self {
         case let .matroska(metadata): metadata.tracks[row].language

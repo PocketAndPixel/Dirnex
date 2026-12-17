@@ -109,8 +109,8 @@ enum MP4FilmEdit {
     static let journalLimit = MatroskaEditPlan.inPlaceLimit
 
     /// `edited` checked and normalized, as the file should read once written: a language emptied where
-    /// the track had one is "und", and one the file names by a Macintosh number and the edit left empty
-    /// is left so.
+    /// the track had one is "und", and one the reader names none for (a Macintosh number in an MP4) and
+    /// the edit left empty is left so.
     private static func wanted(
         _ edited: MP4FilmMetadata,
         original: MP4FilmMetadata

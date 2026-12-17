@@ -1003,7 +1003,7 @@ one undo.
 - **The tab** works through `FilmFields`, a Matroska or an MP4 film's metadata, so `FilmMetadataEditor` is the
   one editor for both. An MP4 track has one box, Enabled, where a Matroska one has four; its row in the list
   says Disabled as it is edited. An emptied language is none: the save gives "und" to a track that had one,
-  and a track the reader finds no language for (a Macintosh language number) keeps what it has.
+  and a track the reader finds no language for (a Macintosh language number in an MP4) keeps what it has.
 - **Save** (`AttributesController+FilmSave`), as a song's: the film first, off the main thread, through
   `MP4FilmSave`, then the attributes over what the write left, in one `.changeAttributes` record with the
   film's step last. A header that moves writes megabytes, so nothing is asked first and nothing is queued.
@@ -1039,6 +1039,50 @@ one undo.
   issues came from waits that ran out in 16 suites (`CompareWatchTests`, `SyncServerMergeTests`,
   `QuickViewAVITests` and others, none of them Get Info's); the 16 pass alone (109 tests). The defaults domain
   matched its backup after the suite and after the live run.
+
+**Slice 7, Macintosh languages (2026-12-17).** A QuickTime movie's tracks that name their language by a
+Macintosh number, as old movies and FFmpeg's MOVs do, now read as that language: Get Info's list and its
+Language field, Quick View's subtitles, and the edit. Until now they read as none, and the Video tab
+showed an empty Language column for FFmpeg's MOV.
+
+- **Probed first.** Every number from 0 to 151, written into copies of FFmpeg's MOV and MP4, was read by
+  AVFoundation, FFmpeg and Core Foundation. AVFoundation names a number only in a QuickTime movie (brand
+  `qt  `, or no `ftyp`), and in an MP4 unpacks it as letters, "und" for 0. FFmpeg names it in any file,
+  by a table of its own that stops at 138. Core Foundation's
+  `CFLocaleCreateCanonicalLocaleIdentifierFromScriptManagerCodes` gives the tags behind AVFoundation's names
+  (docs/NOTES.md ▸ FFmpeg and VLC).
+- **Held to the corpus.** Of the 93 MP4s and MOVs Slice 7's lists still hold, 7 QuickTime movies carry such
+  numbers (0 and 32, 28 tracks) and 7 MP4s carry 0 (19 tracks: FFmpeg's chapter lists and three camera
+  films). AVFoundation
+  named the first English and Russian and called every MP4 one "und", where FFmpeg says English. The rule
+  matches AVFoundation on all 14.
+- **The reader** (`MP4File`, `MP4Track.macintoshLanguage`) tells a QuickTime movie by its first box, as
+  `MediaContainer` does, reading the brand out of the window the walk starts in, so opening reads no more
+  than before. A number goes through Core Foundation, which gives "en", "zh-Hant", "nn" for Nynorsk (where
+  AVFoundation's code is Old Norse's), and nothing for the numbers no language has.
+- **The edit** keeps the number while the language is left alone, so a save of another field leaves it as
+  it was. A changed language writes the packed letters, which QuickTime reads from 0x400 up, and an emptied
+  one "und". An MP4's number still reads as none and is kept.
+- **Quick View** no longer asks AVFoundation to name a subtitle track the core left without a language.
+  That only ever gave "und" for the numbers no language has, which is none anyway, and letters for an
+  MP4's number.
+- **Live**, in `build/live-copy`, on a copy of FFmpeg's MOV: the list named each track English or Russian,
+  and the field read "en — English". Unticking Enabled on that track and saving changed one byte, the
+  track header's flag, and left its language field at 0; AVFoundation and FFmpeg still read English. Undo
+  gave back the bytes and the date. tccd logged only silent checks from the copy, no prompt.
+- **Tests:** `MP4FileTests` names numbers in a movie with the brand `qt  ` and in one with no `ftyp`, none in
+  `isom`, `mp41` and `mp42`, none for 95, 127, 152, 0x3FF and 0x7FFF, packed letters in a movie, and `elng`
+  first. `MediaDetailsTests` and `MP4FilmEditTests` pin FFmpeg's MOV, the edit's kept number, the
+  letters written for a change and "und" for an emptied one.
+- **Negative controls:** naming the number in every file, in none, and writing every language rather than
+  the changed ones each made a core test fail; with the core naming none, Quick View's test of FFmpeg's MOV
+  failed, so it rests on the core now.
+- **Checks:** `swift test` passed (6 748), and both linters are clean. The app's film and Quick View
+  subtitle suites passed (33 tests). In the full `xcodebuild test`, the host crashed once in
+  `QuickViewSubtitleTests.menu`, a Matroska test that indexes its menu after only an `#expect` on the
+  count, which was still empty under the run's load. 58 tests failed in 13 other suites, all waits that ran
+  out (Quick View's ASF, AVI and MPEG players, Synchronize's merge, the byte comparison's route). The 14
+  suites pass alone (74 tests). The defaults domain matched its backup after the suites and the live run.
 
 ### Still open
 

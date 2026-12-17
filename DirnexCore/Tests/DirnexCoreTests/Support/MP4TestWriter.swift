@@ -138,9 +138,10 @@ enum MP4TestWriter {
     }
 
     /// A file of `track` alone, its samples in an `mdat` before the `moov`, with a 64-bit size for a long
-    /// track. `movieTimescale` is what its edits count in.
-    static func file(_ track: TextTrack, movieTimescale: Int = 600) -> Data {
-        let start = box("ftyp", Array("isom".utf8), be32(0))
+    /// track. `movieTimescale` is what its edits count in, and `brand` is the `ftyp`'s, none for `nil`, as
+    /// an old QuickTime movie has none.
+    static func file(_ track: TextTrack, movieTimescale: Int = 600, brand: String? = "isom") -> Data {
+        let start = brand.map { box("ftyp", Array($0.utf8), be32(0)) } ?? []
         let samples = track.laidOut.bytes
         let data = track.isLong
             ? be32(1) + Array("mdat".utf8) + be64(samples.count + 16) + samples

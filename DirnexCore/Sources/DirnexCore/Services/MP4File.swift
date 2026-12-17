@@ -54,6 +54,8 @@ public struct MP4File: Sendable {
     public init(source: any RandomAccessByteSource) throws {
         self.source = source
         var reader = MP4BoxReader(source: source)
+        // Before the walk, which then starts in the same window: nothing more is read.
+        let isQuickTime = try Self.isQuickTime(source, with: &reader)
         guard let movie = try reader.boxes(in: 0..<source.length).first(where: { $0.type == "moov" })
         else { throw MP4Error.noMovie }
         let children = try reader.boxes(in: movie.body)
@@ -72,7 +74,12 @@ public struct MP4File: Sendable {
             if let references = try reader.box(["tref"], in: child.body) {
                 chapterLists.formUnion(try Self.chapterLists(references, with: &reader))
             }
-            if let track = try MP4Track(child, movieTimescale: timescale, with: &reader) {
+            if let track = try MP4Track(
+                child,
+                movieTimescale: timescale,
+                isQuickTime: isQuickTime,
+                with: &reader
+            ) {
                 tracks.append(track)
             }
         }
@@ -81,6 +88,17 @@ public struct MP4File: Sendable {
 
     public func track(id: UInt32) -> MP4Track? {
         tracks.first { $0.id == id }
+    }
+
+    /// Whether the file is a QuickTime movie rather than an MP4, as `MediaContainer` tells them apart: an
+    /// `ftyp` first naming the brand "qt  ", or no `ftyp` first at all, as an old movie has.
+    private static func isQuickTime(
+        _ source: any RandomAccessByteSource,
+        with reader: inout MP4BoxReader
+    ) throws -> Bool {
+        let head = try reader.prefix(of: MP4Box(type: "", body: 0..<source.length), count: 12)
+        guard MP4Bytes.fourCC(head, at: 4) == "ftyp" else { return true }
+        return MP4Bytes.fourCC(head, at: 8) == "qt  "
     }
 
     /// The tracks `references`' `chap` box names: a chapter list is a text track like any other, and
@@ -107,8 +125,9 @@ public struct MP4Track: Equatable, Sendable {
     public let kind: Kind
     /// The first sample description's type, `avc1` or `tx3g`.
     public let format: String
-    /// A BCP 47 tag or an ISO 639-2 code, or `nil` where the file gives neither: an old MOV, or one of
-    /// FFmpeg's, writes a Macintosh language number, which AVFoundation names and the caller fills in.
+    /// A BCP 47 tag or an ISO 639-2 code, or `nil` where the file gives neither. A QuickTime movie's
+    /// Macintosh language number, as old movies and FFmpeg's MOVs write, is given as the tag it stands
+    /// for (`MP4Track.macintoshLanguage`).
     public var language: String?
     /// The name the file gives the track: its own, as FFmpeg writes a title, or its handler's, where
     /// four films on Oleg's share keep "Dub", "Forced" and "SDH". A name a muxer gives every track is
@@ -137,7 +156,12 @@ public struct MP4Track: Equatable, Sendable {
     private static let allSamplesForced: UInt32 = 0x8000_0000
 
     /// `box`, a `trak`, or `nil` for one with no header or no media.
-    init?(_ box: MP4Box, movieTimescale: UInt32, with reader: inout MP4BoxReader) throws {
+    init?(
+        _ box: MP4Box,
+        movieTimescale: UInt32,
+        isQuickTime: Bool,
+        with reader: inout MP4BoxReader
+    ) throws {
         guard let header = try reader.body(["tkhd"], in: box.body),
               let media = try reader.box(["mdia"], in: box.body),
               let handler = try reader.body(["hdlr"], in: media.body)
@@ -154,7 +178,7 @@ public struct MP4Track: Equatable, Sendable {
         }
         let mediaHeader = try reader.body(["mdhd"], in: media.body) ?? Data()
         let tag = try reader.body(["elng"], in: media.body).flatMap { Self.string($0, from: 4) }
-        language = tag ?? Self.languageCode(mediaHeader)
+        language = tag ?? Self.languageCode(mediaHeader, isQuickTime: isQuickTime)
         let ownName = try reader.body(["udta", "name"], in: box.body).flatMap { Self.string(
             $0,
             from: 0
@@ -234,12 +258,30 @@ public struct MP4Track: Equatable, Sendable {
         return string(kind, from: 4 + scheme.count + 1)
     }
 
-    /// The media header's language: three letters of five bits each, less 0x60. A number below 0x400 is
-    /// a Macintosh language and 0x7FFF is none, and neither comes out as three letters.
-    private static func languageCode(_ header: Data) -> String? {
+    /// The media header's language: three letters of five bits each, less 0x60, or in a QuickTime movie a
+    /// number below 0x400, a Macintosh language. 0x7FFF is none.
+    ///
+    /// AVFoundation names a Macintosh number in a QuickTime movie alone. In an MP4 it reads 0 as "und",
+    /// and three camera films on this Mac (`mp41`) and FFmpeg's MP4 chapter lists leave the field 0, unset,
+    /// where FFmpeg calls it English (probed 2026-12-17, docs/NOTES.md ▸ FFmpeg and VLC).
+    private static func languageCode(_ header: Data, isQuickTime: Bool) -> String? {
         let code = MP4Bytes.uint16(header, at: MP4Bytes.uint8(header, at: 0) == 1 ? 32 : 20)
+        if code < 0x400 { return isQuickTime ? macintoshLanguage(code) : nil }
         let letters = [10, 5, 0].map { UInt8((code >> $0) & 0x1F) + 0x60 }
         guard letters.allSatisfy({ (0x61...0x7A).contains($0) }) else { return nil }
         return String(letters.map { Character(Unicode.Scalar($0)) })
+    }
+
+    /// The tag a Macintosh language number stands for, as Core Foundation gives it: "en" for 0, "ru" for
+    /// 32, "zh-Hant" for 19. `nil` for a number no language has, 95 to 127 and past 151.
+    ///
+    /// AVFoundation's own names for a QuickTime movie's numbers are these, as ISO 639-2/T codes (`ell`),
+    /// with Core Foundation's tag where a script tells two apart (`zh-Hans`, `az-Cyrl`). Its code for 151,
+    /// Nynorsk, is `non`, Old Norse, which Core Foundation gives as "nn" (probed 2026-12-17).
+    static func macintoshLanguage(_ code: UInt16) -> String? {
+        guard code < 0x400 else { return nil }
+        // -1 is no region. Region 0 is the United States, which made 32 "en_US".
+        return CFLocaleCreateCanonicalLocaleIdentifierFromScriptManagerCodes(nil, Int16(code), -1)
+            .map { $0.rawValue as String }
     }
 }

@@ -8,7 +8,8 @@ import Foundation
 /// - **The language** is the media header's three letters, `mdhd`, ISO 639-2/T packed in 15 bits, which
 ///   FFmpeg reads alone, and an `elng` box beside it with the BCP 47 tag, which AVFoundation reads first.
 ///   The tag goes into an `elng` the track has, and into a new one only where the three letters do not
-///   say all of it ("fr-CA").
+///   say all of it ("fr-CA"). A QuickTime movie's Macintosh number gives way to the three letters, which
+///   QuickTime reads from 0x400 up, and is kept while the language is not changed.
 /// - **The name** goes where the reader found it: the track's own `udta/name`, as FFmpeg writes a title,
 ///   or its handler's name, as GPAC writes "Dub" and "SDH" on the share, kept a C string in an MP4 and a
 ///   counted one in a MOV. A track that shows no name gets a `udta/name`, as does a name a muxer gives

@@ -6458,6 +6458,19 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
   `name` in an MP4 and a MOV alike. AVFoundation reads `elng` before `mdhd`, and `udta/name` only in a MOV.
   `ffprobe` shows QuickTime's keyed title as `com.apple.quicktime.title`, not as `title`, so a format
   title missing from its output is not a title missing from the file.
+- **A Macintosh language number, an `mdhd` language below 0x400, is named three ways** (PLAN.md §M46 ▸
+  Slice 7, measured 2026-12-17 over every number from 0 to 151 in copies of FFmpeg's MOV and MP4).
+  - **FFmpeg** names it in any file, by a table of its own: mostly bibliographic codes ("ger", "dut",
+    "chi" for both Chinese), a few two-letter ones ("hr", "fo"), and nothing past 138.
+  - **AVFoundation** names it only in a QuickTime movie (brand `qt  `, or no `ftyp`), as an ISO
+    639-2/T code, with a tag in `extendedLanguageTag` where a script tells two apart (`zh-Hant`). In an
+    MP4 it unpacks the number as letters: "und" for 0, "``a" for 1. Its code for 151, Nynorsk, is "non",
+    which is Old Norse.
+  - **Core Foundation**'s `CFLocaleCreateCanonicalLocaleIdentifierFromScriptManagerCodes(nil, code,
+    -1)` gives the tags AVFoundation's script cases use, and "nn" for 151. Region 0 is the United States,
+    and it turned 32 into "en_US".
+  - So an MP4 whose field was never set reads as English in FFmpeg and as no language in AVFoundation.
+    FFmpeg's MP4 chapter lists and three camera films (`mp41`) on this Mac have such a 0.
 
 ### mdfind
 

@@ -11,9 +11,10 @@ public struct MP4FilmMetadata: Equatable, Sendable {
         /// The track's number in its header, which an edit finds it by.
         public let id: UInt32
         public var name: String?
-        /// A BCP 47 tag, or `nil` where the file names none this reads: a Macintosh language number, as
-        /// FFmpeg's MOVs and old QuickTime files write. A track left `nil` keeps what it has, and one
-        /// emptied of a language it had gets "und".
+        /// A BCP 47 tag, or `nil` where the file names none this reads: a Macintosh language number in an
+        /// MP4, or one no language has. A track left `nil` keeps what it has, and one emptied of a
+        /// language it had gets "und". A QuickTime movie's Macintosh number reads as the tag it stands for
+        /// ("en" for 0), and stays a number until the language is changed.
         public var language: String?
         /// Whether it plays unless another of its group is picked: its header's first flag.
         public var isEnabled: Bool
