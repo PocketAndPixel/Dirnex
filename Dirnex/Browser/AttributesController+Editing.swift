@@ -78,8 +78,10 @@ extension AttributesController {
             || recursiveOptions?.isRecursive == true
             || filmEditor?.hasChanges == true
             || photoEditor?.hasChanges == true
+            || soundEditor?.hasChanges == true
         saveButton?.isEnabled = changed && accessControlTable?.isValid != false
             && filmEditor?.isValid != false && photoEditor?.isValid != false
+            && soundEditor?.isValid != false
     }
 
     // MARK: - Recursion
@@ -112,9 +114,9 @@ extension AttributesController {
     /// empty diff just closes; a root-only change (a system-immutable file) is refused with an
     /// explanation rather than the bare `EPERM` it would otherwise hit.
     ///
-    /// A film the Video tab changed, or a photo the Image tab changed, is written first
-    /// (``AttributesController+FilmSave``, ``AttributesController+PhotoSave``), and this goes on from
-    /// there.
+    /// A film the Video tab changed, a song the Audio tab changed, or a photo the Image tab changed, is
+    /// written first (``AttributesController+FilmSave``, ``AttributesController+SoundSave``,
+    /// ``AttributesController+PhotoSave``), and this goes on from there.
     @objc func saveAttributes(_ sender: Any?) {
         // A field still being typed in hands over what it holds, a token field its last token.
         view.window?.makeFirstResponder(nil)
@@ -126,16 +128,21 @@ extension AttributesController {
             savePhoto(editor, sender: sender)
             return
         }
+        if let editor = soundEditor, editor.hasChanges {
+            saveSound(editor, sender: sender)
+            return
+        }
         commitAttributes(sender, metadata: nil)
     }
 
-    /// The attributes' half of Save, after the film's or the photo's half when there was one.
+    /// The attributes' half of Save, after the film's, the song's or the photo's half when there was
+    /// one.
     func commitAttributes(_ sender: Any?, metadata: MetadataSave?) {
         var old = snapshot.attributes
         var new = working
-        // The film's or the photo's write moved the modification date. The panel's edits go over the
-        // attributes as the write left them, so a date nobody touched is not set back, and ⌘Z puts back
-        // the one the write left for the file's own undo to find.
+        // The film's, the song's or the photo's write moved the modification date. The panel's edits go
+        // over the attributes as the write left them, so a date nobody touched is not set back, and ⌘Z
+        // puts back the one the write left for the file's own undo to find.
         if case .written = metadata, let reread = try? FileAttributeIO.read(at: snapshot.entry.path).attributes {
             new = AttributeDiff(from: old, to: working).applied(to: reread)
             old = reread
@@ -154,7 +161,7 @@ extension AttributesController {
         // item on screen and everything under it are one operation with one undo record. Doing the
         // root here and the tree there would take two Cmd+Z to reverse one gesture. It comes before
         // the empty-diff check because the ticked box is a request even with nothing edited. A
-        // folder has no Video or Image tab, so no film or photo comes this way.
+        // folder has no Video, Audio or Image tab, so no film, song or photo comes this way.
         if let job = recursiveJob() {
             confirmRecursive(job, sender)
             return
@@ -172,8 +179,8 @@ extension AttributesController {
         // A change that needs root — a file the user does not own, or a system-immutable one they do
         // — is offered the escalation instead of refused (Slice 5): the same edit, run as an
         // administrator. The dialog builds the elevated command from this exact diff and ACL. The
-        // film's or the photo's half is journaled, or queued, on its own first: the escalation keeps its
-        // own record.
+        // film's, the song's or the photo's half is journaled, or queued, on its own first: the
+        // escalation keeps its own record.
         guard reasons.isEmpty else {
             finishMetadata(metadata, attributeSteps: [], modified: nil)
             presentEscalation(
@@ -214,7 +221,8 @@ extension AttributesController {
             onApplied?()
             dismiss(sender)
         } catch {
-            // The film's or the photo's half landed whatever the attributes did, so ⌘Z still reaches it.
+            // The film's, the song's or the photo's half landed whatever the attributes did, so ⌘Z still
+            // reaches it.
             finishMetadata(metadata, attributeSteps: [], modified: nil)
             if metadata != nil { onApplied?() }
             presentApplyFailure(error)

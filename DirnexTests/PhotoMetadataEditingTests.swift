@@ -319,7 +319,7 @@ extension PhotoMetadataEditingTests {
         let controller = try AttributesController(snapshot: AttributesSnapshot.read(entry))
         if let folder {
             let store = ArchiveUndoStore(root: folder.appending(path: "undo"))
-            controller.photoUndoCopy = { ComparedFileSave.UndoCopy(store: store, live: []) }
+            controller.metadataUndoCopy = { ComparedFileSave.UndoCopy(store: store, live: []) }
         }
         _ = controller.view
         return controller

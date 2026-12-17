@@ -20,7 +20,7 @@ enum FilmSaveText {
                 localized: """
                 “\(name)” has changed since Get Info read it. Open Get Info again to change it as it is now.
                 """,
-                comment: "Film or photo metadata not saved: the file changed after Get Info read it. %@ is its name."
+                comment: "Film, song or photo edit not saved: the file changed after Get Info read it. %@ is its name."
             )
         case .unreadable:
             String(
@@ -32,12 +32,12 @@ enum FilmSaveText {
         case .heldByAnotherApp:
             String(
                 localized: "Another app has “\(name)” open and didn’t let go of it. Close it there and try again.",
-                comment: "Film or photo metadata not saved: an app with the file open kept it. %@ is its name."
+                comment: "Film, song or photo edit not saved: an app with the file open kept it. %@ is its name."
             )
         case .notReadBack:
             String(
                 localized: "“\(name)” didn’t read back as changed, so it was put back as it was.",
-                comment: "A film's or a photo's metadata was written, read back wrong, and undone. %@ is its name."
+                comment: "Film, song or photo edit written, read back wrong, and undone. %@ is its name."
             )
         case let .failed(error):
             VFSErrorText.sentence(for: error)

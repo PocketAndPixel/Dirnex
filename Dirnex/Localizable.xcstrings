@@ -14159,6 +14159,95 @@
         }
       }
     },
+    "A count needs a number": {
+      "comment": "Get Info's Audio tab, beside a track or a disc with a count (\"/ 12\") and no number.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Anzahl braucht eine Nummer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A count needs a number"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El total necesita un número"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le total requiert un numéro"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il totale richiede un numero"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "総数には番号が必要です"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "총수에는 번호가 필요합니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een aantal heeft een nummer nodig"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liczba wymaga numeru"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O total precisa de um número"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для общего числа нужен номер"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для загальної кількості потрібен номер"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "总数需要配有编号"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "總數需要配有編號"
+          }
+        }
+      }
+    },
     "A dash means the selected items disagree on that setting. Leave it to keep each item’s own value; tick or clear it to set it on all of them.": {
       "comment": "Info panel note explaining the tri-state (mixed) checkboxes.",
       "localizations": {
@@ -14782,6 +14871,95 @@
         }
       }
     },
+    "A tag is too long to write: each is kept to 64 KB.": {
+      "comment": "A song's tags were not saved: a title, comment or other value over 64 KB.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Tag ist zu lang zum Schreiben: Jedes ist auf 64 KB begrenzt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tag is too long to write: each is kept to 64 KB."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una etiqueta es demasiado larga para escribirla: cada una se limita a 64 KB."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un tag est trop long pour être écrit : chacun est limité à 64 Ko."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un tag è troppo lungo da scrivere: ognuno è limitato a 64 KB."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タグが長すぎて書き込めません。各タグは 64 KB までです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "태그가 너무 길어 쓸 수 없습니다. 각 태그는 64KB까지입니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een tag is te lang om te schrijven: elke tag is beperkt tot 64 KB."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tag jest zbyt długi, by go zapisać: każdy może mieć najwyżej 64 KB."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma tag é longa demais para ser gravada: cada uma é limitada a 64 KB."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тег слишком длинный для записи: каждый ограничен 64 КБ."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тег задовгий для запису: кожен обмежено 64 КБ."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "某个标签过长，无法写入：每个标签不超过 64 KB。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "某個標籤過長，無法寫入：每個標籤不超過 64 KB。"
+          }
+        }
+      }
+    },
     "A terminal session takes a command on the server, and this account didn’t run one. An account limited to file transfer can’t run any.": {
       "comment": "Open in Terminal refusal body: the SFTP account has no shell.",
       "localizations": {
@@ -14871,6 +15049,95 @@
         }
       }
     },
+    "A track or a disc count needs its number: this song’s tags keep a count only after one.": {
+      "comment": "A song's tags were not saved: a track or disc count was given with no number (ID3, MP4).",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Titel- oder CD-Anzahl braucht ihre Nummer: Die Tags dieses Songs speichern eine Anzahl nur nach einer Nummer."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A track or a disc count needs its number: this song’s tags keep a count only after one."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El total de pistas o de discos necesita su número: las etiquetas de esta canción solo guardan un total después de un número."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le total de pistes ou de disques requiert son numéro : les tags de ce morceau ne conservent un total qu’après un numéro."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il totale di tracce o di dischi richiede il suo numero: i tag di questo brano conservano un totale solo dopo un numero."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トラック数またはディスク数には番号が必要です。この曲のタグは、番号のあとにしか総数を保持できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "트랙 수나 디스크 수에는 번호가 필요합니다. 이 곡의 태그는 번호 뒤에만 총수를 저장합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een aantal tracks of schijven heeft zijn nummer nodig: de tags van dit bestand bewaren een aantal alleen na een nummer."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liczba utworów lub płyt wymaga numeru: tagi tego utworu przechowują liczbę tylko po numerze."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O total de faixas ou de discos precisa do seu número: as tags desta música só guardam um total depois de um número."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для числа треков или дисков нужен номер: теги этой песни хранят общее число только после номера."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для кількості треків або дисків потрібен номер: теги цієї пісні зберігають загальну кількість лише після номера."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲目数或光盘数需要配有编号：此歌曲的标签只能在编号之后保存总数。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲目數或光碟數需要配有編號：此歌曲的標籤只能在編號之後儲存總數。"
+          }
+        }
+      }
+    },
     "A workspace named “%@” already exists. Replace it with the current layout?": {
       "comment": "Replace-workspace confirmation body; %@ is the workspace name.",
       "localizations": {
@@ -14956,6 +15223,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "已存在名為「%@」的工作區。要用目前佈局取代它嗎？"
+          }
+        }
+      }
+    },
+    "A year, or a date as 1999-12-31": {
+      "comment": "Get Info's Audio tab, beside the date field: the two forms it takes. Keep the sample date.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Jahr oder ein Datum wie 1999-12-31"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A year, or a date as 1999-12-31"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un año, o una fecha como 1999-12-31"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une année, ou une date comme 1999-12-31"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un anno, o una data come 1999-12-31"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "年、または 1999-12-31 の形式の日付"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연도 또는 1999-12-31 형식의 날짜"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een jaar, of een datum als 1999-12-31"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rok lub data w postaci 1999-12-31"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um ano, ou uma data como 1999-12-31"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Год или дата вида 1999-12-31"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рік або дата вигляду 1999-12-31"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "年份，或 1999-12-31 格式的日期"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "年份，或 1999-12-31 格式的日期"
           }
         }
       }
@@ -18342,6 +18698,95 @@
         }
       }
     },
+    "An M4A song keeps a track or a disc number up to 65,535.": {
+      "comment": "A song's tags were not saved: a track or disc number past what an M4A file holds.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine M4A-Datei speichert Titel- und CD-Nummern bis 65.535."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An M4A song keeps a track or a disc number up to 65,535."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una canción M4A guarda números de pista o de disco hasta 65 535."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un morceau M4A conserve un numéro de piste ou de disque jusqu’à 65 535."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un brano M4A conserva numeri di traccia o di disco fino a 65.535."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "M4A の曲に保存できるトラック番号とディスク番号は 65,535 までです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "M4A 곡에는 트랙 번호와 디스크 번호를 65,535까지 저장할 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een M4A-bestand bewaart track- en schijfnummers tot 65.535."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utwór M4A przechowuje numery utworów i płyt do 65 535."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma música M4A guarda números de faixa ou de disco até 65.535."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В песне M4A номер трека или диска может быть не больше 65 535."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У пісні M4A номер треку або диска може бути не більше 65 535."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "M4A 歌曲中的曲目号或光盘号最大为 65,535。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "M4A 歌曲中的曲目編號或光碟編號最大為 65,535。"
+          }
+        }
+      }
+    },
     "An item with that name already exists here.": {
       "comment": "Error sentence: already exists.",
       "localizations": {
@@ -18877,7 +19322,7 @@
       }
     },
     "Another app has “%@” open and didn’t let go of it. Close it there and try again.": {
-      "comment": "Film or photo metadata not saved: an app with the file open kept it. %@ is its name.",
+      "comment": "Film, song or photo edit not saved: an app with the file open kept it. %@ is its name.",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -40735,6 +41180,95 @@
         }
       }
     },
+    "Disc count": {
+      "comment": "Get Info's Audio tab: VoiceOver's name for the field with the number of discs in the set.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CD-Anzahl"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disc count"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Número de discos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre de disques"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numero di dischi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ディスク数"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "디스크 수"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aantal schijven"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liczba płyt"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Número de discos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Число дисков"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кількість дисків"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "光盘总数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "光碟總數"
+          }
+        }
+      }
+    },
     "Disc:": {
       "comment": "Get Info's Audio tab: which disc of a set the song is on, \"1 / 2\".",
       "localizations": {
@@ -44206,6 +44740,95 @@
         }
       }
     },
+    "The change doesn’t fit in the room the song keeps for its tags, and the file is too large to write again whole.": {
+      "comment": "A song's tags were not saved: the edit needs the whole file written, and it is over 1 GB.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Änderung passt nicht in den Platz, den der Song für seine Tags freihält, und die Datei ist zu groß, um sie ganz neu zu schreiben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change doesn’t fit in the room the song keeps for its tags, and the file is too large to write again whole."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El cambio no cabe en el espacio que la canción reserva para sus etiquetas, y el archivo es demasiado grande para volver a escribirlo entero."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La modification ne tient pas dans l’espace que le morceau réserve à ses tags, et le fichier est trop volumineux pour être réécrit en entier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La modifica non sta nello spazio che il brano riserva ai suoi tag, e il file è troppo grande per essere riscritto per intero."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更が曲のタグ用の領域に収まらず、ファイルが大きすぎるため全体を書き直すこともできません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "변경 사항이 곡의 태그용 공간에 맞지 않고, 파일이 너무 커서 전체를 다시 쓸 수도 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De wijziging past niet in de ruimte die het bestand voor zijn tags vrijhoudt, en het bestand is te groot om in zijn geheel opnieuw te schrijven."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmiana nie mieści się w miejscu, które utwór rezerwuje na tagi, a plik jest zbyt duży, by zapisać go od nowa w całości."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A alteração não cabe no espaço que a música reserva para as tags, e o arquivo é grande demais para ser regravado inteiro."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменение не помещается в место, отведённое для тегов песни, а файл слишком велик, чтобы перезаписать его целиком."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зміна не вміщується в місце, відведене для тегів пісні, а файл завеликий, щоб перезаписати його повністю."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此更改超出了歌曲为标签预留的空间，而文件太大，无法整体重写。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此更改超出了歌曲為標籤保留的空間，而檔案太大，無法整個重寫。"
+          }
+        }
+      }
+    },
     "The film holds no picture or sound after its header, so there is nothing to write again.": {
       "comment": "A film's metadata was not saved: it has no clusters for a rewrite to keep.",
       "localizations": {
@@ -45274,6 +45897,184 @@
         }
       }
     },
+    "The song keeps its tags in a form Dirnex doesn’t write, so they are left as they are.": {
+      "comment": "A song's tags were not saved: an old ID3v2.2 tag, or MP4 tags kept as a film's are.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Song speichert seine Tags in einer Form, die Dirnex nicht schreibt, daher bleiben sie, wie sie sind."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The song keeps its tags in a form Dirnex doesn’t write, so they are left as they are."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La canción guarda sus etiquetas de una forma que Dirnex no escribe, así que se dejan como están."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le morceau conserve ses tags sous une forme que Dirnex n’écrit pas : ils restent donc tels quels."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il brano conserva i suoi tag in una forma che Dirnex non scrive, quindi restano come sono."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この曲は Dirnex が書き込まない形式でタグを保持しているため、タグはそのままにします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 곡은 Dirnex가 쓰지 않는 형식으로 태그를 저장하므로 태그를 그대로 둡니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het bestand bewaart zijn tags in een vorm die Dirnex niet schrijft, dus ze blijven zoals ze zijn."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utwór przechowuje tagi w postaci, której Dirnex nie zapisuje, więc pozostają bez zmian."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A música guarda suas tags de um jeito que o Dirnex não grava, então elas ficam como estão."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Песня хранит теги в виде, который Dirnex не записывает, поэтому они остаются как есть."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пісня зберігає теги у вигляді, який Dirnex не записує, тому вони залишаються як є."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此歌曲以 Dirnex 不写入的形式保存标签，因此保持原样。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此歌曲以 Dirnex 不寫入的形式儲存標籤，因此保持原樣。"
+          }
+        }
+      }
+    },
+    "The song’s file is laid out in a way Dirnex doesn’t change, such as in fragments.": {
+      "comment": "A song's tags were not saved: a fragmented MP4, or one whose sizes cannot grow.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei des Songs ist auf eine Weise aufgebaut, die Dirnex nicht ändert, etwa in Fragmenten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The song’s file is laid out in a way Dirnex doesn’t change, such as in fragments."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo de la canción está organizado de una forma que Dirnex no cambia, por ejemplo en fragmentos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier du morceau est organisé d’une manière que Dirnex ne modifie pas, par exemple en fragments."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file del brano è organizzato in un modo che Dirnex non modifica, ad esempio in frammenti."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この曲のファイルは、フラグメント形式など、Dirnex が変更しない構成になっています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 곡의 파일은 조각 형식처럼 Dirnex가 변경하지 않는 방식으로 구성되어 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het bestand is opgebouwd op een manier die Dirnex niet wijzigt, bijvoorbeeld in fragmenten."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plik utworu jest zbudowany w sposób, którego Dirnex nie zmienia, na przykład we fragmentach."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O arquivo da música está organizado de um jeito que o Dirnex não altera, como em fragmentos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл песни устроен так, как Dirnex не изменяет, — например, из фрагментов."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл пісні влаштовано так, як Dirnex не змінює, — наприклад, із фрагментів."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此歌曲的文件以 Dirnex 不更改的方式组织，例如分段存储。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此歌曲的檔案以 Dirnex 不更改的方式組織，例如分段儲存。"
+          }
+        }
+      }
+    },
     "The title or a track’s name is too long to write.": {
       "comment": "A film's metadata was not saved: a title or name over 64 KB.",
       "localizations": {
@@ -45448,6 +46249,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "時間軸"
+          }
+        }
+      }
+    },
+    "Track count": {
+      "comment": "Get Info's Audio tab: VoiceOver's name for the field with the number of tracks on the disc.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titelanzahl"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Track count"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Número de pistas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre de pistes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numero di tracce"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トラック数"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "트랙 수"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aantal tracks"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liczba utworów"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Número de faixas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Число треков"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кількість треків"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲目总数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲目總數"
           }
         }
       }
@@ -45715,6 +46605,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "可變位元率"
+          }
+        }
+      }
+    },
+    "Whole numbers only": {
+      "comment": "Get Info's Audio tab, beside a track or a disc whose field holds text that is not a number.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur ganze Zahlen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole numbers only"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo números enteros"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombres entiers uniquement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo numeri interi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整数のみ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정수만 입력"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alleen gehele getallen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko liczby całkowite"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Somente números inteiros"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только целые числа"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лише цілі числа"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只能填写整数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只能填寫整數"
           }
         }
       }
@@ -46435,8 +47414,97 @@
         }
       }
     },
+    "“%@” can no longer be read as a song.": {
+      "comment": "A song's tags were not saved: the file no longer reads as FLAC, MP3 or M4A. %@ is its name.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ kann nicht mehr als Song gelesen werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” can no longer be read as a song."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” ya no se puede leer como canción."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » ne peut plus être lu comme un morceau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” non può più essere letto come brano."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”はもう曲として読み込めません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”을(를) 더 이상 곡으로 읽을 수 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’ kan niet meer als muziekbestand worden gelezen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@” nie daje się już odczytać jako utwór."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” não pode mais ser lido como música."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» больше не читается как песня."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» більше не читається як пісня."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”无法再作为歌曲读取。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」無法再作為歌曲讀取。"
+          }
+        }
+      }
+    },
     "“%@” didn’t read back as changed, so it was put back as it was.": {
-      "comment": "A film's or a photo's metadata was written, read back wrong, and undone. %@ is its name.",
+      "comment": "Film, song or photo edit written, read back wrong, and undone. %@ is its name.",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -46525,7 +47593,7 @@
       }
     },
     "“%@” has changed since Get Info read it. Open Get Info again to change it as it is now.": {
-      "comment": "Film or photo metadata not saved: the file changed after Get Info read it. %@ is its name.",
+      "comment": "Film, song or photo edit not saved: the file changed after Get Info read it. %@ is its name.",
       "localizations": {
         "de": {
           "stringUnit": {

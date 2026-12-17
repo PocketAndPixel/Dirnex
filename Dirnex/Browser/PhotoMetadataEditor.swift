@@ -177,8 +177,9 @@ final class PhotoMetadataEditor: NSObject, NSTokenFieldDelegate {
     }
 }
 
-/// The caption's text: drawn as a field is (``MultiLineField``), telling its editor of each edit, and
-/// leaving Tab to move to the next field, as every other field of the tab does.
+/// The Image tab's caption and the Audio tab's comment: drawn as a field is (``MultiLineField``), telling
+/// its editor of each edit, and leaving Tab to move to the next field, as every other field of the tab
+/// does.
 final class CaptionTextView: MultiLineTextView {
     var onChange: (() -> Void)?
 

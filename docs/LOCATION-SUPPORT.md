@@ -1142,6 +1142,7 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info: what a film holds (Video tab) | yes<sup>aaz</sup> | yes, limited<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | n/a | no<sup>aaz</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: change a Matroska film's title and tracks (Video tab) | yes<sup>abc</sup> | not checked<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | n/a | no<sup>abc</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a song's tags and sound (Audio tab) | yes<sup>aba</sup> | yes, limited<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: change a FLAC, MP3 or M4A song's tags (Audio tab) | yes<sup>abe</sup> | not checked<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a photo's camera, date, place and words (Image tab) | yes<sup>abb</sup> | yes, limited<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | n/a | no<sup>abb</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: change a JPEG's or a HEIC's words, date and place (Image tab) | yes<sup>abd</sup> | not checked<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | n/a | no<sup>abd</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Privilege escalation for a root-only change | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes | yes |
@@ -1379,6 +1380,16 @@ they fit the archive undo budget. Any other picture keeps the read-only rows, a 
 them. The write goes through a local path, so a mounted share takes it too. A cloud mount's downloaded
 photo should take it as any local write, but no write to a provider's file has been checked. A server's
 photo gets no fields, as a film's (<sup>abc</sup>), and a Photos original no tab (<sup>abb</sup>).
+
+<sup>abe</sup> A FLAC, MP3 or M4A song's title, artist, album, album artist, track and disc with their
+counts, date, genre, composer and comment (PLAN.md §M46 Slice 6). The core writes an edit into the room
+the tag keeps (FLAC's padding, the ID3v2 tag's, an M4A's `free` box), and the whole file into itself
+where there is none, and reads it back before the save counts; ⌘Z puts the old bytes back, from the
+journal for a small edit and from the archive undo store for the rest. An MP3's ID3v1 tag follows its
+ID3v2 tag. The cover, the copyright, the publisher and every other tag stay as they are. A Matroska or
+WMA song keeps its read-only rows. The write goes through a local path, so a mounted share takes it too.
+A cloud mount's downloaded song should take it as any local write, but no write to a provider's file has
+been checked. A server's song gets no fields, as a film's (<sup>abc</sup>).
 
 ## 6. Transfer behaviour
 

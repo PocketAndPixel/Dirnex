@@ -20,55 +20,92 @@ enum SoundDetailsText {
             guard let value, !value.isEmpty else { return }
             fields.append(Field(label: label, value: value))
         }
-        add(String(
+        add(titleLabel, tags.title)
+        add(artistLabel, tags.artist)
+        add(albumLabel, tags.album)
+        add(albumArtistLabel, tags.albumArtist)
+        add(trackLabel, position(tags.trackNumber, of: tags.trackCount))
+        add(discLabel, position(tags.discNumber, of: tags.discCount))
+        add(dateLabel, tags.date)
+        add(genreLabel, tags.genre)
+        add(composerLabel, tags.composer)
+        add(commentLabel, tags.comment)
+        return fields + rights(tags)
+    }
+
+    /// The copyright and the publisher, which the tab shows and does not change (PLAN.md §M46 ▸ Slice 6).
+    static func rights(_ tags: MediaTags) -> [Field] {
+        var fields: [Field] = []
+        if let value = tags.copyright, !value.isEmpty {
+            fields.append(Field(label: String(
+                localized: "Copyright:",
+                comment: "Get Info's Audio and Image tabs: the copyright notice the file carries."
+            ), value: value))
+        }
+        if let value = tags.publisher, !value.isEmpty {
+            fields.append(Field(label: String(
+                localized: "Publisher:",
+                comment: "Get Info's Audio tab: the label or publisher that released the song."
+            ), value: value))
+        }
+        return fields
+    }
+
+    // MARK: - Captions
+
+    static var titleLabel: String {
+        String(
             localized: "Title:",
             comment: "Get Info's Video, Audio and Image tabs: the title the file gives itself."
-        ), tags.title)
-        add(String(
-            localized: "Artist:",
-            comment: "Get Info's Audio tab: who performs the song."
-        ), tags.artist)
-        add(String(
-            localized: "Album:",
-            comment: "Get Info's Audio tab: the album the song is on."
-        ), tags.album)
-        add(String(
+        )
+    }
+
+    static var artistLabel: String {
+        String(localized: "Artist:", comment: "Get Info's Audio tab: who performs the song.")
+    }
+
+    static var albumLabel: String {
+        String(localized: "Album:", comment: "Get Info's Audio tab: the album the song is on.")
+    }
+
+    static var albumArtistLabel: String {
+        String(
             localized: "Album artist:",
             comment: "Get Info's Audio tab: the artist the whole album is filed under, \"Various Artists\"."
-        ), tags.albumArtist)
-        add(String(
+        )
+    }
+
+    static var trackLabel: String {
+        String(
             localized: "Track:",
             comment: "Get Info's Audio tab: the song's place on its disc, \"3 / 12\"."
-        ), position(tags.trackNumber, of: tags.trackCount))
-        add(String(
+        )
+    }
+
+    static var discLabel: String {
+        String(
             localized: "Disc:",
             comment: "Get Info's Audio tab: which disc of a set the song is on, \"1 / 2\"."
-        ), position(tags.discNumber, of: tags.discCount))
-        add(String(
+        )
+    }
+
+    static var dateLabel: String {
+        String(
             localized: "Date:",
             comment: "Get Info's Audio tab: when the song came out, as the tag has it: a year or a whole date."
-        ), tags.date)
-        add(String(
-            localized: "Genre:",
-            comment: "Get Info's Audio tab: the song's genre."
-        ), tags.genre)
-        add(String(
-            localized: "Composer:",
-            comment: "Get Info's Audio tab: who wrote the music."
-        ), tags.composer)
-        add(String(
-            localized: "Comment:",
-            comment: "Get Info's Audio tab: the tag's free comment."
-        ), tags.comment)
-        add(String(
-            localized: "Copyright:",
-            comment: "Get Info's Audio and Image tabs: the copyright notice the file carries."
-        ), tags.copyright)
-        add(String(
-            localized: "Publisher:",
-            comment: "Get Info's Audio tab: the label or publisher that released the song."
-        ), tags.publisher)
-        return fields
+        )
+    }
+
+    static var genreLabel: String {
+        String(localized: "Genre:", comment: "Get Info's Audio tab: the song's genre.")
+    }
+
+    static var composerLabel: String {
+        String(localized: "Composer:", comment: "Get Info's Audio tab: who wrote the music.")
+    }
+
+    static var commentLabel: String {
+        String(localized: "Comment:", comment: "Get Info's Audio tab: the tag's free comment.")
     }
 
     /// "3 / 12", or "3" when the tag gives no count. A count with no number says nothing about this

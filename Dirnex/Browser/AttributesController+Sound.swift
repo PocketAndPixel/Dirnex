@@ -2,7 +2,7 @@ import AppKit
 import DirnexCore
 
 /// The Audio tab: a song's tags, its cover and its sound, read from its own headers (PLAN.md §M46 ▸
-/// Slice 2).
+/// Slice 2), and a FLAC, MP3 or M4A song's tags as fields (Slice 6, ``SoundMetadataEditor``).
 ///
 /// The Video tab's sibling, on its terms (``AttributesController+Media``): last, so ⌘1 to ⌘4 keep the
 /// four every item has; offered by the name and filled once the read is done; and never for a cloud
@@ -32,12 +32,19 @@ extension AttributesController {
                 localized: "Couldn’t read this file’s tags.",
                 comment: "Get Info's Audio tab, when the file is damaged or not the sound its name says."
             ),
-            read: SoundRead.init(url:),
+            read: { [editable = canEditSound] in try SoundRead(url: $0, editable: editable) },
             pane: { $0.makeSoundPane($1) }
         )
     }
 
-    /// The cover and the tags on top, then the sound and what wrote it, then the tags with no row.
+    /// Whether the song's tags can be changed here: a file on this disk, a share's included, whose bytes
+    /// turn out to be FLAC, MPEG audio or MP4 (PLAN.md §M46 ▸ Slice 6). A `.mka` and a `.wma` are not.
+    var canEditSound: Bool {
+        snapshot.entry.path.backend == .local && canEdit
+    }
+
+    /// The cover and the tags on top, then the sound and what wrote it, then the tags with no row. A song
+    /// that can be changed here has fields for its tags, and rows for the copyright and the publisher.
     private func makeSoundPane(_ read: SoundRead) -> NSView {
         let details = read.details
         var rows: [NSView] = []
@@ -55,10 +62,18 @@ extension AttributesController {
         if tags.title == nil { tags.title = details.title }
         let fields = SoundDetailsText.fields(tags)
         soundFields = fields
-        for field in fields {
-            let value = AttributeRow.valueField(SoundDetailsText.oneLine(field.value))
-            value.toolTip = field.value
-            rows.append(AttributeRow.make(label: field.label, field: value))
+        if let editing = read.editing {
+            let editor = SoundMetadataEditor(
+                path: snapshot.entry.path.path,
+                witness: editing.witness,
+                metadata: editing.metadata
+            )
+            soundEditor = editor
+            editor.onChange = { [weak self] in self?.refreshSaveEnabled() }
+            rows += editor.makeRows()
+            rows += SoundDetailsText.rights(tags).map(Self.soundRow)
+        } else {
+            rows += fields.map(Self.soundRow)
         }
         if !rows.isEmpty { rows.append(AttributeRow.separator()) }
 
@@ -90,6 +105,13 @@ extension AttributesController {
         return AttributeRow.pane(rows, width: Self.contentWidth)
     }
 
+    /// A row of the tab, its value on one line with the whole of it in the tooltip.
+    private static func soundRow(_ field: SoundDetailsText.Field) -> NSView {
+        let value = AttributeRow.valueField(SoundDetailsText.oneLine(field.value))
+        value.toolTip = field.value
+        return AttributeRow.make(label: field.label, field: value)
+    }
+
     /// The cover, fitted into a square the height of a few rows.
     private static func coverView(_ image: NSImage) -> NSView {
         let view = NSImageView(image: image)
@@ -104,19 +126,31 @@ extension AttributesController {
     }
 }
 
-/// What the Audio tab reads off the main thread: the details, and the bytes of the picture it shows.
+/// What the Audio tab reads off the main thread: the details, the bytes of the picture it shows, and for a
+/// song that can be changed here, its tags as the editor starts from.
 private struct SoundRead: Sendable {
     /// A cover bigger than this is not read for a 128-point square.
     static let coverLimit: UInt64 = 16 << 20
 
+    struct Editing: Sendable {
+        let metadata: SoundMetadata
+        /// Taken before the read, so a write while the tab read the song is found at Save.
+        let witness: ArchiveUndoWitness?
+    }
+
     let details: MediaDetails
     let cover: Data?
+    let editing: Editing?
 
-    init(url: URL) throws {
+    init(url: URL, editable: Bool) throws {
+        let witness = ArchiveUndoWitness.current(ofFileAt: url.path)
         let source = try FileByteSource(url: url)
         details = try MediaDetails(source: source)
         cover = SoundDetailsText.cover(details.tags.pictures).flatMap { picture in
             picture.storedSize <= Self.coverLimit ? try? picture.data(from: source) : nil
         }
+        editing = editable && SoundMetadataSave.canEdit(fileAt: url.path)
+            ? Editing(metadata: SoundMetadata(details.tags), witness: witness)
+            : nil
     }
 }

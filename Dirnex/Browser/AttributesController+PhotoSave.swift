@@ -19,7 +19,7 @@ extension AttributesController {
         let edited = editor.working
         let path = editor.path
         let witness = editor.witness
-        let undoCopy = photoUndoCopy
+        let undoCopy = metadataUndoCopy
         Task { [weak self] in
             let outcome = await BlockingWork.run {
                 PhotoMetadataSave.save(

@@ -12,7 +12,8 @@ import DirnexCore
 /// as a job of its own (``MatroskaRewriteJob``): Get Info is app-modal, and over a share a film takes
 /// minutes to write again. The attributes are saved at once, and the rewrite keeps the date they set.
 extension AttributesController {
-    /// What a film's or a photo's half of a Save came to, for the attributes' half to finish with.
+    /// What a film's, a song's or a photo's half of a Save came to, for the attributes' half to finish
+    /// with.
     enum MetadataSave {
         /// Written in place; the step undoes it, `nil` where the old bytes could not be kept.
         case written(UndoStep?)
@@ -97,9 +98,9 @@ extension AttributesController {
         }
     }
 
-    /// Journals what the Save did, the film's or the photo's step last, and queues a rewrite the user
-    /// said yes to. `attributeSteps` are the attributes' own undo steps; `modified` is a Modified date the
-    /// panel set, for the rewrite to keep.
+    /// Journals what the Save did, the film's, the song's or the photo's step last, and queues a rewrite
+    /// the user said yes to. `attributeSteps` are the attributes' own undo steps; `modified` is a Modified
+    /// date the panel set, for the rewrite to keep.
     func finishMetadata(_ metadata: MetadataSave?, attributeSteps: [UndoStep], modified: Date?) {
         var steps = attributeSteps
         if case let .written(step?) = metadata { steps.append(step) }

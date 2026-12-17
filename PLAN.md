@@ -900,6 +900,52 @@ be overruled.
 - **Checks:** `swift test` passed (6 724). Both linters are clean. The app is untouched, so `xcodebuild
   test` waits for the app pass.
 
+**Slice 6, app pass (2026-12-17).** Get Info's Audio tab changes a FLAC, MP3 or M4A song's title, artist,
+album, album artist, track and disc with their counts, date, genre, composer and comment, on this Mac or a
+mounted share. Save writes them beside the attributes, as one undo.
+
+- **The tab** (`SoundMetadataEditor`). Fields come for a local file whose bytes the core can edit
+  (`SoundMetadataSave.canEdit`), read off the main thread with the witness taken first; a Matroska or WMA
+  song keeps Slice 2's rows. The cover stays on top, and the copyright, the publisher, the sound and the
+  other tags stay rows (`SoundDetailsText.rights`). The comment is three lines, as the photo's caption.
+- **A track and a disc are two number fields** with a stroke between them, as the row writes "3 / 12".
+  Text that is not a whole number, or a count with no number, is named in orange beside the fields and
+  turns Save off: ID3 and MP4 keep a count only after its number.
+- **A date is a year or a whole date** ("1999", "1999-12-31"), with the two forms named beside the field.
+  Those are the forms every tag holds exactly: ID3v2.3 keeps a four-digit year and the day apart, and the
+  core writes any other text there as the year. Anything else turns Save off, except the value the file
+  already has, so an iTunes timestamp left alone blocks no other change.
+- **Save** (`AttributesController+SoundSave`), as a photo's: the song first, off the main thread, through
+  the core's save, then the attributes over what the write left, in one `.changeAttributes` record with the
+  song's step last. `photoUndoCopy` is `metadataUndoCopy` now and gives the song its undo store. The
+  refusals' sentences are `SoundSaveText`'s; the three a film, a song and a photo share stay
+  `FilmSaveText`'s, with their translators' notes naming songs too.
+- **Live**, in `build/live-copy`, on copies of the core's three made-up fixtures. The tab drew every field
+  with the value read, the Russian title among them, the date's hint beside it, and the cover above. A
+  title typed into each turned Save on, and Save wrote:
+  - **The FLAC in place**: same inode and size, the date moved. `ffprobe` read the new title and every
+    other tag as before, and FFmpeg decoded the same sound. `edit.undo` gave back the bytes and the date,
+    `edit.redo` the edit.
+  - **The MP3 whole**, its tag having no room: 3 426 bytes to 7 549, the same inode, every other tag as
+    before, the same sound, and the old file in the undo store. Undo and redo gave back each.
+  - **The M4A whose `moov` comes first**, with 8 bytes of `free`: 4 131 bytes longer, the same inode, the
+    packets byte for byte through the moved chunk offsets, and `afinfo` read it. Undo and redo as above.
+  - **Not seen:** the number and date fields' notes and the other fields typed into. Background keys
+    cannot move the focus past the first field (LIVE-VERIFICATION.md); the tests drive each. A song on a
+    mounted share, which takes the same local write, was not tried.
+  - tccd logged no request. The undo store held the copy's two snapshots and nothing else, and they were
+    removed; the preview cache was put back and the copy's domain removed.
+- **Tests:** `SoundMetadataEditingTests` (5, one of them for a FLAC and an M4A) saves through the real
+  controller and reads the song back through the core; `SoundMetadataEditingWordsTests` (4).
+- **Negative controls:** each of five made a test fail: Save not calling the song's write, Save's state
+  not hearing the song, the date check left out, the file's own date not allowed to stand, and fields
+  offered without asking the core, which gave the WMA and the Matroska song fields.
+- **Checks:** `swift test` passed (6 724). Both linters are clean, the four scripts pass, and
+  `check_localization_keys.py` found all 1 533 keys. The twelve new strings are in all 13 languages. The
+  full `xcodebuild test` ran 3 013 tests, and 29 issues came from waits that ran out in seven suites
+  (`SyncServerMergeTests`, `CompareWatchTests`, `RemotePreviewFetchTests`, `QuickViewMediaReadoutTests`
+  and three more); the seven pass alone (64 tests). The defaults domain matched its backup.
+
 ### Still open
 
 Everything through M45 is shipped, and the record of it — the milestone checklists, the dated
