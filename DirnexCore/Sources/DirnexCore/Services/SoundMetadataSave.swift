@@ -52,18 +52,22 @@ public enum SoundMetadataSave {
 
     /// Saves `edited` into the file at `path`. `witness` is the file as it was read, `nil` to skip that
     /// check. `undoCopy` says where the old bytes are kept when the edit is too large to journal, `nil` for
-    /// a save whose large edit cannot be undone. Blocking; call it off the main thread.
+    /// a save whose large edit cannot be undone. `journalLimit` is the most the edit may journal as
+    /// patches, ``journalLimit`` where `nil`; a batch gives less, so its one record stays small (PLAN.md
+    /// §M46 ▸ Slice 8). Blocking; call it off the main thread.
     public static func save(
         _ edited: SoundMetadata,
         toFileAt path: String,
         expecting witness: ArchiveUndoWitness?,
-        undoCopy: ComparedFileSave.UndoCopy?
+        undoCopy: ComparedFileSave.UndoCopy?,
+        journalLimit: Int? = nil
     ) -> Result<Outcome, Failure> {
         save(
             edited,
             toFileAt: path,
             expecting: witness,
             undoCopy: undoCopy,
+            journalLimit: journalLimit,
             writer: FilePatchWrite.writeAll
         )
     }
@@ -74,6 +78,7 @@ public enum SoundMetadataSave {
         toFileAt path: String,
         expecting witness: ArchiveUndoWitness?,
         undoCopy: ComparedFileSave.UndoCopy?,
+        journalLimit: Int? = nil,
         writer: @escaping FilePatchWrite.Writer
     ) -> Result<Outcome, Failure> {
         // The undo step has to name the file the bytes went into, not a symlink to it.
@@ -105,7 +110,8 @@ public enum SoundMetadataSave {
                 chunkOffsets: planned.chunkOffsets,
                 pictures: pictures,
                 path: resolved,
-                named: path
+                named: path,
+                journalLimit: journalLimit ?? Self.journalLimit
             )
             return write.run(undoCopy: undoCopy, writer: writer)
         }
@@ -220,6 +226,8 @@ public enum SoundMetadataSave {
         let path: String
         /// The path the caller gave, which an error names.
         let named: String
+        /// The most the edit journals as patches; past it the old file goes to the undo store.
+        let journalLimit: Int
 
         func run(undoCopy: ComparedFileSave.UndoCopy?, writer: @escaping FilePatchWrite.Writer) -> Result<
             Outcome,
@@ -227,7 +235,7 @@ public enum SoundMetadataSave {
         > {
             let edit = plan.edit
             let patches = edit.keepsLength ? edit.patches : []
-            let journals = edit.keepsLength && patches.byteCount <= SoundMetadataSave.journalLimit
+            let journals = edit.keepsLength && patches.byteCount <= journalLimit
             guard let before = FileStamp.current(ofFileAt: path) else { return .failure(.unreadable) }
             if edit.keepsLength, !FilePatchWrite.holdsOriginals(of: patches, fileAt: path) {
                 return .failure(.changedSinceRead)

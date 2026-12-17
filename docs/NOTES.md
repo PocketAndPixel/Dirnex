@@ -12335,6 +12335,17 @@ overturned the obvious implementation.
     (`LocalAttributeRestore`), or a step handed over as needing nobody is refused after a password
     the user has just typed.
 
+- **A batch whose record is journaled at its end has to keep its own undo copies alive meanwhile.**
+  Found 2026-12-17 building M46 Slice 8. `ArchiveUndoStore` drops every snapshot no live record names
+  whenever it makes room, and a per-file save captures through it, so in a loop the second photo's
+  save deleted the first one's copy, and so on down the batch: every file changed, and only the last
+  one could be put back. Each save is now told the batch's earlier copies are live, after the
+  journal's own (`MetadataBatch`). A test that undoes the whole batch from disk catches it; a test that
+  checks only the last file does not.
+- **Journaled patches cost about 2.7 times their bytes.** Measured the same day: a song edit's patches
+  are `Data` in a `Codable` step, base64 and JSON escaping on top, so 815 KB of raw patches made a
+  2.23 MB record. Size a journal budget against the encoded record, not the raw bytes.
+
 ### Transfers and batches
 
 - **A cancelled upload's destination is in a state the client cannot name, and "it completed" is not

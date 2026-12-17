@@ -288,8 +288,8 @@ only:
      and M4A.
   7. **Editing MP4 and MOV** (core, then app): the fixed-size fields in place, the rest beside the
      header, at the end where it comes last, or with the header moved to the end.
-  8. **Several files at once** (app): shift the date taken by an offset, set or clear the location,
-     and set an album or an artist across a selection.
+  8. **Several files at once** (core, then app): shift the date taken by an offset, set or clear the
+     location, and set an album or an artist across a selection.
   9. **PDFs and apps, read-only** (core, then app): pages, page size, title, author, encryption and
      whether there is text; an app's version, bundle id, architectures, minimum macOS and signer.
 
@@ -1083,6 +1083,75 @@ showed an empty Language column for FFmpeg's MOV.
   count, which was still empty under the run's load. 58 tests failed in 13 other suites, all waits that ran
   out (Quick View's ASF, AVI and MPEG players, Synchronize's merge, the byte comparison's route). The 14
   suites pass alone (74 tests). The defaults domain matched its backup after the suites and the live run.
+
+**Decided (Oleg), 2026-12-17, before Slice 8**, each on a recommendation:
+
+- **The batch runs in the window's queue**, as one job with the bar, pause and Stop, as the recursive
+  permissions apply and a Matroska rewrite do. Get Info closes on Save, and one undo record covers every
+  file the batch changed, a stopped batch's included.
+- **A mixed selection** gets the Image and the Audio tab for the part each can edit, each saying how many
+  of the marked files it changes. The rest are left alone.
+- **The date taken** moves by a shift (earlier or later, in days, hours, minutes and seconds) linked to a
+  picker showing the earliest photo's new date, beside a zone pop-up that leaves each photo's zone by
+  default. A photo with no date is left alone and counted.
+
+**Probed 2026-12-17, before Slice 8**, read only, over 1 286 JPEG and HEIC photos (613 on this Mac, 673 on
+the share): 727 have no date taken (137 and 590), none has a date without a time, one has an offset, and
+241 a place. Reading a photo's header over the share took 34 ms. On copies of 18 songs from the share, an
+edit's undo step encoded to 0.7 to 2.8 KB, and to 69 to 161 KB for a FLAC whose picture moved.
+
+**Slice 8, core pass (2026-12-17).** The core changes several photos and songs at once (`MetadataBatch`): a
+photo's date taken moved by an amount or put in another zone, its place set or removed, and a song's shared
+fields set or cleared. The app is untouched.
+
+- **The shift** (`PhotoDate+Shift`) works on the clock as written and keeps the offset: a fixed offset
+  crosses no daylight saving, and a date with none is read as UTC, which has none either. A date without a
+  time stays one for whole days and takes midnight's time otherwise. `withOffset` keeps the clock and moves
+  the moment, as the Image tab's zone does; `shift(to:)` is the shift between two clocks, for the linked
+  picker. Before year 1 the calendar counts the era before it from 1 again, so the era is checked; a test
+  found it.
+- **The edits are patches** (`PhotoBatchEdit`, `SoundBatchEdit`). Each photo's own date moves, and an
+  undated one keeps none and still takes the place. A song's named fields are set, or cleared where the
+  value is empty; the title and the track number are each song's own and not offered. A count goes only
+  where the song has its number, so "of 12" across an album leaves an unnumbered song as it was rather
+  than refusing it (`countWithoutNumber`), and a disc number taken away takes its count.
+- **What the sheet will show** (`PhotoBatchSummary`, `SoundBatchSummary`): how many photos have no date, the
+  earliest and latest dates by the moment, and each song field's one value where every song agrees after
+  trimming, or that they differ.
+- **The run** (`MetadataBatch.run`) takes one file at a time through the save Get Info uses for one, so each
+  has its witness, its read-back and its old bytes put back on a failure. A failure leaves that file and
+  the batch goes on. Stop and the queue's pause are asked between files.
+- **Undo is all or nothing** (`MetadataBatchJob.canUndo`): a batch is undoable when its files fit in the
+  undo store together (5 GB) and number 2 000 at most, since every photo and a song with no room keep the
+  whole old file. Otherwise the sheet will ask first, and the batch journals nothing rather than the part
+  that fitted.
+  - **The store drops any copy no journal names**, and the batch's record is journaled only at its end, so
+    each file's save is told the batch's earlier copies are live, after the journal's own. Without that,
+    each photo's save dropped the copy of the one before it.
+  - **A song's patches journal up to 256 KiB for the whole batch** (`MetadataBatch.journalBudget`); past it
+    a song keeps its old file in the store. `SoundMetadataSave.save` takes the limit (`journalLimit`).
+    Patches encode at about 2.7 times their bytes: with 1 MiB, the corpus run's record was 2.5 MB, and with
+    256 KiB 955 KB. A photo's step is about 450 bytes.
+  - A file the store could not keep a copy of is changed and named (`withoutUndo`), and the record puts back
+    the rest.
+- **Held to the corpus**, on copies: the 613 photos on this Mac and 38 songs from the share (2.2 GB), in one
+  batch that moved every date 1 h 1 min 1 s later, set a place, and set an album, an artist and a genre, with
+  ImageIO as the reader. All 651 changed. ImageIO read every dated photo's new date and every place, and the
+  137 undated photos took the place alone; every song read its new fields and its own title. 25 songs
+  journaled their patches and 13 kept their old file. The record was 955 KB and encoded in 10 ms. One undo
+  put every file back byte for byte, and redo the edit again. 92 s in a Debug build. The copies and the store
+  were deleted.
+- **Tests:** `PhotoDateShiftTests` (6), `MetadataBatchEditTests` (7), `MetadataBatchTests` (4) and
+  `MetadataBatchSoundTests` (4). The photos are read back by a stand-in for ImageIO that reads the EXIF the
+  core wrote (`MetadataBatchFixture`).
+- **Negative controls:** each of four made a test fail: the batch's copies not kept live, the journal budget
+  ignored, a batch that keeps no undo journaling its steps, and a count set without its number. A fifth, the
+  steps dropped at the end of a batch that keeps none, changed nothing: no step is ever added to such a
+  batch, so the line went.
+- **Left for the app pass:** the `.metadataBatch` kind on the queue with ImageIO's reader, the Image and
+  Audio tabs of the multi-selection sheet with the question before a batch Undo cannot put back, the
+  window's record and its report, the words in 13 languages, LOCATION-SUPPORT.md, and a live check.
+- **Checks:** `swift test` passed (6 769). Both linters are clean.
 
 ### Still open
 
