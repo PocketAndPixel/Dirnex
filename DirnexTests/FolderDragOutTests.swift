@@ -259,7 +259,9 @@ struct FolderDragOutTests {
         controller.pointerMoved()
 
         let items = try #require(board.pasteboardItems)
-        #expect(items.count == 2)
+        // Required, not expected: the items are an `NSArray`, which raises for an item it has not got,
+        // and the exception takes the test host down (QuickViewSubtitleTests.menu, 2026-12-17).
+        try #require(items.count == 2)
         #expect(items[0].types.contains(.fileURL))
         #expect(items[1].types.contains(.fileURL))
         #expect(controller.stagesFolders)

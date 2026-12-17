@@ -120,7 +120,10 @@ struct QuickViewSubtitleTests {
         #expect(!header.subtitleButton.isHidden)
         #expect(header.caption?.media?.subtitles.map(\.canShow) == [true, true, true, false])
         let items = header.subtitleMenu.items
-        #expect(items.count == 6)
+        // Required, not expected: a menu's items are an `NSArray`, which raises for an item it has not
+        // got. Seen 2026-12-17 with the film still opening past the budget: the exception unwound
+        // through this task, and the host crashed a moment later.
+        try #require(items.count == 6)
         #expect(items[0].title == QuickViewHeaderView.subtitlesOff && items[1].isSeparatorItem)
         #expect(items.map(\.state) == [.off, .off, .off, .off, .on, .off])
         #expect(items[5].title.contains("VobSub") && !items[5].isEnabled)
