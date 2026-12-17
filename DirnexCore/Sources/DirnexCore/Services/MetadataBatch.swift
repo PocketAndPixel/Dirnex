@@ -11,11 +11,22 @@ public struct MetadataBatchJob: Sendable, Equatable {
     /// batch Undo cannot put back (``canUndo(fileCount:totalBytes:budget:)``): the batch then journals
     /// nothing at all, not the part that happened to fit.
     public let keepsUndo: Bool
+    /// The modification date the same Save gave the files, which each keeps after its write; `nil` lets
+    /// the date move, as any write moves it. The Save's attributes are written before the job runs, so
+    /// without it the job's writes would undo the date the user set (Oleg, 2026-12-16: the metadata's
+    /// write first, then a Modified date the panel set over it).
+    public let modified: Date?
 
-    public init(photo: PhotoBatchEdit? = nil, sound: SoundBatchEdit? = nil, keepsUndo: Bool) {
+    public init(
+        photo: PhotoBatchEdit? = nil,
+        sound: SoundBatchEdit? = nil,
+        keepsUndo: Bool,
+        modified: Date? = nil
+    ) {
         self.photo = photo
         self.sound = sound
         self.keepsUndo = keepsUndo
+        self.modified = modified
     }
 
     /// The most files one batch journals. Each file is a step in a record that is encoded again with every
@@ -175,6 +186,31 @@ public enum MetadataBatch {
         return run.outcome
     }
 
+    /// `step` expecting the file as it is now, after the batch gave it the Save's modification date, so
+    /// ⌘Z finds the file it expects. A step of another kind is returned as it is; a save here makes none.
+    static func restamped(_ step: UndoStep) -> UndoStep {
+        switch step {
+        case let .restoreSavedFile(file, snapshot, _, restored):
+            guard let now = ArchiveUndoWitness.current(ofFileAt: file.path) else { return step }
+            return .restoreSavedFile(
+                file: file,
+                snapshot: snapshot,
+                expected: now,
+                restored: restored
+            )
+        case let .restorePatchedFile(file, patches, _, restored):
+            guard let now = FileStamp.current(ofFileAt: file.path) else { return step }
+            return .restorePatchedFile(
+                file: file,
+                patches: patches,
+                expected: now,
+                restored: restored
+            )
+        default:
+            return step
+        }
+    }
+
     /// One batch's state as it goes.
     private struct Run {
         let job: MetadataBatchJob
@@ -286,6 +322,11 @@ public enum MetadataBatch {
 
         private mutating func record(_ file: VFSPath, undo: UndoStep?) {
             outcome.changed.append(file)
+            var undo = undo
+            if let modified = job.modified {
+                FileModificationDate.set(modified, ofFileAt: file.path)
+                undo = undo.map(MetadataBatch.restamped)
+            }
             guard job.keepsUndo else { return }
             guard let undo else {
                 outcome.withoutUndo.append(file)

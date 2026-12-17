@@ -164,6 +164,11 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
       copy dialog: after the function bar's F5 and the sheet's OK, Pause or Stop, `lsappinfo front`
       named the copy more often than not, though not every time. Batch a sheet's presses into one
       `app_batch` and put Oleg's app back after each batch rather than after each press.
+    - **While computer use held the copy's window, the copy took the front back by itself.** Seen
+      2026-12-18 on multi-item Get Info, Oleg in Chrome: after `open -b` put Chrome in front, `lsappinfo
+      front` named the copy again within a second or two, five reads running, with no call in between,
+      and it kept doing so after Get Info closed. After `app_release` Chrome stayed in front through five
+      reads. Release the hold before putting his app back, not only at the end of the run.
     - **So did a background click on the Matroska timeline**, which the tool sends as an `AXValue`
       write on the slider (2026-11-21).
       - **The value it writes follows the coordinate in a straight line, and a fraction of a point

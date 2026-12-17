@@ -31,6 +31,7 @@ public actor FileOperationQueue {
     private let now: @Sendable () -> Date
     private let plainPackWriter: (any PlainPackWriting)?
     private let rewriteUndo: @Sendable () -> ComparedFileSave.UndoCopy?
+    private let photoReader: MetadataBatch.PhotoReader?
 
     // The scheduler's state is `internal` rather than `private` only because pause, resume and
     // cancel live in `FileOperationQueue+Control.swift`, and Swift's `private` does not cross files
@@ -67,21 +68,26 @@ public actor FileOperationQueue {
     ///     and it must stay `Equatable`. `nil` is the honest default for a caller that has no such
     ///     tool (every test that never packs), and a `.plainPack` job reaching a queue without one
     ///     is reported as a failure rather than quietly doing nothing.
-    ///   - rewriteUndo: where a `.matroskaRewrite` keeps the old film for ⌘Z, the app's undo store.
-    ///     Asked when the job swaps the film in, so the snapshots it names as live are the journal's
-    ///     then. Answers `nil` by default, so a test's rewrite never files into the developer's store.
+    ///   - rewriteUndo: where a `.matroskaRewrite` or a `.metadataBatch` keeps old files for ⌘Z, the
+    ///     app's undo store. Asked when the job writes, so the snapshots it names as live are the
+    ///     journal's then. Answers `nil` by default, so a test's job never files into the developer's
+    ///     store.
+    ///   - photoReader: ImageIO's reading of a photo, for a `.metadataBatch`, which the core does not
+    ///     import. `nil`, the default for a test, skips the photos of such a job.
     public init(
         backend: any VFSBackend,
         maxConcurrent: Int = 8,
         now: @escaping @Sendable () -> Date = { Date() },
         plainPackWriter: (any PlainPackWriting)? = nil,
-        rewriteUndo: @escaping @Sendable () -> ComparedFileSave.UndoCopy? = { nil }
+        rewriteUndo: @escaping @Sendable () -> ComparedFileSave.UndoCopy? = { nil },
+        photoReader: MetadataBatch.PhotoReader? = nil
     ) {
         self.backend = backend
         self.maxConcurrent = max(1, maxConcurrent)
         self.now = now
         self.plainPackWriter = plainPackWriter
         self.rewriteUndo = rewriteUndo
+        self.photoReader = photoReader
     }
 
     // MARK: - Enqueue
@@ -186,6 +192,7 @@ public actor FileOperationQueue {
         let backend = backend
         let plainPackWriter = plainPackWriter
         let rewriteUndo = rewriteUndo
+        let photoReader = photoReader
         let (progressStream, progressContinuation) = AsyncStream<OperationProgress>.makeStream()
 
         // The engine is synchronous and blocks its thread, so it runs through `BlockingWork` — a
@@ -211,7 +218,8 @@ public actor FileOperationQueue {
                             resolveConflict: resolveConflict,
                             onError: onError
                         ),
-                        rewriteUndo: rewriteUndo
+                        rewriteUndo: rewriteUndo,
+                        photoReader: photoReader
                     )
                 )
                 progressContinuation.finish()

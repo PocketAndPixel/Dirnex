@@ -1146,6 +1146,7 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info: change a FLAC, MP3 or M4A song's tags (Audio tab) | yes<sup>abe</sup> | not checked<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a photo's camera, date, place and words (Image tab) | yes<sup>abb</sup> | yes, limited<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | n/a | no<sup>abb</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: change a JPEG's or a HEIC's words, date and place (Image tab) | yes<sup>abd</sup> | not checked<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | n/a | no<sup>abd</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info for several items: move the photos' date taken, set their place, set the songs' shared tags (Image and Audio tabs) | yes<sup>abg</sup> | not checked<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | n/a | no<sup>abg</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Privilege escalation for a root-only change | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes | yes |
 | Finder tags (`⌃T`, tag dots) | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Cloud sync badges | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | no<sup>ooo</sup> | yes | yes |
@@ -1402,6 +1403,17 @@ every track's samples where they were. Save refuses a fragmented film, with the 
 anything. The write goes through a local path, so a mounted share takes it too. A cloud mount's
 downloaded film should take it as any local write, but no write to a provider's file has been checked. A
 server's film gets no fields, as a Matroska film's (<sup>abc</sup>).
+
+<sup>abg</sup> Get Info for several marked items (PLAN.md §M46 Slice 8) offers an Image tab when a JPEG or a
+HEIC is among them and an Audio tab when a FLAC, an MP3 or an M4A is, each saying how many of the marked
+items it changes. Every photo's date taken moves by one amount, earlier or later, and can take another
+zone; an undated photo keeps none. The place is kept, set or removed. A song field ticked is set on every
+song, or cleared where it is empty. Save hands one job to the window's queue, which writes each file
+through the save Get Info uses for one, and ⌘Z puts every file back while the batch fits the archive undo
+store; a batch past it asks first and keeps no undo. Only files with a local path are read, so a mounted
+share's should be too, though none was checked. A cloud placeholder is skipped rather than downloaded, and
+a cloud mount's downloaded file should take the change as any local write, but none has been checked. A
+server's file is left alone, as one file's is (<sup>abc</sup>).
 
 ## 6. Transfer behaviour
 

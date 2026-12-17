@@ -84,12 +84,24 @@ extension PhotoMetadataEditor {
     /// The pop-up's items: no zone, then each offset, named as the tab names a date's ("GMT+5:30").
     func fillZones(selecting offset: Int?) {
         zonePopup.removeAllItems()
-        zonePopup.addItem(withTitle: String(
+        Self.addZones(to: zonePopup, including: offset)
+        if let item = zonePopup.itemArray.first(where: { $0.representedObject as? Int == offset }) {
+            zonePopup.select(item)
+        } else {
+            zonePopup.selectItem(at: 0)
+        }
+    }
+
+    /// Adds no zone, then each offset with `offset` among them, to the end of `popup`. An offset item
+    /// holds its seconds as its `representedObject`; the no-zone item holds none. The tab for several
+    /// photos uses them too (``PhotoBatchEditor``).
+    static func addZones(to popup: NSPopUpButton, including offset: Int?) {
+        popup.addItem(withTitle: String(
             localized: "No time zone",
             comment: "Get Info's Image tab: the zone pop-up's item for a date taken that names no zone."
         ))
-        zonePopup.menu?.addItem(.separator())
-        var offsets = Self.zoneOffsets
+        popup.menu?.addItem(.separator())
+        var offsets = zoneOffsets
         if let offset, !offsets.contains(offset) { offsets = (offsets + [offset]).sorted() }
         for seconds in offsets {
             guard let zone = TimeZone(secondsFromGMT: seconds) else { continue }
@@ -97,10 +109,8 @@ extension PhotoMetadataEditor {
                 .timeZone(.localizedGMT(.short))
             let item = NSMenuItem(title: Date.now.formatted(style), action: nil, keyEquivalent: "")
             item.representedObject = seconds
-            zonePopup.menu?.addItem(item)
-            if seconds == offset { zonePopup.select(item) }
+            popup.menu?.addItem(item)
         }
-        if offset == nil { zonePopup.selectItem(at: 0) }
     }
 
     /// The offset the pop-up names, `nil` for no zone.

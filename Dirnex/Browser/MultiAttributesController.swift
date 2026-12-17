@@ -103,6 +103,22 @@ final class MultiAttributesController: NSViewController {
     var dateRows: [DateRow] = []
     weak var saveButton: NSButton?
 
+    /// The marked files the Image and Audio tabs may change, by name (PLAN.md §M46 ▸ Slice 8); the read
+    /// says which they can, and the editors exist once it is done.
+    let photoCandidates: [FileEntry]
+    let songCandidates: [FileEntry]
+    var editablePhotos: [FileEntry] = []
+    var editableSongs: [FileEntry] = []
+    var photoEditor: PhotoBatchEditor?
+    var soundEditor: SoundBatchEditor?
+    /// The two tabs' reads, stopped when the sheet closes.
+    var metadataReads: [Task<Void, Never>] = []
+    /// Hand the two tabs' batch to the window's queue — set by the pane.
+    var enqueueMetadataBatch: ((MetadataBatchJob, [FileEntry]) -> Void)?
+    /// The batch a Save is committing, queued once the attributes are written, and whether it was.
+    var pendingMetadata: MetadataBatchPlan?
+    var metadataQueued = false
+
     /// The popup tag that means "leave every item's group alone". A real gid is non-negative, so a
     /// negative sentinel can never collide with one.
     static let leaveGroupUnchanged = -1
@@ -118,6 +134,12 @@ final class MultiAttributesController: NSViewController {
         ownsEveryItem = actor.isSuperUser
             || items.allSatisfy { $0.attributes.ownerID == actor.userID }
         canEdit = true
+        photoCandidates = MultiAttributesController.candidates(
+            items, extensions: MultiAttributesController.batchPhotoExtensions
+        )
+        songCandidates = MultiAttributesController.candidates(
+            items, extensions: MultiAttributesController.batchSongExtensions
+        )
         super.init(nibName: nil, bundle: nil)
         title = DialogTitle.ofCommand("file.attributes")
     }
@@ -162,6 +184,11 @@ final class MultiAttributesController: NSViewController {
 
     @objc func close(_ sender: Any?) { dismiss(sender) }
 
+    override func viewWillDisappear() {
+        super.viewWillDisappear()
+        metadataReads.forEach { $0.cancel() }
+    }
+
     // MARK: - Tabs
 
     private func makeTabs() -> NSView {
@@ -179,6 +206,25 @@ final class MultiAttributesController: NSViewController {
             ),
             view: makePermissionsTab()
         )
+        // Last, as on the single item's sheet, so ⌘1 and ⌘2 keep the two every selection has.
+        if !photoCandidates.isEmpty {
+            addTab(
+                title: String(
+                    localized: "Image",
+                    comment: "Get Info: the tab with a photo's size, camera, date, place and description."
+                ),
+                view: makePhotoTab()
+            )
+        }
+        if !songCandidates.isEmpty {
+            addTab(
+                title: String(
+                    localized: "Audio",
+                    comment: "Get Info: the tab with a song's tags, and the kind of a sound track in a film's table."
+                ),
+                view: makeSoundTab()
+            )
+        }
         tabView.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             tabView.widthAnchor.constraint(equalToConstant: Self.contentWidth),

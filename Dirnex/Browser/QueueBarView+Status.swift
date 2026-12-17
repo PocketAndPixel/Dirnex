@@ -84,6 +84,11 @@ extension QueueBarView {
                 localized: "Rewriting \(name)",
                 comment: "Queue-bar status; %@ is the film being written again whole with its new title or names."
             )
+        case .metadataBatch:
+            return String(
+                localized: "Changing info of \(name)",
+                comment: "Queue-bar status; %@ is the photo or song whose date taken, place or tags are being changed."
+            )
         }
     }
 
@@ -137,6 +142,11 @@ extension QueueBarView {
             return String(
                 localized: "Rewriting…",
                 comment: "Queue-bar status while a film rewrite is being prepared."
+            )
+        case .metadataBatch:
+            return String(
+                localized: "Changing info…",
+                comment: "Queue-bar status while a change to several photos' and songs' info is being prepared."
             )
         }
     }

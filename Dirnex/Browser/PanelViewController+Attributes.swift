@@ -223,7 +223,27 @@ extension PanelViewController {
         controller.enqueueRecursive = { [weak self] job, sources in
             self?.enqueueRecursiveAttributes(job, sources: sources)
         }
+        controller.enqueueMetadataBatch = { [weak self] job, files in
+            self?.enqueueMetadataBatch(job, files: files)
+        }
         presentAsMovableWindow(controller)
+    }
+
+    /// Hand the multi-selection sheet's batch of photos and songs to the window's queue (PLAN.md §M46 ▸
+    /// Slice 8). The first file's folder is the job's destination, which the queue reads only for the
+    /// volume.
+    private func enqueueMetadataBatch(_ job: MetadataBatchJob, files: [FileEntry]) {
+        guard let first = files.first else { return }
+        host?.enqueue(
+            FileOperation(
+                kind: .metadataBatch(job),
+                sources: files,
+                destinationDirectory: first.path.parent ?? panel.path
+            ),
+            conflictPolicy: .fail,
+            resolveConflict: nil,
+            onError: nil
+        )
     }
 
     // MARK: - Recursive apply

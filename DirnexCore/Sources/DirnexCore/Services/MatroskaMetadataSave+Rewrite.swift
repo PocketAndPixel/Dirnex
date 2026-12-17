@@ -101,7 +101,7 @@ extension MatroskaMetadataSave {
             if let snapshot { undoCopy?.store.discard(snapshot.snapshot) }
             return .failure(swapped.flatMap(\.self) ?? .heldByAnotherApp)
         }
-        if let modified { setModification(modified, ofFileAt: path) }
+        if let modified { FileModificationDate.set(modified, ofFileAt: path) }
         guard let snapshot, let current = ArchiveUndoWitness.current(ofFileAt: path) else {
             if let snapshot { undoCopy?.store.discard(snapshot.snapshot) }
             return .success(.saved(undo: nil))
@@ -112,19 +112,6 @@ extension MatroskaMetadataSave {
             expected: current,
             restored: snapshot.restored
         )))
-    }
-
-    /// Gives the file at `path` the modification date `date`, leaving its access date alone. Cut to the
-    /// microsecond, as `FileAttributeIO`'s `utimes` cuts it, so the date reads back as Get Info set it.
-    private static func setModification(_ date: Date, ofFileAt path: String) {
-        let interval = date.timeIntervalSince1970
-        let seconds = interval.rounded(.down)
-        let microseconds = Int((interval - seconds) * 1_000_000)
-        var times = [
-            timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)),
-            timespec(tv_sec: Int(seconds), tv_nsec: microseconds * 1000)
-        ]
-        _ = utimensat(AT_FDCWD, path, &times, 0)
     }
 
     /// Whether the rewritten file at `path` reads as the edit asked, with its tracks and its

@@ -183,6 +183,32 @@ final class PhotoMetadataEditor: NSObject, NSTokenFieldDelegate {
 final class CaptionTextView: MultiLineTextView {
     var onChange: (() -> Void)?
 
+    /// Grey text shown while the view is empty, as a field's placeholder is: "Mixed" where the songs'
+    /// comments differ. A text view has no public one.
+    var placeholder: String? {
+        didSet {
+            setAccessibilityPlaceholderValue(placeholder)
+            needsDisplay = true
+        }
+    }
+
+    override var string: String {
+        didSet { needsDisplay = true }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard string.isEmpty, let placeholder else { return }
+        let origin = NSPoint(
+            x: textContainerOrigin.x + (textContainer?.lineFragmentPadding ?? 0),
+            y: textContainerOrigin.y
+        )
+        placeholder.draw(at: origin, withAttributes: [
+            .font: font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize),
+            .foregroundColor: NSColor.placeholderTextColor
+        ])
+    }
+
     override func insertTab(_: Any?) {
         window?.selectNextKeyView(self)
     }
@@ -193,6 +219,7 @@ final class CaptionTextView: MultiLineTextView {
 
     override func didChangeText() {
         super.didChangeText()
+        needsDisplay = true
         onChange?()
     }
 }

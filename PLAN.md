@@ -1153,6 +1153,41 @@ fields set or cleared. The app is untouched.
   window's record and its report, the words in 13 languages, LOCATION-SUPPORT.md, and a live check.
 - **Checks:** `swift test` passed (6 769). Both linters are clean.
 
+**Slice 8, app pass (2026-12-18).** Get Info for several marked items changes their photos and songs, as one
+job in the window's queue.
+
+- **The queue** has the `.metadataBatch` kind, run by `MetadataBatchRunner` with ImageIO as the queue's photo
+  reader. The window journals the batch as one record, and speaks only when a file was left or cannot be put
+  back, offering Full Disk Access where the system refused a write (`BrowserWindowController+MetadataBatch`).
+- **The Modified date a Save sets holds.** The attributes are written first, so the batch's writes would have
+  moved the date again. The job carries it (`MetadataBatchJob.modified`), sets it after each file's write,
+  and takes the file's undo witness after that, as the film rewrite does. `FileModificationDate` moved out of
+  the Matroska rewrite for both. A negative control (no new witness) failed the test: undo refused the files.
+- **The tabs** (`MultiAttributesController+Metadata`) pick their files by name, on a local path, not a link and
+  not a cloud placeholder, and read them 16 at a time off the main thread, saying how far they are. Each says
+  how many of the marked items it changes. The Image tab's shift and the earliest photo's date are one value
+  (`PhotoBatchEditor`), and its zone pop-up leaves each photo's by default. The Audio tab ticks a row's box
+  when its field is typed in (`SoundBatchEditor`); a field the songs differ in says "Mixed" until ticked, the
+  comment's drawn by `CaptionTextView`, which has a placeholder now.
+- **Save** writes the attributes, then queues the batch, and closes; with no attributes it queues the batch
+  alone. A batch past what Undo keeps asks first ("Change Without Undo").
+- **Words:** 32 strings in 13 languages, plurals and the two-count ones as substitutions, checked formatted
+  from the built app in five. "Time zone:" now shares its comment with the FTP field. One sentence lost the
+  verb after its count, which read "1 file … are" in English and German.
+- **Live, in `build/live-copy`**, over six made-up files marked (three photos, one undated and one placed, two
+  songs, a text file): the tabs said they change 3 and 2 of the 6, with "Mixed" where the songs differ. A day
+  typed into the shift moved the picker a day and lit Save; Save moved both dated photos by one day, zone and
+  place kept, and left the undated photo, the songs and the text file alone. Undo put all six back byte for
+  byte, redo moved them again. **Not run live:** the picker moving the shift, and a song write through the
+  sheet. Background computer use refused the picker's stepper and, on the second pass, Save, as another
+  process's; the tests pin both (`linked`, `save`), and the core's queued test writes songs. The comment's
+  "Mixed" is pinned by a pixel test, not seen.
+- **Tests:** `MetadataBatchJobTests` (4, core), `MetadataBatchEditingTests` (4) and `MetadataBatchSaveTests`
+  (5). A negative control (the Modified date dropped from the job, the "Changes" note never added) failed 3
+  expectations in 2 tests.
+- **Checks:** `swift test` passed (6 773) and `xcodebuild test` (3 028, one known issue). Both linters are
+  clean, the key check finds all 1 569 keys, and the defaults domain matched its backup after the suites.
+
 ### Still open
 
 Everything through M45 is shipped, and the record of it — the milestone checklists, the dated

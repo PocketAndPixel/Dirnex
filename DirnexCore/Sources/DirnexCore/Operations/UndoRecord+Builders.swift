@@ -46,9 +46,10 @@ public extension UndoRecord {
         // copy on the server and can't be undone"), which is what makes this the marked
         // non-reversible operation PLAN.md §6 requires rather than a silently dropped one.
         //
-        // `.matroskaRewrite` journals itself from ``OperationReport/matroskaRewrite``, as `.attributes`
-        // does from its own outcome: the film stays where it was, so there is no outcome to read.
-        case .checksum, .attributes, .pack, .plainPack, .materialize, .writeBack, .matroskaRewrite: return nil
+        // `.matroskaRewrite` and `.metadataBatch` journal themselves from their own answers on the
+        // report, as `.attributes` does: the files stay where they were, so there is no outcome to read.
+        case .checksum, .attributes, .pack, .plainPack, .materialize, .writeBack, .matroskaRewrite,
+             .metadataBatch: return nil
         }
         var steps: [UndoStep] = []
         var nonReversible = 0

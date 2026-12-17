@@ -84,6 +84,12 @@ public struct FileOperation: Sendable {
         /// It produces no `outcomes`, since nothing moves: the film is replaced where it stands. Its
         /// answer, the undo step among it, rides home on ``OperationReport/matroskaRewrite``.
         case matroskaRewrite(MatroskaRewriteJob)
+        /// Change the date taken, the place or the shared tags of several photos and songs, as Get Info's
+        /// Save for a multi-selection asked (PLAN.md §M46 ▸ Slice 8). The sources are the files.
+        ///
+        /// It produces no `outcomes`, since nothing moves. Its answer, the one undo record's steps among
+        /// it, rides home on ``OperationReport/metadataBatch``.
+        case metadataBatch(MetadataBatchJob)
     }
 
     public let kind: Kind
@@ -410,6 +416,10 @@ public struct OperationReport: Sendable, Equatable {
     /// as a copy's.
     public let matroskaRewrite: Result<MatroskaMetadataSave.Outcome, MatroskaMetadataSave.Failure>?
 
+    /// What a `.metadataBatch` job did, file by file, its undo steps among it. `nil` for every other kind.
+    /// Its failures are here rather than in ``failures``, which a window words as a copy's.
+    public let metadataBatch: MetadataBatchOutcome?
+
     public init(
         completedItems: Int,
         completedBytes: Int64,
@@ -424,7 +434,8 @@ public struct OperationReport: Sendable, Equatable {
         materialized: [MaterializedFile]? = nil,
         writtenBack: [VFSPath]? = nil,
         metadataLoss: RemoteMetadataLoss? = nil,
-        matroskaRewrite: Result<MatroskaMetadataSave.Outcome, MatroskaMetadataSave.Failure>? = nil
+        matroskaRewrite: Result<MatroskaMetadataSave.Outcome, MatroskaMetadataSave.Failure>? = nil,
+        metadataBatch: MetadataBatchOutcome? = nil
     ) {
         self.completedItems = completedItems
         self.completedBytes = completedBytes
@@ -440,6 +451,7 @@ public struct OperationReport: Sendable, Equatable {
         self.writtenBack = writtenBack
         self.metadataLoss = metadataLoss
         self.matroskaRewrite = matroskaRewrite
+        self.metadataBatch = metadataBatch
     }
 
     public var succeeded: Bool { failures.isEmpty && !wasCancelled }

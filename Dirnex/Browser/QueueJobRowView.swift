@@ -224,6 +224,11 @@ final class QueueJobRowView: NSView {
                 localized: "Rewrite \(name)",
                 comment: "Queue row label; %@ is the film being written again whole with its new title or names."
             )
+        case .metadataBatch:
+            return String(
+                localized: "Change info of \(name)",
+                comment: "Queue row label; %@ is the photo or song whose date taken, place or tags are being changed."
+            )
         }
     }
 
@@ -273,6 +278,11 @@ final class QueueJobRowView: NSView {
             return String(
                 localized: "Rewrite…",
                 comment: "Queue row label for a film rewrite with no current item yet."
+            )
+        case .metadataBatch:
+            return String(
+                localized: "Change info…",
+                comment: "Queue row label for a change to several photos' and songs' info with no current item yet."
             )
         }
     }
