@@ -78,6 +78,23 @@ public struct ArchiveUndoStore: Sendable {
         )
     }
 
+    /// Keep `bytes` in the store for an undo step that writes them back: an end of a film whose header an
+    /// edit wrote again (PLAN.md §M46 ▸ Slice 7), a few megabytes where a copy of the film would be
+    /// gigabytes. Held, budgeted and pruned as a snapshot is. `nil` when the budget has no room for them
+    /// or they could not be written, which leaves the edit without an undo, as a failed capture does.
+    public func keep(_ bytes: Data, live: [String]) -> String? {
+        let plan = budget.plan(adding: Int64(bytes.count), held: held(), live: live)
+        for path in plan.evict { try? FileManager.default.removeItem(atPath: path) }
+        guard plan.admits else { return nil }
+        guard (try? FileManager.default.createDirectory(
+            at: root, withIntermediateDirectories: true
+        )) != nil else { return nil }
+        excludeFromBackup()
+        let kept = root.appendingPathComponent(UUID().uuidString + Self.suffix)
+        guard (try? bytes.write(to: kept, options: .withoutOverwriting)) != nil else { return nil }
+        return kept.path
+    }
+
     /// Delete the snapshot at `path` — the rewrite that took it failed, so it reverses nothing.
     public func discard(_ path: String) {
         try? FileManager.default.removeItem(atPath: path)

@@ -42,7 +42,7 @@ extension AttributesController {
     }
 
     /// Whether the film's metadata can be changed here: a file on this disk, a share's included, whose
-    /// container turns out to be Matroska or WebM (PLAN.md §M46 ▸ Slice 4).
+    /// container turns out to be Matroska, WebM, MP4 or MOV (PLAN.md §M46 ▸ Slices 4 and 7).
     var canEditFilm: Bool {
         snapshot.entry.path.backend == .local && canEdit
     }
@@ -80,8 +80,8 @@ extension AttributesController {
         return container
     }
 
-    /// The facts on top, then the tracks. A Matroska or WebM film's title is a field, and the track
-    /// selected in the list has its fields under it.
+    /// The facts on top, then the tracks. A Matroska, WebM, MP4 or MOV film's title is a field, and the
+    /// track selected in the list has its fields under it.
     private func makeFilmPane(_ read: FilmRead) -> NSView {
         let details = read.details
         let table = details.tracks.isEmpty ? nil : MediaTrackTableController(tracks: details.tracks)
@@ -197,11 +197,11 @@ extension AttributesController {
     }
 }
 
-/// What the Video tab reads off the main thread: the film's details, and for a Matroska or WebM film
-/// that can be changed here, its metadata as the editor starts from.
+/// What the Video tab reads off the main thread: the film's details, and for a Matroska, WebM, MP4 or MOV
+/// film that can be changed here, its metadata as the editor starts from.
 struct FilmRead: Sendable {
     struct Editing: Sendable {
-        let metadata: MatroskaMetadata
+        let metadata: FilmFields
         /// Taken before the read, so a write while the tab read the film is found at Save.
         let witness: ArchiveUndoWitness?
     }
@@ -213,16 +213,24 @@ struct FilmRead: Sendable {
         let witness = ArchiveUndoWitness.current(ofFileAt: url.path)
         let source = try FileByteSource(url: url)
         details = try MediaDetails(source: source)
-        guard editable, [.matroska, .webM].contains(details.container),
-              let file = try? MatroskaFile(source: source)
-        else {
-            editing = nil
-            return
-        }
         // The list's rows are the file's tracks in its order, which the editor relies on.
-        let metadata = MatroskaMetadata(file)
-        editing = metadata.tracks.count == details.tracks.count
-            ? Editing(metadata: metadata, witness: witness)
-            : nil
+        let fields = editable ? Self.fields(of: source, container: details.container) : nil
+        if let fields, fields.trackCount == details.tracks.count {
+            editing = Editing(metadata: fields, witness: witness)
+        } else {
+            editing = nil
+        }
+    }
+
+    /// The film's fields as the editor starts from, `nil` for a container it does not change.
+    private static func fields(of source: FileByteSource, container: MediaContainer) -> FilmFields? {
+        switch container {
+        case .matroska, .webM:
+            (try? MatroskaFile(source: source)).map { .matroska(MatroskaMetadata($0)) }
+        case .mpeg4, .quickTime:
+            (try? MP4File(source: source)).map { .mp4(MP4FilmMetadata($0)) }
+        default:
+            nil
+        }
     }
 }

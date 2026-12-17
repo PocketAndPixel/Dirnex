@@ -58,7 +58,7 @@ struct FilmMetadataEditingTests {
     // MARK: - The tab
 
     @Test(
-        "A Matroska film's Video tab offers its title and the selected track's fields; an MP4's does not"
+        "A Matroska film's Video tab offers its title and the selected track's fields and four flags"
     )
     func offered() async throws {
         let film = try Self.film()
@@ -67,7 +67,7 @@ struct FilmMetadataEditingTests {
         let editor = try await Self.editor(of: controller)
 
         #expect(editor.titleField.stringValue == "Test Pattern")
-        #expect(editor.original.tracks.count == 3)
+        #expect(editor.original.trackCount == 3)
         #expect(editor.table.tableView.selectedRow == 0, "the first track's fields show at once")
         #expect(editor.flagBoxes.count == 4)
         #expect(!editor.hasChanges)
@@ -75,15 +75,6 @@ struct FilmMetadataEditingTests {
 
         editor.table.tableView.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
         #expect(editor.languageField.stringValue == "ru")
-
-        let mp4 = try Self.copy("MP4/lavf-hevc-hdr.mp4", as: "clip.mp4")
-        defer { try? FileManager.default.removeItem(at: mp4.deletingLastPathComponent()) }
-        let other = try Self.controller(for: mp4)
-        for _ in 0..<300 where other.mediaTrackTable == nil {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(other.mediaTrackTable != nil)
-        #expect(other.filmEditor == nil)
     }
 
     @Test("Save goes live with a film edit, and off while a language is not a tag")
@@ -106,7 +97,7 @@ struct FilmMetadataEditingTests {
         )
 
         Self.type("fr-ca", into: editor.languageField, of: editor)
-        #expect(editor.working.tracks[0].language == "fr-CA")
+        #expect(editor.working.language(at: 0) == "fr-CA")
         #expect(controller.saveButton?.isEnabled == true)
         #expect(editor.table.tracks[0].language == "fr-CA", "the row shows its track as edited")
 
@@ -205,7 +196,10 @@ struct FilmMetadataEditingTests {
         var queued: [(MatroskaRewriteJob, FileEntry)] = []
         controller.enqueueFilmRewrite = { queued.append(($0, $1)) }
         let editor = try await Self.editor(of: controller)
-        var edited = editor.working
+        guard case var .matroska(edited) = editor.working else {
+            Issue.record("not read as Matroska: \(editor.working)")
+            return
+        }
         edited.title = String(repeating: "A made-up title. ", count: 400)
         let date = Date(timeIntervalSince1970: 1_400_000_000.5)
         controller.working.modificationDate = date

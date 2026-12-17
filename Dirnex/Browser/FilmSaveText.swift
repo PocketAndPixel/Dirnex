@@ -1,8 +1,9 @@
 import DirnexCore
 import Foundation
 
-/// What Get Info and the window say when a film's metadata did not save (PLAN.md §M46 ▸ Slice 4): the
-/// in-place write at Save, and the rewrite the queue ran afterwards.
+/// What Get Info and the window say when a film's metadata did not save (PLAN.md §M46 ▸ Slices 4 and 7):
+/// a Matroska film's write in place at Save and the rewrite the queue ran afterwards, and an MP4's or a
+/// MOV's write at Save.
 enum FilmSaveText {
     /// The alert's title for the film called `name`: the words Get Info's other failures use.
     static func title(name: String) -> String {
@@ -92,6 +93,48 @@ enum FilmSaveText {
                 localized: "The film’s header is laid out in an order Dirnex doesn’t write.",
                 comment: "A film's metadata was not saved: Info or Tracks after the clusters, or cues before them."
             )
+        }
+    }
+
+    /// The sentence for an MP4's or a MOV's `failure`: a Matroska film's words where it is the same
+    /// failure.
+    static func mp4Sentence(for failure: MP4FilmSave.Failure, name: String) -> String {
+        switch failure {
+        case .changedSinceRead:
+            sentence(for: MatroskaMetadataSave.Failure.changedSinceRead, name: name) ?? ""
+        case .unreadable:
+            String(
+                localized: "“\(name)” can no longer be read as an MP4 or a QuickTime film.",
+                comment: "A film's metadata was not saved: the file no longer reads as MP4 or MOV. %@ is its name."
+            )
+        case let .refused(refusal):
+            mp4Sentence(for: refusal)
+        case .heldByAnotherApp:
+            sentence(for: MatroskaMetadataSave.Failure.heldByAnotherApp, name: name) ?? ""
+        case .notReadBack:
+            sentence(for: MatroskaMetadataSave.Failure.notReadBack, name: name) ?? ""
+        case let .failed(error):
+            VFSErrorText.sentence(for: error)
+        }
+    }
+
+    /// Why an edit cannot be written to this MP4 or MOV at all. Nothing was written.
+    static func mp4Sentence(for refusal: MP4FilmEditRefusal) -> String {
+        switch refusal {
+        case .unusualLayout:
+            String(
+                localized: "The film is written in fragments, or laid out in another way Dirnex doesn’t write.",
+                comment: "An MP4's metadata was not saved: a fragmented film, two headers, or bytes past its last box."
+            )
+        case .textTooLong:
+            sentence(for: MatroskaEditRefusal.textTooLong)
+        case .notALanguage:
+            String(
+                localized: "A track’s language is not a language tag, like “en” or “fr-CA”.",
+                comment: "A film's metadata was not saved: a track's language is not a BCP 47 tag."
+            )
+        case .tracksDiffer:
+            sentence(for: MatroskaEditRefusal.tracksDiffer)
         }
     }
 }

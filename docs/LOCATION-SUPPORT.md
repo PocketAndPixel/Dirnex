@@ -1141,6 +1141,7 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info: ACLs, extended attributes | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: what a film holds (Video tab) | yes<sup>aaz</sup> | yes, limited<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | n/a | no<sup>aaz</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: change a Matroska film's title and tracks (Video tab) | yes<sup>abc</sup> | not checked<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | n/a | no<sup>abc</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: change an MP4's or a MOV's title and tracks (Video tab) | yes<sup>abf</sup> | not checked<sup>abf</sup> | no<sup>abf</sup> | no<sup>abf</sup> | no<sup>abf</sup> | no<sup>abf</sup> | no<sup>abf</sup> | n/a | no<sup>abf</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a song's tags and sound (Audio tab) | yes<sup>aba</sup> | yes, limited<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: change a FLAC, MP3 or M4A song's tags (Audio tab) | yes<sup>abe</sup> | not checked<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a photo's camera, date, place and words (Image tab) | yes<sup>abb</sup> | yes, limited<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | n/a | no<sup>abb</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
@@ -1390,6 +1391,17 @@ ID3v2 tag. The cover, the copyright, the publisher and every other tag stay as t
 WMA song keeps its read-only rows. The write goes through a local path, so a mounted share takes it too.
 A cloud mount's downloaded song should take it as any local write, but no write to a provider's file has
 been checked. A server's song gets no fields, as a film's (<sup>abc</sup>).
+
+<sup>abf</sup> An MP4's or a MOV's title, and each track's name, language and Enabled mark (PLAN.md §M46
+Slice 7). A change that fits the header's room, its own size or a `free` box beside it, is written over
+the bytes it changes, and ⌘Z takes it back from the journal. Where the header comes last, the file grows
+or shrinks at the end; where it comes first with no room, the header moves to the end and its old place
+becomes a `free` box, which writes megabytes rather than the film and costs it fast start. Either keeps
+the bytes it moved in the archive undo store for ⌘Z. The core reads the file back before the save counts,
+every track's samples where they were. Save refuses a fragmented film, with the reason, before writing
+anything. The write goes through a local path, so a mounted share takes it too. A cloud mount's
+downloaded film should take it as any local write, but no write to a provider's file has been checked. A
+server's film gets no fields, as a Matroska film's (<sup>abc</sup>).
 
 ## 6. Transfer behaviour
 

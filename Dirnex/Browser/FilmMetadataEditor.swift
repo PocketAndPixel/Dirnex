@@ -1,10 +1,11 @@
 import AppKit
 import DirnexCore
 
-/// What the Video tab lets a person change in a Matroska or WebM film (PLAN.md §M46 ▸ Slice 4): the
-/// title above the facts, and under the track list the selected track's name, language and flags.
+/// What the Video tab lets a person change in a Matroska, WebM, MP4 or MOV film (PLAN.md §M46 ▸ Slices 4
+/// and 7): the title above the facts, and under the track list the selected track's name, language and
+/// flags: a Matroska track's four, an MP4 track's Enabled.
 ///
-/// It keeps the edit as a ``MatroskaMetadata`` beside the one read, and the sheet's one Save writes it
+/// It keeps the edit as ``FilmFields`` beside the ones read, and the sheet's one Save writes it
 /// (``AttributesController+FilmSave``). A row of the list shows its track as edited, so the list stays
 /// the summary of what Save will write.
 @MainActor
@@ -13,8 +14,8 @@ final class FilmMetadataEditor: NSObject, NSTextFieldDelegate {
     let path: String
     /// The film as it was when the tab read it, which the save checks it against.
     let witness: ArchiveUndoWitness?
-    let original: MatroskaMetadata
-    private(set) var working: MatroskaMetadata
+    let original: FilmFields
+    private(set) var working: FilmFields
     let table: MediaTrackTableController
     /// Hears every change, for Save's state.
     var onChange: (() -> Void)?
@@ -26,15 +27,10 @@ final class FilmMetadataEditor: NSObject, NSTextFieldDelegate {
     private(set) var flagBoxes: [NSButton] = []
     private var selected: Int?
 
-    /// The flags a track carries, in the order the boxes show them.
-    private static let flags: [WritableKeyPath<MatroskaMetadata.Track, Bool>] = [
-        \.isDefault, \.isForced, \.isCommentary, \.isHearingImpaired
-    ]
-
     init(
         path: String,
         witness: ArchiveUndoWitness?,
-        metadata: MatroskaMetadata,
+        metadata: FilmFields,
         table: MediaTrackTableController
     ) {
         self.path = path
@@ -53,8 +49,11 @@ final class FilmMetadataEditor: NSObject, NSTextFieldDelegate {
     /// Whether every language the panel changed is a tag, which Save needs before it writes. One the
     /// file already had is left to stand, so an odd one in the file blocks no other change.
     var isValid: Bool {
-        zip(working.tracks, original.tracks).allSatisfy { edit, read in
-            edit.language == read.language || MatroskaLanguage.canonicalTag(edit.language) != nil
+        (0..<working.trackCount).allSatisfy { row in
+            // An MP4 track with no language keeps what it has, so nothing is not a wrong one.
+            let edit = working.language(at: row)
+            let isTag = edit.map { MatroskaLanguage.canonicalTag($0) != nil } ?? true
+            return isTag || edit == original.language(at: row)
         }
     }
 
@@ -100,13 +99,13 @@ final class FilmMetadataEditor: NSObject, NSTextFieldDelegate {
         language.alignment = .firstBaseline
         language.spacing = 8
 
-        flagBoxes = Self.flagTitles.map { title in
+        flagBoxes = Self.flagTitles(of: original).map { title in
             NSButton(checkboxWithTitle: title, target: self, action: #selector(flagChanged(_:)))
         }
-        let flags = NSStackView(views: [
-            Self.flagRow(Array(flagBoxes[0..<2])),
-            Self.flagRow(Array(flagBoxes[2..<4]))
-        ])
+        // Two to a row: Matroska's four as two pairs, an MP4's one alone.
+        let flags = NSStackView(views: stride(from: 0, to: flagBoxes.count, by: 2).map { start in
+            Self.flagRow(Array(flagBoxes[start..<min(start + 2, flagBoxes.count)]))
+        })
         flags.orientation = .vertical
         flags.alignment = .leading
         flags.spacing = 6
@@ -114,10 +113,10 @@ final class FilmMetadataEditor: NSObject, NSTextFieldDelegate {
         table.allowsSelection = true
         table.tableView.allowsEmptySelection = false
         table.onSelect = { [weak self] row in self?.select(row) }
-        if !working.tracks.isEmpty {
+        if working.trackCount > 0 {
             table.tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         }
-        select(working.tracks.isEmpty ? nil : 0)
+        select(working.trackCount == 0 ? nil : 0)
 
         return [
             AttributeRow.make(label: nameCaption, control: nameField),
@@ -139,9 +138,16 @@ final class FilmMetadataEditor: NSObject, NSTextFieldDelegate {
         )
     }
 
-    /// The boxes' titles: the words the list's details already use for the same flags.
-    private static var flagTitles: [String] {
-        [
+    /// The boxes' titles: the words the list's details already use for the same flags, and an MP4's
+    /// Enabled, which the details give as Disabled when it is off.
+    private static func flagTitles(of fields: FilmFields) -> [String] {
+        if case .mp4 = fields {
+            return [String(
+                localized: "Enabled",
+                comment: "Get Info's Video tab: checkbox for an MP4 track a player plays, rather than skips."
+            )]
+        }
+        return [
             String(
                 localized: "Default",
                 comment: "Get Info's Video tab: the track a player picks unless told otherwise."
@@ -172,15 +178,15 @@ final class FilmMetadataEditor: NSObject, NSTextFieldDelegate {
 
     /// Shows the track in `row` in the fields under the list, or empties and disables them.
     private func select(_ row: Int?) {
-        selected = row.flatMap { working.tracks.indices.contains($0) ? $0 : nil }
-        let track = selected.map { working.tracks[$0] }
-        nameField.stringValue = track?.name ?? ""
-        languageField.stringValue = track?.language ?? ""
-        for (box, flag) in zip(flagBoxes, Self.flags) {
-            box.state = track?[keyPath: flag] == true ? .on : .off
+        selected = row.flatMap { (0..<working.trackCount).contains($0) ? $0 : nil }
+        nameField.stringValue = selected.flatMap(working.name(at:)) ?? ""
+        languageField.stringValue = selected.flatMap(working.language(at:)) ?? ""
+        let flags = selected.map(working.flags(at:)) ?? []
+        for (index, box) in flagBoxes.enumerated() {
+            box.state = flags.indices.contains(index) && flags[index] ? .on : .off
         }
         for control in [nameField, languageField] + flagBoxes {
-            control.isEnabled = track != nil
+            control.isEnabled = selected != nil
         }
         showLanguageName()
     }
@@ -191,12 +197,9 @@ final class FilmMetadataEditor: NSObject, NSTextFieldDelegate {
             working.title = titleField.stringValue
         } else if let row = selected {
             if field === nameField {
-                working.tracks[row].name = nameField.stringValue
+                working.setName(nameField.stringValue, at: row)
             } else if field === languageField {
-                let typed = languageField.stringValue
-                working.tracks[row].language = typed.isEmpty ? "und" : MatroskaLanguage.canonicalTag(
-                    typed
-                ) ?? typed
+                working.setLanguage(typed: languageField.stringValue, at: row)
                 showLanguageName()
             }
             showTrack(row)
@@ -206,7 +209,7 @@ final class FilmMetadataEditor: NSObject, NSTextFieldDelegate {
 
     @objc private func flagChanged(_ sender: NSButton) {
         guard let row = selected, let index = flagBoxes.firstIndex(of: sender) else { return }
-        working.tracks[row][keyPath: Self.flags[index]] = sender.state == .on
+        working.setFlag(index, to: sender.state == .on, at: row)
         showTrack(row)
         onChange?()
     }
@@ -214,29 +217,25 @@ final class FilmMetadataEditor: NSObject, NSTextFieldDelegate {
     /// Puts the edited track into its row of the list.
     private func showTrack(_ row: Int) {
         guard table.tracks.indices.contains(row) else { return }
-        let edit = working.tracks[row]
-        var track = table.tracks[row]
-        track.name = edit.name?.isEmpty == true ? nil : edit.name
+        var track = working.flagged(table.tracks[row], at: row)
+        let name = working.name(at: row)
+        track.name = name?.isEmpty == true ? nil : name
         // A tag the field calls invalid is not named in the row either, though Foundation would name
         // some ("fr_CA"); what the file already held is shown as it was read.
-        let isTag = MatroskaLanguage.canonicalTag(edit.language) != nil
-            || edit.language == original.tracks[row].language
-        track.language = isTag && MediaLanguage.primary(edit.language) != nil ? edit.language : nil
-        track.isDefault = edit.isDefault
-        track.isForced = edit.isForced
-        track.isCommentary = edit.isCommentary
-        track.isHearingImpaired = edit.isHearingImpaired
+        let language = working.language(at: row)
+        let isTag = language.map { MatroskaLanguage.canonicalTag($0) != nil } == true
+            || language == original.language(at: row)
+        track.language = isTag && MediaLanguage.primary(language) != nil ? language : nil
         table.update(track, at: row)
     }
 
     /// The selected track's language in words beside its tag, or a warning when the tag is not one.
     private func showLanguageName() {
-        guard let row = selected else {
+        guard let row = selected, let tag = working.language(at: row) else {
             languageName.stringValue = ""
             return
         }
-        let tag = working.tracks[row].language
-        if MatroskaLanguage.canonicalTag(tag) == nil, tag != original.tracks[row].language {
+        if MatroskaLanguage.canonicalTag(tag) == nil, tag != original.language(at: row) {
             languageName.stringValue = String(
                 localized: "Not a language tag, like “en” or “fr-CA”",
                 comment: "Get Info's Video tab: beside a track's language field holding something that is not a tag."

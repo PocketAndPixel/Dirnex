@@ -6452,6 +6452,12 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
   exactly between two levels is rounded down by the default (simple) IDCT and up by an exact one,
   and predicted pictures spread it. Measure the spread of `-idct int`, `xvid` and `faani` against the
   default before setting a bar for another decoder (PLAN.md §M43 Slice 2).
+- **As readers of an MP4's metadata, FFmpeg and AVFoundation look in different boxes**, so a writer has to
+  be checked with both (PLAN.md §M46 ▸ Slice 7, 2026-12-17). FFmpeg takes a track's language from `mdhd`
+  and ignores `elng`, gives the enabled flag as `disposition:default`, and reads `udta/name` as the tag
+  `name` in an MP4 and a MOV alike. AVFoundation reads `elng` before `mdhd`, and `udta/name` only in a MOV.
+  `ffprobe` shows QuickTime's keyed title as `com.apple.quicktime.title`, not as `title`, so a format
+  title missing from its output is not a title missing from the file.
 
 ### mdfind
 

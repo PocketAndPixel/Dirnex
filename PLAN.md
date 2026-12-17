@@ -251,8 +251,9 @@ only:
 - **What can be edited is what a person writes, not what the camera measured.**
   - **Matroska:** the title, and each track's name, language, and default, forced, commentary and
     hearing-impaired flags.
-  - **MP4 and MOV:** each track's language and enabled flag in any file, and the title and tags
-    where `moov` is last.
+  - **MP4 and MOV:** the title, and each track's name, language and enabled flag, in any file but a
+    fragmented one. Where the header has no room it moves to the end of the file (Slice 7, Oleg,
+    2026-12-17).
   - **FLAC, MP3 and M4A:** title, artist, album, album artist, track and disc, year, genre, composer
     and comment. The cover picture comes later.
   - **JPEG and HEIC:** date taken with its offset, location set or removed, title, caption,
@@ -285,8 +286,8 @@ only:
   5. **Editing photos** (core, then app): HEIC through ImageIO, JPEG by the core's segment writer.
   6. **Editing sound tags** (core, then app): FLAC into its padding, ID3v2 into its padding or whole,
      and M4A.
-  7. **Editing MP4 and MOV** (core, then app): the fixed-size fields in any file, the rest where
-     `moov` is last.
+  7. **Editing MP4 and MOV** (core, then app): the fixed-size fields in place, the rest beside the
+     header, at the end where it comes last, or with the header moved to the end.
   8. **Several files at once** (app): shift the date taken by an offset, set or clear the location,
      and set an album or an artist across a selection.
   9. **PDFs and apps, read-only** (core, then app): pages, page size, title, author, encryption and
@@ -945,6 +946,99 @@ mounted share. Save writes them beside the attributes, as one undo.
   full `xcodebuild test` ran 3 013 tests, and 29 issues came from waits that ran out in seven suites
   (`SyncServerMergeTests`, `CompareWatchTests`, `RemotePreviewFetchTests`, `QuickViewMediaReadoutTests`
   and three more); the seven pass alone (64 tests). The defaults domain matched its backup.
+
+**Slice 7, core pass (2026-12-17).** The core writes an MP4's or a MOV's title, and each track's name,
+language and enabled flag (`MP4FilmMetadata`, `MP4FilmSave`). Two choices were Oleg's, both on a
+recommendation: a header with no room moves to the end of the file rather than refusing the edit or moving
+the sound, and track names are in.
+
+- **The fields** (`MP4Edit+Tracks`). Enabled is the first flag of `tkhd`. A language goes into `mdhd`'s
+  packed ISO 639-2 code, and into an `elng` box, the full tag AVFoundation reads first, where the code
+  cannot hold it ("fr-CA"); an `elng` the file has is rewritten either way. A name goes where the reader
+  found it: FFmpeg's `udta/name`, or the handler's name where it is not a muxer's own ("SoundHandler"),
+  counted in a MOV and a C string in an MP4. A track that shows no name gets a `udta/name`.
+- **The title** (`MP4Edit+Title`) is written into every form the file holds it in, since the reader joins
+  them: iTunes' `©nam`, QuickTime's keyed `com.apple.quicktime.title`, and the old text atom `udta/©nam`,
+  which keeps Mac OS Roman where its language is a Macintosh one and the title fits, and is UTF-8 'und'
+  otherwise. A file with none gets the keyed item where it has keyed metadata, the old atom in a MOV, and
+  an iTunes item otherwise.
+- **Where the new `moov` goes** (`MP4FilmEdit`). The same size: patches. Otherwise a `free` box inside
+  `moov` or right after it takes the difference; a `moov` that comes last grows or shrinks the file at the
+  end; one that shrank by 8 bytes or more leaves a `free` box behind it. Otherwise it moves: its type
+  becomes `free`, and the new one is appended at the end. No chunk offset moves in any of these, and the
+  plan refuses itself if one would. A move writes the new header, a few megabytes, and costs fast start.
+- **A shorter C string keeps its length.** An `elng` tag, a handler's name and a cleared one are padded with
+  NULs, which every reader stops at. Without it, the corpus run moved headers for edits that only made
+  such a string a little shorter.
+- **Only the languages the edit changes have to be tags.** Three films carry an `elng` of their own that is
+  not one ("zh_CN", and bytes on two films on the share), and every edit of them was refused before this.
+- **The save** (`MP4FilmSave`, `FileSpliceEdit`), under `CoordinatedFileWrite`, into the same file. A growing
+  stretch is written before the patches, so a file stopped partway through a move holds two headers, never
+  none. Patches up to 256 KiB are journaled with their inverse (`restorePatchedFile`). A stretch keeps its
+  two sides in the undo store (`ArchiveUndoStore.keep`) and undoes through a new step,
+  `restoreFileStretch`, whose copies `archiveSnapshotPaths` counts, so launch's pruning keeps them. Read
+  back: the bytes where the plan put them, one `moov` and the planned one, the reader finding the edit, and
+  every track's kind, format, sample count and alternate group, the length, the dates, the encoder and
+  every other tag as they were. Anything else puts the old bytes back.
+- **Held to the corpus.** Eight edits of each of the 102 MP4s and MOVs on this Mac and the share were planned
+  and read through a view of the file as written, with nothing written; every one read back. A language
+  the code holds, or the enabled flag, went in place 102 times each. A full tag ("fr-CA"), a new name or a
+  new title went at the end 42 times each, in place 4 and moved the header 56. Then the edit with every field changed was saved into clones of 13 films (MP4,
+  MOV, M4V, 3GP and M4A, header first and last, with `elng`, old text atoms and keyed metadata). Each
+  landed within 10 ms. `ffprobe` read the edit, and FFmpeg's `framemd5` of the first 20 seconds was the
+  original's for all 13. AVFoundation read the title, keyed ones included, the enabled flags, the
+  languages with their full tags, and the names in a MOV, where it reads them; its hashes of the samples
+  were the original's on the six films checked. Every undo gave back the original bytes.
+- **Tests:** `MP4FilmEditTests` (9), `MP4FilmTitleTests` (8), `MP4FilmSaveTests` (3) and
+  `MP4FilmSaveFailureTests` (3), over the fixtures and files made by hand (`MP4FilmFixture`).
+- **`TextMergeGitTests`** now allows 60 unions passed over rather than 50. Its corpus is every seventh file of
+  `Services`, and the slice's six new files moved the sample to 51, as the sibling test's note records for
+  its own count.
+- **Checks:** `swift test` passed (6 747). Both linters are clean.
+
+**Slice 7, app pass (2026-12-17).** Get Info's Video tab changes an MP4's or a MOV's title, and each track's
+name, language and Enabled mark, on this Mac or a mounted share. Save writes them beside the attributes, as
+one undo.
+
+- **The tab** works through `FilmFields`, a Matroska or an MP4 film's metadata, so `FilmMetadataEditor` is the
+  one editor for both. An MP4 track has one box, Enabled, where a Matroska one has four; its row in the list
+  says Disabled as it is edited. An emptied language is none: the save gives "und" to a track that had one,
+  and a track the reader finds no language for (a Macintosh language number) keeps what it has.
+- **Save** (`AttributesController+FilmSave`), as a song's: the film first, off the main thread, through
+  `MP4FilmSave`, then the attributes over what the write left, in one `.changeAttributes` record with the
+  film's step last. A header that moves writes megabytes, so nothing is asked first and nothing is queued.
+  `metadataUndoCopy` gives a stretch its undo store.
+- **Words.** Four new strings in all 13 languages: Enabled, a film that no longer reads as MP4, a fragmented
+  or otherwise unusual layout, and a language that is not a tag. The failures a Matroska film's save already
+  words go through its sentences (`FilmSaveText.mp4Sentence`). LOCATION-SUPPORT.md has the row.
+- **Live**, in `build/live-copy`, on copies of the two made-up fixtures. The tab drew the title, the tracks
+  with the third Disabled, and the one box. Save wrote:
+  - **A longer title into the MP4 whose header comes first**, with 8 bytes of `free`: the old header became
+    a `free` box of 2 012 bytes and the new one went to the end, 2 037 bytes longer, the same inode, the date
+    moved. Every packet's hash was the original's, and AVFoundation read the title with every track as it
+    was. `edit.undo` gave back the bytes and the date, `edit.redo` the edit.
+  - **Enabled unticked on the MP4's Russian track**, after selecting it in the list: one byte, the track
+    header's flags, the same size and inode, nothing in the undo store, and FFmpeg read the track as no
+    longer default. Undo gave back the byte and the date.
+  - **A Cyrillic title into the MOV whose header comes last**: 39 bytes longer at the end, the same inode,
+    the packets the same, the title read by FFmpeg and AVFoundation, the stretch's two sides in the store.
+    Undo and redo gave back each.
+  - **Not seen:** the name and language fields typed into; background keys cannot move the focus past the
+    first field (LIVE-VERIFICATION.md), and the tests drive both. A film on a mounted share was not tried.
+  - tccd logged no request from the copy. The undo store held the copy's three copies and nothing else, and
+    they were removed; the preview cache was put back and the copy's domain removed.
+- **Tests:** `MP4FilmEditingTests` (6) saves in place, at the end and with the header moved through the real
+  controller, and reads the film back through the core. `FilmMetadataEditingTests` no longer expects an MP4
+  to have no fields.
+- **Negative controls:** each of seven made a test fail: in the core, a stretch's copies left out of what
+  pruning keeps, no putting back after a failed read-back, no NUL padding, and every language checked rather
+  than the changed ones; in the app, no fields for an MP4, the row not showing Enabled as edited, and Save
+  not writing the film.
+- **Checks:** `swift test` passed (6 747). Both linters are clean, the three source scripts pass, and
+  `check_localization_keys.py` found all 1 537 keys. The full `xcodebuild test` ran 3 019 tests, and 65
+  issues came from waits that ran out in 16 suites (`CompareWatchTests`, `SyncServerMergeTests`,
+  `QuickViewAVITests` and others, none of them Get Info's); the 16 pass alone (109 tests). The defaults domain
+  matched its backup after the suite and after the live run.
 
 ### Still open
 

@@ -62,6 +62,11 @@ extension UndoJournal {
                     file, patches: patches, expecting: expected, restoring: restored,
                     failures: &failures
                 )
+            case let .restoreFileStretch(file, patches, stretch, expected, restored):
+                restoreFileStretch(
+                    file, patches: patches, stretch: stretch, stamps: (expected, restored),
+                    failures: &failures
+                )
             }
         }
         return UndoReport(failures: failures)

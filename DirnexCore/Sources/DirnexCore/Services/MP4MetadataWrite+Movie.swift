@@ -178,7 +178,7 @@ struct MP4Edit {
     }
 
     /// A `data` box: its type in the low three bytes of a full box's flags, a locale of zero, the value.
-    private static func data(type: UInt32, _ value: [UInt8]) -> [UInt8] {
+    static func data(type: UInt32, _ value: [UInt8]) -> [UInt8] {
         box(
             "data",
             [0, UInt8(type >> 16 & 0xFF), UInt8(type >> 8 & 0xFF), UInt8(type & 0xFF), 0, 0, 0, 0] + value
@@ -188,7 +188,7 @@ struct MP4Edit {
 
     /// A `meta` box holding `list`: ISO's, with a version and flags, and the handler iTunes names, `mdir`
     /// from `appl`.
-    private static func newMeta(_ list: [UInt8]) -> [UInt8] {
+    static func newMeta(_ list: [UInt8]) -> [UInt8] {
         let handler = box(
             "hdlr",
             [UInt8](repeating: 0, count: 8) + Array("mdirappl".utf8) + [UInt8](
@@ -216,7 +216,7 @@ struct MP4Edit {
 
     /// Replaces `range` with `new`, and grows or shrinks each of `ancestors`, which hold it, by the
     /// difference.
-    private mutating func splice(_ range: Range<Int>, with new: [UInt8], ancestors: [Box]) throws {
+    mutating func splice(_ range: Range<Int>, with new: [UInt8], ancestors: [Box]) throws {
         let delta = new.count - range.count
         bytes.replaceSubrange(range, with: new)
         guard delta != 0 else { return }
@@ -283,17 +283,17 @@ struct MP4Edit {
 
     // MARK: - Bytes
 
-    private func be32(at index: Int) -> UInt32 {
+    func be32(at index: Int) -> UInt32 {
         guard index >= 0, index + 4 <= bytes.count else { return 0 }
         return bytes[index..<index + 4].reduce(0) { $0 << 8 | UInt32($1) }
     }
 
-    private func be64(at index: Int) -> UInt64 {
+    func be64(at index: Int) -> UInt64 {
         guard index >= 0, index + 8 <= bytes.count else { return 0 }
         return bytes[index..<index + 8].reduce(0) { $0 << 8 | UInt64($1) }
     }
 
-    private func fourCC(at index: Int) -> String {
+    func fourCC(at index: Int) -> String {
         guard index >= 0, index + 4 <= bytes.count else { return "" }
         return String(bytes[index..<index + 4].map { Character(Unicode.Scalar($0)) })
     }

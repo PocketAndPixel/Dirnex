@@ -1,7 +1,7 @@
 import AppKit
 import DirnexCore
 
-/// Save, when the Video tab changed a Matroska or WebM film (PLAN.md §M46 ▸ Slice 4).
+/// Save, when the Video tab changed a Matroska, WebM, MP4 or MOV film (PLAN.md §M46 ▸ Slices 4 and 7).
 ///
 /// **The film first, then the attributes**, so a Modified date the panel set is the date the file
 /// keeps: the film's write moves it, as any write does (Oleg, 2026-12-16). The panel's edits are then
@@ -11,6 +11,10 @@ import DirnexCore
 /// **An edit the film's header has no room for** asks first, and is then written by the window's queue
 /// as a job of its own (``MatroskaRewriteJob``): Get Info is app-modal, and over a share a film takes
 /// minutes to write again. The attributes are saved at once, and the rewrite keeps the date they set.
+///
+/// **An MP4 or a MOV** is written at once, as a song is. Where its header has no room it moves to the
+/// end of the file and leaves a `free` box behind, which writes megabytes rather than the film (Oleg,
+/// 2026-12-17), so there is no question to ask and no job to queue.
 extension AttributesController {
     /// What a film's, a song's or a photo's half of a Save came to, for the attributes' half to finish
     /// with.
@@ -22,11 +26,18 @@ extension AttributesController {
         case rewrite(MatroskaMetadata)
     }
 
-    /// Writes the film's edit in place off the main thread, then goes on to the attributes; asks about
-    /// a rewrite when the edit has no room, and keeps the sheet up on a failure.
+    /// Writes the film's edit off the main thread, then goes on to the attributes; keeps the sheet up on
+    /// a failure.
     func saveFilm(_ editor: FilmMetadataEditor, sender: Any?) {
         saveButton?.isEnabled = false
-        let edited = editor.working
+        switch editor.working {
+        case let .matroska(edited): saveMatroska(edited, editor: editor, sender: sender)
+        case let .mp4(edited): saveMP4(edited, editor: editor, sender: sender)
+        }
+    }
+
+    /// A Matroska film's edit, in place; asks about a rewrite when the edit has no room.
+    private func saveMatroska(_ edited: MatroskaMetadata, editor: FilmMetadataEditor, sender: Any?) {
         let path = editor.path
         let witness = editor.witness
         Task { [weak self] in
@@ -43,6 +54,31 @@ extension AttributesController {
                 askRewrite(edited, sender: sender)
             case let .failure(failure):
                 presentFilmFailure(failure)
+            }
+        }
+    }
+
+    /// An MP4's or a MOV's edit, in place or with its header moved to the end.
+    private func saveMP4(_ edited: MP4FilmMetadata, editor: FilmMetadataEditor, sender: Any?) {
+        let path = editor.path
+        let witness = editor.witness
+        let undoCopy = metadataUndoCopy
+        Task { [weak self] in
+            let outcome = await BlockingWork.run {
+                MP4FilmSave.save(edited, toFileAt: path, expecting: witness, undoCopy: undoCopy?())
+            }
+            guard let self else { return }
+            switch outcome {
+            case .success(.unchanged):
+                commitAttributes(sender, metadata: nil)
+            case let .success(.saved(undo)):
+                commitAttributes(sender, metadata: .written(undo))
+            case let .failure(failure):
+                let isWriteFailure = if case .failed = failure { true } else { false }
+                presentFilmFailure(
+                    FilmSaveText.mp4Sentence(for: failure, name: snapshot.entry.name),
+                    offersFullDiskAccess: isWriteFailure
+                )
             }
         }
     }
@@ -126,15 +162,25 @@ extension AttributesController {
     }
 
     func presentFilmFailure(_ failure: MatroskaMetadataSave.Failure) {
+        let isWriteFailure = if case .failed = failure { true } else { false }
+        presentFilmFailure(
+            FilmSaveText.sentence(for: failure, name: snapshot.entry.name),
+            offersFullDiskAccess: isWriteFailure
+        )
+    }
+
+    /// The alert for a film that did not save, with `sentence` the reason; none for a Stop.
+    /// `offersFullDiskAccess` for a write the system refused, which a missing grant can be.
+    private func presentFilmFailure(_ sentence: String?, offersFullDiskAccess: Bool) {
         refreshSaveEnabled()
-        guard let sentence = FilmSaveText.sentence(for: failure, name: snapshot.entry.name) else { return }
+        guard let sentence else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = FilmSaveText.title(name: snapshot.entry.name)
         alert.informativeText = sentence
         alert.addButton(withTitle: String(localized: "OK", comment: "Dismiss button."))
         alert.enableEscapeToCancel()
-        if case .failed = failure { alert.offerFullDiskAccessSettings() }
+        if offersFullDiskAccess { alert.offerFullDiskAccessSettings() }
         present(alert)
     }
 }

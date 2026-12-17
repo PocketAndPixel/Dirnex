@@ -15138,6 +15138,95 @@
         }
       }
     },
+    "A track’s language is not a language tag, like “en” or “fr-CA”.": {
+      "comment": "A film's metadata was not saved: a track's language is not a BCP 47 tag.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Sprache einer Spur ist kein Sprach-Tag wie „en“ oder „fr-CA“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A track’s language is not a language tag, like “en” or “fr-CA”."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El idioma de una pista no es una etiqueta de idioma como “en” o “fr-CA”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La langue d’une piste n’est pas une balise de langue comme « en » ou « fr-CA »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La lingua di una traccia non è un tag di lingua come “en” o “fr-CA”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トラックの言語が “en” や “fr-CA” のような言語タグではありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "트랙의 언어가 “en”이나 “fr-CA” 같은 언어 태그가 아닙니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De taal van een spoor is geen taaltag zoals ‘en’ of ‘fr-CA’."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Język ścieżki nie jest znacznikiem języka, jak „en” lub „fr-CA”."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O idioma de uma faixa não é uma etiqueta de idioma como “en” ou “fr-CA”."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Язык дорожки — не языковой тег вроде «en» или «fr-CA»."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мова доріжки — не мовний тег на кшталт «en» або «fr-CA»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "某条轨道的语言不是语言标签，例如“en”或“fr-CA”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "某條軌道的語言不是語言標籤，例如「en」或「fr-CA」。"
+          }
+        }
+      }
+    },
     "A workspace named “%@” already exists. Replace it with the current layout?": {
       "comment": "Replace-workspace confirmation body; %@ is the workspace name.",
       "localizations": {
@@ -41358,6 +41447,95 @@
         }
       }
     },
+    "Enabled": {
+      "comment": "Get Info's Video tab: checkbox for an MP4 track a player plays, rather than skips.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktiviert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enabled"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attivata"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有効"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "활성"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingeschakeld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Włączona"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativada"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включена"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкнена"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已启用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已啟用"
+          }
+        }
+      }
+    },
     "Exposure:": {
       "comment": "Get Info's Image tab: the shutter speed, aperture, ISO and exposure bias.",
       "localizations": {
@@ -45007,6 +45185,95 @@
         }
       }
     },
+    "The film is written in fragments, or laid out in another way Dirnex doesn’t write.": {
+      "comment": "An MP4's metadata was not saved: a fragmented film, two headers, or bytes past its last box.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Film ist in Fragmenten geschrieben oder auf eine andere Weise aufgebaut, die Dirnex nicht schreibt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The film is written in fragments, or laid out in another way Dirnex doesn’t write."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El vídeo está escrito en fragmentos u organizado de otra forma que Dirnex no escribe."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le film est écrit en fragments, ou organisé d’une autre manière que Dirnex n’écrit pas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il filmato è scritto in frammenti, o organizzato in un altro modo che Dirnex non scrive."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このビデオはフラグメント形式で書かれているか、Dirnex が書き込まない別の構成になっています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 비디오는 조각 형식으로 기록되었거나 Dirnex가 쓰지 않는 다른 방식으로 구성되어 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De film is in fragmenten geschreven of op een andere manier opgebouwd die Dirnex niet schrijft."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Film jest zapisany we fragmentach lub zbudowany w inny sposób, którego Dirnex nie zapisuje."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O vídeo está gravado em fragmentos ou organizado de outro jeito que o Dirnex não grava."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильм записан фрагментами или устроен иначе, чем Dirnex умеет записывать."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фільм записано фрагментами або влаштовано інакше, ніж Dirnex уміє записувати."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此视频以分段方式写入，或以 Dirnex 不会写入的其他方式组织。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此影片以分段方式寫入，或以 Dirnex 不會寫入的其他方式組織。"
+          }
+        }
+      }
+    },
     "The film was written as a stream, with sizes left open, so its header can’t be changed.": {
       "comment": "A film's metadata was not saved: its header has an element of unknown size.",
       "localizations": {
@@ -47499,6 +47766,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%@」無法再作為歌曲讀取。"
+          }
+        }
+      }
+    },
+    "“%@” can no longer be read as an MP4 or a QuickTime film.": {
+      "comment": "A film's metadata was not saved: the file no longer reads as MP4 or MOV. %@ is its name.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ kann nicht mehr als MP4- oder QuickTime-Film gelesen werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” can no longer be read as an MP4 or a QuickTime film."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” ya no se puede leer como vídeo MP4 o QuickTime."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » ne peut plus être lu comme un film MP4 ou QuickTime."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” non può più essere letto come filmato MP4 o QuickTime."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”はもう MP4 または QuickTime ビデオとして読み込めません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”을(를) 더 이상 MP4 또는 QuickTime 비디오로 읽을 수 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’ kan niet meer als MP4- of QuickTime-film worden gelezen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@” nie daje się już odczytać jako film MP4 ani QuickTime."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” não pode mais ser lido como vídeo MP4 ou QuickTime."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» больше не читается как фильм MP4 или QuickTime."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» більше не читається як фільм MP4 або QuickTime."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”无法再作为 MP4 或 QuickTime 视频读取。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」無法再作為 MP4 或 QuickTime 影片讀取。"
           }
         }
       }

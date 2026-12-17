@@ -109,7 +109,7 @@ enum MP4MetadataWrite {
 
     /// The file's top-level boxes in order, refusing one that runs past the end or says nothing of its
     /// size, which could not be told apart from a damaged file.
-    private static func topLevel(_ source: any RandomAccessByteSource) throws -> [TopBox] {
+    static func topLevel(_ source: any RandomAccessByteSource) throws -> [TopBox] {
         var boxes: [TopBox] = []
         var offset: UInt64 = 0
         while source.length - offset >= 8 {
@@ -132,7 +132,7 @@ enum MP4MetadataWrite {
         return boxes
     }
 
-    private static func isFree(_ box: TopBox) -> Bool {
+    static func isFree(_ box: TopBox) -> Bool {
         box.type == "free" || box.type == "skip"
     }
 
