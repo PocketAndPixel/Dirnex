@@ -48,8 +48,8 @@ extension AttributesController {
     }
 
     /// A media tab: `reading` while `read` runs off the main thread, then what `pane` makes of its
-    /// result, or `failure` when it throws. The Video and Audio tabs differ only in what they read and
-    /// show.
+    /// result, or `failure` when it throws. The Video, Audio, Image, PDF and App tabs differ only in what
+    /// they read and show.
     func makeMediaTab<Payload: Sendable>(
         reading: String,
         failure: String,
@@ -148,7 +148,7 @@ extension AttributesController {
             rows.append(AttributeRow.make(
                 label: String(
                     localized: "Title:",
-                    comment: "Get Info's Video, Audio and Image tabs: the title the file gives itself."
+                    comment: "Get Info's Video, Audio, Image and PDF tabs: the title the file gives itself."
                 ),
                 value: title
             ))
@@ -166,7 +166,7 @@ extension AttributesController {
             rows.append(AttributeRow.make(
                 label: String(
                     localized: "Application:",
-                    comment: "Get Info's Video, Audio and Image tabs: the program that wrote the file."
+                    comment: "Get Info's Video, Audio, Image and PDF tabs: the program that wrote the file."
                 ),
                 value: application
             ))

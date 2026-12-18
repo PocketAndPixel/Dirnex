@@ -134,7 +134,7 @@ final class FilmMetadataEditor: NSObject, NSTextFieldDelegate {
     private static var titleCaption: String {
         String(
             localized: "Title:",
-            comment: "Get Info's Video, Audio and Image tabs: the title the file gives itself."
+            comment: "Get Info's Video, Audio, Image and PDF tabs: the title the file gives itself."
         )
     }
 

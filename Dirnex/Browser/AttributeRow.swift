@@ -45,6 +45,16 @@ enum AttributeRow {
         return field
     }
 
+    /// A value that runs on to more lines rather than being cut, for one that has to be read whole: a
+    /// PDF's list of what its owner forbids ran past the sheet in Russian. It needs no width of its own,
+    /// unlike ``note(_:isWarning:)``: the row is pinned to the sheet and the caption's column is fixed, so
+    /// the value wraps at what is left (`DetailRowTests` lays it out with no pin).
+    static func wrappingValueField(_ value: String) -> NSTextField {
+        let field = NSTextField(wrappingLabelWithString: value)
+        field.isSelectable = true
+        return field
+    }
+
     /// A row whose value is an arbitrary view (a checkbox grid, a flags column).
     static func make(label: String, view: NSView) -> NSView {
         let caption = NSTextField(labelWithString: label)

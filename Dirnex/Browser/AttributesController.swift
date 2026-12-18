@@ -35,6 +35,10 @@ final class AttributesController: NSViewController {
     var photoFields: [PhotoDetailsText.Field]?
     /// Where the Image tab's Show in Maps goes, once the file has been read and named a place.
     var mapsURL: URL?
+    /// The PDF tab's rows, once its document has been read (``AttributesController+PDF``).
+    var pdfFields: [PDFDetailsText.Field]?
+    /// The App tab's rows, once its bundle has been read (``AttributesController+App``).
+    var appFields: [AppDetailsText.Field]?
     /// The Image tab's editing half, once a JPEG or a HEIC has been read (``PhotoMetadataEditor``). Save
     /// writes its edit first (``AttributesController+PhotoSave``).
     var photoEditor: PhotoMetadataEditor?
@@ -308,6 +312,21 @@ private extension AttributesController {
         )
 
         // Last, so the four every item has keep ⌘1 to ⌘4.
+        addDetailsTab()
+
+        tabView.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            tabView.widthAnchor.constraint(equalToConstant: Self.contentWidth),
+            tabView.heightAnchor.constraint(
+                greaterThanOrEqualToConstant: AttributesControllerLayout.tabHeight
+            )
+        ])
+        return tabView
+    }
+
+    /// The tab with what the file says of itself, for the kinds of file that get one: a film, a song, a
+    /// picture, a PDF or an app. At most one, after the four every item has.
+    func addDetailsTab() {
         if offersFilmTab {
             addTab(
                 title: String(
@@ -332,16 +351,23 @@ private extension AttributesController {
                 ),
                 view: makePhotoTab()
             )
-        }
-
-        tabView.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            tabView.widthAnchor.constraint(equalToConstant: Self.contentWidth),
-            tabView.heightAnchor.constraint(
-                greaterThanOrEqualToConstant: AttributesControllerLayout.tabHeight
+        } else if offersPDFTab {
+            addTab(
+                title: String(
+                    localized: "PDF",
+                    comment: "Get Info: the tab with a PDF's pages, words and security."
+                ),
+                view: makePDFTab()
             )
-        ])
-        return tabView
+        } else if offersAppTab {
+            addTab(
+                title: String(
+                    localized: "App",
+                    comment: "Get Info: the tab with an app's version, processors, requirements and signature."
+                ),
+                view: makeAppTab()
+            )
+        }
     }
 
     func addTab(title: String, view: NSView) {

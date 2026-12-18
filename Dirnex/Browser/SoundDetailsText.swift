@@ -39,7 +39,7 @@ enum SoundDetailsText {
         if let value = tags.copyright, !value.isEmpty {
             fields.append(Field(label: String(
                 localized: "Copyright:",
-                comment: "Get Info's Audio and Image tabs: the copyright notice the file carries."
+                comment: "Get Info's Audio, Image and App tabs: the copyright notice the file or app carries."
             ), value: value))
         }
         if let value = tags.publisher, !value.isEmpty {
@@ -56,7 +56,7 @@ enum SoundDetailsText {
     static var titleLabel: String {
         String(
             localized: "Title:",
-            comment: "Get Info's Video, Audio and Image tabs: the title the file gives itself."
+            comment: "Get Info's Video, Audio, Image and PDF tabs: the title the file gives itself."
         )
     }
 

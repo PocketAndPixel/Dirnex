@@ -757,6 +757,12 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   second capture a moment later drew it. The next Find came back with image *and* summary both
   stale — there the async search had simply not landed yet. Either way the first capture said the
   action did nothing; take another before believing it.
+  - **A window under another of the same app at the same frame can capture as the one on top.** Seen
+    2026-12-18 on Get Info in `build/live-copy`, which opens every panel at one spot. Two PDF panels
+    captured as the Dirnex.app panel above them, while each capture's accessibility tree still named
+    its own PDF tab. Earlier, a panel for one PDF captured as the next PDF's panel, and an `app_zoom` of
+    it a minute later drew its own. Check the picture's file name against the tree, and close each panel
+    once read (its Cancel, pressed by element index) so the next one is on top.
 - **computer-use's `app_menu` can refuse a menu item as disabled from a stale validation.** Seen
   2026-10-19 checking Reopen Closed Tab: right after File ▸ Close Tab had filled the closed-tab list,
   pressing the new item by path came back "disabled — it was NOT pressed". A `list` of the same menu

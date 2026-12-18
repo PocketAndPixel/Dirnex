@@ -151,7 +151,7 @@ enum ConnectText {
     static var security: String {
         String(
             localized: "Security:",
-            comment: "Connect field label: which FTP security mode (FTPS or plain FTP)."
+            comment: "Field label: Connect's FTP security mode, and Get Info's encryption of a PDF."
         )
     }
 

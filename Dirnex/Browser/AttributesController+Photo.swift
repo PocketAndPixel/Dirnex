@@ -63,7 +63,7 @@ extension AttributesController {
         for section in sections {
             if !rows.isEmpty { rows.append(AttributeRow.separator()) }
             for field in section {
-                rows.append(Self.photoRow(field))
+                rows.append(Self.detailRow(field))
                 if field.label == PhotoDetailsText.placeLabel, let location = details.location {
                     rows.append(AttributeRow.make(label: "", control: mapsButton(for: location)))
                 }
@@ -93,15 +93,22 @@ extension AttributesController {
         rows += editor.makeWhenRows(maps: maps)
         for section in [PhotoDetailsText.camera(details), PhotoDetailsText.picture(details)] where !section.isEmpty {
             rows.append(AttributeRow.separator())
-            rows += section.map(Self.photoRow)
+            rows += section.map { Self.detailRow($0) }
         }
         return AttributeRow.pane(rows, width: Self.contentWidth)
     }
 
-    /// A row of the tab, its value on one line with the whole of it in the tooltip.
-    private static func photoRow(_ field: PhotoDetailsText.Field) -> NSView {
-        let value = AttributeRow.valueField(SoundDetailsText.oneLine(field.value))
-        value.toolTip = field.value
+    /// A row of a details tab, its value on one line with the whole of it, or `toolTip`, in the tooltip.
+    /// The Image, PDF and App tabs build their rows with it.
+    static func detailRow(
+        _ field: PhotoDetailsText.Field,
+        toolTip: String? = nil,
+        wraps: Bool = false
+    ) -> NSView {
+        let text = SoundDetailsText.oneLine(field.value)
+        // A wrapped value is all on screen, so it has a tooltip only where one says something more.
+        let value = wraps ? AttributeRow.wrappingValueField(text) : AttributeRow.valueField(text)
+        value.toolTip = wraps ? toolTip : toolTip ?? field.value
         return AttributeRow.make(label: field.label, field: value)
     }
 

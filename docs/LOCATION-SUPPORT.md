@@ -1147,6 +1147,8 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info: a photo's camera, date, place and words (Image tab) | yes<sup>abb</sup> | yes, limited<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | n/a | no<sup>abb</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: change a JPEG's or a HEIC's words, date and place (Image tab) | yes<sup>abd</sup> | not checked<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | n/a | no<sup>abd</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info for several items: move the photos' date taken, set their place, set the songs' shared tags (Image and Audio tabs) | yes<sup>abg</sup> | not checked<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | n/a | no<sup>abg</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: a PDF's pages, words, text and security (PDF tab) | yes<sup>abh</sup> | yes, limited<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: an app's version, processors, system and signer (App tab) | yes<sup>abi</sup> | yes, limited<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Privilege escalation for a root-only change | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes | yes |
 | Finder tags (`⌃T`, tag dots) | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Cloud sync badges | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | no<sup>ooo</sup> | yes | yes |
@@ -1414,6 +1416,21 @@ store; a batch past it asks first and keeps no undo. Only files with a local pat
 share's should be too, though none was checked. A cloud placeholder is skipped rather than downloaded, and
 a cloud mount's downloaded file should take the change as any local write, but none has been checked. A
 server's file is left alone, as one file's is (<sup>abc</sup>).
+
+<sup>abh</sup> A fifth tab, PDF, on the Video tab's terms (<sup>aaz</sup>), for a file named `.pdf` (PLAN.md
+§M46 Slice 9): the title, author, subject and keywords, how many pages and their size with the paper's
+name, whether the pages hold text or are pictures, what the encryption allows, the PDF version, and when
+and in what the document was made. CoreGraphics reads the file here, so a local disk and a mounted share
+take it, though only a local disk was checked live, and a cloud placeholder gets no tab. A document that
+needs a password says so and gives its page count alone. A server's PDF and an archive's get none:
+CoreGraphics reads a file or a whole data provider, and M46 scheduled no ranged reader for it.
+
+<sup>abi</sup> A fifth tab, App, on the PDF tab's terms (<sup>abh</sup>), for a folder named `.app`: the
+version and build, the bundle id and copyright, what it was made for (a Mac, an iPad app built for the
+Mac, or an iPhone app), the processors it runs on, the oldest macOS or iOS it asks for, and who signed
+it with their team, the date and whether the hardened runtime is on, which is not said of Apple's own
+apps: they carry no runtime flag and are guarded by other means. The signature is read, not checked: a
+check hashes every file in the bundle. A link to an app gets no tab, as a link to a film gets none.
 
 ## 6. Transfer behaviour
 

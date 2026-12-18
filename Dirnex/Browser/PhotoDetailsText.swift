@@ -101,7 +101,7 @@ enum PhotoDetailsText {
         }
         add(&fields, String(
             localized: "Application:",
-            comment: "Get Info's Video, Audio and Image tabs: the program that wrote the file."
+            comment: "Get Info's Video, Audio, Image and PDF tabs: the program that wrote the file."
         ), details.software)
         return fields
     }
@@ -292,7 +292,7 @@ extension PhotoDetailsText {
     static var titleLabel: String {
         String(
             localized: "Title:",
-            comment: "Get Info's Video, Audio and Image tabs: the title the file gives itself."
+            comment: "Get Info's Video, Audio, Image and PDF tabs: the title the file gives itself."
         )
     }
 
@@ -306,7 +306,7 @@ extension PhotoDetailsText {
     static var keywordsLabel: String {
         String(
             localized: "Keywords:",
-            comment: "Get Info's Image tab: the words the photo is tagged with, \"harbour, boats\"."
+            comment: "Get Info's Image and PDF tabs: the words the file is tagged with, \"harbour, boats\"."
         )
     }
 
@@ -321,7 +321,7 @@ extension PhotoDetailsText {
     static var copyrightLabel: String {
         String(
             localized: "Copyright:",
-            comment: "Get Info's Audio and Image tabs: the copyright notice the file carries."
+            comment: "Get Info's Audio, Image and App tabs: the copyright notice the file or app carries."
         )
     }
 

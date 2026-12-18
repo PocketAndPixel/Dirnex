@@ -1269,6 +1269,61 @@ gives. The app is untouched.
   languages; LOCATION-SUPPORT.md; and a live check.
 - **Checks:** `swift test` passed (6 796). Both linters are clean.
 
+**Slice 9, app pass (2026-12-18).** Get Info has a **PDF** tab and an **App** tab, last as the other
+media tabs are, filled off the main thread once the read is done. The PDF tab is offered for a file named
+`.pdf`, the App tab for a folder named `.app`; neither for a link or a cloud placeholder.
+
+- **The PDF tab** reads with CoreGraphics (`PDFRead`): the version, the page count, every page's crop box
+  and rotation, whether its resources name a font (`PDFPageFonts`, which climbs to the page tree for
+  inherited resources and steps into forms, four deep and 64 forms at most), the Info strings only when
+  the document opened, and its permissions. It shows the title, author, subject and keywords; the pages,
+  the first page's size with its paper ("A4 · 210 × 297 mm", "US Letter landscape · 11 × 8.5 in") and how
+  many other sizes there are, every size in the tooltip; whether the text is on every page, on some or on
+  none; what the encryption allows; the version; and when and in what it was made, in this Mac's zone. A paper is said in its
+  own units wherever the Mac is, and a size of its own in the region's.
+- **The App tab** reads the bundle in the core and the signature with `SecCodeCopySigningInformation`,
+  unchecked. It shows the version with its build, the bundle id and copyright; what the app was made for;
+  the processors ("Universal: Apple silicon and Intel", as Finder says it), with the architectures in the
+  tooltip; the oldest macOS, or iOS for an iPhone app; and who signed it, the team, when, and the hardened
+  runtime. **Changed from the plan:** the runtime row is left out for Apple's own apps. Calculator's flags
+  are 0, since a platform binary is guarded by other means, and "Hardened runtime: No" would read as a
+  weakness it does not have.
+- **Words:** 68 new strings in 13 languages, three of them plurals with a second argument. "Title:",
+  "Keywords:", "Application:", "Copyright:" and "Security:" are shared with the tabs and the Connect
+  sheet that had them, and every site carries one comment. Every caption was measured against the 130 pt
+  column in every language; five that ran over (Ukrainian, Spanish, Italian, Brazilian Portuguese and
+  Polish) were reworded, and the widest is now 129 pt.
+- **Tests:** `PDFDetailsTextTests` (7) and `AppDetailsTextTests` (6) over the words, which also hold the
+  core's permission bits to `CGPDFAccessPermissions` and its signature flags to `SecCodeSignatureFlags`;
+  `PDFTabTests` (7) over documents CoreGraphics writes, encrypted ones included, and three written by hand
+  (fonts inherited from the page tree, text in a form, a turned page); and `AppTabTests` (4) over
+  Calculator and a bundle made in each test, unsigned and then signed ad hoc with `codesign`.
+  **Found while writing them:** this Mac's region writes 8.5 inches as "8,5", so the tests build the number
+  with the same formatter rather than spell it.
+- **Negative controls:** nine breaks, each caught by the test aimed at it: no climb to the page tree, no step
+  into forms, the Info strings read from a locked document, no size tooltip, no Security read, an unsigned
+  app given the signed rows, Universal without Intel, and the kind check dropped from either tab's offer.
+  A tenth, dropping the link check alone, was not caught, and needs no test of its own: a link's entry is
+  neither a file nor a folder, so the kind check already refuses it.
+- **Live, in `build/live-copy`,** in English and Russian, each tab opened with `run operation
+  "file.attributes"`: five PDFs made for it (text on two pages of three and a landscape Letter picture, a
+  scan, a locked one, one barred from printing, copying and reading aloud, a 400 pt square), a script app
+  signed ad hoc, Calculator and the release build. Every row read as the tests say, the tab strip and the
+  captions fitted in Russian, and the log held no TCC request.
+  **Found live:** the dates read "23:54:52 GMT+0" under a General tab saying 01:54:52 the next morning,
+  because CoreGraphics writes its dates in UTC. A date with an offset is now said in this Mac's zone, as
+  Preview and the General tab say it, and one with none as written (`PDFDetailsText.date`, whose test fails
+  with the fix reverted). **And:** in Russian the restricted document's Security row was cut in the middle,
+  as every long value on these tabs is, with the whole text in its tooltip, and a document that withholds
+  more would be cut in English too. That row now wraps instead (`AttributeRow.wrappingValueField`, chosen
+  per row through `sectionsPane`'s `wraps`), and read on two lines in Russian live. `DetailRowTests` (3)
+  lays out a row with all eight restrictions, wrapped and not, and checks the PDF tab wraps that row
+  alone. Three breaks were caught: the pane ignoring `wraps`, every row wrapping, and the tooltip kept on
+  a wrapped row. A fourth, the field with no width of its own, still wrapped inside its row, which is
+  pinned to the sheet, so that width was taken out rather than tested.
+- **Checks:** SwiftFormat and SwiftLint clean; `swift test` 6 796 passed; the app suite 3 055 passed, with
+  the one known issue it always records (`GestureWaitTests`' deliberate timeout).
+
 ### Still open
 
 Everything through M45 is shipped, and the record of it — the milestone checklists, the dated
