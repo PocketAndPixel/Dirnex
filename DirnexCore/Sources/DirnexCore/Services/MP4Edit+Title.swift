@@ -190,7 +190,7 @@ extension MP4Edit {
     }
 
     /// `item` added to iTunes' items, making `meta` and `ilst` where the file has none.
-    private mutating func addItem(_ item: [UInt8]) throws {
+    mutating func addItem(_ item: [UInt8]) throws {
         guard let userData = child("udta", of: root), let meta = child("meta", of: userData) else {
             try addToUserData(Self.newMeta(Self.box("ilst", item).bytes))
             return

@@ -19,17 +19,22 @@ import Foundation
 ///
 /// Only iTunes' items are written. Tags kept where a film keeps them, QuickTime's keyed items and its old
 /// text atoms, are Slice 7's: an edit of a field one of them holds is refused (`unusualTag`).
+///
+/// **The cover goes into `covr`** (`MP4Edit.editCover`, PLAN.md §M46 ▸ Slice 10), inside `moov`, so a
+/// cover added to a file whose `moov` comes first with no room moves the sound by its size.
 enum MP4MetadataWrite {
-    /// The plan for giving `file`, read from `source`, the tags `edited`, or `nil` where they are its own,
-    /// with the chunk offsets the file's sample tables should hold once written.
+    /// The plan for giving `file`, read from `source`, the tags `edited` and the cover `cover`, or `nil`
+    /// where they are its own, with the chunk offsets the file's sample tables should hold once written.
     static func plan(
         _ edited: SoundMetadata,
+        cover: SoundCoverEdit? = nil,
         file: MP4File,
         source: any RandomAccessByteSource
     ) throws -> (plan: SoundTagPlan, chunkOffsets: [UInt64])? {
         let original = file.tags
         let changes = edited.changes(from: SoundMetadata(original))
-        guard !changes.isEmpty else { return nil }
+        let pictures = try SoundPictureChange(cover, pictures: original.pictures, source: source)
+        guard !changes.isEmpty || pictures != nil else { return nil }
         try SoundTagLimits.check(edited)
         let top = try topLevel(source)
         guard !top.contains(where: { $0.type == "moof" }), top.count(where: { $0.type == "moov" }) == 1,
@@ -41,9 +46,14 @@ enum MP4MetadataWrite {
             bytes: try [UInt8](source.read(at: movie.start, count: Int(movie.end - movie.start)))
         )
         guard moov.bytes.count == Int(movie.end - movie.start) else { throw SoundEditRefusal.unusualLayout }
-        let changed = SoundTagEditing.builderFields(changes)
-        try refuseOtherForms(moov, changed: changed)
-        let vanishing = try moov.editItems(edited.normalized, changes: changes, original: original)
+        if let pictures {
+            try moov.editCover(pictures, pictures: original.pictures, moovStart: movie.start)
+        }
+        var vanishing: Set<String> = []
+        if !changes.isEmpty {
+            try refuseOtherForms(moov, changed: SoundTagEditing.builderFields(changes))
+            vanishing = try moov.editItems(edited.normalized, changes: changes, original: original)
+        }
         let delta = moov.bytes.count - Int(movie.end - movie.start)
         let oldMoov = try source.read(at: movie.start, count: Int(movie.end - movie.start))
         let oldOffsets = MP4Edit(bytes: [UInt8](oldMoov)).chunkOffsets()
@@ -90,7 +100,9 @@ enum MP4MetadataWrite {
         let plan = SoundTagPlan(
             edit: SoundFileEdit([replacement], fileLength: source.length),
             expected: edited.normalized,
-            vanishing: vanishing
+            vanishing: vanishing,
+            pictures: pictures?.slots(count: original.pictures.count)
+                ?? SoundPictureSlot.unchanged(original.pictures.count)
         )
         return (plan, offsets)
     }
@@ -188,7 +200,8 @@ enum MP4MetadataWrite {
                 reread.tags,
                 expected: plan.expected,
                 original: original.tags,
-                vanishing: plan.vanishing
+                vanishing: plan.vanishing,
+                pictures: plan.pictures
             )
     }
 

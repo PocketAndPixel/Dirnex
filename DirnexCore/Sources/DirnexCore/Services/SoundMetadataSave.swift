@@ -50,13 +50,15 @@ public enum SoundMetadataSave {
         return (try? Song(source: source)) != nil
     }
 
-    /// Saves `edited` into the file at `path`. `witness` is the file as it was read, `nil` to skip that
-    /// check. `undoCopy` says where the old bytes are kept when the edit is too large to journal, `nil` for
-    /// a save whose large edit cannot be undone. `journalLimit` is the most the edit may journal as
-    /// patches, ``journalLimit`` where `nil`; a batch gives less, so its one record stays small (PLAN.md
-    /// §M46 ▸ Slice 8). Blocking; call it off the main thread.
+    /// Saves `edited`, and `cover` where given (PLAN.md §M46 ▸ Slice 10), into the file at `path`.
+    /// `witness` is the file as it was read, `nil` to skip that check. `undoCopy` says where the old bytes
+    /// are kept when the edit is too large to journal, `nil` for a save whose large edit cannot be undone.
+    /// `journalLimit` is the most the edit may journal as patches, ``journalLimit`` where `nil`; a batch
+    /// gives less, so its one record stays small (PLAN.md §M46 ▸ Slice 8). Blocking; call it off the main
+    /// thread.
     public static func save(
         _ edited: SoundMetadata,
+        cover: SoundCoverEdit? = nil,
         toFileAt path: String,
         expecting witness: ArchiveUndoWitness?,
         undoCopy: ComparedFileSave.UndoCopy?,
@@ -64,6 +66,7 @@ public enum SoundMetadataSave {
     ) -> Result<Outcome, Failure> {
         save(
             edited,
+            cover: cover,
             toFileAt: path,
             expecting: witness,
             undoCopy: undoCopy,
@@ -75,6 +78,7 @@ public enum SoundMetadataSave {
     /// `save`, with the writer a test can make fail partway.
     static func save(
         _ edited: SoundMetadata,
+        cover: SoundCoverEdit? = nil,
         toFileAt path: String,
         expecting witness: ArchiveUndoWitness?,
         undoCopy: ComparedFileSave.UndoCopy?,
@@ -90,7 +94,7 @@ public enum SoundMetadataSave {
             else { return .failure(.unreadable) }
             let planned: (plan: SoundTagPlan, chunkOffsets: [UInt64]?)?
             do {
-                planned = try song.plan(edited, source: source)
+                planned = try song.plan(edited, cover: cover, source: source)
             } catch let refusal as SoundEditRefusal {
                 return .failure(.refused(refusal))
             } catch {
@@ -116,97 +120,6 @@ public enum SoundMetadataSave {
             return write.run(undoCopy: undoCopy, writer: writer)
         }
         return outcome ?? .failure(.heldByAnotherApp)
-    }
-
-    // MARK: - The song
-
-    /// The file as read before the edit, in its form. An MP3's tags and encoder line come with it, read
-    /// before the write: `MPEGAudioFile` reads its ID3 tag from the file each time it is asked, and once
-    /// written the file holds the new one.
-    enum Song {
-        case flac(FLACFile)
-        case mpegAudio(MPEGAudioFile, tags: MediaTags, encoderSettings: String?)
-        case mpeg4(MP4File)
-
-        /// The song in `source`, told by its first bytes as Get Info tells it (`MediaDetails(source:)`).
-        init(source: any RandomAccessByteSource) throws {
-            let prefix = try source.read(at: 0, count: MediaContainer.sniffLength)
-            var container = MediaContainer.sniff(prefix)
-            if container == nil, let tag = try ID3v2Tag.length(at: 0, in: source) {
-                container = try source.read(at: tag, count: 4) == Data("fLaC".utf8) ? .flac : nil
-            }
-            switch container {
-            case .flac: self = try .flac(FLACFile(source: source))
-            case .mpeg4: self = try .mpeg4(MP4File(source: source))
-            case nil:
-                let file = try MPEGAudioFile(source: source)
-                self = .mpegAudio(
-                    file,
-                    tags: (try? file.tags()) ?? MediaTags(),
-                    encoderSettings: try? file.encoderSettings()
-                )
-            default: throw MediaDetailsError.unreadable(container)
-            }
-        }
-
-        var tags: MediaTags {
-            switch self {
-            case let .flac(file): file.tags
-            case let .mpegAudio(_, tags, _): tags
-            case let .mpeg4(file): file.tags
-            }
-        }
-
-        func plan(
-            _ edited: SoundMetadata,
-            source: any RandomAccessByteSource
-        ) throws -> (plan: SoundTagPlan, chunkOffsets: [UInt64]?)? {
-            switch self {
-            case let .flac(file):
-                try FLACMetadataWrite.plan(edited, file: file, source: source).map { ($0, nil) }
-            case let .mpegAudio(file, tags, _):
-                try MPEGAudioMetadataWrite.plan(edited, file: file, tags: tags, source: source).map { (
-                    $0,
-                    nil
-                ) }
-            case let .mpeg4(file):
-                try MP4MetadataWrite.plan(edited, file: file, source: source).map { (
-                    $0.plan,
-                    $0.chunkOffsets
-                ) }
-            }
-        }
-
-        /// Whether the file in `source`, once written, reads as this song with the plan's tags.
-        func readsAsPlanned(
-            _ plan: SoundTagPlan,
-            chunkOffsets: [UInt64]?,
-            source: any RandomAccessByteSource
-        ) -> Bool {
-            switch self {
-            case let .flac(original):
-                guard let reread = try? FLACFile(source: source) else { return false }
-                return FLACMetadataWrite.readsAsPlanned(reread, original: original, plan: plan)
-            case let .mpegAudio(original, tags, encoderSettings):
-                guard let reread = try? MPEGAudioFile(source: source) else { return false }
-                return (try? MPEGAudioMetadataWrite.readsAsPlanned(
-                    reread,
-                    original: original,
-                    tags: tags,
-                    encoderSettings: encoderSettings,
-                    plan: plan
-                )) == true
-            case let .mpeg4(original):
-                guard let reread = try? MP4File(source: source), let chunkOffsets else { return false }
-                return (try? MP4MetadataWrite.readsAsPlanned(
-                    reread,
-                    original: original,
-                    plan: plan,
-                    chunkOffsets: chunkOffsets,
-                    source: source
-                )) == true
-            }
-        }
     }
 
     // MARK: - The write
@@ -305,12 +218,13 @@ public enum SoundMetadataSave {
             )))
         }
 
-        /// Whether the pictures the file now holds are the ones it held, byte for byte.
+        /// Whether the pictures the file now holds are the ones the plan names, byte for byte: each kept
+        /// one as it was, and a new cover as given.
         private func picturesIntact(_ source: any RandomAccessByteSource) -> Bool {
             guard let song = try? Song(source: source),
                   let now = try? song.tags.pictures.map({ try $0.data(from: source) })
             else { return false }
-            return now == pictures
+            return now == SoundPictureSlot.bytes(plan.pictures, old: pictures)
         }
     }
 }

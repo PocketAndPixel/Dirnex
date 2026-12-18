@@ -22,7 +22,8 @@ extension MP4FilmEdit {
                   reread.tags,
                   expected: tags,
                   original: original.tags,
-                  vanishing: plan.vanishing
+                  vanishing: plan.vanishing,
+                  pictures: SoundPictureSlot.unchanged(original.tags.pictures.count)
               ),
               let top = try? MP4MetadataWrite.topLevel(source),
               top.count(where: { $0.type == "moov" }) == 1,

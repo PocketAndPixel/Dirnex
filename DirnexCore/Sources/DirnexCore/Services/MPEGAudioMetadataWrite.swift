@@ -9,17 +9,22 @@ import Foundation
 /// few megabytes. So is a file with no ID3v2 tag, 28 of the 73 there, which gets one.
 ///
 /// **ID3v1 follows ID3v2** (`ID3v1Tag.edited`), and 59 of those files have one, 18 of them alone.
+///
+/// **A cover goes into the ID3v2 tag** (`ID3v2TagEdit.coverPlace`, PLAN.md §M46 ▸ Slice 10): ID3v1 has no
+/// place for one.
 enum MPEGAudioMetadataWrite {
-    /// The plan for giving `file`, read from `source` with the tags `original`, the tags `edited`, or
-    /// `nil` where they are its own.
+    /// The plan for giving `file`, read from `source` with the tags `original`, the tags `edited` and the
+    /// cover `cover`, or `nil` where they are its own.
     static func plan(
         _ edited: SoundMetadata,
+        cover: SoundCoverEdit? = nil,
         file: MPEGAudioFile,
         tags original: MediaTags,
         source: any RandomAccessByteSource
     ) throws -> SoundTagPlan? {
         let changes = edited.changes(from: SoundMetadata(original))
-        guard !changes.isEmpty else { return nil }
+        let pictures = try SoundPictureChange(cover, pictures: original.pictures, source: source)
+        guard !changes.isEmpty || pictures != nil else { return nil }
         try SoundTagLimits.check(edited)
         var replacements: [SoundFileEdit.Replacement] = []
         var vanishing: Set<String> = []
@@ -31,7 +36,8 @@ enum MPEGAudioMetadataWrite {
                 edited,
                 changes: changes,
                 original: original,
-                tag: tag
+                tag: tag,
+                cover: pictures.map { try stored.coverPlace($0, pictures: original.pictures) }
             )
             vanishing = names
             let rewritten = ID3v2TagEdit.tag(
@@ -54,6 +60,7 @@ enum MPEGAudioMetadataWrite {
                     version: 3
                 )
             }
+            if let cover = pictures?.added { frames += ID3v2TagEdit.pictureFrame(cover, version: 3) }
             if !frames.isEmpty {
                 let tag = ID3v2TagEdit.tag(version: 3, flags: 0, frames: frames, length: nil)
                 replacements.append(.init(offset: 0, original: Data(), replacement: tag))
@@ -72,7 +79,9 @@ enum MPEGAudioMetadataWrite {
         return SoundTagPlan(
             edit: SoundFileEdit(replacements, fileLength: source.length),
             expected: expected(edited, written: written),
-            vanishing: vanishing
+            vanishing: vanishing,
+            pictures: pictures?.slots(count: original.pictures.count)
+                ?? SoundPictureSlot.unchanged(original.pictures.count)
         )
     }
 
@@ -112,7 +121,8 @@ enum MPEGAudioMetadataWrite {
             reread.tags(),
             expected: plan.expected,
             original: tags,
-            vanishing: plan.vanishing
+            vanishing: plan.vanishing,
+            pictures: plan.pictures
         )
     }
 }

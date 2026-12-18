@@ -255,10 +255,10 @@ only:
     fragmented one. Where the header has no room it moves to the end of the file (Slice 7, Oleg,
     2026-12-17).
   - **FLAC, MP3 and M4A:** title, artist, album, album artist, track and disc, year, genre, composer
-    and comment. The cover picture comes later.
+    and comment. The cover picture is Slice 10.
   - **JPEG and HEIC:** date taken with its offset, location set or removed, title, caption,
-    keywords, rating, creator and copyright. PNG and TIFF once probed. The camera, the lens and the
-    exposure stay read-only, and so do RAW files.
+    keywords, rating, creator and copyright. PNG and TIFF in Slice 11, once probed. The camera, the
+    lens and the exposure stay read-only, and so do RAW files.
   - **Read-only:** AVI, ASF, and any file the reader does not fully understand.
 - **A film is written in place or not at all.** An edit that does not fit the room beside it (the
   `Void` after `Tracks` or the `SeekHead`, `Tags` or `moov` at the end) is refused with the reason
@@ -292,6 +292,10 @@ only:
      location, and set an album or an artist across a selection.
   9. **PDFs and apps, read-only** (core, then app): pages, page size, title, author, encryption and
      whether there is text; an app's version, bundle id, architectures, minimum macOS and signer.
+  10. **A song's cover** (core, then app): set, replace or take away the front cover of a FLAC, MP3 or
+      M4A song, one song at a time and across a selection. Added after Slice 9 (below).
+  11. **PNG and TIFF** (core, then app): a JPEG's fields, written by the core into every copy the file
+      keeps, once probed. Added after Slice 9 (below).
 
 **Decided (Oleg), 2026-12-16, before Slice 4:**
 
@@ -1323,6 +1327,177 @@ media tabs are, filled off the main thread once the read is done. The PDF tab is
   pinned to the sheet, so that width was taken out rather than tested.
 - **Checks:** SwiftFormat and SwiftLint clean; `swift test` 6 796 passed; the app suite 3 055 passed, with
   the one known issue it always records (`GestureWaitTests`' deliberate timeout).
+
+**Added (Oleg), 2026-12-18, after Slice 9:** the two things the plan put off, the cover picture and PNG
+and TIFF, are M46's Slices 10 and 11 rather than milestones of their own. Slice 10 was probed the same
+day (below) and Slice 11 is not yet; each asks its questions before its core pass, as Slices 4 to 9 did.
+
+**Slice 10, a song's cover: what there is.**
+
+- **The reader finds every picture and reads one only to show it** (`MediaPicture`, `data(from:)`): FLAC's
+  `PICTURE` blocks, ID3v2's `APIC` frames and an M4A's `covr` items. FLAC states a picture's size in
+  pixels, ID3 and MP4 do not, and an MP4's picture has no type. The Audio tab shows the front cover, else
+  the first picture, in a 128-point square, and one over 16 MB is not read (`coverLimit`).
+- **Every writer keeps the pictures byte for byte**, and the read-back checks them (`SoundMetadataSave`).
+  A FLAC picture after the comments moves with them. A cover kept in a Vorbis comment in base64, as Ogg
+  keeps one (`METADATA_BLOCK_PICTURE`), is neither shown nor changed.
+
+**Probed 2026-12-18, before Slice 10**, read only, over the 1 157 FLACs and 71 MP3s on this Mac and the
+share, and 29 made-up songs with a cover stored each way (12 FLAC, 12 MP3, 5 M4A):
+
+- **Every FLAC cover is one JPEG front cover.** 763 of the 1 157 files have one, and none has two,
+  another type, a PNG, or a cover in a Vorbis comment. They are 500 pixels at the median and 3 000 at
+  most, 15 not square and 53 progressive; 60 KB at the median and 7.2 MB at most. 37 carry a
+  description, and 80 state their size as 0 × 0 (FFmpeg's, and those whose comments libFLAC 1.2.1 or
+  1.3.3 wrote). **No MP3 has a cover**, and there is no M4A, so their shapes are made here, as Slice 6's
+  were. The 71 Ogg files and 146 WAVs carry none.
+- **Replacing a cover mostly fits in place; adding one mostly does not.** A FLAC with a cover can take the
+  new one into its old picture's block and its padding: a new cover of 50 KB fits in 729 of the 763, of
+  100 KB in 477, 500 KB in 283 and 1 MB in 159. 147 of them, all written by libFLAC 1.3.2, keep 1 MB or
+  more of padding, as if a larger cover had been taken out. A FLAC with none has 64 KB of padding at most
+  and 8 KB at the median, and a 50 KB cover fits 6 of the 394. An MP3's padding is 1.5 KB at the median,
+  so a cover there is always a whole write, of a file of 5 MB at the median.
+- **Most folders keep their cover as a file.** Of the 138 song folders on the share, 108 keep a picture
+  beside the songs (named `front` in 80, then `cover`, `folder` and `AlbumArt…`), and 62 of those have no
+  cover in the songs. These pictures are 205 KB at the median and up to 7.2 MB, and in 42 of the 46
+  folders with both, the file is not the embedded cover. Of the 134 FLAC folders, 54 give every song one
+  cover, 78 none, one has 11 different covers, and one leaves some songs out.
+- **macOS shows an MP3's or an M4A's first picture, whatever its type.** AVFoundation's common metadata
+  and the system's thumbnail (`QLThumbnailGenerator`) both gave a back cover, or an "other" picture, put
+  before the front cover. FFmpeg lists every picture with its type.
+- **macOS draws no FLAC cover.** The system's thumbnail was the plain icon in every case. AVFoundation
+  lists a FLAC's front cover alone, wherever its block lies and in a Vorbis comment too, in the asset's
+  metadata but not in its common metadata. FFmpeg finds every picture in any block order.
+- **What every reader took:** JPEG and PNG, ID3v2.3 and 2.4, a description in UTF-16, `image/jpg` for
+  `image/jpeg`, and FLAC's 0 × 0. **What one dropped:** FFmpeg found no MP3 picture with an empty MIME
+  type, and no M4A picture of data type 0, which AVFoundation read. Dirnex's own reader takes only types
+  13, 14 and 27 as a picture (`MP4Metadata.pictureTypes`), so it drops that one too.
+- **Time.** Three FLACs read from the share at 100 to 112 MB/s, so a whole write there reads the median
+  song (63 MB) in 0.6 s and the largest (614 MB) in 5.5 s, before writing as much back. Writing on the
+  share was not measured. A whole write of the largest into a local copy took 0.15 s, into the page cache.
+- **Not tried:** Music, which would import the songs into the library.
+
+**Slice 10: proposed.**
+
+- **The cover square takes a picture**: dropped on it (a `front.jpg` from the other pane among them),
+  pasted, or chosen with a button beside it, and a second button takes it away. Save writes it beside the
+  other fields and the attributes, as one undo.
+- **The front cover goes first.** The new picture replaces the one of type 3 and is written before every
+  other picture, since macOS shows an MP3's and an M4A's first; a back cover or an artist's picture stays,
+  after it. An M4A's pictures have no type, so its first `covr` picture is the one replaced.
+- **The bytes go in as they are**, JPEG or PNG, with no encoding again, named as every reader above took
+  them: `image/jpeg` or `image/png`, and MP4's data types 13 and 14. The pixel size FLAC asks for comes from
+  the picture's own header (JPEG's SOF, PNG's IHDR), read by the core.
+- **ID3** gets an `APIC` frame in the tag's own version, and **FLAC** a `PICTURE` block where the old one
+  was, or after the comments where there was none.
+- **Several songs at once:** Slice 8's Audio tab gets a cover row, ticked like its fields, for an album's
+  songs; a folder's own picture is the usual source. Undo keeps its 5 GB and 2 000-file limits, and adding
+  a cover makes nearly every song a whole write, so the question before a batch Undo cannot put back
+  comes sooner.
+- **Still read-only:** Matroska sound, whose attachments and tags the core does not read, and WMA.
+
+**Slice 10, core pass (2026-12-18).** The core writes a song's cover into a FLAC `PICTURE` block, an ID3
+`APIC` frame and an M4A's `covr` item, one song at a time (`SoundMetadataSave.save(_:cover:…)`) and across
+several (`SoundBatchEdit.cover`), as `SoundCoverEdit`: set a picture, or take the cover away. The app is
+untouched.
+
+- **A cover is a JPEG or a PNG of up to 16 MB** (`SoundCover`), its bytes as they are. Its size comes from
+  its own header, a JPEG's frame header past any tables before it and a PNG's `IHDR`, and its bits per pixel
+  and a palette's colours as libFLAC reckons them, 24 for any palette. **Held to the share:** the core
+  agreed with 681 of the 683 FLAC covers that state a size, the other 2 stating 0 bits per pixel, and with
+  ImageIO on all 763. Of the 1 226 JPEGs and PNGs kept beside the songs on this Mac and the share, it
+  agreed with ImageIO on all but 54 palette PNGs, all on this Mac, which ImageIO counts by their palette
+  (32 bits with a transparent colour, 12 for 4-bit) and libFLAC as 24.
+- **The cover is the picture Get Info shows** (`MediaTags.coverIndex`): the first front cover, else the
+  first picture. Setting one replaces it, as a front cover written before every other picture; taking it
+  away takes that one; every other picture stays in its order, byte for byte (`SoundPictureChange`).
+  **Changed from the proposal**, which named the type-3 picture: a song whose only picture is of another
+  type, as LAME's fixture's is, shows it as the cover, and that is the one the person replaces. A song
+  that already has the new picture first, as a front cover of the same bytes, has nothing to write, which a
+  batch meets on every song it gave that cover before.
+- **FLAC:** the new block goes before the first picture and the comment block, whichever comes first, with
+  the size stated from the header. **Changed from the proposal** ("where the old one was, or after the
+  comments"): in a made-up song whose cover was kept in a Vorbis comment, FFmpeg listed that one first, and
+  AVFoundation showed it alone, while the new block came after the comments, and the new one once it came
+  before. A later edit of the tags then does not move the picture either.
+- **ID3:** an `APIC` frame in the tag's own version, in Latin-1, named by its MIME type, a front cover with
+  no description, where the first picture frame was. A file with no ID3v2 tag gets a 2.3 one holding every
+  field it shows, then the cover.
+- **M4A:** a `data` box of type 13 or 14, first in the first `covr` item, which is made last in `ilst` where
+  there is none. Taking away the only picture takes the item. A picture anywhere else, QuickTime's keyed
+  artwork, is refused (`unusualTag`), since the readers' order would then not be `covr`'s.
+- **The read-back expects the plan's pictures** (`SoundPictureSlot`): each kept one as it was, byte for
+  byte, and the new one as written. No refusal was added, so the app's switch over them is unchanged.
+- **Held to the share, in memory and read only:** a 40 KB cover and a 450 KB one set, and the cover taken
+  away, in each of the 1 157 FLACs and 71 MP3s, read back through the plan over the file as it is. Every
+  plan read back. The 40 KB cover fitted in place in all 763 FLACs with a cover and 6 of the 394 without,
+  the 450 KB one in 289 and none, and taking it away in all 763. Every MP3 is a whole write.
+- **Held to the other readers:** a cover saved through `SoundMetadataSave` into copies of the 29 made-up
+  songs and 3 of the share's FLACs (one with a cover and 800 KB of padding, one with none, one stated
+  0 × 0). Every file decoded to the same audio as before. FFmpeg listed the new cover first, as a front
+  cover, in all of them. AVFoundation named it in all, and its common metadata and the system's thumbnail
+  gave it for every MP3 and M4A. The back covers and other pictures stayed, after it. Where the old ones
+  had an empty description too, two `APIC` frames share one, which ID3 asks not to do; both readers read
+  both.
+- **Tests:** `SoundCoverTests` (5), `SoundCoverWriteTests` (8, FLAC), `SoundCoverID3WriteTests` (4) and
+  `SoundCoverSaveTests` (8: M4A, the saves with their undo, and a batch set, set again and taken away, with
+  its undo). The two pictures the fixtures carry are the real ones; other headers are minted.
+- **Negative controls:** each of eight made the suite fail, with 1 to 17 issues: the plan expecting the new
+  cover last, FLAC's block put after the other pictures, an `APIC` with no MIME type, the save comparing the
+  pictures with the old ones, the same cover told by its look without its bytes, an M4A picture of data
+  type 0, a Huffman table taken for a frame header, and a picture outside `covr` let through.
+- **Split:** `SoundMetadataSave.Song` moved to a file of its own, the enum having passed SwiftLint's 250
+  lines.
+- **Left for the app pass:** the cover square taking a drop, a paste or a chosen file, and a button taking
+  it away; a file's size checked before it is read; the batch's cover row; Save's words for a picture that
+  is not a JPEG or a PNG, in 13 languages; the Audio tab showing `MediaTags.coverIndex`;
+  LOCATION-SUPPORT.md; and a live check. **Not measured:** a write on the share, which needs a file there to write, and Music.
+- **Checks:** `swift test` passed (6 821). Both linters are clean. The app is untouched, so `xcodebuild
+  test` waits for the app pass.
+
+**Slice 11, PNG and TIFF: what there is.**
+
+- **The Image tab reads both** through ImageIO (Slice 3) and shows rows only: the save takes a JPEG's
+  first bytes or a HEIF with HEVC brands (`PhotoMetadataWrite.format(of:)`), so `canEdit` refuses them,
+  and Slice 8's batch leaves them alone.
+- **Slice 3's probe counted 904 PNGs** on this Mac and the share. TIFFs were not counted apart from the
+  RAW files, which are TIFFs in shape (NEF, DNG, ARW, CR2) and stay read-only.
+- **The core has most of the pieces.** `EXIFBlockEditor` edits a TIFF structure where it lies, keeping
+  every entry it leaves alone in its place, and a JPEG's EXIF is no more than that. `XMPPacket` edits XMP,
+  and `IPTCRecords` with `PhotoshopResources` edit IPTC.
+
+**Slice 11: where each keeps its metadata, by the specifications.** The probe is to say which places
+the files here use, and which ImageIO reads.
+
+- **PNG**, in chunks, each with a CRC to work out again: EXIF in `eXIf`, before the picture's data; XMP
+  in an `iTXt` chunk named `XML:com.adobe.xmp`; text in `tEXt`, `zTXt` and `iTXt` (Title, Author,
+  Description, Copyright, Creation Time); ImageMagick's "Raw profile" chunks in hex; and `tIME`.
+  - **macOS screenshots carry Apple's own `iDOT` chunk**, reported to say where the second half of the
+    picture's data starts, so it can decode on two threads. A chunk put between it and the data could
+    make that place wrong. The probe is to settle where new chunks go, and what Preview and ImageIO do
+    with a stale `iDOT`.
+- **TIFF**: IFD0's ImageDescription, Artist, Copyright and DateTime; the EXIF and GPS IFDs; XMP in tag
+  700; IPTC in tag 33723; Photoshop's resources in tag 34377. The picture's strips or tiles are found by
+  offsets, so nothing before them may move, and new tables go after the end of the file. A TIFF of
+  several pages keeps its later pages' IFDs as they are. BigTIFF is refused until probed.
+
+**Slice 11: proposed.**
+
+- **A JPEG's fields** (title, caption, keywords, rating, creator, copyright, date taken with its zone,
+  and place), written by the core into every copy the file keeps and read back through ImageIO, which
+  only reads, as decided for JPEG and HEIC before Slice 5. Written into the same file, with the old bytes
+  in the undo store. Slice 8's batch takes both formats.
+- **A PNG with no metadata gets XMP**, as a JPEG does, and EXIF only if ImageIO needs it for a date or a
+  place. The probe before Slice 5 found ImageIO reads both from XMP alone in a JPEG with no EXIF.
+- **Still read-only:** RAW files, GIF, WebP and AVIF.
+
+**Slice 11: to probe first.**
+
+- The corpus: what wrote the PNGs and TIFFs here (screenshots, exports, scanners), which chunks and tags
+  they hold, how many carry `iDOT`, `eXIf` or several pages, and whether any is a BigTIFF.
+- Which copy ImageIO reads when a file holds several, as measured for JPEG before Slice 5.
+- What ImageIO's own rewrite (`CGImageDestinationCopyImageSource`) does to a PNG and a TIFF, in case it
+  keeps what it did not keep for a JPEG.
 
 ### Still open
 

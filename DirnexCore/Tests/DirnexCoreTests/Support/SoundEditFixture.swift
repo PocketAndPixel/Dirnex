@@ -23,12 +23,13 @@ enum SoundEditFixture {
         try SoundMetadata(tags(data))
     }
 
-    /// The plan for giving the song in `data` the tags `edited`.
+    /// The plan for giving the song in `data` the tags `edited` and the cover `cover`.
     static func plan(
         _ edited: SoundMetadata,
+        cover: SoundCoverEdit? = nil,
         _ data: Data
     ) throws -> (plan: SoundTagPlan, chunkOffsets: [UInt64]?)? {
-        try song(data).plan(edited, source: DataByteSource(data))
+        try song(data).plan(edited, cover: cover, source: DataByteSource(data))
     }
 
     /// The file once `edit` is written into `data`: the bytes before its first stretch, then its tail.
@@ -46,13 +47,14 @@ enum SoundEditFixture {
         return result
     }
 
-    /// The file `edited` leaves of `data`, checked as a save checks it: the new bytes where the plan put
-    /// them, the moved ones unchanged, and the song reading as planned with its pictures intact.
-    static func saved(_ edited: SoundMetadata, _ data: Data) throws -> (
+    /// The file `edited` and `cover` leave of `data`, checked as a save checks it: the new bytes where the
+    /// plan put them, the moved ones unchanged, and the song reading as planned with its pictures as the
+    /// plan names them, byte for byte.
+    static func saved(_ edited: SoundMetadata, cover: SoundCoverEdit? = nil, _ data: Data) throws -> (
         data: Data,
         plan: SoundTagPlan
     ) {
-        let planned = try #require(try plan(edited, data))
+        let planned = try #require(try plan(edited, cover: cover, data))
         let edit = planned.plan.edit
         let new = applied(edit, to: data)
         let source = DataByteSource(new)
@@ -65,7 +67,10 @@ enum SoundEditFixture {
         )
         let before = try original.tags.pictures.map { try $0.data(from: DataByteSource(data)) }
         let after = try song(new).tags.pictures.map { try $0.data(from: source) }
-        #expect(after == before, "every picture byte for byte")
+        #expect(
+            after == SoundPictureSlot.bytes(planned.plan.pictures, old: before),
+            "every picture byte for byte"
+        )
         return (new, planned.plan)
     }
 

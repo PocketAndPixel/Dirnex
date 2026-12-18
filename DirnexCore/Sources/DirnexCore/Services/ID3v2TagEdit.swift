@@ -118,13 +118,14 @@ struct ID3v2TagEdit {
 
     // MARK: - Writing
 
-    /// The tag's frames once `edited`'s changed fields are written into them, and the names that may
-    /// leave the other tags. `tag` is the reader's view, for the frames the edit replaces.
+    /// The tag's frames once `edited`'s changed fields and `cover` are written into them, and the names
+    /// that may leave the other tags. `tag` is the reader's view, for the frames the edit replaces.
     func editedFrames(
         _ edited: SoundMetadata,
         changes: Set<SoundMetadata.Field>,
         original: MediaTags,
-        tag: ID3v2Tag
+        tag: ID3v2Tag,
+        cover: CoverPlace? = nil
     ) throws -> (frames: Data, vanishing: Set<String>) {
         let entries = try tagEntries(tag)
         let (slots, replaced) = SoundTagEditing.layout(
@@ -142,11 +143,13 @@ struct ID3v2TagEdit {
                 frames.indices.filter { ["TDAT", "TIME", "TRDA"].contains(frames[$0].id) }
             )
         }
+        if let gone = cover?.removed { removed.insert(gone) }
         let byEnd = Dictionary(tag.frames.map { ($0.body.upperBound, $0) }) { first, _ in first }
         var data = Data()
         for slot in slots {
             switch slot {
             case let .kept(index):
+                if index == cover?.first, let frame = cover?.frame { data += frame }
                 guard !removed.contains(index) else { continue }
                 data.append(body[body.startIndex + frames[index].range.lowerBound..<body.startIndex
                         + frames[index].range.upperBound])
@@ -163,6 +166,7 @@ struct ID3v2TagEdit {
                 )
             }
         }
+        if cover?.first == nil, let frame = cover?.frame { data += frame }
         return (data, SoundTagEditing.vanishing(entries, fields: changes))
     }
 

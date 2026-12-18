@@ -294,12 +294,13 @@ public enum MetadataBatch {
             }
             let original = SoundMetadata(details.tags)
             let edited = edit.applied(to: original)
-            guard edited.normalized != original.normalized else {
+            guard edited.normalized != original.normalized || edit.cover != nil else {
                 outcome.unchanged.append(file)
                 return
             }
             let result = SoundMetadataSave.save(
                 edited,
+                cover: edit.cover,
                 toFileAt: file.path,
                 expecting: witness,
                 undoCopy: copy(),

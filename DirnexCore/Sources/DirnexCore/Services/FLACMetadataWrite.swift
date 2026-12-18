@@ -8,9 +8,12 @@ struct SoundTagPlan: Sendable {
     let expected: SoundMetadata
     /// The names that may leave the other tags (`SoundTagEditing.vanishing`).
     let vanishing: Set<String>
+    /// The pictures as the reader should find them, in order (PLAN.md §M46 ▸ Slice 10).
+    let pictures: [SoundPictureSlot]
 }
 
-/// Writing a FLAC file's tags into its `VORBIS_COMMENT` block (PLAN.md §M46 ▸ Slice 6).
+/// Writing a FLAC file's tags into its `VORBIS_COMMENT` block (PLAN.md §M46 ▸ Slice 6), and its cover into
+/// a `PICTURE` block (Slice 10).
 ///
 /// **Every metadata block is laid out again in its order**, the comment block edited, and the last
 /// `PADDING` block grown or shrunk so the blocks end where the first frame starts, as libFLAC's own
@@ -22,12 +25,21 @@ struct SoundTagPlan: Sendable {
 /// 51 KB at the median and up to 7 MB, so a longer comment block moves it by the difference. The blocks
 /// keep their order rather than leaving a hole, which only a padding block could fill.
 ///
+/// **A new cover goes first among the pictures and before the comment block**, the cover it replaces
+/// taken out. FFmpeg lists the pictures in block order and AVFoundation shows the first front cover, a
+/// picture kept in a Vorbis comment (`METADATA_BLOCK_PICTURE`) counting where its block stands, so the new
+/// one comes before that too; macOS draws none (probed 2026-12-18). Before the comments, a later edit of
+/// the tags does not move it. Replacing a cover mostly fits in place: a 40 KB one fitted in all 763 of the
+/// share's covered files, and a 450 KB one in 289. Adding one mostly does not, since a file with no cover
+/// keeps 8 KB of padding at the median: a 40 KB one fitted in 6 of 394.
+///
 /// **An edit past the padding writes the whole file again**: the blocks, with 8 KiB of padding as the
 /// reference encoder leaves, then the frames moved after them.
 enum FLACMetadataWrite {
     private enum Block {
         static let padding: UInt8 = 1
         static let comment: UInt8 = 4
+        static let picture: UInt8 = 6
     }
 
     /// One metadata block: its type byte without the last-block flag, and its body.
@@ -36,38 +48,56 @@ enum FLACMetadataWrite {
         var body: Data
     }
 
-    /// The plan for giving `file`, read from `source`, the tags `edited`, or `nil` where they are its own.
+    /// The plan for giving `file`, read from `source`, the tags `edited` and the cover `cover`, or `nil`
+    /// where they are its own.
     static func plan(
         _ edited: SoundMetadata,
+        cover: SoundCoverEdit? = nil,
         file: FLACFile,
         source: any RandomAccessByteSource
     ) throws -> SoundTagPlan? {
         let original = file.tags
         let changes = edited.changes(from: SoundMetadata(original))
-        guard !changes.isEmpty else { return nil }
+        let pictures = try SoundPictureChange(cover, pictures: original.pictures, source: source)
+        guard !changes.isEmpty || pictures != nil else { return nil }
         try SoundTagLimits.check(edited)
         let regionStart = try (ID3v2Tag.length(at: 0, in: source) ?? 0) + 4
         let region = try source.read(at: regionStart, count: Int(file.audioStart - regionStart))
         guard UInt64(region.count) == file.audioStart - regionStart else { throw FLACError.damaged }
         var items = try Self.items(in: region)
-        let commentIndex = items.firstIndex { $0.type == Block.comment }
-        let block = commentIndex.flatMap { VorbisCommentBlock(items[$0].body) }
-            ?? VorbisCommentBlock(vendor: Data(), entries: [])
-        let (comments, vanishing) = block.edited(edited, changes: changes, original: original)
-        let body = comments.encoded
-        guard body.count <= 0xFF_FFFF else { throw SoundEditRefusal.textTooLong }
-        if let commentIndex {
-            items[commentIndex].body = body
-        } else {
-            let padding = items.last?.type == Block.padding ? items.count - 1 : items.count
-            items.insert(Item(type: Block.comment, body: body), at: padding)
+        // Found before the comments change, since the blocks' places are the file's as read.
+        let removed = try pictures.flatMap {
+            try Self.removedBlock($0, items: items, pictures: original.pictures, at: regionStart)
         }
+        let commentIndex = items.firstIndex { $0.type == Block.comment }
+        var vanishing: Set<String> = []
+        if !changes.isEmpty {
+            let block = commentIndex.flatMap { VorbisCommentBlock(items[$0].body) }
+                ?? VorbisCommentBlock(vendor: Data(), entries: [])
+            let (comments, names) = block.edited(edited, changes: changes, original: original)
+            vanishing = names
+            let body = comments.encoded
+            guard body.count <= 0xFF_FFFF else { throw SoundEditRefusal.textTooLong }
+            if let commentIndex {
+                items[commentIndex].body = body
+            } else {
+                let padding = items.last?.type == Block.padding ? items.count - 1 : items.count
+                items.insert(Item(type: Block.comment, body: body), at: padding)
+            }
+        }
+        if let pictures { Self.edit(&items, pictures, removed: removed) }
         let laidOut = Self.layOut(items, length: region.count)
         let edit = SoundFileEdit(
             [.init(offset: regionStart, original: region, replacement: laidOut)],
             fileLength: source.length
         )
-        return SoundTagPlan(edit: edit, expected: edited.normalized, vanishing: vanishing)
+        return SoundTagPlan(
+            edit: edit,
+            expected: edited.normalized,
+            vanishing: vanishing,
+            pictures: pictures?.slots(count: original.pictures.count)
+                ?? SoundPictureSlot.unchanged(original.pictures.count)
+        )
     }
 
     /// The blocks in `region`, every metadata block from the first to the one marked last.
@@ -121,6 +151,61 @@ enum FLACMetadataWrite {
         return data
     }
 
+    // MARK: - The cover
+
+    /// The block a change of the cover takes out, by its index among the blocks, `nil` where it takes
+    /// none.
+    private static func removedBlock(
+        _ change: SoundPictureChange,
+        items: [Item],
+        pictures: [MediaPicture],
+        at regionStart: UInt64
+    ) throws -> Int? {
+        guard let gone = change.removed else { return nil }
+        var offset = regionStart
+        for (index, item) in items.enumerated() {
+            let body = offset + 4..<offset + 4 + UInt64(item.body.count)
+            if item.type == Block.picture, body.contains(pictures[gone].location.lowerBound) { return index }
+            offset = body.upperBound
+        }
+        throw SoundEditRefusal.unusualLayout
+    }
+
+    /// `items` with the block at `removed` taken out, and the new cover put before the first picture and
+    /// the comment block, whichever comes first, else before the padding. Every `PICTURE` block counts, one
+    /// the reader could not make sense of included.
+    private static func edit(_ items: inout [Item], _ change: SoundPictureChange, removed: Int?) {
+        if let removed { items.remove(at: removed) }
+        guard let cover = change.added else { return }
+        let first = [
+            items.firstIndex { $0.type == Block.picture },
+            items.firstIndex { $0.type == Block.comment }
+        ].compactMap(\.self).min()
+        let at = first ?? (items.last?.type == Block.padding ? items.count - 1 : items.count)
+        items.insert(Item(type: Block.picture, body: pictureBody(cover)), at: at)
+    }
+
+    /// A `PICTURE` block's body for `cover`, a front cover with no description: every number big-endian,
+    /// the size as the picture's own header gives it.
+    static func pictureBody(_ cover: SoundCover) -> Data {
+        var body = Data()
+        func number(_ value: Int) {
+            body.append(contentsOf: [24, 16, 8, 0].map { UInt8(value >> $0 & 0xFF) })
+        }
+        let mime = Data(cover.mimeType.utf8)
+        number(MediaPicture.frontCover)
+        number(mime.count)
+        body += mime
+        number(0)
+        number(cover.width)
+        number(cover.height)
+        number(cover.depth)
+        number(cover.colors)
+        number(cover.data.count)
+        body += cover.data
+        return body
+    }
+
     // MARK: - Reading back
 
     /// Whether `reread`, the file once written, reads as `original` with the plan's tags: the same stream,
@@ -134,7 +219,8 @@ enum FLACMetadataWrite {
                 reread.tags,
                 expected: plan.expected,
                 original: original.tags,
-                vanishing: plan.vanishing
+                vanishing: plan.vanishing,
+                pictures: plan.pictures
             )
     }
 }

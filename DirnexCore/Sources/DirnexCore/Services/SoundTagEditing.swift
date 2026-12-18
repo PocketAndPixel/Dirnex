@@ -189,17 +189,18 @@ enum SoundTagEditing {
 
     /// Whether `reread`, the tags the reader finds in the file once written, read as `expected` in the
     /// fields an edit makes, and as `original` in everything else: the copyright, the label, the pictures
-    /// in their order, and the other tags, of which only those named in `vanishing` may be gone and none
-    /// may be new.
+    /// in the order `pictures` gives, each kept one as it was and a new cover as written, and the other
+    /// tags, of which only those named in `vanishing` may be gone and none may be new.
     static func readsAsEdited(
         _ reread: MediaTags,
         expected: SoundMetadata,
         original: MediaTags,
-        vanishing: Set<String>
+        vanishing: Set<String>,
+        pictures: [SoundPictureSlot]
     ) -> Bool {
         guard SoundMetadata(reread).normalized == expected.normalized,
               reread.copyright == original.copyright, reread.publisher == original.publisher,
-              reread.pictures.map(PictureLook.init) == original.pictures.map(PictureLook.init)
+              picturesRead(reread.pictures, as: pictures, original: original.pictures)
         else { return false }
         var remaining = reread.other[...]
         for entry in original.other {
@@ -210,6 +211,26 @@ enum SoundTagEditing {
             }
         }
         return remaining.isEmpty
+    }
+
+    /// Whether `reread` are the pictures `slots` name: each kept one as `original` had it, the new cover as
+    /// written.
+    private static func picturesRead(
+        _ reread: [MediaPicture],
+        as slots: [SoundPictureSlot],
+        original: [MediaPicture]
+    ) -> Bool {
+        guard reread.count == slots.count else { return false }
+        return zip(reread, slots).allSatisfy { picture, slot in
+            switch slot {
+            case let .kept(index):
+                original.indices.contains(index) && PictureLook(picture) == PictureLook(
+                    original[index]
+                )
+            case let .cover(cover):
+                cover.isWritten(as: picture)
+            }
+        }
     }
 
     /// What a picture is, where it is left out: a whole write moves it.

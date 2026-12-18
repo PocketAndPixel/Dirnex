@@ -5,6 +5,9 @@
 /// song's own and are not offered. A count goes only where the song has the number it counts, since ID3 and
 /// MP4 keep a count only after its number (`SoundEditRefusal.countWithoutNumber`): setting "of 12" across
 /// an album leaves a song with no track number as it was, rather than refusing the song.
+///
+/// **The cover goes to every song alike** (PLAN.md §M46 ▸ Slice 10): one picture set in each, or each
+/// song's taken away. A song that already has that picture first as its front cover is left as it was.
 public struct SoundBatchEdit: Equatable, Sendable {
     public enum Field: CaseIterable, Hashable, Sendable {
         case artist
@@ -23,15 +26,22 @@ public struct SoundBatchEdit: Equatable, Sendable {
     public var fields: Set<Field>
     /// The value of each field in ``fields``; the rest are not read.
     public var values: SoundMetadata
+    /// What the edit does to every song's cover, `nil` to leave the pictures alone.
+    public var cover: SoundCoverEdit?
 
-    public init(fields: Set<Field> = [], values: SoundMetadata = SoundMetadata()) {
+    public init(
+        fields: Set<Field> = [],
+        values: SoundMetadata = SoundMetadata(),
+        cover: SoundCoverEdit? = nil
+    ) {
         self.fields = fields
         self.values = values
+        self.cover = cover
     }
 
     /// Whether the edit changes nothing in any song.
     public var isEmpty: Bool {
-        fields.isEmpty
+        fields.isEmpty && cover == nil
     }
 
     /// `song` with this edit.
