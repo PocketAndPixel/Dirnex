@@ -23,13 +23,20 @@ enum SoundEditFixture {
         try SoundMetadata(tags(data))
     }
 
-    /// The plan for giving the song in `data` the tags `edited` and the cover `cover`.
+    /// The other tags of the song in `data`, as Get Info's table starts from them.
+    static func otherTags(_ data: Data) throws -> SoundOtherTags {
+        try #require(try song(data).otherTags(source: DataByteSource(data)))
+    }
+
+    /// The plan for giving the song in `data` the tags `edited`, the cover `cover` and the other tags
+    /// `other`.
     static func plan(
         _ edited: SoundMetadata,
         cover: SoundCoverEdit? = nil,
+        other: SoundOtherTags? = nil,
         _ data: Data
     ) throws -> (plan: SoundTagPlan, chunkOffsets: [UInt64]?)? {
-        try song(data).plan(edited, cover: cover, source: DataByteSource(data))
+        try song(data).plan(edited, cover: cover, other: other, source: DataByteSource(data))
     }
 
     /// The file once `edit` is written into `data`: the bytes before its first stretch, then its tail.
@@ -50,11 +57,13 @@ enum SoundEditFixture {
     /// The file `edited` and `cover` leave of `data`, checked as a save checks it: the new bytes where the
     /// plan put them, the moved ones unchanged, and the song reading as planned with its pictures as the
     /// plan names them, byte for byte.
-    static func saved(_ edited: SoundMetadata, cover: SoundCoverEdit? = nil, _ data: Data) throws -> (
-        data: Data,
-        plan: SoundTagPlan
-    ) {
-        let planned = try #require(try plan(edited, cover: cover, data))
+    static func saved(
+        _ edited: SoundMetadata,
+        cover: SoundCoverEdit? = nil,
+        other: SoundOtherTags? = nil,
+        _ data: Data
+    ) throws -> (data: Data, plan: SoundTagPlan) {
+        let planned = try #require(try plan(edited, cover: cover, other: other, data))
         let edit = planned.plan.edit
         let new = applied(edit, to: data)
         let source = DataByteSource(new)

@@ -118,15 +118,17 @@ struct ID3v2TagEdit {
 
     // MARK: - Writing
 
-    /// The tag's frames once `edited`'s changed fields and `cover` are written into them, and the names
-    /// that may leave the other tags. `tag` is the reader's view, for the frames the edit replaces.
+    /// The tag's frames once `edited`'s changed fields, the other tags `other` and `cover` are written into
+    /// them, and how the other tags should read. `tag` is the reader's view, for the frames the edit
+    /// replaces.
     func editedFrames(
         _ edited: SoundMetadata,
         changes: Set<SoundMetadata.Field>,
+        other: SoundOtherTags? = nil,
         original: MediaTags,
         tag: ID3v2Tag,
         cover: CoverPlace? = nil
-    ) throws -> (frames: Data, vanishing: Set<String>) {
+    ) throws -> (frames: Data, other: SoundOtherTagsOutcome) {
         let entries = try tagEntries(tag)
         let (slots, replaced) = SoundTagEditing.layout(
             entries,
@@ -135,10 +137,16 @@ struct ID3v2TagEdit {
             original: original
         )
         var removed = Set(replaced.values.flatMap(\.self))
+        let others = try SoundOtherTagsPlan(
+            other,
+            entries: entries,
+            replaced: removed,
+            original: original
+        )
         // A 2.3 date's day and time only complete its year: they go with every year the edit replaces.
-        if changes.contains(.date), !frames.indices.contains(
-            where: { frames[$0].id == "TYER" && !removed.contains($0) }
-        ) {
+        let years = frames.indices.filter { frames[$0].id == "TYER" }
+        let changesYear = changes.contains(.date) || years.contains { others.changes[$0] != nil }
+        if changesYear, years.allSatisfy({ removed.contains($0) || others.changes[$0] != nil }) {
             removed.formUnion(
                 frames.indices.filter { ["TDAT", "TIME", "TRDA"].contains(frames[$0].id) }
             )
@@ -151,6 +159,18 @@ struct ID3v2TagEdit {
             case let .kept(index):
                 if index == cover?.first, let frame = cover?.frame { data += frame }
                 guard !removed.contains(index) else { continue }
+                if let change = others.changes[index] {
+                    let content = try byEnd[frames[index].range.upperBound].map { try tag.content(
+                        of: $0
+                    ) } ?? Data()
+                    data += Self.frames(
+                        rewriting: frames[index].id,
+                        content: content,
+                        change: change,
+                        version: version
+                    )
+                    continue
+                }
                 data.append(body[body.startIndex + frames[index].range.lowerBound..<body.startIndex
                         + frames[index].range.upperBound])
             case let .field(field):
@@ -166,8 +186,15 @@ struct ID3v2TagEdit {
                 )
             }
         }
+        for tag in others.added { data += Self.frame(for: tag, version: version) }
         if cover?.first == nil, let frame = cover?.frame { data += frame }
-        return (data, SoundTagEditing.vanishing(entries, fields: changes))
+        return (
+            data,
+            SoundOtherTagsOutcome(
+                others,
+                vanishing: SoundTagEditing.vanishing(entries, fields: changes)
+            )
+        )
     }
 
     /// The new frames for `field`, from the edit and the frames they replace: a position keeps the
@@ -194,16 +221,9 @@ struct ID3v2TagEdit {
             return frame(field == .track ? "TRCK" : "TPOS", text: text, version: version)
         case .date:
             guard let date = edited.date else { return Data() }
-            if version >= 4 { return frame("TDRC", text: date, version: version) }
-            let parts = date.split(separator: "-").map(String.init)
-            if parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
-               (parts[0] + parts[1] + parts[2]).allSatisfy(\.isASCII), (
-                   parts[0] + parts[1] + parts[2]
-               ).allSatisfy(\.isNumber) {
-                return frame("TYER", text: parts[0], version: version)
-                    + frame("TDAT", text: parts[2] + parts[1], version: version)
-            }
-            return frame("TYER", text: date, version: version)
+            return version >= 4
+                ? frame("TDRC", text: date, version: version)
+                : yearFrames(date, version: version)
         case .comment:
             guard let comment = edited.comment else { return Data() }
             let content = old.first { $0.content.count >= 4 }?.content
@@ -258,9 +278,11 @@ struct ID3v2TagEdit {
     static func terminator(_ encoding: UInt8) -> Data {
         encoding == 1 || encoding == 2 ? Data([0, 0]) : Data([0])
     }
+}
 
-    // MARK: - The tag
+// MARK: - The tag
 
+extension ID3v2TagEdit {
     /// A tag's header: "ID3", the version, `flags`, and the body's size in seven-bit bytes.
     static func header(version: Int, flags: UInt8, size: Int) -> Data {
         Data("ID3".utf8) + Data([UInt8(version), 0, flags]) + synchsafe(size)

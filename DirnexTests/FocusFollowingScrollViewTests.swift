@@ -73,6 +73,18 @@ struct FocusFollowingScrollViewTests {
         #expect(isVisible(first, in: fixture.scrollView))
     }
 
+    @Test("a pane wider than its tab never moves sideways")
+    func staysUpright() throws {
+        let field = NSTextField(string: "wide")
+        field.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        let scrollView = try #require(AttributeRow.pane([field], width: 300) as? NSScrollView)
+        scrollView.frame = NSRect(x: 0, y: 0, width: 280, height: 120)
+        scrollView.layoutSubtreeIfNeeded()
+        // Its right end and the margin a focus ring wants lie past the pane's edge.
+        field.scrollToVisible(field.bounds.insetBy(dx: -8, dy: -8))
+        #expect(scrollView.contentView.bounds.minX == 0)
+    }
+
     @Test("a text field below the fold is revealed through its field editor")
     func fieldEditorIsTracedToItsField() throws {
         let fixture = try fixture()

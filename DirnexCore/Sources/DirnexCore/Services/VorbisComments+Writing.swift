@@ -84,14 +84,15 @@ struct VorbisCommentBlock: Equatable, Sendable {
         }
     }
 
-    /// The block with `edited`'s fields written into it where they differ from `original`, the reader's
-    /// tags of this block, and the names that may leave the other tags. Every entry the edit leaves keeps
-    /// its bytes and its place.
+    /// The block with `edited`'s fields and the other tags `other` written into it where they differ from
+    /// `original`, the reader's tags of this block, and how the other tags should read. Every entry the edit
+    /// leaves keeps its bytes and its place.
     func edited(
         _ edited: SoundMetadata,
         changes: Set<SoundMetadata.Field>,
+        other: SoundOtherTags? = nil,
         original: MediaTags
-    ) -> (block: VorbisCommentBlock, vanishing: Set<String>) {
+    ) throws -> (block: VorbisCommentBlock, other: SoundOtherTagsOutcome) {
         let tagEntries = tagEntries()
         let (slots, replaced) = SoundTagEditing.layout(
             tagEntries,
@@ -99,12 +100,25 @@ struct VorbisCommentBlock: Equatable, Sendable {
             changes: changes,
             original: original
         )
+        let others = try SoundOtherTagsPlan(
+            other,
+            entries: tagEntries,
+            replaced: Set(replaced.values.flatMap(\.self)),
+            original: original
+        )
         let names = Names(entries: tagEntries)
         var result: [Data] = []
         for slot in slots {
             switch slot {
             case let .kept(index):
-                result.append(entries[index])
+                guard let change = others.changes[index] else {
+                    result.append(entries[index])
+                    continue
+                }
+                result += change.values.compactMap(\.self).map {
+                    Self.entry(tagEntries[index].listedName, $0)
+                }
+                result += change.renamed.map { Self.entry($0.name, $0.value) }
             case let .field(field):
                 let old = (replaced[field] ?? []).map { tagEntries[$0] }
                 result += Self.entries(
@@ -113,13 +127,22 @@ struct VorbisCommentBlock: Equatable, Sendable {
                     replacing: old,
                     names: names
                 )
-                .map { Data("\($0.name)=\($0.value)".utf8) }
+                .map { Self.entry($0.name, $0.value) }
             }
         }
+        result += others.added.map { Self.entry($0.name, $0.value) }
         return (
             VorbisCommentBlock(vendor: vendor, entries: result),
-            SoundTagEditing.vanishing(tagEntries, fields: changes)
+            SoundOtherTagsOutcome(
+                others,
+                vanishing: SoundTagEditing.vanishing(tagEntries, fields: changes)
+            )
         )
+    }
+
+    /// An entry's bytes.
+    private static func entry(_ name: String, _ value: String) -> Data {
+        Data("\(name)=\(value)".utf8)
     }
 
     /// The names new entries are written under: each field's own, in lower case where the file writes

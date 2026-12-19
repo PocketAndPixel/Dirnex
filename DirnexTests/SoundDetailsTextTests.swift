@@ -156,15 +156,25 @@ struct SoundDetailsTextTests {
             "2024-05-17", "Chamber Music", "A. Composer", "Made for Dirnex's tests",
             "2024 Example Records"
         ])
-        #expect(
-            controller.mediaTagTable?.entries == [MediaTagEntry(name: "ISRC", value: "XX0000000001")]
-        )
+        // A song that can be changed here has its other tags in the table that edits (Slice 14).
+        #expect(controller.soundEditor?.otherTags?.tags.original == [
+            MediaTagEntry(name: "ISRC", value: "XX0000000001")
+        ])
         let container = try #require(tabs.tabViewItems.last?.view)
         // A song that can be changed here shows its cover in the square that takes a new one (Slice 10).
         let covers = views(in: container).compactMap { ($0 as? SoundCoverWell)?.image }
         #expect(covers.map(\.size) == [NSSize(width: 16, height: 16)])
-        // The table under the rows takes no focus, so opening the tab leaves its pane at the top.
-        let tables = views(in: container).compactMap { $0 as? NSTableView }
+        #expect(views(in: container).count { $0 is NSTableView } == 1)
+    }
+
+    @Test(
+        "the read-only list of other tags takes no focus, so opening the tab leaves its pane at the top"
+    )
+    func readOnlyTable() throws {
+        let table = MediaTagTableController(
+            entries: [MediaTagEntry(name: "ISRC", value: "XX0000000001")]
+        )
+        let tables = views(in: table.makeView(width: 410)).compactMap { $0 as? NSTableView }
         #expect(tables.count == 1 && tables.allSatisfy(\.refusesFirstResponder))
     }
 

@@ -2,8 +2,9 @@ import AppKit
 import DirnexCore
 
 /// What the Audio tab lets a person change in a FLAC, MP3 or M4A song (PLAN.md §M46 ▸ Slice 6): the tags
-/// a player shows, and since Slice 10 the cover (``SoundCoverEditor``). The copyright, the publisher and
-/// every other tag stay rows, and the core leaves them as the file has them.
+/// a player shows, since Slice 10 the cover (``SoundCoverEditor``), and since Slice 14 the tags with no row
+/// of their own (``SoundOtherTagsEditor``). The copyright and the publisher stay rows, and the core leaves
+/// them as the file has them.
 ///
 /// It keeps the edit as a ``SoundMetadata`` beside the one read, and the sheet's one Save writes it
 /// (``AttributesController+SoundSave``). A field nobody touched keeps its value as read, so the core
@@ -25,12 +26,20 @@ final class SoundMetadataEditor: NSObject, NSTextFieldDelegate {
     private(set) var working: SoundMetadata
     /// Hears every change, for Save's state.
     var onChange: (() -> Void)? {
-        didSet { cover?.onChange = onChange }
+        didSet {
+            cover?.onChange = onChange
+            otherTags?.onChange = onChange
+        }
     }
 
     /// The song's cover, which Save writes with the tags.
     var cover: SoundCoverEditor? {
         didSet { cover?.onChange = onChange }
+    }
+
+    /// The song's other tags, which Save writes with the rest. `nil` where the core writes none.
+    var otherTags: SoundOtherTagsEditor? {
+        didSet { otherTags?.onChange = onChange }
     }
 
     let titleField = NSTextField.singleLine()
@@ -59,12 +68,13 @@ final class SoundMetadataEditor: NSObject, NSTextFieldDelegate {
 
     /// Whether Save has something of the song's to write.
     var hasChanges: Bool {
-        working.normalized != original.normalized || cover?.edit != nil
+        working.normalized != original.normalized || cover?.edit != nil || otherTags?.hasChanges == true
     }
 
-    /// Whether the edit can be written: both positions and the date in a form the tags hold.
+    /// Whether the edit can be written: both positions and the date in a form the tags hold, and every
+    /// other tag under a name they take.
     var isValid: Bool {
-        trackProblem == nil && discProblem == nil && dateIsValid
+        trackProblem == nil && discProblem == nil && dateIsValid && otherTags?.isValid != false
     }
 
     // MARK: - Rows

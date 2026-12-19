@@ -78,6 +78,26 @@ enum AttributeRow {
         return row([caption, control])
     }
 
+    static let glyphButtonWidth: CGFloat = 28
+
+    /// A square button that is only a symbol, for the row under a table (+, −). A glyph-only control is
+    /// silent to VoiceOver and has no room for prose, so the words live in the tooltip and the
+    /// accessibility label: every language's fuller phrasing fits both (docs/NOTES.md, the shortcut
+    /// recorder's pill).
+    static func glyphButton(_ symbol: String, label: String) -> NSButton {
+        let button = NSButton(
+            image: NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(),
+            target: nil,
+            action: nil
+        )
+        button.bezelStyle = .rounded
+        button.setButtonType(.momentaryPushIn)
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
+        button.widthAnchor.constraint(equalToConstant: glyphButtonWidth).isActive = true
+        return button
+    }
+
     /// A wrapping explanatory paragraph. Always width-constrained — a wrapping `NSTextField` with no
     /// width takes its *single-line* intrinsic width and overruns instead of wrapping.
     static func note(_ text: String, isWarning: Bool = false) -> NSView {

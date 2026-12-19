@@ -27,7 +27,8 @@ final class AttributesController: NSViewController {
     /// The Video tab's editing half, once a Matroska or WebM film has been read
     /// (``FilmMetadataEditor``). Save writes its edit first (``AttributesController+FilmSave``).
     var filmEditor: FilmMetadataEditor?
-    /// The Audio tab's other tags, once its file has been read (``AttributesController+Sound``).
+    /// The Audio tab's other tags, once a file whose tags cannot be changed here has been read
+    /// (``AttributesController+Sound``).
     var mediaTagTable: MediaTagTableController?
     /// The Audio tab's rows of tags, once its file has been read: what the tab says, for its tests.
     var soundFields: [SoundDetailsText.Field]?

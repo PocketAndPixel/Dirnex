@@ -23,41 +23,42 @@ import Foundation
 /// **The cover goes into `covr`** (`MP4Edit.editCover`, PLAN.md §M46 ▸ Slice 10), inside `moov`, so a
 /// cover added to a file whose `moov` comes first with no room moves the sound by its size.
 enum MP4MetadataWrite {
-    /// The plan for giving `file`, read from `source`, the tags `edited` and the cover `cover`, or `nil`
-    /// where they are its own, with the chunk offsets the file's sample tables should hold once written.
+    /// The plan for giving `file`, read from `source`, the tags `edited`, the cover `cover` and the other
+    /// tags `other`, or `nil` where they are its own, with the chunk offsets the file's sample tables should
+    /// hold once written.
     static func plan(
         _ edited: SoundMetadata,
         cover: SoundCoverEdit? = nil,
+        other: SoundOtherTags? = nil,
         file: MP4File,
         source: any RandomAccessByteSource
     ) throws -> (plan: SoundTagPlan, chunkOffsets: [UInt64])? {
         let original = file.tags
         let changes = edited.changes(from: SoundMetadata(original))
         let pictures = try SoundPictureChange(cover, pictures: original.pictures, source: source)
-        guard !changes.isEmpty || pictures != nil else { return nil }
+        let changesTags = !changes.isEmpty || other?.hasChanges == true
+        guard changesTags || pictures != nil else { return nil }
         try SoundTagLimits.check(edited)
-        let top = try topLevel(source)
-        guard !top.contains(where: { $0.type == "moof" }), top.count(where: { $0.type == "moov" }) == 1,
-              let moovIndex = top.firstIndex(where: { $0.type == "moov" })
-        else { throw SoundEditRefusal.unusualLayout }
-        let movie = top[moovIndex]
-        guard movie.end - movie.start <= moovLimit else { throw SoundEditRefusal.unusualLayout }
-        var moov = MP4Edit(
-            bytes: try [UInt8](source.read(at: movie.start, count: Int(movie.end - movie.start)))
-        )
-        guard moov.bytes.count == Int(movie.end - movie.start) else { throw SoundEditRefusal.unusualLayout }
+        let found = try movie(in: source)
+        var moov = found.moov
+        let movie = found.top[found.index]
         if let pictures {
             try moov.editCover(pictures, pictures: original.pictures, moovStart: movie.start)
         }
-        var vanishing: Set<String> = []
-        if !changes.isEmpty {
+        var others = SoundOtherTagsOutcome()
+        if changesTags {
             try refuseOtherForms(moov, changed: SoundTagEditing.builderFields(changes))
-            vanishing = try moov.editItems(edited.normalized, changes: changes, original: original)
+            others = try moov.editItems(
+                edited.normalized,
+                changes: changes,
+                other: other,
+                original: original
+            )
         }
         let delta = moov.bytes.count - Int(movie.end - movie.start)
         let oldMoov = try source.read(at: movie.start, count: Int(movie.end - movie.start))
         let oldOffsets = MP4Edit(bytes: [UInt8](oldMoov)).chunkOffsets()
-        let after = top[(moovIndex + 1)...]
+        let after = found.top[(found.index + 1)...]
         let replacement: SoundFileEdit.Replacement
         var offsets = oldOffsets
         if delta == 0 {
@@ -100,11 +101,39 @@ enum MP4MetadataWrite {
         let plan = SoundTagPlan(
             edit: SoundFileEdit([replacement], fileLength: source.length),
             expected: edited.normalized,
-            vanishing: vanishing,
+            other: others.expected,
+            vanishing: others.vanishing,
             pictures: pictures?.slots(count: original.pictures.count)
                 ?? SoundPictureSlot.unchanged(original.pictures.count)
         )
         return (plan, offsets)
+    }
+
+    /// The file's boxes, which of them is its `moov`, and that one read into memory.
+    private struct Movie {
+        let top: [TopBox]
+        let index: Int
+        let moov: MP4Edit
+    }
+
+    /// The `moov` of the file in `source`, refusing a file whose one this does not edit.
+    private static func movie(in source: any RandomAccessByteSource) throws -> Movie {
+        let top = try topLevel(source)
+        guard !top.contains(where: { $0.type == "moof" }), top.count(where: { $0.type == "moov" }) == 1,
+              let index = top.firstIndex(where: { $0.type == "moov" })
+        else { throw SoundEditRefusal.unusualLayout }
+        let length = top[index].end - top[index].start
+        guard length <= moovLimit else { throw SoundEditRefusal.unusualLayout }
+        let moov = MP4Edit(bytes: try [UInt8](source.read(at: top[index].start, count: Int(length))))
+        guard moov.bytes.count == Int(length) else { throw SoundEditRefusal.unusualLayout }
+        return Movie(top: top, index: index, moov: moov)
+    }
+
+    /// iTunes' items of the file in `source` as the reader sorts them.
+    static func tagEntries(in source: any RandomAccessByteSource) throws -> [SoundTagEntry] {
+        let moov = try movie(in: source).moov
+        var reader = MP4BoxReader(source: DataByteSource(Data(moov.bytes)))
+        return try moov.entries(moov.items(), reader: &reader)
     }
 
     /// The most of a `moov` read into memory: an audiobook of ten hours has six megabytes of sizes.
@@ -200,6 +229,7 @@ enum MP4MetadataWrite {
                 reread.tags,
                 expected: plan.expected,
                 original: original.tags,
+                other: plan.other,
                 vanishing: plan.vanishing,
                 pictures: plan.pictures
             )

@@ -28,7 +28,7 @@ struct MP4Metadata {
     ]
 
     /// Mp3tag's names for the items people write besides, the names a FLAC file's comments use.
-    private static let names: [String: String] = [
+    static let names: [String: String] = [
         "©lyr": "UNSYNCEDLYRICS", "©grp": "CONTENTGROUP", "tmpo": "BPM", "cpil": "COMPILATION",
         "pgap": "ITUNESGAPLESS", "soal": "ALBUMSORT", "soar": "ARTISTSORT", "sonm": "TITLESORT",
         "soaa": "ALBUMARTISTSORT", "soco": "COMPOSERSORT", "desc": "DESCRIPTION",

@@ -1863,9 +1863,75 @@ is not read as one, which ImageIO had never let hold. Nothing changes in the cod
 - **Checks:** both linters are clean, and the app suite passed (3 086, with `GestureWaitTests`' known
   issue). The core is unchanged since its pass.
 
-**Every slice of M46 has landed.** Left open in it: why the cover suites tipped
-the full app suite into waits that gave up (Slice 10, app pass), and Show in Maps, which Get Info's Image tab
-has and Quick View's Metadata tab does not.
+**Slice 14, other tags that can be edited.** Asked 2026-12-19 (Oleg), about an MP3 whose Audio tab listed a
+site's `WWW` and `ENCODEDBY`: change them, add new ones and take them away, in other formats too where it is
+possible. Slice 6's fields left "every other tag" as it was, in a read-only table.
+
+**Probed 2026-12-19**, on that song and on copies of the suite's fixtures:
+
+- **The two rows are a `WXXX` with no description and a `TENC`**, in a 2.3 tag with 4 KiB of padding. So a row
+  is not always a `TXXX`, and a changed one has to stay the frame it was.
+- **1 229 songs on the NAS share and this Mac** (1 157 FLAC, 72 MP3 and no M4A) list 390 other tags: ISRC, BPM,
+  a barcode, lyrics. Every one can be edited, none is flagged as it stands, and none reads as changed
+  untouched. An M4A was only tried as fixtures.
+- **The sound's hash is the same before and after** an edit of every kind in all three formats, and `ffprobe`
+  lists the tags as written.
+
+**Decided:** FLAC, MP3 and M4A, everything whose tags Dirnex already writes. A Matroska or WMA song, a film,
+and the Audio tab for several songs keep what they had.
+
+**Slice 14, core pass (2026-12-19).**
+
+- **The table's model** (`SoundOtherTags`): rows with the tag each one came from, what is wrong with one
+  (`problem(at:)`) and whether there is anything to save. An emptied value takes its tag away, as an emptied
+  field does. A row as the file has it stands whatever its name, so an odd one blocks no other change.
+- **A tag goes where its name has a place** (`BPM` in `TBPM` and `tmpo`), otherwise in a `TXXX`, an M4A's
+  freeform item or a FLAC comment under the name as typed. A changed one stays the entry it was: a comment
+  keeps its language, `tmpo` its two bytes. A value the place cannot hold, 120.5 for `tmpo` or an address
+  outside Latin-1 for a link frame, goes in the free one rather than being rounded or refused.
+- **Names a song cannot take**: one the tab shows as a field; in an MP3 or M4A one another row has; in a FLAC
+  one outside ASCII or with "=". A FLAC may repeat a name, since Vorbis comments do.
+- **It joins the one save** (`SoundMetadataSave.save(…, other:)`), so fields, cover and other tags are one
+  write, one read-back and one undo. The read-back refuses a list other than the one planned.
+
+**Slice 14, app pass (2026-12-19).** The table under Other tags is edited in place (`SoundOtherTagsEditor`),
+with + and − under it, and it shows for an editable song with no other tags too.
+
+- **Keys**: Tab goes from a name to its value, to the next tag and then to +. Space edits the selected tag and
+  Delete takes the selected ones away. In a cell, Return ends the edit and Escape puts the cell back; on the
+  table they are Save's and Cancel's, as elsewhere in Get Info.
+- **A value of several lines**, such as lyrics, is edited in a box under the table. ⌥Return or a pasted line
+  break in a cell moves the edit there.
+- **What is wrong is said beside + and −**, not under them, where the pane's fold hid it. Save is off
+  meanwhile.
+- **The pane no longer slides sideways** (`UprightClipView`): editing a cell had moved all of it 4 pt left.
+- **Strings**: 7, in the 14 languages.
+- **LOCATION-SUPPORT.md:** <sup>abe</sup>.
+- **Live, with real clicks and keys in a clone of the CI VM** (macOS 26.6.2, scroll bars always shown):
+  - An MP3, a FLAC and an M4A had tags changed, added and removed, with a name refused on the way, and were
+    saved. `ffprobe` read the new tags back, and ⌘Z gave each file its old bytes (`cmp`).
+  - In German the notes fit, the longest on two lines.
+  - Five faults came out there that the tests had passed over: the first click went into a cell with no tag
+    selected, Return in a cell also pressed Save, Escape kept what was typed, the note sat below the fold, and
+    the box came up half hidden. All are fixed. For the first, the rule has a test but the click itself only
+    the live comparison, with and without the fix in one build: a test's table never shows the fault.
+- **Not tried:** VoiceOver, a song on a share saved from the app, and any language but English and German.
+- **Negative controls**, in the app: the press rule, Escape, Return in a cell, the layout before the box takes
+  the focus, and the save without the tags each made their own test fail. In the core: the rule for `gnre`.
+- **Checks:** both linters are clean, and the core suite passed (6 890). The app suite passed (3 103, with
+  `GestureWaitTests`' known issue) one test at a time, as CI runs it. In parallel it passed once in four runs,
+  and the commit before this slice passed none of four (below). The live suites did not run, since no server
+  was up.
+
+**Every slice of M46 has landed.** Left open in it: Show in Maps, which Get Info's Image tab has and Quick
+View's Metadata tab does not, and why a parallel run of the app suite fails in waits that gave up. Slice 10
+blamed the two cover suites, but on 2026-12-20 the commit before Slice 14 failed four parallel runs of four,
+on a Mac that was not short of CPU. Three of them lost the host to an index out of range in
+`TransferDestinationTests.missingFolderIsMade`, as one run with the slice did in `SyncCompareAgainTests`.
+**A lead, not proven:** a `sample` of that host 36 s in showed seven threads of the user-initiated global
+queue asleep in `HeldComparison.prepare` and one in `BinServer.propfind`, each waiting for a test that needed
+the main actor, and `BlockingWork.run`, which the failed waits were waiting for, takes its threads from that
+queue.
 
 ### Still open
 

@@ -480,6 +480,10 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
       `NSSplitView Subview Frames BrowserPanesV2` is where to read the result, and it moved at once:
       a release at x 800 left 649.5, one 4.5 pt from the even split snapped to exactly 574.5, and one
       15.5 pt away left 589.5.
+  - **A test that makes a press the app's current event has to put another in its place.** Seen 2026-12-19:
+    `NSApp.currentEvent` stays as the last event taken from the queue, so the next test's table still saw a
+    `.leftMouseDown` and did not select its first row. It failed in two runs of three, by the order the
+    tests ran in. Post and take an `.applicationDefined` event in a `defer`, or ask the rule without an event.
   - **Turn off the fixture window's opening animation before showing it.** With the default
     animation, a posted x=380 arrived at x=379.582, and x=430 at x=430.601. With `.none`, the
     coordinates stayed exact. An `.alertPanel` animation amplified this into five failed drag tests
@@ -2814,6 +2818,12 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     `firstResponder` and calls `scrollToVisible` with an 8 pt margin for the focus ring. It traces a
     field editor back to its field, because the editor lives outside the document. Tables already
     scroll to their own selection and need none of this.
+    - **Following the focus can slide the pane sideways.** Seen 2026-12-19: editing a table's cell moved all of
+      Get Info's Audio tab 4 pt left, since `scrollToVisible` moves both ways and the margin reached past the
+      clip. `UprightClipView` holds x at 0 in `constrainBoundsRect`. A test has to scroll with
+      `scrollToVisible`: `NSClipView.scroll(to:)` skips `constrainBoundsRect`.
+    - **Lay the window out before focusing a view that has just been shown.** It is scrolled to where it is at
+      that moment, and Get Info's box for long values came up half under the fold.
 - **A search field that owns a list's key handling is one click away from being cut out of it.** The
   ⌘K palette routes ⎋, ⏎ and ↑/↓ through `control(_:doCommandBy:)`, which fires *only* while the
   field is first responder — and a stock `NSTableView` takes first responder in `mouseDown:`. So one
@@ -3316,6 +3326,22 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   - **Outline marks are too thin at two thirds of a 15 pt glyph.** Rendered beside filled ones at sidebar
     size, outlines at 8.5 pt read as smudges, and SFTP's `network` and WebDAV's `globe` were one shape.
 
+- **The first click on an editable cell can start the edit with no row selected.** Seen 2026-12-19 with real
+  clicks on Get Info's Other tags, a view-based table with editable text fields, the focus in another control
+  and nothing selected: the click went straight into the field, so − had no tag to work on. Every later click
+  behaved, selecting first. `validateProposedFirstResponder(_:for:)` cannot stop it: a log showed the click
+  never asked it (its one call in that press came from `-[NSCell resetCursorRect:inView:]`). Overriding
+  `hitTest` to answer the table for a press on an unselected row does (`OtherTagsTableView`).
+  - **A test does not show it.** That was macOS 26.6.2. In the test host on 27.2.1 the stock table answered
+    itself in all 12 combinations of focus, a window shown or not, and the event's location, so a test through
+    `hitTest` passed with the fix removed. The rule has a function of its own, which the test asks, and the
+    clicks were compared with and without the override in one build.
+  - **Selecting a row in code while a cell is being edited moves the edit** to the same column of the new row.
+    End the edit first, with `makeFirstResponder(table)`.
+  - **Return in a cell ends the edit and then goes on as a key equivalent**, so it can press the sheet's
+    default button too. Answer `insertNewline:` in `control(_:textView:doCommandBy:)`. Escape ends the edit
+    and keeps what was typed, so putting the old text back is the delegate's work (`cancelOperation:`).
+
 #### Reloading and the row model
 
 - **A background `reloadData` while an inline rename field is open destroys the edit.** An
@@ -3701,6 +3727,9 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     the hosting view promoted into the field's place. Override the container's
     `accessibilityChildren()` instead, and check by walking the tree in a test, not by reading the
     property: the property test passed while the running app had the extra element.
+- **`wraps = false` without `usesSingleLineMode` is a one-line cell that keeps line breaks.** Probed
+  2026-12-19: pasted line breaks stay in the field editor's text and ⌥Return inserts one, so a cell can notice
+  a value of several lines and hand it to a larger box, where single-line mode would have flattened it.
 - **A macOS 26 field's border is a 1 pt ring just *outside* its frame, at 9% opacity**, which is why
   it is so faint. Measured 2026-10-09: black at 9% in Light Mode, light gray at 9% in Dark Mode, the
   same for editable, read-only and disabled fields, and for secure and token fields (only the fill

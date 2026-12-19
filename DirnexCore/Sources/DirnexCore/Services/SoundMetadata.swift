@@ -161,6 +161,9 @@ public enum SoundEditRefusal: Error, Equatable, Sendable {
     case numberTooLarge
     /// A value longer than a tag field is given here, 64 KiB.
     case textTooLong
+    /// A tag added or renamed under a name these tags cannot hold it by: one Get Info shows as a field, one
+    /// another tag has, or one a FLAC file cannot spell (`SoundOtherTags.Problem`).
+    case unusualTagName
     /// A tag in a shape the writer leaves alone: ID3v2.2, an ID3v2 tag unsynchronised as a whole, with an
     /// extended header or a footer, or an MP4's tags kept where a film's are (QuickTime's keyed items or
     /// its old text atoms).

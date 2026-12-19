@@ -43,6 +43,11 @@ enum SoundSaveText {
                 localized: "A tag is too long to write: each is kept to 64 KB.",
                 comment: "A song's tags were not saved: a title, comment or other value over 64 KB."
             )
+        case .unusualTagName:
+            String(
+                localized: "An added or renamed tag has a name this song can’t keep it under.",
+                comment: "A song's tags were not saved: a tag's new name is one the file's tags cannot hold."
+            )
         case .unusualTag:
             String(
                 localized: "The song keeps its tags in a form Dirnex doesn’t write, so they are left as they are.",

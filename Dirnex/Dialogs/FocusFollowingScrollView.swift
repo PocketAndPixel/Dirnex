@@ -23,6 +23,16 @@ final class FocusFollowingScrollView: NSScrollView {
 
     private var responderObservation: NSKeyValueObservation?
 
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        contentView = UprightClipView()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         responderObservation = window?.observe(\.firstResponder) { [weak self] _, _ in
@@ -49,5 +59,18 @@ final class FocusFollowingScrollView: NSScrollView {
             return field
         }
         return responder as? NSView
+    }
+}
+
+/// A clip view that moves up and down only.
+///
+/// Get Info's tabs lay their rows out 4 pt wider than the tab view leaves them, all of it margin, and a
+/// pane that can move sideways by those 4 pt does: revealing a wide field with its margin, or a table
+/// starting the edit of a cell (seen live on the other tags), slid every row to the left.
+private final class UprightClipView: NSClipView {
+    override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
+        var rect = super.constrainBoundsRect(proposedBounds)
+        rect.origin.x = 0
+        return rect
     }
 }

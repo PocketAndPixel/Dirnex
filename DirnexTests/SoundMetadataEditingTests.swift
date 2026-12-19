@@ -286,8 +286,8 @@ struct SoundMetadataEditingWordsTests {
             .failed(.io(path: .local("/x"), code: EIO))
         ]
         let refusals: [SoundEditRefusal] = [
-            .countWithoutNumber, .numberTooLarge, .textTooLong, .unusualTag, .unusualLayout,
-            .tooLargeToWriteWhole
+            .countWithoutNumber, .numberTooLarge, .textTooLong, .unusualTagName, .unusualTag,
+            .unusualLayout, .tooLargeToWriteWhole
         ]
         let sentences = failures.map { SoundSaveText.sentence(for: $0, name: "song.flac") }
             + refusals.map { SoundSaveText.sentence(for: .refused($0), name: "song.flac") }

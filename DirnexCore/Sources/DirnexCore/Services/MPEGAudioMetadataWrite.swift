@@ -13,33 +13,35 @@ import Foundation
 /// **A cover goes into the ID3v2 tag** (`ID3v2TagEdit.coverPlace`, PLAN.md §M46 ▸ Slice 10): ID3v1 has no
 /// place for one.
 enum MPEGAudioMetadataWrite {
-    /// The plan for giving `file`, read from `source` with the tags `original`, the tags `edited` and the
-    /// cover `cover`, or `nil` where they are its own.
+    /// The plan for giving `file`, read from `source` with the tags `original`, the tags `edited`, the
+    /// cover `cover` and the other tags `other`, or `nil` where they are its own.
     static func plan(
         _ edited: SoundMetadata,
         cover: SoundCoverEdit? = nil,
+        other: SoundOtherTags? = nil,
         file: MPEGAudioFile,
         tags original: MediaTags,
         source: any RandomAccessByteSource
     ) throws -> SoundTagPlan? {
         let changes = edited.changes(from: SoundMetadata(original))
         let pictures = try SoundPictureChange(cover, pictures: original.pictures, source: source)
-        guard !changes.isEmpty || pictures != nil else { return nil }
+        guard !changes.isEmpty || pictures != nil || other?.hasChanges == true else { return nil }
         try SoundTagLimits.check(edited)
         var replacements: [SoundFileEdit.Replacement] = []
-        var vanishing: Set<String> = []
+        let others: SoundOtherTagsOutcome
         let stored = try ID3v2TagEdit(source: source)
         let isNew = stored == nil
         if let stored {
             guard let tag = try ID3v2Tag(source: source) else { throw SoundEditRefusal.unusualTag }
-            let (frames, names) = try stored.editedFrames(
+            let frames: Data
+            (frames, others) = try stored.editedFrames(
                 edited,
                 changes: changes,
+                other: other,
                 original: original,
                 tag: tag,
                 cover: pictures.map { try stored.coverPlace($0, pictures: original.pictures) }
             )
-            vanishing = names
             let rewritten = ID3v2TagEdit.tag(
                 version: stored.version,
                 flags: stored.flags,
@@ -60,6 +62,9 @@ enum MPEGAudioMetadataWrite {
                     version: 3
                 )
             }
+            let added = try SoundOtherTagsPlan(other, entries: [], replaced: [], original: original)
+            for tag in added.added { frames += ID3v2TagEdit.frame(for: tag, version: 3) }
+            others = SoundOtherTagsOutcome(added, vanishing: [])
             if let cover = pictures?.added { frames += ID3v2TagEdit.pictureFrame(cover, version: 3) }
             if !frames.isEmpty {
                 let tag = ID3v2TagEdit.tag(version: 3, flags: 0, frames: frames, length: nil)
@@ -79,7 +84,8 @@ enum MPEGAudioMetadataWrite {
         return SoundTagPlan(
             edit: SoundFileEdit(replacements, fileLength: source.length),
             expected: expected(edited, written: written),
-            vanishing: vanishing,
+            other: others.expected,
+            vanishing: others.vanishing,
             pictures: pictures?.slots(count: original.pictures.count)
                 ?? SoundPictureSlot.unchanged(original.pictures.count)
         )
@@ -121,6 +127,7 @@ enum MPEGAudioMetadataWrite {
             reread.tags(),
             expected: plan.expected,
             original: tags,
+            other: plan.other,
             vanishing: plan.vanishing,
             pictures: plan.pictures
         )

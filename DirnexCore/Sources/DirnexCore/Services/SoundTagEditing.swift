@@ -9,12 +9,21 @@ struct SoundTagEntry: Equatable, Sendable {
     var values: [String]
     /// The name the reader lists it under in `MediaTags.other`.
     var listedName: String
+    /// Whether the reader lists it after every other entry, wherever it stands: an M4A's `©enc`.
+    var isListedLast = false
 
-    init(field: MediaTagsBuilder.Field?, rank: Int = 0, values: [String], listedName: String) {
+    init(
+        field: MediaTagsBuilder.Field?,
+        rank: Int = 0,
+        values: [String],
+        listedName: String,
+        isListedLast: Bool = false
+    ) {
         self.field = field
         self.rank = rank
         self.values = values
         self.listedName = listedName
+        self.isListedLast = isListedLast
     }
 }
 
@@ -190,11 +199,13 @@ enum SoundTagEditing {
     /// Whether `reread`, the tags the reader finds in the file once written, read as `expected` in the
     /// fields an edit makes, and as `original` in everything else: the copyright, the label, the pictures
     /// in the order `pictures` gives, each kept one as it was and a new cover as written, and the other
-    /// tags, of which only those named in `vanishing` may be gone and none may be new.
+    /// tags, `other` where an edit changed them (PLAN.md §M46 ▸ Slice 14), of which only those named in
+    /// `vanishing` may be gone and none may be new.
     static func readsAsEdited(
         _ reread: MediaTags,
         expected: SoundMetadata,
         original: MediaTags,
+        other: [MediaTagEntry]? = nil,
         vanishing: Set<String>,
         pictures: [SoundPictureSlot]
     ) -> Bool {
@@ -203,7 +214,7 @@ enum SoundTagEditing {
               picturesRead(reread.pictures, as: pictures, original: original.pictures)
         else { return false }
         var remaining = reread.other[...]
-        for entry in original.other {
+        for entry in other ?? original.other {
             if remaining.first == entry {
                 remaining = remaining.dropFirst()
             } else if !vanishing.contains(entry.name) {

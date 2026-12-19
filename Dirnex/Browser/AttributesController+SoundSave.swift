@@ -1,8 +1,8 @@
 import AppKit
 import DirnexCore
 
-/// Save, when the Audio tab changed a FLAC, MP3 or M4A song's tags (PLAN.md §M46 ▸ Slice 6) or its cover
-/// (Slice 10), both in one write.
+/// Save, when the Audio tab changed a FLAC, MP3 or M4A song's tags (PLAN.md §M46 ▸ Slice 6), its cover
+/// (Slice 10) or its other tags (Slice 14), all in one write.
 ///
 /// **The song first, then the attributes**, as a film's and a photo's: the song's write moves the
 /// modification date, as any write does (Oleg, 2026-12-16), and a Modified date the panel set goes over
@@ -19,6 +19,7 @@ extension AttributesController {
         saveButton?.isEnabled = false
         let edited = editor.working
         let cover = editor.cover?.edit
+        let other = editor.otherTags?.tags
         let path = editor.path
         let witness = editor.witness
         let undoCopy = metadataUndoCopy
@@ -27,6 +28,7 @@ extension AttributesController {
                 SoundMetadataSave.save(
                     edited,
                     cover: cover,
+                    other: other,
                     toFileAt: path,
                     expecting: witness,
                     undoCopy: undoCopy?()

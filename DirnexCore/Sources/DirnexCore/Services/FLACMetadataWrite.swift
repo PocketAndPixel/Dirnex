@@ -6,6 +6,9 @@ struct SoundTagPlan: Sendable {
     let edit: SoundFileEdit
     /// The fields as the reader should find them: the edit, as the form keeps it.
     let expected: SoundMetadata
+    /// The other tags as the reader should find them, `nil` where the edit leaves them alone (PLAN.md §M46 ▸
+    /// Slice 14).
+    var other: [MediaTagEntry]?
     /// The names that may leave the other tags (`SoundTagEditing.vanishing`).
     let vanishing: Set<String>
     /// The pictures as the reader should find them, in order (PLAN.md §M46 ▸ Slice 10).
@@ -48,34 +51,39 @@ enum FLACMetadataWrite {
         var body: Data
     }
 
-    /// The plan for giving `file`, read from `source`, the tags `edited` and the cover `cover`, or `nil`
-    /// where they are its own.
+    /// The plan for giving `file`, read from `source`, the tags `edited`, the cover `cover` and the other
+    /// tags `other`, or `nil` where they are its own.
     static func plan(
         _ edited: SoundMetadata,
         cover: SoundCoverEdit? = nil,
+        other: SoundOtherTags? = nil,
         file: FLACFile,
         source: any RandomAccessByteSource
     ) throws -> SoundTagPlan? {
         let original = file.tags
         let changes = edited.changes(from: SoundMetadata(original))
         let pictures = try SoundPictureChange(cover, pictures: original.pictures, source: source)
-        guard !changes.isEmpty || pictures != nil else { return nil }
+        let changesTags = !changes.isEmpty || other?.hasChanges == true
+        guard changesTags || pictures != nil else { return nil }
         try SoundTagLimits.check(edited)
-        let regionStart = try (ID3v2Tag.length(at: 0, in: source) ?? 0) + 4
-        let region = try source.read(at: regionStart, count: Int(file.audioStart - regionStart))
-        guard UInt64(region.count) == file.audioStart - regionStart else { throw FLACError.damaged }
+        let (regionStart, region) = try region(of: file, source: source)
         var items = try Self.items(in: region)
         // Found before the comments change, since the blocks' places are the file's as read.
         let removed = try pictures.flatMap {
             try Self.removedBlock($0, items: items, pictures: original.pictures, at: regionStart)
         }
         let commentIndex = items.firstIndex { $0.type == Block.comment }
-        var vanishing: Set<String> = []
-        if !changes.isEmpty {
+        var others = SoundOtherTagsOutcome()
+        if changesTags {
             let block = commentIndex.flatMap { VorbisCommentBlock(items[$0].body) }
                 ?? VorbisCommentBlock(vendor: Data(), entries: [])
-            let (comments, names) = block.edited(edited, changes: changes, original: original)
-            vanishing = names
+            let comments: VorbisCommentBlock
+            (comments, others) = try block.edited(
+                edited,
+                changes: changes,
+                other: other,
+                original: original
+            )
             let body = comments.encoded
             guard body.count <= 0xFF_FFFF else { throw SoundEditRefusal.textTooLong }
             if let commentIndex {
@@ -94,10 +102,33 @@ enum FLACMetadataWrite {
         return SoundTagPlan(
             edit: edit,
             expected: edited.normalized,
-            vanishing: vanishing,
+            other: others.expected,
+            vanishing: others.vanishing,
             pictures: pictures?.slots(count: original.pictures.count)
                 ?? SoundPictureSlot.unchanged(original.pictures.count)
         )
+    }
+
+    /// The bytes of the file's metadata blocks, and where they start.
+    private static func region(
+        of file: FLACFile,
+        source: any RandomAccessByteSource
+    ) throws -> (start: UInt64, bytes: Data) {
+        let start = try (ID3v2Tag.length(at: 0, in: source) ?? 0) + 4
+        let region = try source.read(at: start, count: Int(file.audioStart - start))
+        guard UInt64(region.count) == file.audioStart - start else { throw FLACError.damaged }
+        return (start, region)
+    }
+
+    /// The entries of `file`'s comment block as the reader sorts them, none where it has no such block.
+    static func tagEntries(
+        _ file: FLACFile,
+        source: any RandomAccessByteSource
+    ) throws -> [SoundTagEntry] {
+        let items = try items(in: region(of: file, source: source).bytes)
+        guard let comments = items.first(where: { $0.type == Block.comment }) else { return [] }
+        guard let block = VorbisCommentBlock(comments.body) else { throw FLACError.damaged }
+        return block.tagEntries()
     }
 
     /// The blocks in `region`, every metadata block from the first to the one marked last.
@@ -219,6 +250,7 @@ enum FLACMetadataWrite {
                 reread.tags,
                 expected: plan.expected,
                 original: original.tags,
+                other: plan.other,
                 vanishing: plan.vanishing,
                 pictures: plan.pictures
             )

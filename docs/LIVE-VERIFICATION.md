@@ -189,6 +189,9 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     image has assessment disabled, so `build/live-copy`'s ad-hoc build and the Developer ID release
     both opened from `/tmp` with nothing to answer. A tool compiled there before a `tart stop` was
     gone after the next boot, and `tart exec` answered 125.
+  - **A posted click after a posted ⌘ key can arrive as a ⌘-click.** Seen 2026-12-19: after ⌘I, clicks on a
+    table's rows added to the selection and took rows out of it, which read as a fault in the table. Post from
+    a `CGEventSource(stateID: .privateState)` and set `flags` on every mouse event.
   - **A menu Dirnex opened from the keyboard ignored a posted click on its item.** ⌃T's menu stayed
     up after the click; a posted Down and Return chose the item. Finder's context menu, opened by a
     posted right-click, did take a posted click.

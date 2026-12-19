@@ -57,34 +57,53 @@ struct MP4Edit {
 
     // MARK: - Items
 
-    /// Writes `edited`'s changed fields into iTunes' items, making `udta`, `meta` and `ilst` where the file
-    /// has none, and answers the names that may leave the other tags.
+    /// iTunes' items, `moov/udta/meta/ilst`, none where the file has none.
+    func items() -> [Box] {
+        var box = children(of: nil).first { $0.type == "udta" }
+        for type in ["meta", "ilst"] { box = box.flatMap { children(of: $0).first { $0.type == type } } }
+        return box.map { children(of: $0) } ?? []
+    }
+
+    /// Writes `edited`'s changed fields and the other tags `other` into iTunes' items, making `udta`, `meta`
+    /// and `ilst` where the file has none, and answers how the other tags should read.
     mutating func editItems(
         _ edited: SoundMetadata,
         changes: Set<SoundMetadata.Field>,
+        other: SoundOtherTags? = nil,
         original: MediaTags
-    ) throws -> Set<String> {
+    ) throws -> SoundOtherTagsOutcome {
         let userData = children(of: nil).first { $0.type == "udta" }
         let meta = userData.flatMap { children(of: $0).first { $0.type == "meta" } }
         let list = meta.flatMap { children(of: $0).first { $0.type == "ilst" } }
         let items = list.map { children(of: $0) } ?? []
         var reader = MP4BoxReader(source: DataByteSource(Data(bytes)))
-        let entries = try items.map { try entry($0, reader: &reader) }
+        let entries = try entries(items, reader: &reader)
         let (slots, replaced) = SoundTagEditing.layout(
             entries,
             edited: edited,
             changes: changes,
             original: original
         )
+        let others = try SoundOtherTagsPlan(
+            other,
+            entries: entries,
+            replaced: Set(replaced.values.flatMap(\.self)),
+            original: original
+        )
         var body: [UInt8] = []
         for slot in slots {
             switch slot {
             case let .kept(index):
-                body += bytes[items[index].start..<items[index].end]
+                if let change = others.changes[index] {
+                    body += try rewritten(items[index], entry: entries[index], change: change)
+                } else {
+                    body += bytes[items[index].start..<items[index].end]
+                }
             case let .field(field):
                 body += try Self.item(for: field, edited: edited)
             }
         }
+        body += others.added.flatMap(Self.item)
         let newList = Self.box("ilst", body).bytes
         if let list, let meta, let userData {
             try replaceList(list, in: meta, with: newList, ancestors: [root, userData, meta])
@@ -102,7 +121,10 @@ struct MP4Edit {
                 ancestors: [root]
             )
         }
-        return SoundTagEditing.vanishing(entries, fields: changes)
+        return SoundOtherTagsOutcome(
+            others,
+            vanishing: SoundTagEditing.vanishing(entries, fields: changes)
+        )
     }
 
     /// `ilst` replaced by `newList`, a `free` box straight after it taking up the difference where it can,
@@ -126,11 +148,16 @@ struct MP4Edit {
         try splice(list.start..<list.end, with: newList, ancestors: ancestors)
     }
 
-    /// An item as the reader sorts it, read alone through the reader's own `readItem`.
-    private func entry(_ item: Box, reader: inout MP4BoxReader) throws -> SoundTagEntry {
+    /// An item as the reader sorts it, read alone through the reader's own `readItem`, under the name `type`
+    /// where given.
+    func entry(
+        _ item: Box,
+        as type: String? = nil,
+        reader: inout MP4BoxReader
+    ) throws -> SoundTagEntry {
         var metadata = MP4Metadata()
         try metadata.readItem(
-            MP4Box(type: item.type, body: UInt64(item.bodyStart)..<UInt64(item.end)),
+            MP4Box(type: type ?? item.type, body: UInt64(item.bodyStart)..<UInt64(item.end)),
             reader: &reader
         )
         if let first = metadata.builder.added.first {
@@ -234,9 +261,11 @@ struct MP4Edit {
             }
         }
     }
+}
 
-    // MARK: - Chunk offsets
+// MARK: - Chunk offsets
 
+extension MP4Edit {
     /// Every chunk offset in every track's `stco` or `co64`, in the order the tracks and their tables have
     /// them.
     func chunkOffsets() -> [UInt64] {

@@ -32,9 +32,9 @@ struct QuickViewDetailsRead: Sendable {
             details = .film(read.details)
             isEditable = read.editing != nil
         case .sound:
-            let read = try SoundRead(url: url, editable: true)
+            let read = try SoundRead(url: url, editable: false)
             details = .sound(read.details, cover: read.cover)
-            isEditable = read.editing != nil
+            isEditable = SoundMetadataSave.canEdit(fileAt: url.path)
         case .photo:
             let read = try PhotoRead(url: url, editable: true)
             details = .photo(read.details)

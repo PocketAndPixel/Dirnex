@@ -40,30 +40,58 @@ extension SoundMetadataSave {
             }
         }
 
+        /// The other tags as Get Info's table edits them (PLAN.md §M46 ▸ Slice 14), or `nil` where this does
+        /// not write them: an ID3 tag in a shape the writer leaves alone, or an M4A that keeps some where a
+        /// film does. `source` is the file the song was read from.
+        func otherTags(source: any RandomAccessByteSource) -> SoundOtherTags? {
+            let entries: [SoundTagEntry]?
+            let form: SoundOtherTags.Form
+            switch self {
+            case let .flac(file):
+                form = .vorbis
+                entries = try? FLACMetadataWrite.tagEntries(file, source: source)
+            case .mpegAudio:
+                form = .id3
+                entries = try? ID3v2TagEdit.tagEntries(in: source)
+            case .mpeg4:
+                form = .mpeg4
+                entries = try? MP4MetadataWrite.tagEntries(in: source)
+            }
+            return entries.flatMap { SoundTagEditing.otherTags($0, form: form, original: tags) }
+        }
+
         func plan(
             _ edited: SoundMetadata,
             cover: SoundCoverEdit? = nil,
+            other: SoundOtherTags? = nil,
             source: any RandomAccessByteSource
         ) throws -> (plan: SoundTagPlan, chunkOffsets: [UInt64]?)? {
             switch self {
             case let .flac(file):
-                try FLACMetadataWrite.plan(edited, cover: cover, file: file, source: source).map { (
-                    $0,
-                    nil
-                ) }
+                try FLACMetadataWrite.plan(
+                    edited,
+                    cover: cover,
+                    other: other,
+                    file: file,
+                    source: source
+                ).map { ($0, nil) }
             case let .mpegAudio(file, tags, _):
                 try MPEGAudioMetadataWrite.plan(
                     edited,
                     cover: cover,
+                    other: other,
                     file: file,
                     tags: tags,
                     source: source
                 ).map { ($0, nil) }
             case let .mpeg4(file):
-                try MP4MetadataWrite.plan(edited, cover: cover, file: file, source: source).map { (
-                    $0.plan,
-                    $0.chunkOffsets
-                ) }
+                try MP4MetadataWrite.plan(
+                    edited,
+                    cover: cover,
+                    other: other,
+                    file: file,
+                    source: source
+                ).map { ($0.plan, $0.chunkOffsets) }
             }
         }
 

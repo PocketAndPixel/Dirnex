@@ -161,19 +161,9 @@ final class AccessControlTableController: NSObject {
     }
 
     private func button(_ symbol: String, action: Selector, label: String) -> NSButton {
-        let button = NSButton(
-            image: NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(),
-            target: self,
-            action: action
-        )
-        button.bezelStyle = .rounded
-        button.setButtonType(.momentaryPushIn)
-        // A glyph-only control is silent to VoiceOver and has no room for prose, so the words live in
-        // the tooltip and the accessibility label — every language's fuller phrasing fits both
-        // (docs/NOTES.md — the shortcut recorder's pill).
-        button.toolTip = label
-        button.setAccessibilityLabel(label)
-        button.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        let button = AttributeRow.glyphButton(symbol, label: label)
+        button.target = self
+        button.action = action
         return button
     }
 

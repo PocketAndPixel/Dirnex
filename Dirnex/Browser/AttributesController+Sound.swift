@@ -2,7 +2,8 @@ import AppKit
 import DirnexCore
 
 /// The Audio tab: a song's tags, its cover and its sound, read from its own headers (PLAN.md §M46 ▸
-/// Slice 2), and a FLAC, MP3 or M4A song's tags as fields (Slice 6, ``SoundMetadataEditor``).
+/// Slice 2), and a FLAC, MP3 or M4A song's tags as fields (Slice 6, ``SoundMetadataEditor``), the ones
+/// with no row of their own in a table that edits (Slice 14, ``SoundOtherTagsEditor``).
 ///
 /// The Video tab's sibling, on its terms (``AttributesController+Media``): last, so ⌘1 to ⌘4 keep the
 /// four every item has; offered by the name and filled once the read is done; and never for a cloud
@@ -98,20 +99,31 @@ extension AttributesController {
         }
         rows += makeProvenanceRows(details, includesTitle: false)
 
-        if !details.tags.other.isEmpty {
-            let table = MediaTagTableController(entries: details.tags.other)
-            mediaTagTable = table
+        if let table = makeOtherTags(read) {
             rows.append(AttributeRow.make(
                 label: String(
                     localized: "Other tags:",
                     comment: "Get Info's Audio tab: the list of the tags that have no row of their own (ISRC, BPM)."
                 ),
-                view: table.makeView(
-                    width: AttributesControllerLayout.noteWidth - AttributeRow.labelWidth - 8
-                )
+                view: table
             ))
         }
         return AttributeRow.pane(rows, width: Self.contentWidth)
+    }
+
+    /// The tags with no row of their own: a table that edits for a song whose tags can be changed here, one
+    /// with none included, so there is a place to add them; else the list as read, `nil` for none.
+    private func makeOtherTags(_ read: SoundRead) -> NSView? {
+        let width = AttributesControllerLayout.noteWidth - AttributeRow.labelWidth - 8
+        if let tags = read.editing?.otherTags {
+            let editor = SoundOtherTagsEditor(tags)
+            soundEditor?.otherTags = editor
+            return editor.makeView(width: width)
+        }
+        guard !read.details.tags.other.isEmpty else { return nil }
+        let table = MediaTagTableController(entries: read.details.tags.other)
+        mediaTagTable = table
+        return table.makeView(width: width)
     }
 
     /// A row of the tab, its value on one line with the whole of it in the tooltip.
@@ -140,7 +152,7 @@ extension AttributesController {
 
 /// What the Audio tab reads off the main thread: the details, the bytes of the picture it shows, and for a
 /// song that can be changed here, its tags as the editor starts from. Quick View's Metadata tab reads a
-/// song through it too (PLAN.md §M46 ▸ Slice 12).
+/// song through it too, as one that cannot be (PLAN.md §M46 ▸ Slice 12).
 struct SoundRead: Sendable {
     /// A cover bigger than this is not read for a 128-point square.
     static let coverLimit: UInt64 = 16 << 20
@@ -151,6 +163,9 @@ struct SoundRead: Sendable {
         let witness: ArchiveUndoWitness?
         /// Whether the song holds a picture, which Remove Cover takes away.
         let hasPictures: Bool
+        /// The tags with no row of their own, `nil` where the song keeps them in a form the core does not
+        /// write.
+        let otherTags: SoundOtherTags?
     }
 
     let details: MediaDetails
@@ -168,7 +183,8 @@ struct SoundRead: Sendable {
             ? Editing(
                 metadata: SoundMetadata(details.tags),
                 witness: witness,
-                hasPictures: !details.tags.pictures.isEmpty
+                hasPictures: !details.tags.pictures.isEmpty,
+                otherTags: SoundMetadataSave.otherTags(fileAt: url.path)
             )
             : nil
         afterRemoval = editing == nil

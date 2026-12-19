@@ -179,6 +179,15 @@ struct MediaTagsBuilder {
 
     /// The tags, every field from its best-ranked name, and every other entry in order.
     func build() -> MediaTags {
+        settled().tags
+    }
+
+    /// The entries of ``added`` the tags list among the others, by their index (PLAN.md §M46 ▸ Slice 14).
+    func listed() -> [Int] {
+        settled().listed
+    }
+
+    private func settled() -> (tags: MediaTags, listed: [Int]) {
         var tags = MediaTags()
         var chosen: [Field: (rank: Int, values: [String])] = [:]
         for (field, list) in candidates {
@@ -205,21 +214,18 @@ struct MediaTagsBuilder {
         tags.discNumber = disc?.number
         tags.discCount = disc?.count ?? chosen[.discCount]?.values.first.flatMap(Self.integer)
         tags.pictures = pictures
-        tags.other = order.compactMap { entry in
-            guard let field = entry.field else { return MediaTagEntry(
-                name: entry.name,
-                value: entry.value
-            ) }
-            return !entry.isListedUnused || Self.isShown(
+        let listed = order.indices.filter { index in
+            let entry = order[index]
+            guard let field = entry.field else { return true }
+            return entry.isListedUnused && !Self.isShown(
                 entry,
                 field: field,
                 chosen: chosen,
                 tags: tags
             )
-                ? nil
-                : MediaTagEntry(name: entry.name, value: entry.value)
         }
-        return tags
+        tags.other = listed.map { MediaTagEntry(name: order[$0].name, value: order[$0].value) }
+        return (tags, listed)
     }
 
     /// Whether `entry` is already in the field it was offered to: one of the winning values, a

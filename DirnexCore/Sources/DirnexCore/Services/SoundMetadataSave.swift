@@ -50,7 +50,17 @@ public enum SoundMetadataSave {
         return (try? Song(source: source)) != nil
     }
 
-    /// Saves `edited`, and `cover` where given (PLAN.md §M46 ▸ Slice 10), into the file at `path`.
+    /// The other tags of the song at `path` as Get Info's table edits them (PLAN.md §M46 ▸ Slice 14), or
+    /// `nil` where the file is no song this saves into or keeps them in a form it does not write.
+    public static func otherTags(fileAt path: String) -> SoundOtherTags? {
+        guard let source = try? FileByteSource(url: URL(fileURLWithPath: path)),
+              let song = try? Song(source: source)
+        else { return nil }
+        return song.otherTags(source: source)
+    }
+
+    /// Saves `edited`, `cover` where given (PLAN.md §M46 ▸ Slice 10) and the other tags `other` where given
+    /// (Slice 14), into the file at `path`.
     /// `witness` is the file as it was read, `nil` to skip that check. `undoCopy` says where the old bytes
     /// are kept when the edit is too large to journal, `nil` for a save whose large edit cannot be undone.
     /// `journalLimit` is the most the edit may journal as patches, ``journalLimit`` where `nil`; a batch
@@ -59,6 +69,7 @@ public enum SoundMetadataSave {
     public static func save(
         _ edited: SoundMetadata,
         cover: SoundCoverEdit? = nil,
+        other: SoundOtherTags? = nil,
         toFileAt path: String,
         expecting witness: ArchiveUndoWitness?,
         undoCopy: ComparedFileSave.UndoCopy?,
@@ -67,6 +78,7 @@ public enum SoundMetadataSave {
         save(
             edited,
             cover: cover,
+            other: other,
             toFileAt: path,
             expecting: witness,
             undoCopy: undoCopy,
@@ -79,6 +91,7 @@ public enum SoundMetadataSave {
     static func save(
         _ edited: SoundMetadata,
         cover: SoundCoverEdit? = nil,
+        other: SoundOtherTags? = nil,
         toFileAt path: String,
         expecting witness: ArchiveUndoWitness?,
         undoCopy: ComparedFileSave.UndoCopy?,
@@ -94,7 +107,7 @@ public enum SoundMetadataSave {
             else { return .failure(.unreadable) }
             let planned: (plan: SoundTagPlan, chunkOffsets: [UInt64]?)?
             do {
-                planned = try song.plan(edited, cover: cover, source: source)
+                planned = try song.plan(edited, cover: cover, other: other, source: source)
             } catch let refusal as SoundEditRefusal {
                 return .failure(.refused(refusal))
             } catch {

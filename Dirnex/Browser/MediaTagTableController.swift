@@ -2,7 +2,9 @@ import AppKit
 import DirnexCore
 
 /// The Audio tab's list of the tags it has no row for (PLAN.md §M46 ▸ Slice 2): ISRC, BPM, a ripper's
-/// checksums, lyrics. A name and a value a row, under the names a tagger shows them by.
+/// checksums, lyrics. A name and a value a row, under the names a tagger shows them by. It is for a song
+/// whose tags the core does not write; one it does has them in a table that edits
+/// (``SoundOtherTagsEditor``).
 ///
 /// No header, since the caption beside the table says what it is, and each cell's tooltip is the
 /// whole of it: a lyric is one line here and many in the tooltip.
