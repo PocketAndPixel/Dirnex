@@ -30,13 +30,14 @@ extension QuickViewPreviewView {
     /// Which of Get Info's readers a file Quick View can show beside its metadata goes to: a film, a
     /// song, a picture or a PDF, by its name as Get Info goes by it (PLAN.md §M46 ▸ Slice 12). Only a
     /// file on this disk with its bytes here: a cloud placeholder's are not, and reading its headers
-    /// would download it because the cursor passed over the row.
+    /// would download it because the cursor passed over the row. So a `.gpr`'s bytes, which say whether it
+    /// is GoPro's (Slice 13), are read only after the placeholder is turned away.
     static func detailsKind(of url: URL) -> FileDetailsKind? {
-        guard let kind = FileDetailsKind.of(fileNamed: url.lastPathComponent) else { return nil }
+        guard FileDetailsKind.of(fileNamed: url.lastPathComponent) != nil else { return nil }
         var info = stat()
         guard stat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
               info.st_flags & UInt32(SF_DATALESS) == 0
         else { return nil }
-        return kind
+        return FileDetailsKind.of(fileAt: url)
     }
 }

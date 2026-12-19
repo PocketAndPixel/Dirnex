@@ -21,12 +21,13 @@ extension AttributesController {
     var offersFilmTab: Bool { detailsKind == .film }
 
     /// Which of the Video, Audio, Image and PDF tabs the item gets, if any: a file of a name a reader
-    /// here knows, not a link to one and not a cloud placeholder (``FileDetailsKind``).
+    /// here knows, not a link to one and not a cloud placeholder (``FileDetailsKind``). A `.gpr` is read
+    /// for its first four bytes, the placeholder already turned away.
     var detailsKind: FileDetailsKind? {
         guard snapshot.entry.kind == .file, !snapshot.entry.isDataless, !snapshot.isSymlink else {
             return nil
         }
-        return FileDetailsKind.of(fileNamed: snapshot.entry.name)
+        return FileDetailsKind.of(fileAt: URL(fileURLWithPath: snapshot.entry.path.path))
     }
 
     /// The tab's content: a note while the headers are read, then the film's facts and its tracks.

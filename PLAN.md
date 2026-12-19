@@ -1825,7 +1825,45 @@ The app is untouched.
 caption, as it is written, for a GPR and a JPEG alike. This replaces Slice 3's rule that a GoPro's file name
 is not read as one, which ImageIO had never let hold. Nothing changes in the code but the reader's comment.
 
-**Slices 1 to 12 of M46 have landed, and Slice 13's core pass.** Left open in it: why the cover suites tipped
+**Slice 13, app pass (2026-12-19).** Get Info gives a GoPro RAW its Image tab, and Quick View its "1 Media ·
+2 Metadata", read-only, with the "Get Info" link.
+
+- **One question for both** (`FileDetailsKind.of(fileAt:)`). `of(fileNamed:)` now names a `.gpr` a picture,
+  as it might be, and `of(fileAt:)` reads a `.gpr`'s first four bytes through the core's
+  `GoProRAW.isGoProRAW(fileAt:)`. No other file is read. Get Info's tab, the pane's link and Quick View's
+  styles all ask `of(fileAt:)`. Quick View asks the name first and the bytes only once a cloud placeholder
+  is turned away, so no download starts when the cursor passes over a placeholder's row.
+- **Quick View's own GoPro check** (`QuickViewPreviewView.isGoProRAW`) keeps its placeholder rule and asks
+  the core for the rest, so a named pipe called `.gpr` no longer hangs the preview.
+- **LOCATION-SUPPORT.md:** <sup>abb</sup> names the GoPro RAW and the Gerber file.
+- **Tests:** `GoProRAWDetailsTests` (4): which `.gpr` files are pictures, on made-up files (a GoPro head in
+  either case, a Gerber file, an empty file, a folder); Get Info's five tabs against four; the pane's link;
+  and the real HERO7 file where the RAW suite's is on this Mac, read in both tabs, with its size, camera
+  and exposure, read-only. `PhotoDetailsTextTests` holds the two new `ImageIOKey` spellings to ImageIO's
+  constants.
+- **The first run of the real file's test failed on its own literal.** It looked for "f/2.8", and the
+  test host follows the developer's language, which writes "f/2,8". It now takes the words from the tab's
+  own formatter.
+- **Negative controls:** each of two made exactly its tests fail: `.gpr` taken out of the name rule
+  (every test of the four, the real file's included), and the byte check taken out (the Gerber, empty-file
+  and folder cases, Get Info's four tabs and the link).
+- **Live, in `build/live-copy`**, on the HERO7 file and a Gerber text file copied into a git-ignored
+  folder, with the cloud rows held back by a temporary env-gated line, since removed:
+  - Get Info on the GPR had five tabs. Image showed the caption as written, the date taken, the camera, the
+    exposure, the focal length with its equivalent, 4000 × 3000 · 12.0 MP and the firmware, with no field
+    to edit.
+  - Quick View showed "1 Media · 2 Metadata": Metadata gave the same rows under a "Get Info" link, and
+    Media the photograph through the decoder.
+  - The Gerber file showed as text in Quick View, with no styles, and Get Info gave it four tabs.
+  - No permission prompt in the log. The copy's launch emptied the archive-undo store and the remote
+    preview cache, as LIVE-VERIFICATION.md warns, and both were put back from copies made first. The
+    copy's domain was deleted, and the shared domain was unchanged by content.
+- **Not tried:** a GPR with a place (neither file has one), a cloud placeholder named `.gpr`, a GPR on a
+  share, and any language but English on screen.
+- **Checks:** both linters are clean, and the app suite passed (3 086, with `GestureWaitTests`' known
+  issue). The core is unchanged since its pass.
+
+**Every slice of M46 has landed.** Left open in it: why the cover suites tipped
 the full app suite into waits that gave up (Slice 10, app pass), and Show in Maps, which Get Info's Image tab
 has and Quick View's Metadata tab does not.
 

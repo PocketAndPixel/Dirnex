@@ -46,6 +46,8 @@ struct PhotoDetailsTextTests {
             (ImageIOKey.gif, kCGImagePropertyGIFDictionary),
             (ImageIOKey.webP, kCGImagePropertyWebPDictionary),
             (ImageIOKey.heics, kCGImagePropertyHEICSDictionary),
+            (ImageIOKey.dng, kCGImagePropertyDNGDictionary),
+            (ImageIOKey.defaultCropSize, kCGImagePropertyDNGDefaultCropSize),
             (ImageIOKey.make, kCGImagePropertyTIFFMake),
             (ImageIOKey.model, kCGImagePropertyTIFFModel),
             (ImageIOKey.software, kCGImagePropertyTIFFSoftware),

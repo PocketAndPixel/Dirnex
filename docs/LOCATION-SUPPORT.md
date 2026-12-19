@@ -1367,7 +1367,10 @@ picture ImageIO reads, RAW files among them (PLAN.md §M46 Slice 3): the title, 
 rating, creator and copyright, when and where it was taken with Show in Maps, the camera and the
 exposure, and the picture's size and colour. ImageIO reads the file here, so it is limited to a local
 disk and a mounted share like the other two tabs. A Photos original gets none: Photos keeps its own
-copy of these facts, and PhotoKit hands over an original only by exporting it.
+copy of these facts, and PhotoKit hands over an original only by exporting it. A GoPro RAW (`.GPR`)
+gets the tab too, though macOS gives the name no type (PLAN.md §M46 Slice 13): ImageIO reads its
+metadata whole, and its size comes from its DNG tags since ImageIO never decodes its picture. A file
+named `.gpr` is read as one only when its first bytes are a DNG's, so a Gerber file so named gets no tab.
 
 <sup>abc</sup> A Matroska or WebM film's title, and each track's name, language and Default, Forced,
 Commentary and hard-of-hearing marks (PLAN.md §M46 Slice 4). A change that fits the room the film keeps
