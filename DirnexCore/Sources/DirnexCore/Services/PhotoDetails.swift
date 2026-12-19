@@ -12,7 +12,8 @@
 public struct PhotoDetails: Equatable, Sendable {
     // MARK: The picture
 
-    /// The size as stored, before the orientation turns it.
+    /// The size as stored, before the orientation turns it. For a GoPro RAW, which ImageIO never
+    /// decodes, the size its DNG tags crop the sensor to.
     public var pixelWidth: Int?
     public var pixelHeight: Int?
     /// EXIF's orientation, 1 to 8, and 1 where the file does not say.

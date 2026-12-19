@@ -43,6 +43,8 @@ public enum ImageIOKey {
     public static let webP = "{WebP}"
     /// `kCGImagePropertyHEICSDictionary`: an image sequence in HEIF.
     public static let heics = "{HEICS}"
+    /// `kCGImagePropertyDNGDictionary`: a DNG's own tags, a GoPro RAW's among them.
+    public static let dng = "{DNG}"
 
     // MARK: - TIFF
 
@@ -103,6 +105,12 @@ public enum ImageIOKey {
     public static let altitude = "Altitude"
     /// `kCGImagePropertyGPSAltitudeRef`: 0 above the sea, 1 below it.
     public static let altitudeRef = "AltitudeRef"
+
+    // MARK: - DNG
+
+    /// `kCGImagePropertyDNGDefaultCropSize`: the picture's width and height once the sensor's margins are
+    /// cropped, before the orientation turns it.
+    public static let defaultCropSize = "DefaultCropSize"
 
     // MARK: - IPTC
 

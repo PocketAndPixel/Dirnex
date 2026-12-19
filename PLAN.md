@@ -299,6 +299,8 @@ only:
   12. **Metadata in Quick View** (app only): "1 Media · 2 Metadata" on a film, a song, a picture or a
       PDF, the second read-only, with a link that opens Get Info on the tab that edits it. Asked
       2026-12-19 (below).
+  13. **GoPro RAW, read-only** (core, then app): the Image tab and Quick View's Metadata tab for a
+      `.GPR`, whose name macOS gives no type. Asked 2026-12-19 (below).
 
 **Decided (Oleg), 2026-12-16, before Slice 4:**
 
@@ -1736,9 +1738,96 @@ to 3 and 9's, so there was no core pass.
   `GestureWaitTests`' known issue) once `QuickViewMarkdownPreviewTests` was updated; that suite then passed
   alone. Both linters are clean, and every one of the 1 656 keys is in the catalog.
 
-**Every slice of M46 has landed.** Left open in it: why the cover suites tipped the full app suite into waits
-that gave up (Slice 10, app pass), and Show in Maps, which Get Info's Image tab has and Quick View's Metadata
-tab does not.
+**Slice 13, GoPro RAW: what there is.** Asked 2026-12-19 (Oleg): a metadata preview for GPR files. Quick View
+has drawn a GPR since 2026-09-20, through the bundled `gpr_tools` (HISTORY.md, that day), but nothing shows
+what the file says of itself:
+
+- **Get Info's Image tab goes by the names ImageIO lists** (`AttributesController.photoExtensions`), and
+  `.gpr` is not one of them: macOS gives it a dynamic type that conforms to nothing (NOTES.md ▸ gpr_tools).
+  So `FileDetailsKind.of` answers `nil`, and a GPR gets no Image tab and no "2 Metadata".
+- **A metadata card was one of the four answers offered on 2026-09-20**, set aside then for the decoder.
+  Slice 3's reader makes it a small slice now.
+
+**Probed 2026-12-19**, read only, through ImageIO and the core's `PhotoDetails`, on the two HERO7 GPRs on this
+Mac, their sibling JPEGs, a DNG and an ARW:
+
+- **ImageIO reads a GPR's metadata whole, though it decodes none of its pixels.** Opened by its bytes, the
+  file is `com.adobe.raw-image` with one picture, and the core's reader gives the camera, exposure, ISO, focal
+  length with its 35 mm equivalent, date taken, firmware as the application, and caption. Every field both
+  files have matches the sibling JPEG, except the caption (below).
+- **Only the size is missing.** There is no `PixelWidth` or `PixelHeight`, and no colour model, depth or
+  profile, since ImageIO never decodes the picture. `{DNG}` carries `DefaultCropSize`, 4000 × 3000, the
+  JPEG's size. The DNG and the ARW have `PixelWidth`, so among the RAWs here this is GPR's alone.
+- **The caption is the camera's own path to the file**, `C:\DCIM\100GOPRO\GOPRnnnn.GPR`, in both
+  `ImageDescription` and IPTC. The sibling JPEG's is `DCIM\100GOPRO\GOPRnnnn.JPG`, which the Image tab
+  already shows as its caption.
+- **No place in either file.** Neither the GPRs nor their JPEGs carry GPS, so Show in Maps on a GPR will not be
+  seen here. `{GPS}` is read by the same code as any photo's.
+- **A half-copied GPR is safe to read in the app's own process.** ImageIO is not `dng_sdk`, which aborts on
+  one (NOTES.md ▸ gpr_tools). Copies cut at 64 KB or less gave no details, copies cut at 1 MB or at half
+  gave all of them, since the directory comes before the picture's data, and none crashed.
+- **A read takes about 77 ms** in a fresh process, ImageIO's start included.
+- **It stays read-only.** `PhotoMetadataSave.canEdit` answers no for a GPR, as for every RAW, so Quick View's
+  link reads "Get Info", as for any RAW picture.
+
+**Slice 13: proposed.**
+
+- **Core:** `PhotoDetails` takes the size from `{DNG}`'s `DefaultCropSize` when the picture has no
+  `PixelWidth` and `PixelHeight`, and the orientation turns it as before. The Colour row stays off rather
+  than inferred from `WhiteLevel`. Tested on dictionaries made by hand: the crop size alone, both sizes (the
+  pixel size wins), and a crop size that is short or zero (no size).
+- **App:** `FileDetailsKind` answers `.photo` for a GoPro RAW by its name *and* its first four bytes, the
+  rule Quick View's routing already keeps (`GoProRAW.namesGoProRAW`, `hasContainerHeader`), since `.gpr` is
+  not GoPro's alone. A Gerber file then gets neither an Image tab nor "2 Metadata". The header check moves out
+  of `QuickViewPreviewView.isGoProRAW` to where Get Info and Quick View both call it. The Metadata tab reads
+  the GPR itself, not the DNG the converter makes.
+- **The caption is shown as the camera wrote it**, as the JPEG's is today: decided by Oleg after the core
+  pass (below).
+- **LOCATION-SUPPORT.md:** <sup>abb</sup> names GoPro's `.GPR`.
+- **Tests:** the size rule in the core; in the app, the routing on made-up files (a TIFF header named
+  `.gpr`, a text file named `.gpr`), and a read of a real GPR where the RAW suite's file is on this Mac,
+  skipped elsewhere, as `QuickViewGoProRAWTests` does.
+- **Live**, in `build/live-copy`, on a GPR copied into a git-ignored `build/` folder: the Image tab, Quick
+  View's two tabs and the "Get Info" link.
+
+**Slice 13, core pass (2026-12-19).** The core gives a GoPro RAW its size and says which files are GoPro RAWs.
+The app is untouched.
+
+- **The size from the DNG's crop** (`PhotoDetails.cropSize`). Where ImageIO gives no `PixelWidth` or no
+  `PixelHeight`, both come from `{DNG}`'s `DefaultCropSize`, two whole numbers above zero, and the
+  orientation turns them as before. A pixel size that is all there wins, so a width never comes from one place
+  and a height from the other. `ImageIOKey` gains `dng` and `defaultCropSize`, and the app pass adds both to
+  the app test that holds the spellings to ImageIO's constants.
+- **Which file is a GoPro RAW** (`GoProRAW.isGoProRAW(fileAt:)`): named `.gpr`, a regular file, and opening
+  with a TIFF header. It reads four bytes, so turning a cloud placeholder away stays the caller's job. It
+  checks the file's type before opening it, since opening a named pipe waits for a writer. The app pass points
+  Quick View's `isGoProRAW` and `FileDetailsKind` at it.
+- **Tests:** `PhotoDetailsGoProRAWTests` (6), on a dictionary shaped as the HERO7 files gave: size, camera,
+  exposure and date with no colour; the crop turned by the orientation; a pixel size winning, and half of one
+  giving way; nine bad crop sizes; text and whole fractions; no size anywhere. `GoProRAWTests` (+3): a GPR on
+  disk, in either case and through a link; a Gerber file, a TIFF named otherwise, a short, an empty and a
+  missing file, and a folder; and a named pipe.
+- **The pipe test failed once in the full suite with the check in place.** Asked on a global queue, the
+  question waited 10 s for a thread, past the test's 2 s bound. It now runs on a thread of its own, with 5 s
+  counted from when that thread starts, and a failure opens the pipe for writing until the read lets go, so
+  it ends rather than hangs the run.
+- **Negative controls:** each of three made exactly its own tests fail: the fallback taken out (the four
+  size tests), the file-type check taken out (the pipe test, after its 5 s, with no hang), and the header
+  check answering yes (the narrowness test, on the Gerber, short and empty files).
+- **Found on the way: Slice 3's caption rule does not hold.** Slice 3 decided that the TIFF's
+  `ImageDescription` is not read as a caption, since the ones on this Mac were a GoPro's file names, and the
+  reader does not read it. But ImageIO folds `ImageDescription` into `{IPTC}`'s `Caption/Abstract`, as Slice
+  5 found when EXIF's copy won over XMP's, so a GoPro JPEG's caption reads `DCIM\100GOPRO\GOPRnnnn.JPG` today,
+  and a GPR's would read its own path. The proposal above to show it as written came before this was seen.
+- **Checks:** `swift test` passed twice (6 865), and both linters are clean.
+
+**Decided (Oleg), 2026-12-19, after Slice 13's core pass:** a camera's path to the file is shown as the
+caption, as it is written, for a GPR and a JPEG alike. This replaces Slice 3's rule that a GoPro's file name
+is not read as one, which ImageIO had never let hold. Nothing changes in the code but the reader's comment.
+
+**Slices 1 to 12 of M46 have landed, and Slice 13's core pass.** Left open in it: why the cover suites tipped
+the full app suite into waits that gave up (Slice 10, app pass), and Show in Maps, which Get Info's Image tab
+has and Quick View's Metadata tab does not.
 
 ### Still open
 

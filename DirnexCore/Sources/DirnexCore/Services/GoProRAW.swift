@@ -54,6 +54,24 @@ public enum GoProRAW {
         return bytes == littleEndian || bytes == bigEndian
     }
 
+    /// Whether the file at `url` is a GoPro RAW: named as one, a regular file, and opening with a DNG's
+    /// header. Quick View asks it to decide which backend draws the file, and Get Info and Quick View's
+    /// Metadata tab whether to read what it says of itself (PLAN.md §M46 ▸ Slice 13), so a Gerber file
+    /// named `.gpr` gets neither.
+    ///
+    /// Reads the file's first four bytes, so a cloud placeholder is the caller's to turn away first:
+    /// reading one downloads it. Anything but a regular file is refused before it is opened, since
+    /// opening a named pipe waits for a writer.
+    public static func isGoProRAW(fileAt url: URL) -> Bool {
+        guard namesGoProRAW(url.lastPathComponent) else { return false }
+        var status = stat()
+        guard stat(url.path, &status) == 0, status.st_mode & S_IFMT == S_IFREG,
+              let source = try? FileByteSource(url: url),
+              let head = try? source.read(at: 0, count: headerLength)
+        else { return false }
+        return hasContainerHeader(head)
+    }
+
     /// The argv that turns a GPR into a DNG macOS can read.
     ///
     /// DNG is the output to ask for, and the alternatives were measured rather than assumed. The

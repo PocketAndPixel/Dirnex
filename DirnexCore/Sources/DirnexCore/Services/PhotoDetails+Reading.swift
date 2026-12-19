@@ -44,6 +44,10 @@ extension PhotoDetails {
     private mutating func readPicture(_ properties: [String: Any], tiff: [String: Any]) {
         pixelWidth = ImagePropertyValue.positiveInteger(properties[ImageIOKey.pixelWidth])
         pixelHeight = ImagePropertyValue.positiveInteger(properties[ImageIOKey.pixelHeight])
+        if pixelWidth == nil || pixelHeight == nil,
+           let crop = Self.cropSize(ImagePropertyValue.dictionary(properties[ImageIOKey.dng])) {
+            (pixelWidth, pixelHeight) = crop
+        }
         let orientation = ImagePropertyValue.integer(properties[ImageIOKey.orientation])
             ?? ImagePropertyValue.integer(tiff[ImageIOKey.orientation])
         if let orientation, (1...8).contains(orientation) { self.orientation = orientation }
@@ -79,9 +83,10 @@ extension PhotoDetails {
 
     /// The title, the caption, the keywords, the rating, who made it and who owns it, and what wrote it.
     ///
-    /// The TIFF's `ImageDescription` and EXIF's `UserComment` are not read as a caption. All three
-    /// descriptions on the development Mac were a GoPro's file name or "image description", and the
-    /// comments NULs, "Screenshot" or a firmware's version.
+    /// EXIF's `UserComment` is not read as a caption: the comments on the development Mac were NULs,
+    /// "Screenshot" or a firmware's version. The TIFF's `ImageDescription` is not read here either, but
+    /// ImageIO folds it into IPTC's caption, so a GoPro's path to the file on its card is the caption,
+    /// `DCIM\100GOPRO\GOPR0001.JPG`. It is shown as written (Oleg, PLAN.md §M46 ▸ Slice 13).
     private mutating func readWords(iptc: [String: Any], tiff: [String: Any], png: [String: Any]) {
         title = ImagePropertyValue.text(iptc[ImageIOKey.objectName])
         caption = ImagePropertyValue.text(iptc[ImageIOKey.captionAbstract])
@@ -97,6 +102,20 @@ extension PhotoDetails {
             ?? ImagePropertyValue.text(tiff[ImageIOKey.copyright])
         software = ImagePropertyValue.text(tiff[ImageIOKey.software])
             ?? ImagePropertyValue.text(png[ImageIOKey.software])
+    }
+
+    /// The size a DNG's own tags give its picture, `nil` unless they give a width and a height above zero.
+    ///
+    /// The size for a picture ImageIO reads the metadata of but never decodes, which gives it no
+    /// `PixelWidth`: a GoPro RAW (PLAN.md §M46 ▸ Slice 13). Its `DefaultCropSize` was 4 000 × 3 000 in both
+    /// HERO7 files read, the size of the JPEG the camera wrote beside each. The DNG and the ARW read the
+    /// same day gave a `PixelWidth`, which wins where there is one.
+    static func cropSize(_ dng: [String: Any]) -> (width: Int, height: Int)? {
+        guard let values = dng[ImageIOKey.defaultCropSize] as? [Any], values.count == 2,
+              let width = ImagePropertyValue.positiveInteger(values[0]),
+              let height = ImagePropertyValue.positiveInteger(values[1])
+        else { return nil }
+        return (width, height)
     }
 
     /// EXIF's flash field: bit 0 says it fired, and bit 5 that there is no flash to fire.
