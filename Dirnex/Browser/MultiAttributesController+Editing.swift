@@ -48,7 +48,26 @@ extension MultiAttributesController {
         let patch = buildPatch()
         let metadata = metadataPlan()
         guard !patch.isEmpty || metadata != nil else { dismiss(sender); return }
-        // A batch of photos and songs Undo cannot keep is asked about before anything is written.
+        // What a TIFF's later pages would lose is asked about before anything is written.
+        guard let metadata, metadata.photosLosingPages > 0 else {
+            saveAskingAboutUndo(patch, metadata: metadata, sender: sender)
+            return
+        }
+        PhotoPagesQuestion.ask(
+            title: PhotoPagesQuestion.batchTitle,
+            detail: PhotoPagesQuestion.batchDetail(photos: metadata.photosLosingPages),
+            over: view.window
+        ) { [weak self] in
+            self?.saveAskingAboutUndo(patch, metadata: metadata, sender: sender)
+        }
+    }
+
+    /// A batch of photos and songs Undo cannot keep is asked about too, before anything is written.
+    private func saveAskingAboutUndo(
+        _ patch: AttributePatch,
+        metadata: MetadataBatchPlan?,
+        sender: Any?
+    ) {
         guard let metadata, !metadata.canUndo else {
             save(patch, metadata: metadata, sender: sender)
             return

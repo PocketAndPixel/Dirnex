@@ -39,10 +39,10 @@ public enum PhotoMetadataSave {
     /// ImageIO's reading of the file at a path, which the app supplies since the core does not import it.
     public typealias Reader = (_ path: String) -> PhotoDetails?
 
-    /// Whether the file at `path` is one Get Info edits: a JPEG, or a HEIC. Reads its first bytes.
+    /// Whether the file at `path` is one this saves: a JPEG, a HEIC, a PNG or a TIFF. Reads its first
+    /// bytes, and a TIFF's directories.
     public static func canEdit(fileAt path: String) -> Bool {
-        // A PNG or a TIFF once the app asks about a TIFF's later pages (PLAN.md §M46 ▸ Slice 11).
-        [.jpeg, .heif].contains(editableFormat(fileAt: path))
+        editableFormat(fileAt: path) != nil
     }
 
     /// Which of the formats this saves the file at `path` is, or `nil` for any other. Reads its first

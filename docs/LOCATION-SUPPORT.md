@@ -1145,7 +1145,7 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info: a song's tags and sound (Audio tab) | yes<sup>aba</sup> | yes, limited<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: change a FLAC, MP3 or M4A song's tags and cover (Audio tab) | yes<sup>abe</sup> | not checked<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a photo's camera, date, place and words (Image tab) | yes<sup>abb</sup> | yes, limited<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | n/a | no<sup>abb</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
-| Get Info: change a JPEG's or a HEIC's words, date and place (Image tab) | yes<sup>abd</sup> | not checked<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | n/a | no<sup>abd</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: change a JPEG's, HEIC's, PNG's or TIFF's words, date and place (Image tab) | yes<sup>abd</sup> | not checked<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | n/a | no<sup>abd</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info for several items: move the photos' date taken, set their place, set the songs' shared tags and cover (Image and Audio tabs) | yes<sup>abg</sup> | not checked<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | n/a | no<sup>abg</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a PDF's pages, words, text and security (PDF tab) | yes<sup>abh</sup> | yes, limited<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: an app's version, processors, system and signer (App tab) | yes<sup>abi</sup> | yes, limited<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
@@ -1377,11 +1377,14 @@ take them as any local write, but no write to a provider's file has been checked
 no fields: the core's writer patches and rewrites a file on this Mac, and M46 scheduled no remote
 slice.
 
-<sup>abd</sup> A JPEG's or a HEIC's title, caption, keywords, rating, creator, copyright, date taken with its
-zone, and place (PLAN.md §M46 Slice 5). The core writes every copy the file keeps of each (EXIF, XMP and
-IPTC) in place, and ImageIO reads the file back before the save counts; ⌘Z puts the old bytes back while
-they fit the archive undo budget. Any other picture keeps the read-only rows, a PNG and a RAW file among
-them. The write goes through a local path, so a mounted share takes it too. A cloud mount's downloaded
+<sup>abd</sup> A JPEG's, HEIC's, PNG's or TIFF's title, caption, keywords, rating, creator, copyright, date
+taken with its zone, and place (PLAN.md §M46 Slices 5 and 11). The core writes every copy the file keeps of
+each (EXIF, XMP, IPTC and a PNG's texts) in place, and ImageIO reads the file back before the save counts;
+⌘Z puts the old bytes back while they fit the archive undo budget. An edit goes into every page of a TIFF,
+and Save asks first where a later page has a value of its own it would replace. Any other picture keeps the
+read-only rows, a RAW file, a GIF and Xcode's own kind of PNG among them, and Save refuses a PNG that keeps
+its metadata twice or after the picture. The write goes through a local path, so a mounted share takes it
+too. A cloud mount's downloaded
 photo should take it as any local write, but no write to a provider's file has been checked. A server's
 photo gets no fields, as a film's (<sup>abc</sup>), and a Photos original no tab (<sup>abb</sup>).
 
@@ -1408,9 +1411,10 @@ anything. The write goes through a local path, so a mounted share takes it too. 
 downloaded film should take it as any local write, but no write to a provider's file has been checked. A
 server's film gets no fields, as a Matroska film's (<sup>abc</sup>).
 
-<sup>abg</sup> Get Info for several marked items (PLAN.md §M46 Slice 8) offers an Image tab when a JPEG or a
-HEIC is among them and an Audio tab when a FLAC, an MP3 or an M4A is, each saying how many of the marked
-items it changes. Every photo's date taken moves by one amount, earlier or later, and can take another
+<sup>abg</sup> Get Info for several marked items (PLAN.md §M46 Slice 8) offers an Image tab when a JPEG, a
+HEIC, a PNG or a TIFF is among them and an Audio tab when a FLAC, an MP3 or an M4A is, each saying how many
+of the marked items it changes. Where a TIFF's later pages would lose a date or a place of their own, Save
+asks first. Every photo's date taken moves by one amount, earlier or later, and can take another
 zone; an undated photo keeps none. The place is kept, set or removed. A song field ticked is set on every
 song, or cleared where it is empty, and the cover row sets one picture on every song or removes every
 song's cover. Save hands one job to the window's queue, which writes each file

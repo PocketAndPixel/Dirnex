@@ -35,7 +35,7 @@ enum MetadataBatchText {
         String(
             localized: """
             None of the marked items can be changed here. Get Info changes the date taken and the place of \
-            JPEG and HEIC photos on this Mac.
+            JPEG, HEIC, PNG and TIFF photos on this Mac.
             """,
             comment: "Get Info's Image tab for several items, when none of them turned out to be a photo it can change."
         )

@@ -1,7 +1,7 @@
 import AppKit
 import DirnexCore
 
-/// What the Image tab lets a person change in a JPEG or a HEIC (PLAN.md §M46 ▸ Slice 5): what they wrote
+/// What the Image tab lets a person change in a photo (PLAN.md §M46 ▸ Slices 5 and 11): what they wrote
 /// about it, and when and where it was taken. The camera, the lens and the exposure stay rows: they are
 /// what the camera measured.
 ///
@@ -15,6 +15,8 @@ final class PhotoMetadataEditor: NSObject, NSTokenFieldDelegate {
     let path: String
     /// The photo as it was when the tab read it, which the save checks it against.
     let witness: ArchiveUndoWitness?
+    /// The photo as ImageIO read it, every page of a TIFF in it.
+    let details: PhotoDetails
     let original: PhotoMetadata
     /// The edit so far. Set only by the editor's own fields.
     var working: PhotoMetadata
@@ -43,11 +45,12 @@ final class PhotoMetadataEditor: NSObject, NSTokenFieldDelegate {
     /// Where the picker starts for a photo that names no date: the file's modification date.
     let fallbackDate: Date
 
-    init(path: String, witness: ArchiveUndoWitness?, metadata: PhotoMetadata, fallbackDate: Date) {
+    init(path: String, witness: ArchiveUndoWitness?, details: PhotoDetails, fallbackDate: Date) {
         self.path = path
         self.witness = witness
-        original = metadata
-        working = metadata
+        self.details = details
+        original = PhotoMetadata(details)
+        working = original
         self.fallbackDate = fallbackDate
         super.init()
     }

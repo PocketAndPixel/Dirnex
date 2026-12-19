@@ -50,6 +50,7 @@ struct PhotoDetailsTextTests {
             (ImageIOKey.model, kCGImagePropertyTIFFModel),
             (ImageIOKey.software, kCGImagePropertyTIFFSoftware),
             (ImageIOKey.software, kCGImagePropertyPNGSoftware),
+            (ImageIOKey.author, kCGImagePropertyPNGAuthor),
             (ImageIOKey.artist, kCGImagePropertyTIFFArtist),
             (ImageIOKey.copyright, kCGImagePropertyTIFFCopyright),
             (ImageIOKey.exposureTime, kCGImagePropertyExifExposureTime),

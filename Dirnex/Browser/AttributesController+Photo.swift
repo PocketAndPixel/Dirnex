@@ -45,13 +45,13 @@ extension AttributesController {
     }
 
     /// Whether the photo's metadata can be changed here: a file on this disk, a share's included, whose
-    /// bytes turn out to be a JPEG or a HEIC (PLAN.md §M46 ▸ Slice 5).
+    /// bytes turn out to be a JPEG, a HEIC, a PNG or a TIFF (PLAN.md §M46 ▸ Slices 5 and 11).
     var canEditPhoto: Bool {
         snapshot.entry.path.backend == .local && canEdit
     }
 
-    /// The rows in their groups, a line between two groups, and Show in Maps under the place. A JPEG or
-    /// a HEIC that can be changed here has fields for its words, date and place instead of their rows.
+    /// The rows in their groups, a line between two groups, and Show in Maps under the place. A photo that
+    /// can be changed here has fields for its words, date and place instead of their rows.
     private func makePhotoPane(_ read: PhotoRead) -> NSView {
         let details = read.details
         let sections = PhotoDetailsText.sections(details)
@@ -72,12 +72,13 @@ extension AttributesController {
         return AttributeRow.pane(rows, width: Self.contentWidth)
     }
 
-    /// The words, the date and the place as fields, then the camera's and the picture's rows.
+    /// The words, the date and the place as fields, then the camera's and the picture's rows. A TIFF of
+    /// several pages says first that a change goes into every one.
     private func makePhotoEditingPane(_ details: PhotoDetails, editing: PhotoRead.Editing) -> NSView {
         let editor = PhotoMetadataEditor(
             path: snapshot.entry.path.path,
             witness: editing.witness,
-            metadata: editing.metadata,
+            details: details,
             fallbackDate: snapshot.attributes.modificationDate
         )
         photoEditor = editor
@@ -88,7 +89,13 @@ extension AttributesController {
             self?.mapsURL = place.flatMap { PhotoDetailsText.mapsURL($0, name: name) }
             maps?.isEnabled = place != nil
         }
-        var rows = editor.makeWordRows()
+        var rows: [NSView] = []
+        if !details.laterPages.isEmpty {
+            rows.append(AttributeRow.note(
+                PhotoPagesQuestion.note(pages: details.laterPages.count + 1)
+            ))
+        }
+        rows += editor.makeWordRows()
         rows.append(AttributeRow.separator())
         rows += editor.makeWhenRows(maps: maps)
         for section in [PhotoDetailsText.camera(details), PhotoDetailsText.picture(details)] where !section.isEmpty {
@@ -136,11 +143,10 @@ extension AttributesController {
 }
 
 /// What the Image tab reads off the main thread: ImageIO's answer for the picture shown, read into the
-/// core's terms there, so no dictionary crosses to the main thread; and for a JPEG or a HEIC that can be
-/// changed here, its metadata as the editor starts from.
+/// core's terms there, so no dictionary crosses to the main thread; and for a photo that can be changed
+/// here, what its editor needs besides.
 struct PhotoRead: Sendable {
     struct Editing: Sendable {
-        let metadata: PhotoMetadata
         /// Taken before the read, so a write while the tab read the photo is found at Save.
         let witness: ArchiveUndoWitness?
     }
@@ -153,12 +159,13 @@ struct PhotoRead: Sendable {
         guard let details = Self.details(at: url) else { throw CocoaError(.fileReadCorruptFile) }
         self.details = details
         editing = editable && PhotoMetadataSave.canEdit(fileAt: url.path)
-            ? Editing(metadata: PhotoMetadata(details), witness: witness)
+            ? Editing(witness: witness)
             : nil
     }
 
-    /// ImageIO's reading of the picture at `url`, `nil` where it reads none. The save reads the photo
-    /// back through this too, so a save lands only where the tab will read it as asked.
+    /// ImageIO's reading of the picture at `url`, `nil` where it reads none, with every page of a TIFF in
+    /// it. The save reads the photo back through this too, so a save lands only where the tab will read
+    /// it as asked.
     static func details(at url: URL) -> PhotoDetails? {
         // No cache: the tab reads the headers once and never draws the picture.
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
@@ -172,11 +179,26 @@ struct PhotoRead: Sendable {
               ]
         else { return nil }
         let contents = CGImageSourceCopyProperties(source, nil) as? [String: Any] ?? [:]
-        return PhotoDetails(
+        var details = PhotoDetails(
             properties: properties,
             fileContents: contents,
             imageIndex: index,
             imageCount: count
         )
+        // A TIFF's later pictures are pages an edit goes into; any other format's are an animation's
+        // frames or stand beside the one shown. 1 000 pages read in 0.4 s (measured 2026-12-19).
+        if CGImageSourceGetType(source) as String? == UTType.tiff.identifier, index == 0, count > 1 {
+            details.laterPages = (1..<count).compactMap { page in
+                (CGImageSourceCopyPropertiesAtIndex(source, page, nil) as? [String: Any]).map {
+                    PhotoDetails(
+                        properties: $0,
+                        fileContents: contents,
+                        imageIndex: page,
+                        imageCount: count
+                    )
+                }
+            }
+        }
+        return details
     }
 }

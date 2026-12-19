@@ -6,16 +6,18 @@ import DirnexCore
 /// queue.
 ///
 /// **A tab is offered for the part of the selection it can change** (Oleg, 2026-12-17): the Image tab
-/// when a marked file is named as a JPEG or a HEIC, the Audio tab when one is named as a FLAC, an MP3 or
-/// an M4A, both where both are marked. Each reads its files off the main thread, says how far it has
-/// got, and then says how many of the marked items it will change; the other items are left alone. A
-/// cloud placeholder is not read, since reading it would download it.
+/// when a marked file is named as a JPEG, a HEIC, a PNG or a TIFF, the Audio tab when one is named as a
+/// FLAC, an MP3 or an M4A, both where both are marked. Each reads its files off the main thread, says how
+/// far it has got, and then says how many of the marked items it will change; the other items are left
+/// alone. A cloud placeholder is not read, since reading it would download it.
 ///
 /// **Save queues the job after the attributes are written**, with a Modified date the same Save set for
 /// it to keep, and the sheet closes (``MultiAttributesController+Editing``). A batch Undo cannot keep is
-/// asked about first (``MetadataBatchJob/canUndo(fileCount:totalBytes:budget:)``).
+/// asked about first (``MetadataBatchJob/canUndo(fileCount:totalBytes:budget:)``), and before that one
+/// that would replace what a TIFF's later pages say, since it goes into every page
+/// (``PhotoPagesQuestion``).
 extension MultiAttributesController {
-    /// The names whose photos the batch can change: JPEG and HEIC.
+    /// The names whose photos the batch can change: JPEG, HEIC, PNG and TIFF.
     static let batchPhotoExtensions: Set<String> = [
         "jpg",
         "jpeg",
@@ -23,7 +25,10 @@ extension MultiAttributesController {
         "jfif",
         "heic",
         "heif",
-        "hif"
+        "hif",
+        "png",
+        "tif",
+        "tiff"
     ]
     /// The names whose songs the batch can change: FLAC, MP3, and M4A with its audiobook name.
     static let batchSongExtensions: Set<String> = ["flac", "mp3", "m4a", "m4b"]
@@ -90,7 +95,7 @@ extension MultiAttributesController {
     }
 
     private func photosRead(_ photos: [MetadataBatchRead.Photo], in container: NSView) {
-        editablePhotos = photos.map(\.entry)
+        editablePhotos = photos
         guard !photos.isEmpty else {
             Self.fill(container, with: AttributeRow.pane(
                 [AttributeRow.note(MetadataBatchText.noPhotos)], width: Self.contentWidth
@@ -167,12 +172,15 @@ extension MultiAttributesController {
         let sound = soundEditor.map(\.edit).flatMap { $0.isEmpty ? nil : $0 }
         guard photo != nil || sound != nil else { return nil }
         let changing = Set(
-            (photo == nil ? [] : editablePhotos) + (sound == nil ? [] : editableSongs)
+            (photo == nil ? [] : editablePhotos.map(\.entry)) + (sound == nil ? [] : editableSongs)
         )
         return MetadataBatchPlan(
             photo: photo,
             sound: sound,
-            files: items.map(\.entry).filter(changing.contains)
+            files: items.map(\.entry).filter(changing.contains),
+            photosLosingPages: photo.map { edit in
+                editablePhotos.count { $0.losesPages(to: edit) }
+            } ?? 0
         )
     }
 
@@ -215,6 +223,8 @@ struct MetadataBatchPlan: Equatable {
     let sound: SoundBatchEdit?
     /// The files it writes, in the order they are marked.
     let files: [FileEntry]
+    /// How many of the photos are TIFFs whose later pages would lose a date taken or a place of their own.
+    var photosLosingPages = 0
     /// `false` once the user agreed to a change Undo cannot keep.
     var keepsUndo = true
 
@@ -236,7 +246,21 @@ struct MetadataBatchPlan: Equatable {
 enum MetadataBatchRead {
     struct Photo: Sendable {
         let entry: FileEntry
+        /// ImageIO's reading, every page of a TIFF in it.
+        let details: PhotoDetails
         let metadata: PhotoMetadata
+
+        init(entry: FileEntry, details: PhotoDetails) {
+            self.entry = entry
+            self.details = details
+            metadata = PhotoMetadata(details)
+        }
+
+        /// Whether `edit` would replace what a later page says and the first does not.
+        func losesPages(to edit: PhotoBatchEdit) -> Bool {
+            guard !details.laterPages.isEmpty, let edited = edit.applied(to: metadata) else { return false }
+            return details.pagesOverwritten(by: edited) > 0
+        }
     }
 
     struct Song: Sendable {
@@ -248,7 +272,7 @@ enum MetadataBatchRead {
         let path = entry.path.path
         guard PhotoMetadataSave.canEdit(fileAt: path),
               let details = PhotoRead.details(at: URL(fileURLWithPath: path)) else { return nil }
-        return Photo(entry: entry, metadata: PhotoMetadata(details))
+        return Photo(entry: entry, details: details)
     }
 
     static func song(_ entry: FileEntry) -> Song? {

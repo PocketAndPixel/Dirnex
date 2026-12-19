@@ -30469,6 +30469,273 @@
         }
       }
     },
+    "Change Every Page": {
+      "comment": "Get Info's question about a TIFF's later pages: the button that goes on with the edit.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jede Seite ändern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Every Page"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar todas las páginas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier toutes les pages"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica tutte le pagine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのページを変更"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 페이지 변경"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke pagina wijzigen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmień każdą stronę"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterar todas as páginas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить все страницы"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Змінити всі сторінки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改每一页"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "變更每一頁"
+          }
+        }
+      }
+    },
+    "Change every page of these photos?": {
+      "comment": "Get Info's question before an edit of several photos replaces what TIFFs' later pages say.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jede Seite dieser Fotos ändern?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change every page of these photos?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cambiar todas las páginas de estas fotos?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier toutes les pages de ces photos ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modificare tutte le pagine di queste foto?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの写真のすべてのページを変更しますか?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 사진들의 모든 페이지를 변경하시겠습니까?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke pagina van deze foto’s wijzigen?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmienić każdą stronę tych zdjęć?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterar todas as páginas destas fotos?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить все страницы этих фото?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Змінити всі сторінки цих фото?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要更改这些照片的每一页吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要變更這些照片的每一頁嗎？"
+          }
+        }
+      }
+    },
+    "Change every page of “%@”?": {
+      "comment": "Get Info's question before an edit replaces what a TIFF's later pages say. %@ is its name.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jede Seite von „%@“ ändern?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change every page of “%@”?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cambiar todas las páginas de “%@”?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier toutes les pages de « %@ » ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modificare tutte le pagine di “%@”?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”のすべてのページを変更しますか?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”의 모든 페이지를 변경하시겠습니까?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke pagina van ‘%@’ wijzigen?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmienić każdą stronę pliku „%@”?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterar todas as páginas de “%@”?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить все страницы «%@»?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Змінити всі сторінки «%@»?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要更改“%@”的每一页吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要變更「%@」的每一頁嗎？"
+          }
+        }
+      }
+    },
     "Change Permissions": {
       "comment": "ACL right writesecurity: change the ACL.",
       "localizations": {
@@ -49743,91 +50010,91 @@
         }
       }
     },
-    "None of the marked items can be changed here. Get Info changes the date taken and the place of JPEG and HEIC photos on this Mac.": {
+    "None of the marked items can be changed here. Get Info changes the date taken and the place of JPEG, HEIC, PNG and TIFF photos on this Mac.": {
       "comment": "Get Info's Image tab for several items, when none of them turned out to be a photo it can change.",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keines der markierten Objekte kann hier geändert werden. „Informationen“ ändert Aufnahmedatum und Ort von JPEG- und HEIC-Fotos auf diesem Mac."
+            "value": "Keines der markierten Objekte kann hier geändert werden. „Informationen“ ändert Aufnahmedatum und Ort von JPEG-, HEIC-, PNG- und TIFF-Fotos auf diesem Mac."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "None of the marked items can be changed here. Get Info changes the date taken and the place of JPEG and HEIC photos on this Mac."
+            "value": "None of the marked items can be changed here. Get Info changes the date taken and the place of JPEG, HEIC, PNG and TIFF photos on this Mac."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ninguno de los elementos marcados se puede cambiar aquí. «Obtener información» cambia la fecha de captura y el lugar de las fotos JPEG y HEIC de este Mac."
+            "value": "Ninguno de los elementos marcados se puede cambiar aquí. «Obtener información» cambia la fecha de captura y el lugar de las fotos JPEG, HEIC, PNG y TIFF de este Mac."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun des éléments marqués ne peut être modifié ici. « Lire les informations » modifie la date de prise de vue et le lieu des photos JPEG et HEIC de ce Mac."
+            "value": "Aucun des éléments marqués ne peut être modifié ici. « Lire les informations » modifie la date de prise de vue et le lieu des photos JPEG, HEIC, PNG et TIFF de ce Mac."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessuno degli elementi contrassegnati può essere modificato qui. “Ottieni informazioni” modifica la data di scatto e il luogo delle foto JPEG e HEIC su questo Mac."
+            "value": "Nessuno degli elementi contrassegnati può essere modificato qui. “Ottieni informazioni” modifica la data di scatto e il luogo delle foto JPEG, HEIC, PNG e TIFF su questo Mac."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "マークした項目はどれもここでは変更できません。「情報を見る」で変更できるのは、この Mac にある JPEG と HEIC の写真の撮影日時と場所です。"
+            "value": "マークした項目はどれもここでは変更できません。「情報を見る」で変更できるのは、この Mac にある JPEG、HEIC、PNG、TIFF の写真の撮影日時と場所です。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "표시한 항목 중 여기서 변경할 수 있는 항목이 없습니다. ‘정보 가져오기’는 이 Mac에 있는 JPEG 및 HEIC 사진의 촬영 일시와 위치를 변경합니다."
+            "value": "표시한 항목 중 여기서 변경할 수 있는 항목이 없습니다. ‘정보 가져오기’는 이 Mac에 있는 JPEG, HEIC, PNG 및 TIFF 사진의 촬영 일시와 위치를 변경합니다."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geen van de gemarkeerde items kan hier worden gewijzigd. ‘Toon info’ wijzigt de opnamedatum en de plaats van JPEG- en HEIC-foto’s op deze Mac."
+            "value": "Geen van de gemarkeerde items kan hier worden gewijzigd. ‘Toon info’ wijzigt de opnamedatum en de plaats van JPEG-, HEIC-, PNG- en TIFF-foto’s op deze Mac."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Żadnego z zaznaczonych elementów nie można tu zmienić. „Pokaż informacje” zmienia datę wykonania i miejsce zdjęć JPEG i HEIC na tym Macu."
+            "value": "Żadnego z zaznaczonych elementów nie można tu zmienić. „Pokaż informacje” zmienia datę wykonania i miejsce zdjęć JPEG, HEIC, PNG i TIFF na tym Macu."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nenhum dos itens marcados pode ser alterado aqui. “Obter informações” altera a data de captura e o local de fotos JPEG e HEIC neste Mac."
+            "value": "Nenhum dos itens marcados pode ser alterado aqui. “Obter informações” altera a data de captura e o local de fotos JPEG, HEIC, PNG e TIFF neste Mac."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ни один из выделенных объектов нельзя здесь изменить. «Свойства» меняют дату съёмки и место у фото JPEG и HEIC на этом Mac."
+            "value": "Ни один из выделенных объектов нельзя здесь изменить. «Свойства» меняют дату съёмки и место у фото JPEG, HEIC, PNG и TIFF на этом Mac."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Жоден із позначених об’єктів не можна тут змінити. «Властивості» змінюють дату зйомки й місце у фото JPEG і HEIC на цьому Mac."
+            "value": "Жоден із позначених об’єктів не можна тут змінити. «Властивості» змінюють дату зйомки й місце у фото JPEG, HEIC, PNG і TIFF на цьому Mac."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所标记的项目都无法在此更改。“显示简介”可以更改此 Mac 上 JPEG 和 HEIC 照片的拍摄时间和地点。"
+            "value": "所标记的项目都无法在此更改。“显示简介”可以更改此 Mac 上 JPEG、HEIC、PNG 和 TIFF 照片的拍摄时间和地点。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "所標記的項目都無法在此變更。「顯示簡介」可以變更此 Mac 上 JPEG 和 HEIC 照片的拍攝時間和地點。"
+            "value": "所標記的項目都無法在此變更。「顯示簡介」可以變更此 Mac 上 JPEG、HEIC、PNG 和 TIFF 照片的拍攝時間和地點。"
           }
         }
       }
@@ -51091,91 +51358,91 @@
         }
       }
     },
-    "Only a JPEG’s or a HEIC’s details can be changed, and this picture is neither.": {
-      "comment": "A photo's metadata was not saved: the file is not a JPEG or a HEIC.",
+    "Only the details of JPEG, HEIC, PNG and TIFF pictures can be changed, and this file doesn’t read as one.": {
+      "comment": "A photo's metadata was not saved: the file is in another format, or damaged.",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nur die Details eines JPEG- oder HEIC-Bildes lassen sich ändern, und dieses Bild ist keines von beiden."
+            "value": "Nur die Details von JPEG-, HEIC-, PNG- und TIFF-Bildern lassen sich ändern, und diese Datei lässt sich nicht als eines davon lesen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only a JPEG’s or a HEIC’s details can be changed, and this picture is neither."
+            "value": "Only the details of JPEG, HEIC, PNG and TIFF pictures can be changed, and this file doesn’t read as one."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo se pueden cambiar los detalles de una imagen JPEG o HEIC, y esta no es ninguna de las dos."
+            "value": "Solo se pueden cambiar los detalles de imágenes JPEG, HEIC, PNG y TIFF, y este archivo no se puede leer como ninguna de ellas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seuls les détails d’une image JPEG ou HEIC peuvent être modifiés, et cette image n’est ni l’un ni l’autre."
+            "value": "Seuls les détails des images JPEG, HEIC, PNG et TIFF peuvent être modifiés, et ce fichier ne se lit comme aucune d’elles."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si possono modificare solo i dettagli di un’immagine JPEG o HEIC, e questa non è né l’una né l’altra."
+            "value": "Si possono modificare solo i dettagli di immagini JPEG, HEIC, PNG e TIFF, e questo file non risulta leggibile come nessuna di queste."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "詳細を変更できるのは JPEG または HEIC の画像だけで、この画像はどちらでもありません。"
+            "value": "詳細を変更できるのは JPEG、HEIC、PNG、TIFF の画像だけで、このファイルはそのいずれとしても読み取れません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "세부 정보는 JPEG 또는 HEIC 이미지에서만 변경할 수 있는데, 이 이미지는 둘 다 아닙니다."
+            "value": "세부 정보는 JPEG, HEIC, PNG 및 TIFF 이미지에서만 변경할 수 있는데, 이 파일은 그중 어느 것으로도 읽을 수 없습니다."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alleen de details van een JPEG- of HEIC-afbeelding kunnen worden gewijzigd, en deze afbeelding is geen van beide."
+            "value": "Alleen de details van JPEG-, HEIC-, PNG- en TIFF-afbeeldingen kunnen worden gewijzigd, en dit bestand is niet als een daarvan te lezen."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zmienić można tylko szczegóły obrazu JPEG lub HEIC, a ten obraz nie jest żadnym z nich."
+            "value": "Zmienić można tylko szczegóły obrazów JPEG, HEIC, PNG i TIFF, a tego pliku nie da się odczytać jako żadnego z nich."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Só é possível alterar os detalhes de uma imagem JPEG ou HEIC, e esta imagem não é nenhuma das duas."
+            "value": "Só é possível alterar os detalhes de imagens JPEG, HEIC, PNG e TIFF, e este arquivo não pode ser lido como nenhuma delas."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Изменить сведения можно только у изображения JPEG или HEIC, а это изображение — ни то, ни другое."
+            "value": "Изменить сведения можно только у изображений JPEG, HEIC, PNG и TIFF, а этот файл не читается ни как одно из них."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Змінити відомості можна лише в зображенні JPEG або HEIC, а це зображення — ні те, ні інше."
+            "value": "Змінити відомості можна лише в зображеннях JPEG, HEIC, PNG і TIFF, а цей файл не читається як жодне з них."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只能更改 JPEG 或 HEIC 图像的详细信息，而此图像两者都不是。"
+            "value": "只能更改 JPEG、HEIC、PNG 和 TIFF 图像的详细信息，而此文件无法作为其中任何一种读取。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "只能更改 JPEG 或 HEIC 影像的詳細資訊，而此影像兩者皆非。"
+            "value": "只能更改 JPEG、HEIC、PNG 和 TIFF 影像的詳細資訊，而此檔案無法作為其中任何一種讀取。"
           }
         }
       }
@@ -55808,180 +56075,180 @@
         }
       }
     },
-    "The picture keeps its details in a way Dirnex doesn’t write, such as in a sequence of pictures.": {
-      "comment": "A photo's metadata was not saved: a HEIF with a picture sequence, or metadata stored oddly.",
+    "The picture keeps its details in a way Dirnex can’t change safely.": {
+      "comment": "A photo's metadata was not saved: a HEIF's picture sequence, a PNG with two copies and so on.",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Bild speichert seine Details auf eine Weise, die Dirnex nicht schreibt, etwa in einer Bildfolge."
+            "value": "Das Bild speichert seine Details auf eine Weise, die Dirnex nicht sicher ändern kann."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The picture keeps its details in a way Dirnex doesn’t write, such as in a sequence of pictures."
+            "value": "The picture keeps its details in a way Dirnex can’t change safely."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La imagen guarda sus detalles de una forma que Dirnex no escribe, por ejemplo en una secuencia de imágenes."
+            "value": "La imagen guarda sus detalles de una forma que Dirnex no puede cambiar con seguridad."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’image conserve ses détails d’une manière que Dirnex n’écrit pas, par exemple dans une séquence d’images."
+            "value": "L’image conserve ses détails d’une manière que Dirnex ne peut pas modifier sans risque."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’immagine conserva i suoi dettagli in un modo che Dirnex non scrive, ad esempio in una sequenza di immagini."
+            "value": "L’immagine conserva i suoi dettagli in un modo che Dirnex non può modificare in sicurezza."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この画像は、画像シーケンス内など、Dirnex が書き込まない方法で詳細を保持しています。"
+            "value": "この画像は、Dirnex が安全に変更できない方法で詳細を保持しています。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 이미지는 이미지 시퀀스 안처럼 Dirnex가 쓰지 않는 방식으로 세부 정보를 저장합니다."
+            "value": "이 이미지는 Dirnex가 안전하게 변경할 수 없는 방식으로 세부 정보를 저장합니다."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De afbeelding bewaart haar details op een manier die Dirnex niet schrijft, bijvoorbeeld in een reeks afbeeldingen."
+            "value": "De afbeelding bewaart haar details op een manier die Dirnex niet veilig kan wijzigen."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Obraz przechowuje szczegóły w sposób, którego Dirnex nie zapisuje, na przykład w sekwencji obrazów."
+            "value": "Obraz przechowuje szczegóły w sposób, którego Dirnex nie może bezpiecznie zmienić."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A imagem guarda seus detalhes de um jeito que o Dirnex não grava, como em uma sequência de imagens."
+            "value": "A imagem guarda seus detalhes de um jeito que o Dirnex não pode alterar com segurança."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Изображение хранит сведения так, как Dirnex не записывает, — например, в последовательности изображений."
+            "value": "Изображение хранит сведения так, что Dirnex не может безопасно их изменить."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Зображення зберігає відомості так, як Dirnex не записує, — наприклад, у послідовності зображень."
+            "value": "Зображення зберігає відомості так, що Dirnex не може безпечно їх змінити."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此图像以 Dirnex 不写入的方式保存详细信息，例如在图像序列中。"
+            "value": "此图像保存详细信息的方式使 Dirnex 无法安全更改。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此影像以 Dirnex 不寫入的方式儲存詳細資訊，例如在影像序列中。"
+            "value": "此影像儲存詳細資訊的方式使 Dirnex 無法安全變更。"
           }
         }
       }
     },
-    "The picture’s details would no longer fit in the 64 KB a JPEG keeps for them.": {
-      "comment": "A photo's metadata was not saved: an EXIF, XMP or IPTC block would pass 64 KB.",
+    "The picture’s details would no longer fit: a JPEG keeps 64 KB for them, and a TIFF file can’t pass 4 GB.": {
+      "comment": "A photo's metadata was not saved: an EXIF, XMP or IPTC block, or the file, would be too big.",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Details des Bildes passten nicht mehr in die 64 KB, die ein JPEG dafür vorsieht."
+            "value": "Die Details des Bildes passten nicht mehr hinein: Ein JPEG sieht dafür 64 KB vor, und eine TIFF-Datei darf höchstens 4 GB groß sein."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The picture’s details would no longer fit in the 64 KB a JPEG keeps for them."
+            "value": "The picture’s details would no longer fit: a JPEG keeps 64 KB for them, and a TIFF file can’t pass 4 GB."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los detalles de la imagen ya no cabrían en los 64 KB que un JPEG reserva para ellos."
+            "value": "Los detalles de la imagen ya no cabrían: un JPEG reserva 64 KB para ellos, y un archivo TIFF no puede superar los 4 GB."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les détails de l’image ne tiendraient plus dans les 64 Ko qu’un JPEG leur réserve."
+            "value": "Les détails de l’image ne tiendraient plus : un JPEG leur réserve 64 Ko, et un fichier TIFF ne peut pas dépasser 4 Go."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I dettagli dell’immagine non starebbero più nei 64 KB che un JPEG riserva loro."
+            "value": "I dettagli dell’immagine non ci starebbero più: un JPEG riserva loro 64 KB, e un file TIFF non può superare i 4 GB."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画像の詳細が、JPEG がそのために確保している 64 KB に収まらなくなります。"
+            "value": "画像の詳細が収まらなくなります。JPEG がそのために確保しているのは 64 KB で、TIFF ファイルは 4 GB を超えられません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이미지의 세부 정보가 JPEG가 이를 위해 두는 64KB에 더 이상 들어가지 않습니다."
+            "value": "이미지의 세부 정보가 더 이상 들어가지 않습니다. JPEG는 이를 위해 64KB를 두고, TIFF 파일은 4GB를 넘을 수 없습니다."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De details van de afbeelding zouden niet meer passen in de 64 KB die een JPEG ervoor heeft."
+            "value": "De details van de afbeelding zouden niet meer passen: een JPEG heeft er 64 KB voor, en een TIFF-bestand kan niet groter zijn dan 4 GB."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Szczegóły obrazu nie zmieściłyby się już w 64 KB, które JPEG na nie przeznacza."
+            "value": "Szczegóły obrazu już by się nie zmieściły: JPEG przeznacza na nie 64 KB, a plik TIFF nie może przekroczyć 4 GB."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os detalhes da imagem não caberiam mais nos 64 KB que um JPEG reserva para eles."
+            "value": "Os detalhes da imagem não caberiam mais: um JPEG reserva 64 KB para eles, e um arquivo TIFF não pode passar de 4 GB."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сведения об изображении больше не поместятся в 64 КБ, которые JPEG отводит для них."
+            "value": "Сведения об изображении больше не поместятся: JPEG отводит для них 64 КБ, а файл TIFF не может быть больше 4 ГБ."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Відомості про зображення більше не вмістяться в 64 КБ, які JPEG відводить для них."
+            "value": "Відомості про зображення більше не вмістяться: JPEG відводить для них 64 КБ, а файл TIFF не може бути більшим за 4 ГБ."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图像的详细信息将超出 JPEG 为其预留的 64 KB。"
+            "value": "图像的详细信息将放不下：JPEG 为其预留 64 KB，而 TIFF 文件不能超过 4 GB。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "影像的詳細資訊將超出 JPEG 為其預留的 64 KB。"
+            "value": "影像的詳細資訊將放不下：JPEG 為其預留 64 KB，而 TIFF 檔案不能超過 4 GB。"
           }
         }
       }
@@ -56516,6 +56783,275 @@
           "stringUnit": {
             "state": "translated",
             "value": "標題或軌道名稱過長，無法寫入。"
+          }
+        }
+      }
+    },
+    "This file has %lld pages. The fields show the first, and a change goes into every page.": {
+      "comment": "Get Info's Image tab, above the fields of a TIFF of several pages. %lld is how many. Plural.",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Diese Datei hat %lld Seite. Die Felder zeigen die erste, und eine Änderung gilt für jede Seite."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Diese Datei hat %lld Seiten. Die Felder zeigen die erste, und eine Änderung gilt für jede Seite."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This file has %lld page. The fields show the first, and a change goes into every page."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This file has %lld pages. The fields show the first, and a change goes into every page."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Este archivo tiene %lld página. Los campos muestran la primera, y un cambio se aplica a todas las páginas."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Este archivo tiene %lld páginas. Los campos muestran la primera, y un cambio se aplica a todas las páginas."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ce fichier a %lld page. Les champs montrent la première, et une modification s’applique à toutes les pages."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ce fichier a %lld pages. Les champs montrent la première, et une modification s’applique à toutes les pages."
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Questo file ha %lld pagina. I campi mostrano la prima, e una modifica vale per tutte le pagine."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Questo file ha %lld pagine. I campi mostrano la prima, e una modifica vale per tutte le pagine."
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "このファイルには %lld ページあります。欄に表示されているのは最初のページで、変更はすべてのページに反映されます。"
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "이 파일에는 %lld페이지가 있습니다. 필드에는 첫 페이지가 표시되며, 변경 사항은 모든 페이지에 적용됩니다."
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Dit bestand heeft %lld pagina. De velden tonen de eerste, en een wijziging geldt voor elke pagina."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Dit bestand heeft %lld pagina’s. De velden tonen de eerste, en een wijziging geldt voor elke pagina."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ten plik ma %lld stronę. Pola pokazują pierwszą, a zmiana trafi na każdą stronę."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ten plik ma %lld strony. Pola pokazują pierwszą, a zmiana trafi na każdą stronę."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ten plik ma %lld stron. Pola pokazują pierwszą, a zmiana trafi na każdą stronę."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ten plik ma %lld stron. Pola pokazują pierwszą, a zmiana trafi na każdą stronę."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Este arquivo tem %lld página. Os campos mostram a primeira, e uma alteração vale para todas as páginas."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Este arquivo tem %lld páginas. Os campos mostram a primeira, e uma alteração vale para todas as páginas."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "В этом файле %lld страница. Поля показывают первую, а изменение попадёт на каждую."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "В этом файле %lld страницы. Поля показывают первую, а изменение попадёт на каждую."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "В этом файле %lld страниц. Поля показывают первую, а изменение попадёт на каждую."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "В этом файле %lld страниц. Поля показывают первую, а изменение попадёт на каждую."
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У цьому файлі %lld сторінка. Поля показують першу, а зміна потрапить на кожну."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У цьому файлі %lld сторінки. Поля показують першу, а зміна потрапить на кожну."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У цьому файлі %lld сторінок. Поля показують першу, а зміна потрапить на кожну."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У цьому файлі %lld сторінок. Поля показують першу, а зміна потрапить на кожну."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "此文件有 %lld 页。字段显示的是第一页，更改会应用到每一页。"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "此檔案有 %lld 頁。欄位顯示的是第一頁，變更會套用到每一頁。"
+                }
+              }
+            }
           }
         }
       }
@@ -158108,6 +158644,544 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ fps"
+          }
+        }
+      }
+    },
+    "%lld later pages have values of their own in the fields you changed. A change goes into every page, so it replaces them.": {
+      "comment": "Get Info's question before an edit replaces what a TIFF's later pages say. Plural.",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld weitere Seite hat in den geänderten Feldern eigene Werte. Eine Änderung gilt für jede Seite und ersetzt sie."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld weitere Seiten haben in den geänderten Feldern eigene Werte. Eine Änderung gilt für jede Seite und ersetzt sie."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld later page has values of its own in the fields you changed. A change goes into every page, so it replaces them."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld later pages have values of their own in the fields you changed. A change goes into every page, so it replaces them."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld página posterior tiene valores propios en los campos que ha cambiado. Un cambio se aplica a todas las páginas, así que los reemplaza."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld páginas posteriores tienen valores propios en los campos que ha cambiado. Un cambio se aplica a todas las páginas, así que los reemplaza."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld page suivante a ses propres valeurs dans les champs modifiés. Une modification s’applique à toutes les pages et les remplace."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pages suivantes ont leurs propres valeurs dans les champs modifiés. Une modification s’applique à toutes les pages et les remplace."
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pagina successiva ha valori propri nei campi modificati. Una modifica vale per tutte le pagine, quindi li sostituisce."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pagine successive hanno valori propri nei campi modificati. Una modifica vale per tutte le pagine, quindi li sostituisce."
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "2 ページ目以降の %lld ページには、変更した欄に独自の値があります。変更はすべてのページに反映されるため、それらは置き換えられます。"
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "뒤쪽 %lld페이지에는 변경한 필드에 자체 값이 있습니다. 변경 사항은 모든 페이지에 적용되므로 그 값은 대치됩니다."
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld volgende pagina heeft eigen waarden in de gewijzigde velden. Een wijziging geldt voor elke pagina en vervangt ze."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld volgende pagina’s hebben eigen waarden in de gewijzigde velden. Een wijziging geldt voor elke pagina en vervangt ze."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dalsza strona ma własne wartości w zmienionych polach. Zmiana trafi na każdą stronę i je zastąpi."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dalsze strony mają własne wartości w zmienionych polach. Zmiana trafi na każdą stronę i je zastąpi."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dalszych stron ma własne wartości w zmienionych polach. Zmiana trafi na każdą stronę i je zastąpi."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dalszych stron ma własne wartości w zmienionych polach. Zmiana trafi na każdą stronę i je zastąpi."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld página seguinte tem valores próprios nos campos alterados. Uma alteração vale para todas as páginas, então ela os substitui."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld páginas seguintes têm valores próprios nos campos alterados. Uma alteração vale para todas as páginas, então ela os substitui."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld следующей страницы в изменённых полях свои значения. Изменение попадёт на каждую страницу и заменит их."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld следующих страниц в изменённых полях свои значения. Изменение попадёт на каждую страницу и заменит их."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld следующих страниц в изменённых полях свои значения. Изменение попадёт на каждую страницу и заменит их."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld следующих страниц в изменённых полях свои значения. Изменение попадёт на каждую страницу и заменит их."
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld наступної сторінки в змінених полях власні значення. Зміна потрапить на кожну сторінку й замінить їх."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld наступних сторінок у змінених полях власні значення. Зміна потрапить на кожну сторінку й замінить їх."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld наступних сторінок у змінених полях власні значення. Зміна потрапить на кожну сторінку й замінить їх."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld наступних сторінок у змінених полях власні значення. Зміна потрапить на кожну сторінку й замінить їх."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "后面有 %lld 页在您更改的字段中有自己的值。更改会应用到每一页，因此会替换这些值。"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "後面有 %lld 頁在您變更的欄位中有自己的值。變更會套用到每一頁，因此會取代這些值。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of the photos have later pages with a date taken or a place of their own. A change goes into every page, so it replaces them.": {
+      "comment": "Get Info's question before an edit of several photos replaces what later pages say. Plural.",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld der Fotos hat weitere Seiten mit eigenem Aufnahmedatum oder Ort. Eine Änderung gilt für jede Seite und ersetzt sie."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld der Fotos haben weitere Seiten mit eigenem Aufnahmedatum oder Ort. Eine Änderung gilt für jede Seite und ersetzt sie."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld of the photos has later pages with a date taken or a place of their own. A change goes into every page, so it replaces them."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld of the photos have later pages with a date taken or a place of their own. A change goes into every page, so it replaces them."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld de las fotos tiene páginas posteriores con fecha de captura o lugar propios. Un cambio se aplica a todas las páginas, así que los reemplaza."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld de las fotos tienen páginas posteriores con fecha de captura o lugar propios. Un cambio se aplica a todas las páginas, así que los reemplaza."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld des photos a des pages suivantes avec leur propre date de prise de vue ou lieu. Une modification s’applique à toutes les pages et les remplace."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld des photos ont des pages suivantes avec leur propre date de prise de vue ou lieu. Une modification s’applique à toutes les pages et les remplace."
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld delle foto ha pagine successive con una data di scatto o un luogo propri. Una modifica vale per tutte le pagine, quindi li sostituisce."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld delle foto hanno pagine successive con una data di scatto o un luogo propri. Una modifica vale per tutte le pagine, quindi li sostituisce."
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "このうち %lld 枚の写真には、2 ページ目以降に独自の撮影日時または場所があります。変更はすべてのページに反映されるため、それらは置き換えられます。"
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "이 중 %lld장의 사진은 뒤쪽 페이지에 자체 촬영 일시나 위치가 있습니다. 변경 사항은 모든 페이지에 적용되므로 그 값은 대치됩니다."
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld van de foto’s heeft volgende pagina’s met een eigen opnamedatum of plaats. Een wijziging geldt voor elke pagina en vervangt ze."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld van de foto’s hebben volgende pagina’s met een eigen opnamedatum of plaats. Een wijziging geldt voor elke pagina en vervangt ze."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld z tych zdjęć ma dalsze strony z własną datą wykonania lub miejscem. Zmiana trafi na każdą stronę i je zastąpi."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld z tych zdjęć mają dalsze strony z własną datą wykonania lub miejscem. Zmiana trafi na każdą stronę i je zastąpi."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld z tych zdjęć ma dalsze strony z własną datą wykonania lub miejscem. Zmiana trafi na każdą stronę i je zastąpi."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld z tych zdjęć ma dalsze strony z własną datą wykonania lub miejscem. Zmiana trafi na każdą stronę i je zastąpi."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld das fotos tem páginas seguintes com data de captura ou local próprios. Uma alteração vale para todas as páginas, então ela os substitui."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld das fotos têm páginas seguintes com data de captura ou local próprios. Uma alteração vale para todas as páginas, então ela os substitui."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld из этих фото на следующих страницах своя дата съёмки или своё место. Изменение попадёт на каждую страницу и заменит их."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld из этих фото на следующих страницах своя дата съёмки или своё место. Изменение попадёт на каждую страницу и заменит их."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld из этих фото на следующих страницах своя дата съёмки или своё место. Изменение попадёт на каждую страницу и заменит их."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld из этих фото на следующих страницах своя дата съёмки или своё место. Изменение попадёт на каждую страницу и заменит их."
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld з цих фото на наступних сторінках власна дата зйомки або власне місце. Зміна потрапить на кожну сторінку й замінить їх."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld з цих фото на наступних сторінках власна дата зйомки або власне місце. Зміна потрапить на кожну сторінку й замінить їх."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld з цих фото на наступних сторінках власна дата зйомки або власне місце. Зміна потрапить на кожну сторінку й замінить їх."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У %lld з цих фото на наступних сторінках власна дата зйомки або власне місце. Зміна потрапить на кожну сторінку й замінить їх."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "其中 %lld 张照片的后续页面有自己的拍摄时间或地点。更改会应用到每一页，因此会替换它们。"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "其中 %lld 張照片的後續頁面有自己的拍攝時間或地點。變更會套用到每一頁，因此會取代它們。"
+                }
+              }
+            }
           }
         }
       }

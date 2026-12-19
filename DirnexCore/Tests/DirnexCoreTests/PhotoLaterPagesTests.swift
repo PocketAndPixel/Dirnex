@@ -22,7 +22,7 @@ struct PhotoLaterPagesTests {
         return details
     }
 
-    @Test("A page is written over where it says something else in a field the edit changes")
+    @Test("A page is written over where it says something of its own in a field the edit changes")
     func overwritten() {
         let original = Self.first("One", later: [
             Self.page("One"), Self.page("Two"), Self.page(nil), Self.page("New"),
@@ -34,11 +34,20 @@ struct PhotoLaterPagesTests {
         #expect(original.pagesOverwritten(by: edited) == 1, "the one page with a copyright")
         edited = PhotoMetadata(original)
         edited.caption = "New"
-        // The two that say "Two" and the one that says what the first did; not the empty one, nor the one
+        // The two that say "Two"; not the one that says what the first does, nor the empty one, nor the one
         // that says the new caption already.
-        #expect(original.pagesOverwritten(by: edited) == 3)
+        #expect(original.pagesOverwritten(by: edited) == 2)
         edited.caption = nil
-        #expect(original.pagesOverwritten(by: edited) == 4, "clearing takes every page's")
+        #expect(
+            original.pagesOverwritten(by: edited) == 3,
+            "clearing takes the new caption's as well"
+        )
+        let saved = Self.first("New", later: [Self.page("New", "Ann"), Self.page("New")])
+        edited.caption = "Newer"
+        #expect(
+            saved.pagesOverwritten(by: edited) == 0,
+            "pages an edit made agree lose nothing unseen"
+        )
         #expect(Self.page("One").pagesOverwritten(by: edited) == 0, "a file of one page has none")
     }
 

@@ -16,7 +16,7 @@ import UniformTypeIdentifiers
 struct PhotoMetadataEditingTests {
     // MARK: - The tab
 
-    @Test("A JPEG's Image tab offers its words, date and place as fields; a PNG's keeps its rows")
+    @Test("A JPEG's Image tab offers its words, date and place as fields; a GIF's keeps its rows")
     func offered() async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -35,9 +35,9 @@ struct PhotoMetadataEditingTests {
         #expect(!editor.hasChanges && controller.saveButton?.isEnabled == false)
         #expect(controller.mapsURL?.absoluteString.hasPrefix("maps://?ll=48.858222,2.2945") == true)
 
-        let png = folder.appending(path: "logo.png")
-        try Self.photo(.png, at: png)
-        let other = try Self.controller(for: png)
+        let gif = folder.appending(path: "logo.gif")
+        try Self.photo(.gif, at: gif)
+        let other = try Self.controller(for: gif)
         for _ in 0..<300 where other.photoFields == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -190,13 +190,17 @@ struct PhotoMetadataEditingTests {
         #expect(abs(redone.timeIntervalSince(date)) < 0.000_001)
     }
 
-    @Test("A HEIC ImageIO wrote takes an edit, and reads it back")
-    func heic() async throws {
+    @Test("A HEIC, a PNG and a TIFF ImageIO wrote take an edit, and read it back", arguments: [
+        UTType.heic, .png, .tiff
+    ])
+    func otherFormats(_ type: UTType) async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let heic = folder.appending(path: "Harbour.heic")
-        try Self.photo(.heic, at: heic)
-        let controller = try Self.controller(for: heic, undoIn: folder)
+        let photo = folder.appending(path: "Harbour")
+            .appendingPathExtension(try #require(type.preferredFilenameExtension))
+        try Self.photo(type, at: photo)
+        let original = try Data(contentsOf: photo)
+        let controller = try Self.controller(for: photo, undoIn: folder)
         let editor = try await Self.editor(of: controller)
 
         Self.type("Opera House", into: editor.titleField, of: editor)
@@ -205,12 +209,13 @@ struct PhotoMetadataEditingTests {
         Self.type("", into: editor.placeField, of: editor)
         let record = try await Self.save(controller)
 
-        let saved = try Self.details(heic)
+        let saved = try Self.details(photo)
         #expect(saved.title == "Opera House")
         #expect(saved.dateTaken == nil && saved.location == nil, "taken away from every copy")
         #expect(saved.camera == "Example Camera X1")
         #expect(UndoJournal.revert(record, using: LocalBackend()).succeeded)
-        #expect(try Self.details(heic).title == "Harbour at Dawn")
+        #expect(try Self.details(photo).title == "Harbour at Dawn")
+        #expect(try Data(contentsOf: photo) == original)
     }
 }
 
@@ -236,19 +241,12 @@ struct PhotoMetadataEditingWordsTests {
 
     @Test("The zone pop-up names each offset as the tab names a date's, the file's own among them")
     func zones() {
+        var details = PhotoDetails()
+        details.dateTaken = PhotoDate(
+            year: 2020, month: 1, day: 2, hour: 3, minute: 4, second: 5, utcOffset: 1200
+        )
         let editor = PhotoMetadataEditor(
-            path: "/x.jpg", witness: nil, metadata: PhotoMetadata(
-                dateTaken: PhotoDate(
-                    year: 2020,
-                    month: 1,
-                    day: 2,
-                    hour: 3,
-                    minute: 4,
-                    second: 5,
-                    utcOffset: 1200
-                )
-            ),
-            fallbackDate: .now
+            path: "/x.jpg", witness: nil, details: details, fallbackDate: .now
         )
         editor.fillZones(selecting: 1200)
         #expect(editor.selectedOffset == 1200, "an offset no zone keeps is offered too")
@@ -265,7 +263,7 @@ struct PhotoMetadataEditingWordsTests {
 /// The pictures, the controller and the gestures the tests above share.
 extension PhotoMetadataEditingTests {
     /// A folder of its own for one test; the caller removes it.
-    private static func folder() throws -> URL {
+    static func folder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(
             path: "PhotoEdit-\(UUID().uuidString)"
         )
@@ -274,7 +272,7 @@ extension PhotoMetadataEditingTests {
     }
 
     /// An 8 × 4 picture of `type` at `url`, with a camera, a date, a place and IPTC's words.
-    private static func photo(_ type: UTType = .jpeg, at url: URL) throws {
+    static func photo(_ type: UTType = .jpeg, at url: URL) throws {
         let context = try #require(CGContext(
             data: nil, width: 8, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
@@ -314,7 +312,7 @@ extension PhotoMetadataEditingTests {
         #expect(CGImageDestinationFinalize(destination))
     }
 
-    private static func controller(for url: URL, undoIn folder: URL? = nil) throws -> AttributesController {
+    static func controller(for url: URL, undoIn folder: URL? = nil) throws -> AttributesController {
         let entry = try LocalBackend().stat(at: .local(url.path))
         let controller = try AttributesController(snapshot: AttributesSnapshot.read(entry))
         if let folder {
@@ -326,21 +324,21 @@ extension PhotoMetadataEditingTests {
     }
 
     /// The Image tab's editor, once the photo has been read off the main thread.
-    private static func editor(of controller: AttributesController) async throws -> PhotoMetadataEditor {
+    static func editor(of controller: AttributesController) async throws -> PhotoMetadataEditor {
         for _ in 0..<300 where controller.photoEditor == nil && controller.photoFields == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
         return try #require(controller.photoEditor)
     }
 
-    private static func type(_ text: String, into field: NSTextField, of editor: PhotoMetadataEditor) {
+    static func type(_ text: String, into field: NSTextField, of editor: PhotoMetadataEditor) {
         field.stringValue = text
         editor.controlTextDidChange(
             Notification(name: NSControl.textDidChangeNotification, object: field)
         )
     }
 
-    private static func tokens(
+    static func tokens(
         _ tokens: [String],
         into field: NSTokenField,
         of editor: PhotoMetadataEditor
@@ -352,7 +350,7 @@ extension PhotoMetadataEditingTests {
     }
 
     /// Saves, and waits for the record the Save journals.
-    private static func save(_ controller: AttributesController) async throws -> UndoRecord {
+    static func save(_ controller: AttributesController) async throws -> UndoRecord {
         var records: [UndoRecord] = []
         controller.recordUndo = { records.append($0) }
         controller.saveAttributes(nil)
@@ -363,7 +361,7 @@ extension PhotoMetadataEditingTests {
         return try #require(records.first)
     }
 
-    private static func details(_ url: URL) throws -> PhotoDetails {
+    static func details(_ url: URL) throws -> PhotoDetails {
         try #require(PhotoRead.details(at: url))
     }
 }

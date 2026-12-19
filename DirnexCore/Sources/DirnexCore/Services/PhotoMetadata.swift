@@ -123,20 +123,27 @@ public struct PhotoMetadata: Equatable, Sendable {
         )
     }
 
-    /// Whether the edit `changes` and `edited` describe writes over something this says: a field it
-    /// changes that holds a value here, and not the new one.
-    func isOverwritten(by edited: PhotoMetadata, changing changes: Changes) -> Bool {
+    /// Whether the edit `changes` and `edited` describe writes over something this page says and `first`,
+    /// the page the edit was made on, does not: a field it changes that holds a value here, neither the
+    /// first page's nor the new one.
+    func isOverwritten(
+        by edited: PhotoMetadata,
+        changing changes: Changes,
+        from first: PhotoMetadata
+    ) -> Bool {
         let held = normalized
-        // A field with nothing in it here has nothing to lose.
+        // A field with nothing in it here has nothing to lose, and one that says what the first page does
+        // loses nothing the person editing did not see.
+        let own = Changes(from: first, to: held)
         var lost = changes
-        lost.dateTaken = lost.dateTaken && held.dateTaken != nil
-        lost.location = lost.location && held.location != nil
-        lost.title = lost.title && held.title != nil
-        lost.caption = lost.caption && held.caption != nil
-        lost.keywords = lost.keywords && !held.keywords.isEmpty
-        lost.rating = lost.rating && held.rating != nil
-        lost.creators = lost.creators && !held.creators.isEmpty
-        lost.copyright = lost.copyright && held.copyright != nil
+        lost.dateTaken = lost.dateTaken && own.dateTaken && held.dateTaken != nil
+        lost.location = lost.location && own.location && held.location != nil
+        lost.title = lost.title && own.title && held.title != nil
+        lost.caption = lost.caption && own.caption && held.caption != nil
+        lost.keywords = lost.keywords && own.keywords && !held.keywords.isEmpty
+        lost.rating = lost.rating && own.rating && held.rating != nil
+        lost.creators = lost.creators && own.creators && !held.creators.isEmpty
+        lost.copyright = lost.copyright && own.copyright && held.copyright != nil
         return !held.reads(as: held.taking(lost, from: edited))
     }
 
@@ -198,13 +205,16 @@ public struct PhotoMetadata: Equatable, Sendable {
 
 extension PhotoDetails {
     /// How many of a TIFF's later pages say something of their own that an edit of the first would write
-    /// over, since an edit goes into every page: what to warn of before a save (Oleg, 2026-12-19).
+    /// over, since an edit goes into every page: what to warn of before a save (Oleg, 2026-12-19). A page
+    /// that says what the first does is not counted, so a file whose pages agree, as they do once an edit
+    /// was saved, does not warn at every later one.
     public func pagesOverwritten(by edited: PhotoMetadata) -> Int {
-        let changes = PhotoMetadata.Changes(from: PhotoMetadata(self), to: edited)
+        let first = PhotoMetadata(self)
+        let changes = PhotoMetadata.Changes(from: first, to: edited)
         guard !changes.isEmpty else { return 0 }
         let edited = edited.normalized
         return laterPages.count {
-            PhotoMetadata($0).isOverwritten(by: edited, changing: changes)
+            PhotoMetadata($0).isOverwritten(by: edited, changing: changes, from: first)
         }
     }
 }

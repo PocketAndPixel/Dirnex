@@ -39,7 +39,7 @@ final class AttributesController: NSViewController {
     var pdfFields: [PDFDetailsText.Field]?
     /// The App tab's rows, once its bundle has been read (``AttributesController+App``).
     var appFields: [AppDetailsText.Field]?
-    /// The Image tab's editing half, once a JPEG or a HEIC has been read (``PhotoMetadataEditor``). Save
+    /// The Image tab's editing half, once a photo it can change has been read (``PhotoMetadataEditor``). Save
     /// writes its edit first (``AttributesController+PhotoSave``).
     var photoEditor: PhotoMetadataEditor?
     /// The Audio tab's editing half, once a FLAC, MP3 or M4A song has been read (``SoundMetadataEditor``).

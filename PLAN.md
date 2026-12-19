@@ -257,7 +257,7 @@ only:
   - **FLAC, MP3 and M4A:** title, artist, album, album artist, track and disc, year, genre, composer
     and comment. The cover picture is Slice 10.
   - **JPEG and HEIC:** date taken with its offset, location set or removed, title, caption,
-    keywords, rating, creator and copyright. PNG and TIFF in Slice 11, once probed. The camera, the
+    keywords, rating, creator and copyright. PNG and TIFF since Slice 11. The camera, the
     lens and the exposure stay read-only, and so do RAW files.
   - **Read-only:** AVI, ASF, and any file the reader does not fully understand.
 - **A film is written in place or not at all.** An edit that does not fit the room beside it (the
@@ -1642,6 +1642,46 @@ names all four.
   `GestureWaitTests`' known issue) on a quiet Mac. Run beside builds it failed in waits that gave up, and one
   of them, in `SyncCompareAgainTests`, then took an element of an empty list and ended the test host: after a
   restart the summary reads "306 tests passed", so read the log for `Restarting` as well.
+
+**Slice 11, app pass (2026-12-19).** Get Info edits a PNG's and a TIFF's words, date and place, for one file
+and for several, and asks before an edit replaces what a TIFF's later pages say.
+
+- **`canEdit` answers for all four formats**, so the Image tab's fields, Save, undo and the batch take a PNG
+  and a TIFF with no code of their own. The batch's names gain `png`, `tif` and `tiff`.
+- **`PhotoRead.details(at:)` fills `laterPages`**, for a TIFF only: the later pictures of any other format are
+  an animation's frames, or stand beside the one shown. 200 pages read in 28 ms and 1 000 in 0.44 s.
+- **The tab says so first.** A TIFF of several pages has a line above its fields: "This file has 3 pages. The
+  fields show the first, and a change goes into every page."
+- **The question** (`PhotoPagesQuestion`): "Change every page of “scan.tif”?", with how many later pages have
+  values of their own in the changed fields. The buttons are Change Every Page and Cancel, which writes
+  nothing and leaves the edit in the tab. The batch asks it once for all the photos, before its question
+  about an undo that will not fit and before the job is queued.
+- **Changed from the core pass: a page that agrees with the first is not counted.** `pagesOverwritten(by:)`
+  counted every later page with a value in a changed field. After one save every page holds the same, so each
+  later edit would have warned again about nothing anyone could lose.
+- **Four sentences widened** to the four formats, and six keys added, in all 14 languages.
+- **Tests:** `PhotoPagesEditingTests` (5) in the app, answering the real sheet on a window never shown, and
+  `PhotoMetadataEditingTests`' HEIC test now runs for a PNG and a TIFF too, undone byte for byte.
+  `kCGImagePropertyPNGAuthor` is in the key test.
+- **Negative controls:** each of nine made the suites fail, with 1 to 12 issues: later pages not read, frames
+  counted as pages, no question for one file, none for the batch, Cancel saving anyway, no note, PNG left out
+  of the batch, agreeing pages counted, and the core's gate closed.
+- **Live, in `build/live-copy`**, on a made-up PNG and two TIFFs, one of three pages:
+  - The PNG took a title, a caption and a creator, and ImageIO read them back. Undo gave back its bytes, and
+    Redo the words.
+  - The three-page TIFF showed the line. A new caption raised the question for the one page with its own.
+    Cancel left the file as it was. Change Every Page put the caption into all three, and the second page
+    kept its own date. Undo gave back the bytes.
+  - The three files together, ten days later: the question named one photo, every page of both TIFFs then
+    held the moved date, the PNG with no date kept none, and one Undo gave all three back byte for byte.
+  - In Russian, both questions and the line fitted.
+- **Not tried:** Escape on the question by hand (the Escape check covers the call), the other languages on
+  screen, and a file on a share or in a cloud folder.
+- **Checks:** `swift test` passed (6 856), and the app suite (3 069, with `GestureWaitTests`' known issue) in
+  one run on a quiet Mac. Both linters are clean, and every one of the 1 654 keys is in the catalog.
+
+**Every slice of M46 has landed.** Left open in it: why the cover suites tipped the full app suite into waits
+that gave up (Slice 10, app pass).
 
 ### Still open
 

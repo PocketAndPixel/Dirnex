@@ -107,7 +107,7 @@ final class MultiAttributesController: NSViewController {
     /// says which they can, and the editors exist once it is done.
     let photoCandidates: [FileEntry]
     let songCandidates: [FileEntry]
-    var editablePhotos: [FileEntry] = []
+    var editablePhotos: [MetadataBatchRead.Photo] = []
     var editableSongs: [FileEntry] = []
     var photoEditor: PhotoBatchEditor?
     var soundEditor: SoundBatchEditor?

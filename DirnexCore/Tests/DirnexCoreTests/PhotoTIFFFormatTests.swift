@@ -59,7 +59,7 @@ struct PhotoTIFFFormatTests {
     }
 
     @Test(
-        "The file to edit is told by its directories and its name, and the app's answer is still JPEG and HEIC"
+        "The file to edit is told by its first bytes, and a TIFF by its directories and its name too"
     )
     func editableFormat() throws {
         let tree = try TempTree()
@@ -83,10 +83,7 @@ struct PhotoTIFFFormatTests {
         for (name, (bytes, format)) in expected {
             let path = try write(name, bytes)
             #expect(PhotoMetadataSave.editableFormat(fileAt: path) == format, "\(name)")
-            #expect(
-                PhotoMetadataSave.canEdit(fileAt: path) == (format == .jpeg || format == .heif),
-                "\(name)"
-            )
+            #expect(PhotoMetadataSave.canEdit(fileAt: path) == (format != nil), "\(name)")
         }
         #expect(PhotoMetadataSave.editableFormat(fileAt: tree.path("none.tif")) == nil)
     }

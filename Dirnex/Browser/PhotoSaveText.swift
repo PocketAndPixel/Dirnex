@@ -30,8 +30,11 @@ enum PhotoSaveText {
         switch refusal {
         case .unsupportedFormat:
             String(
-                localized: "Only a JPEG’s or a HEIC’s details can be changed, and this picture is neither.",
-                comment: "A photo's metadata was not saved: the file is not a JPEG or a HEIC."
+                localized: """
+                Only the details of JPEG, HEIC, PNG and TIFF pictures can be changed, and this file doesn’t \
+                read as one.
+                """,
+                comment: "A photo's metadata was not saved: the file is in another format, or damaged."
             )
         case .damagedEXIF:
             String(
@@ -50,15 +53,16 @@ enum PhotoSaveText {
             )
         case .tooLarge:
             String(
-                localized: "The picture’s details would no longer fit in the 64 KB a JPEG keeps for them.",
-                comment: "A photo's metadata was not saved: an EXIF, XMP or IPTC block would pass 64 KB."
+                localized: """
+                The picture’s details would no longer fit: a JPEG keeps 64 KB for them, and a TIFF file can’t \
+                pass 4 GB.
+                """,
+                comment: "A photo's metadata was not saved: an EXIF, XMP or IPTC block, or the file, would be too big."
             )
         case .unsupportedLayout:
             String(
-                localized: """
-                The picture keeps its details in a way Dirnex doesn’t write, such as in a sequence of pictures.
-                """,
-                comment: "A photo's metadata was not saved: a HEIF with a picture sequence, or metadata stored oddly."
+                localized: "The picture keeps its details in a way Dirnex can’t change safely.",
+                comment: "A photo's metadata was not saved: a HEIF's picture sequence, a PNG with two copies and so on."
             )
         }
     }
