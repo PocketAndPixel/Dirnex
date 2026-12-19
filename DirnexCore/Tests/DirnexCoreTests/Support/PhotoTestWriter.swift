@@ -13,13 +13,15 @@ enum PhotoTestWriter {
         case rationals([(UInt32, UInt32)])
         case undefined([UInt8])
         case bytes([UInt8])
+        /// Bytes told as LONGs, in their own order whatever the block's, as old Photoshops wrote IPTC.
+        case longs([UInt8])
 
         var type: UInt16 {
             switch self {
             case .bytes: 1
             case .ascii: 2
             case .short: 3
-            case .long: 4
+            case .long, .longs: 4
             case .rationals: 5
             case .undefined: 7
             }
@@ -36,6 +38,7 @@ enum PhotoTestWriter {
                 return (UInt32(parts.count), parts.flatMap {
                     EXIFBlock.bytes(of: $0.0, order) + EXIFBlock.bytes(of: $0.1, order)
                 })
+            case let .longs(bytes): return (UInt32(bytes.count / 4), bytes)
             case let .undefined(bytes), let .bytes(bytes): return (UInt32(bytes.count), bytes)
             }
         }

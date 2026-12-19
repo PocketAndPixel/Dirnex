@@ -90,6 +90,9 @@ extension PhotoDetails {
             .flatMap { $0 == -1 || (1...5).contains($0) ? $0 : nil }
         creators = ImagePropertyValue.texts(iptc[ImageIOKey.byline])
         if creators.isEmpty { creators = ImagePropertyValue.texts(tiff[ImageIOKey.artist]) }
+        // ImageIO gives a PNG's `Author` as the creator only once the file has XMP too, so it is read
+        // here either way, or an edit that adds XMP would seem to add a creator (probed 2026-12-19).
+        if creators.isEmpty { creators = ImagePropertyValue.texts(png[ImageIOKey.author]) }
         copyright = ImagePropertyValue.text(iptc[ImageIOKey.copyrightNotice])
             ?? ImagePropertyValue.text(tiff[ImageIOKey.copyright])
         software = ImagePropertyValue.text(tiff[ImageIOKey.software])

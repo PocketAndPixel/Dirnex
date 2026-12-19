@@ -31,6 +31,11 @@ public struct PhotoDetails: Equatable, Sendable {
     /// Whether the pictures are an animation's frames, which a GIF's, an APNG's, a WebP's or a HEIF
     /// sequence's say by their delays.
     public var isAnimated = false
+    /// What the pages after the first say, in their order, where the file is a TIFF of several. An edit
+    /// writes the same fields into every page (Oleg, 2026-12-19; `PhotoMetadataSave`), so the save has to
+    /// know what each one held. Empty for every other format, whose later pictures are an animation's
+    /// frames or stand beside the one shown.
+    public var laterPages: [PhotoDetails] = []
 
     // MARK: The camera
 

@@ -1,14 +1,14 @@
 import Foundation
 
-/// Saving an edit of a JPEG's or a HEIC's metadata (PLAN.md §M46 ▸ Slice 5).
+/// Saving an edit of a photo's metadata (PLAN.md §M46 ▸ Slices 5 and 11).
 ///
-/// The core writes both formats and ImageIO only reads (Oleg, 2026-12-16): ImageIO's own rewrite
+/// The core writes every format and ImageIO only reads (Oleg, 2026-12-16): ImageIO's own rewrite
 /// dropped what it did not know from a JPEG, and in a HEIC left a date or a place where it did not read
 /// back. Inside one coordinated write (`CoordinatedFileWrite`), the file's size and modification time are
 /// checked against what was read, the new bytes are made from the file as it is, its old bytes go to the
 /// undo store, and the new ones are written over them in the same file (`InPlaceFileWrite`), so its inode,
 /// Finder tags, extended attributes, ACL and hard links stay. Then it is read back twice: by the core,
-/// which finds every segment, box and item the edit did not touch as it was, and by ImageIO, through
+/// which finds every segment, box, chunk and directory the edit did not touch as it was, and by ImageIO, through
 /// `reader`, which has to read the edit as asked and everything else as before. A file that reads any
 /// other way is given its old bytes back.
 ///
@@ -39,12 +39,27 @@ public enum PhotoMetadataSave {
     /// ImageIO's reading of the file at a path, which the app supplies since the core does not import it.
     public typealias Reader = (_ path: String) -> PhotoDetails?
 
-    /// Whether the file at `path` is one this saves: a JPEG, or a HEIC. Reads its first bytes.
+    /// Whether the file at `path` is one Get Info edits: a JPEG, or a HEIC. Reads its first bytes.
     public static func canEdit(fileAt path: String) -> Bool {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return false }
-        defer { try? handle.close() }
-        let head = (try? handle.read(upToCount: 64)) ?? Data()
-        return PhotoMetadataWrite.format(of: head) != nil
+        // A PNG or a TIFF once the app asks about a TIFF's later pages (PLAN.md §M46 ▸ Slice 11).
+        [.jpeg, .heif].contains(editableFormat(fileAt: path))
+    }
+
+    /// Which of the formats this saves the file at `path` is, or `nil` for any other. Reads its first
+    /// bytes, and a TIFF's directories: a camera's RAW is a TIFF in shape, and stays read-only. So does one
+    /// not named as a TIFF, since a RAW this does not know would be.
+    public static func editableFormat(fileAt path: String) -> PhotoFormat? {
+        guard let source = try? FileByteSource(url: URL(fileURLWithPath: path)),
+              let head = try? source.read(at: 0, count: 64), let format = PhotoMetadataWrite.format(
+                  of: head
+              )
+        else { return nil }
+        guard format == .tiff else { return format }
+        guard ["tif", "tiff"].contains((path as NSString).pathExtension.lowercased()) else { return nil }
+        let directories = try? TIFFDirectories { offset, count in
+            ((try? source.read(at: UInt64(offset), count: count)) ?? Data()).map(\.self)
+        }
+        return directories?.isRAW == false ? .tiff : nil
     }
 
     /// Saves `edited` into the file at `path`. `witness` is the file as it was read, `nil` to skip that
@@ -80,11 +95,9 @@ public enum PhotoMetadataSave {
         guard let resolved = ComparedFileSave.resolvedPath(path) else { return .failure(.unreadable) }
         let outcome = CoordinatedFileWrite.run(resolved) { resolved -> Result<Outcome, Failure> in
             if let witness, !witness.matchesFile(at: resolved) { return .failure(.changedSinceRead) }
-            guard let data = FileManager.default.contents(atPath: resolved), let original = reader(
-                resolved
-            )
+            guard let previous = FileManager.default.contents(atPath: resolved).map([UInt8].init),
+                  let original = reader(resolved)
             else { return .failure(.unreadable) }
-            let previous = [UInt8](data)
             let made: PhotoMetadataWrite.Rewritten?
             do throws(PhotoEditRefusal) {
                 made = try PhotoMetadataWrite.rewrite(previous, edited: edited, original: original)

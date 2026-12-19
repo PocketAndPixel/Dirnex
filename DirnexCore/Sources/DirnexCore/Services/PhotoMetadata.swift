@@ -108,6 +108,38 @@ public struct PhotoMetadata: Equatable, Sendable {
             && (one.second ?? 0) == (two.second ?? 0) && one.utcOffset == two.utcOffset
     }
 
+    /// The same, with the fields `changes` names taken from `edited`: what a TIFF's later page should say
+    /// once the edit of the first is in it too.
+    func taking(_ changes: Changes, from edited: PhotoMetadata) -> PhotoMetadata {
+        PhotoMetadata(
+            dateTaken: changes.dateTaken ? edited.dateTaken : dateTaken,
+            location: changes.location ? edited.location : location,
+            title: changes.title ? edited.title : title,
+            caption: changes.caption ? edited.caption : caption,
+            keywords: changes.keywords ? edited.keywords : keywords,
+            rating: changes.rating ? edited.rating : rating,
+            creators: changes.creators ? edited.creators : creators,
+            copyright: changes.copyright ? edited.copyright : copyright
+        )
+    }
+
+    /// Whether the edit `changes` and `edited` describe writes over something this says: a field it
+    /// changes that holds a value here, and not the new one.
+    func isOverwritten(by edited: PhotoMetadata, changing changes: Changes) -> Bool {
+        let held = normalized
+        // A field with nothing in it here has nothing to lose.
+        var lost = changes
+        lost.dateTaken = lost.dateTaken && held.dateTaken != nil
+        lost.location = lost.location && held.location != nil
+        lost.title = lost.title && held.title != nil
+        lost.caption = lost.caption && held.caption != nil
+        lost.keywords = lost.keywords && !held.keywords.isEmpty
+        lost.rating = lost.rating && held.rating != nil
+        lost.creators = lost.creators && !held.creators.isEmpty
+        lost.copyright = lost.copyright && held.copyright != nil
+        return !held.reads(as: held.taking(lost, from: edited))
+    }
+
     /// The fields an edit changes, from what was read to `edited`.
     struct Changes: Equatable, Sendable {
         var dateTaken = false
@@ -118,6 +150,20 @@ public struct PhotoMetadata: Equatable, Sendable {
         var rating = false
         var creators = false
         var copyright = false
+
+        /// Every field.
+        static let all = Changes()
+
+        private init() {
+            dateTaken = true
+            location = true
+            title = true
+            caption = true
+            keywords = true
+            rating = true
+            creators = true
+            copyright = true
+        }
 
         init(from original: PhotoMetadata, to edited: PhotoMetadata) {
             let original = original.normalized
@@ -139,6 +185,26 @@ public struct PhotoMetadata: Equatable, Sendable {
         /// Whether a field only XMP and IPTC hold changes, or one EXIF holds where the file has it.
         var words: Bool {
             title || caption || keywords || rating || creators || copyright
+        }
+
+        /// Whether a changed word has a new value in `edited`, rather than every one being cleared.
+        func setsWords(_ edited: PhotoMetadata) -> Bool {
+            (title && edited.title != nil) || (caption && edited.caption != nil)
+                || (keywords && !edited.keywords.isEmpty) || (rating && edited.rating != nil)
+                || (creators && !edited.creators.isEmpty) || (copyright && edited.copyright != nil)
+        }
+    }
+}
+
+extension PhotoDetails {
+    /// How many of a TIFF's later pages say something of their own that an edit of the first would write
+    /// over, since an edit goes into every page: what to warn of before a save (Oleg, 2026-12-19).
+    public func pagesOverwritten(by edited: PhotoMetadata) -> Int {
+        let changes = PhotoMetadata.Changes(from: PhotoMetadata(self), to: edited)
+        guard !changes.isEmpty else { return 0 }
+        let edited = edited.normalized
+        return laterPages.count {
+            PhotoMetadata($0).isOverwritten(by: edited, changing: changes)
         }
     }
 }

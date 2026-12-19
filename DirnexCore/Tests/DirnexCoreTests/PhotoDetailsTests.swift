@@ -279,3 +279,18 @@ struct PhotoDetailsTests {
         #expect(camera(nil, nil) == nil)
     }
 }
+
+extension PhotoDetailsTests {
+    /// ImageIO gives it as IPTC's creator too, but only once the file has XMP (probed 2026-12-19).
+    @Test("a PNG's Author is its creator, where nothing else names one")
+    func pngAuthor() {
+        #expect(
+            PhotoDetails(properties: ["{PNG}": ["Author": "Ann Smith"]]).creators == ["Ann Smith"]
+        )
+        let both: [String: Any] = [
+            "{PNG}": ["Author": "Ann Smith"],
+            "{IPTC}": ["Byline": ["Bob", "Cy"]]
+        ]
+        #expect(PhotoDetails(properties: both).creators == ["Bob", "Cy"])
+    }
+}

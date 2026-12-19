@@ -124,14 +124,35 @@ struct EXIFBlockEditor {
     /// The block with the edit in it, or the original's bytes where the edit changes nothing.
     func build() -> [UInt8] {
         guard hasChanges else { return original.bytes }
-        var builder = Builder(original: original)
+        let (edits, primary) = edits(after: BlockEdits(originalCount: original.bytes.count))
+        var bytes = original.bytes
+        edits.apply(to: &bytes)
+        bytes.replaceSubrange(4..<8, with: EXIFBlock.bytes(of: UInt32(primary), order))
+        return bytes
+    }
+
+    /// `earlier` with what this edit writes over the block and after its end, and where the primary
+    /// directory then lies, for the caller to point at: a TIFF's page is named by the page before it.
+    ///
+    /// `shared` is bytes something outside the directories this edits also uses, which nothing may clear.
+    /// `next` is what the primary directory names after it where that has moved.
+    func edits(
+        after earlier: BlockEdits,
+        keeping shared: [Range<Int>] = [],
+        next: UInt32? = nil
+    ) -> (edits: BlockEdits, primary: Int) {
+        var builder = Builder(
+            original: original,
+            edits: earlier,
+            next: next ?? original.directories[.primary]?.next ?? 0
+        )
         let plans = plannedDirectories()
         let changed = changedKinds(plans)
         builder.clear(
             changed: changed,
             plans: plans,
             removed: removed,
-            keptRanges: keptRanges(plans)
+            keptRanges: keptRanges(plans) + shared
         )
         // Each table and value that still fits where it was claims that place first, so nothing else
         // placed before it takes it: IFD0 stays after the header, as old readers expect.
@@ -144,10 +165,8 @@ struct EXIFBlockEditor {
             guard let plan = plans[kind] else { continue }
             offsets[kind] = builder.write(plan: plan, kind: kind, pointers: offsets)
         }
-        if let primary = offsets[.primary] {
-            builder.bytes.replaceSubrange(4..<8, with: EXIFBlock.bytes(of: primary, order))
-        }
-        return builder.bytes
+        let stored = original.directories[.primary]?.offset ?? 0
+        return (builder.edits, offsets[.primary].map(Int.init) ?? stored)
     }
 
     /// Each directory's entries after the edit, `nil` for one that is gone.

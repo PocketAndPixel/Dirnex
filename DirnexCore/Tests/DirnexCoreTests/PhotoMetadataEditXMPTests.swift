@@ -57,6 +57,82 @@ struct PhotoMetadataEditXMPTests {
         #expect(new.exif != nil, "the date goes into EXIF too, which ImageIO reads first")
     }
 
+    @Test(
+        "XMP: a field's other names, the PDF schema's and the TIFF schema's, follow where the packet has them"
+    )
+    func otherNames() throws {
+        let names = [
+            ("pdf", "Title"), ("pdf", "Subject"), ("pdf", "Author"), ("tiff", "Artist"),
+            ("tiff", "ImageDescription"), ("tiff", "Copyright")
+        ]
+        let packet = Writer.packet(
+            names.map { "<\($0.0):\($0.1)>Old</\($0.0):\($0.1)>" }.joined(),
+            attributes: #"xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:tiff="http://ns.adobe.com/tiff/1.0/""#
+        )
+        var original = PhotoDetails()
+        original.title = "Old"
+        original.caption = "Old"
+        original.creators = ["Old"]
+        original.copyright = "Old"
+        func edited(_ packet: String, _ change: (inout PhotoMetadata) -> Void) throws -> [String?] {
+            let new = try Case.edit(
+                PhotoMetadataCopies(xmp: Data(packet.utf8)),
+                from: original,
+                change
+            )
+            let xmp = try XMPPacket(try #require(new.xmp))
+            return names.map { prefix, name in
+                let namespace = prefix == "pdf" ? XMPPacket.Namespace.pdf : XMPPacket.Namespace.tiff
+                return xmp.text(XMPPacket.Property(namespace: namespace, prefix: prefix, name: name))
+            }
+        }
+        let new = try edited(packet) {
+            $0.title = "T"
+            $0.caption = "D"
+            $0.creators = ["Ann", "Bob"]
+            $0.copyright = "C"
+        }
+        #expect(new == ["T", "D", "Ann; Bob", "Ann; Bob", "D", "C"])
+        #expect(try edited(packet) { $0 = PhotoMetadata() } == Array(repeating: nil, count: 6))
+        #expect(try edited(packet) { $0.keywords = ["one"] } == Array(repeating: "Old", count: 6))
+        #expect(try edited(Writer.packet("")) { $0.title = "T" } == Array(repeating: nil, count: 6))
+    }
+
+    /// ImageIO writes these where a picture's EXIF has its offsets, and reads one left there as the new
+    /// date's where EXIF has none (probed 2026-12-19).
+    @Test(
+        "XMP: the offsets beside the dates follow them: the new one's, none for a date without, or gone"
+    )
+    func xmpOffsets() throws {
+        let packet = Writer.packet(
+            "",
+            attributes: #"photoshop:DateCreated="2020-01-02T03:04:05" "#
+                + #"xmp:CreateDate="2020-01-02T03:04:05" exif:OffsetTimeOriginal="+05:00" "#
+                + #"exif:OffsetTimeDigitized="+05:00" exif:OffsetTime="+05:00""#
+        )
+        var original = PhotoDetails()
+        original.dateTaken = Case.oldDate
+        func edited(_ packet: String, _ date: PhotoDate?) throws -> [String?] {
+            let new = try Case.edit(PhotoMetadataCopies(xmp: Data(packet.utf8)), from: original) {
+                $0.dateTaken = date
+            }
+            let xmp = try XMPPacket(try #require(new.xmp))
+            let modified = XMPPacket.Property(
+                namespace: XMPPacket.Namespace.exif, prefix: "exif", name: "OffsetTime"
+            )
+            return [.offsetTimeOriginal, .offsetTimeDigitized, modified].map(xmp.text)
+        }
+        #expect(try edited(packet, Case.newDate) == ["+02:00", "+02:00", "+05:00"])
+        let plain = PhotoDate(year: 2024, month: 5, day: 6, hour: 7, minute: 8, second: 9)
+        #expect(try edited(packet, plain) == [nil, nil, "+05:00"])
+        #expect(try edited(packet, nil) == [nil, nil, "+05:00"])
+        // A date digitized at another time keeps its own offset.
+        let scanned = packet.replacingOccurrences(
+            of: #"CreateDate="2020-01-02"#, with: #"CreateDate="2021-03-04"#
+        )
+        #expect(try edited(scanned, Case.newDate) == ["+02:00", "+05:00", "+05:00"])
+    }
+
     @Test("XMP: a place replaces every GPS property, and a cleared one removes them")
     func xmpPlace() throws {
         let packet = Writer.packet(
@@ -102,6 +178,14 @@ struct PhotoMetadataEditXMPTests {
         let text = try #require(String(data: data, encoding: .utf8))
         #expect(try XMPPacket(Data(text.utf8)).text(.title) == "New")
         #expect(text.contains("Vieux"))
+    }
+
+    @Test("XMP: words cleared in a file without a packet make none")
+    func nothingToSay() throws {
+        var original = PhotoDetails()
+        original.title = "Old"
+        let new = try Case.edit(PhotoMetadataCopies(), from: original) { $0.title = nil }
+        #expect(new == PhotoMetadataCopies())
     }
 
     @Test("A damaged XMP packet is refused")

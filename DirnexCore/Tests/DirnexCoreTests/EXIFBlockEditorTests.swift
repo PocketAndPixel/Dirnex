@@ -159,4 +159,34 @@ struct EXIFBlockEditorTests {
         let old = try Self.block()
         #expect(EXIFBlockEditor(old).build() == old.bytes)
     }
+
+    @Test("A last directory written without its next pointer, right at the block's end, is edited")
+    func noNextPointer() throws {
+        // IFD0 with a caption of three letters, and nothing after it.
+        let bytes: [UInt8] = [
+            0x4D, 0x4D, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x0E, 0, 2, 0, 0, 0, 4, 0x61, 0x62, 0x63, 0
+        ]
+        let old = try EXIFBlock(bytes)
+        #expect(old.text(Tag.imageDescription, in: .primary) == "abc")
+        var editor = EXIFBlockEditor(old)
+        editor.set(.text("A longer caption"), tag: Tag.imageDescription, in: .primary)
+        let new = try EXIFBlock(editor.build())
+        #expect(new.text(Tag.imageDescription, in: .primary) == "A longer caption")
+    }
+
+    @Test("A TIFF's page is read as a block of its own, the page after it not taken for a thumbnail")
+    func page() throws {
+        let file = Writer.tiffFile([
+            Writer.Page(primary: [(Tag.artist, .ascii("First"))]),
+            Writer.Page(primary: [(Tag.artist, .ascii("Second"))])
+        ])
+        let pages = try TIFFMetadataFile(file).pages
+        let blocks = try pages.map { try EXIFBlock(page: $0, of: file) }
+        #expect(blocks.map { $0.text(Tag.artist, in: .primary) } == ["First", "Second"])
+        #expect(blocks.allSatisfy { $0.directories[.thumbnail] == nil })
+        #expect(throws: EXIFBlock.Failure.damagedDirectory) { try EXIFBlock(
+            page: file.count,
+            of: file
+        ) }
+    }
 }

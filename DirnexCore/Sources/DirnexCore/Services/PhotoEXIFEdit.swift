@@ -32,16 +32,33 @@ enum PhotoEXIFEdit {
     /// nothing EXIF holds, or the file has no EXIF and the edit needs none.
     ///
     /// `orientation` is the one ImageIO read, written into a block made new where it is not 1, so a
-    /// picture XMP turned is turned the same once it has EXIF.
+    /// picture XMP turned is turned the same once it has EXIF. `addsArtist` writes the creators here even
+    /// where the file has none here, which a PNG needs (``PNGMetadataWrite``).
     static func edit(
         _ block: EXIFBlock?,
         to edited: PhotoMetadata,
         changes: PhotoMetadata.Changes,
-        orientation: Int
+        orientation: Int,
+        addsArtist: Bool = false
     ) -> [UInt8]? {
+        editor(
+            block, to: edited, changes: changes, orientation: orientation, addsArtist: addsArtist
+        )?.build()
+    }
+
+    /// The same, as the editor that writes it, for a TIFF, whose XMP and IPTC are entries of the same
+    /// directory (``TIFFMetadataWrite``).
+    static func editor(
+        _ block: EXIFBlock?,
+        to edited: PhotoMetadata,
+        changes: PhotoMetadata.Changes,
+        orientation: Int,
+        addsArtist: Bool = false
+    ) -> EXIFBlockEditor? {
         let edited = edited.normalized
+        let addsArtist = addsArtist && changes.creators && !edited.creators.isEmpty
         let needsBlock = (changes.dateTaken && edited.dateTaken != nil)
-            || (changes.location && edited.location != nil)
+            || (changes.location && edited.location != nil) || addsArtist
         guard block != nil || needsBlock else { return nil }
         var editor = block.map(EXIFBlockEditor.init) ?? .empty()
         let order = editor.order
@@ -54,18 +71,20 @@ enum PhotoEXIFEdit {
         if changes.location {
             setLocation(edited.location, block: block, editor: &editor)
         }
-        if let block {
-            // Each where the file has it, since there EXIF's copy wins over XMP's.
-            func setText(_ text: String?, tag: UInt16, changed: Bool) {
-                guard changed, block.entry(tag, in: .primary) != nil else { return }
-                editor.set(text.map(EXIFBlockEditor.Value.text), tag: tag, in: .primary)
-            }
-            setText(edited.caption, tag: Tag.imageDescription, changed: changes.caption)
-            let creators = edited.creators.isEmpty ? nil : edited.creators.joined(separator: "; ")
-            setText(creators, tag: Tag.artist, changed: changes.creators)
-            setText(edited.copyright, tag: Tag.copyright, changed: changes.copyright)
+        // Each where the file has it, since there EXIF's copy wins over XMP's.
+        func setText(_ text: String?, tag: UInt16, changed: Bool) {
+            guard changed, block?.entry(tag, in: .primary) != nil else { return }
+            editor.set(text.map(EXIFBlockEditor.Value.text), tag: tag, in: .primary)
         }
-        return editor.hasChanges ? editor.build() : nil
+        setText(edited.caption, tag: Tag.imageDescription, changed: changes.caption)
+        setText(edited.copyright, tag: Tag.copyright, changed: changes.copyright)
+        let creators = edited.creators.isEmpty ? nil : edited.creators.joined(separator: "; ")
+        if addsArtist, let creators {
+            editor.set(.text(creators), tag: Tag.artist, in: .primary)
+        } else {
+            setText(creators, tag: Tag.artist, changed: changes.creators)
+        }
+        return editor.hasChanges ? editor : nil
     }
 
     // MARK: - The date

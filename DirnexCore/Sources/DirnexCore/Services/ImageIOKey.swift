@@ -57,6 +57,11 @@ public enum ImageIOKey {
     /// `kCGImagePropertyTIFFCopyright`.
     public static let copyright = "Copyright"
 
+    // MARK: - PNG
+
+    /// `kCGImagePropertyPNGAuthor`: the text chunk of that name.
+    public static let author = "Author"
+
     // MARK: - EXIF
 
     /// `kCGImagePropertyExifExposureTime`: seconds.

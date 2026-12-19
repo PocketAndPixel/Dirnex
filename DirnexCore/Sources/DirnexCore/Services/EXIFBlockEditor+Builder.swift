@@ -1,10 +1,13 @@
 /// The writing half of ``EXIFBlockEditor`` (PLAN.md §M46 ▸ Slice 5): where each new table and value
 /// goes in the block's bytes.
 extension EXIFBlockEditor {
-    /// The block's bytes while the edit is written into them.
+    /// What the edit writes, as it is being made.
     struct Builder {
         let original: EXIFBlock
-        var bytes: [UInt8]
+        /// What was written before this, and what this writes.
+        private(set) var edits: BlockEdits
+        /// What the primary directory names after it.
+        private let next: UInt32
         /// Ranges of the old block the edit has given back, which a value or a table of the same entry
         /// or directory may take again.
         private var free: [Range<Int>] = []
@@ -13,9 +16,10 @@ extension EXIFBlockEditor {
         /// Where an entry's new value goes, by directory and tag, for the same reason.
         private var claimedValues: [EXIFBlock.DirectoryKind: [UInt16: Int]] = [:]
 
-        init(original: EXIFBlock) {
+        init(original: EXIFBlock, edits: BlockEdits, next: UInt32) {
             self.original = original
-            bytes = original.bytes
+            self.edits = edits
+            self.next = next
         }
 
         /// Clears what the edit no longer references.
@@ -39,9 +43,12 @@ extension EXIFBlockEditor {
                     if let range = original.valueRange(of: entry) { cleared.append(range) }
                 }
             }
+            // A last directory may be written without its next pointer, and its table then runs past the
+            // block's end by the pointer's four bytes.
+            let block = 0..<original.bytes.count
             for range in Self.merged(cleared) {
-                for part in Self.subtract(keptRanges, from: range) {
-                    bytes.replaceSubrange(part, with: repeatElement(0, count: part.count))
+                for part in Self.subtract(keptRanges, from: range.clamped(to: block)) where !part.isEmpty {
+                    edits.clear(part)
                     free.append(part)
                 }
             }
@@ -112,20 +119,17 @@ extension EXIFBlockEditor {
                     }
                 }
             }
-            let next = kind == .primary ? original.directories[.primary]?.next ?? 0 : 0
-            table += EXIFBlock.bytes(of: next, order)
+            table += EXIFBlock.bytes(of: kind == .primary ? next : 0, order)
             // The table's place is taken before its values', which then cannot take it.
             let tableOffset = claimedTables[kind] ?? place(table)
             for item in pending {
                 let claimed = claimedValues[kind]?[item.tag]
                 let offset = claimed ?? place(item.value)
-                if claimed != nil {
-                    bytes.replaceSubrange(offset..<(offset + item.value.count), with: item.value)
-                }
+                if claimed != nil { edits.write(item.value, at: offset) }
                 let field = item.entryAt..<(item.entryAt + 4)
                 table.replaceSubrange(field, with: EXIFBlock.bytes(of: UInt32(offset), order))
             }
-            bytes.replaceSubrange(tableOffset..<(tableOffset + table.count), with: table)
+            edits.write(table, at: tableOffset)
             return UInt32(tableOffset)
         }
 
@@ -137,16 +141,13 @@ extension EXIFBlockEditor {
             ) {
                 let range = free.remove(at: index)
                 let start = Self.even(range.lowerBound)
-                bytes.replaceSubrange(start..<(start + data.count), with: data)
+                edits.write(data, at: start)
                 if range.upperBound - (start + data.count) > 1 {
                     free.append((start + data.count)..<range.upperBound)
                 }
                 return start
             }
-            if !bytes.count.isMultiple(of: 2) { bytes.append(0) }
-            let offset = bytes.count
-            bytes += data
-            return offset
+            return edits.append(data)
         }
 
         private static func even(_ offset: Int) -> Int {

@@ -11948,6 +11948,31 @@ For Get Info's App tab (PLAN.md §M46 ▸ Slice 9), probed 2026-12-18 over the 2
 - **8 apps write their version as an empty string**, and one as "0.4.26+4". Every value read was a
   string.
 
+### A photo's metadata, as ImageIO reads it
+
+For Get Info's Image tab (PLAN.md §M46 ▸ Slices 3, 5 and 11), probed 2026-12-16 and 2026-12-19 on files
+made for it and on the ones on this Mac.
+
+- **A file keeps a field in several places and ImageIO answers one of them**, so an edit goes into every
+  copy the file has and is read back through ImageIO. EXIF wins over XMP over IPTC, and IPTC over both
+  where Photoshop's digest of it no longer matches.
+- **XMP has more than one name for a field.** Where `dc` says nothing, ImageIO reads `pdf:Title`,
+  `pdf:Subject`, `pdf:Author`, `tiff:Artist`, `tiff:ImageDescription` and `tiff:Copyright`. Canva writes the
+  creator as `pdf:Author` in the PNGs it exports. A field cleared from `dc` alone comes back.
+- **A date's offset can live in XMP alone**, as `exif:OffsetTimeOriginal`. ImageIO gives it to whatever date
+  EXIF has, so a new date with no zone reads back with the old one.
+- **A PNG reads differently from a JPEG holding the same blocks:**
+  - Nothing after the picture's data is read. ImageMagick writes `eXIf` there.
+  - XMP's dates lose their offset.
+  - The text chunk `Author` is the creator only once the file has XMP too.
+  - Of several `dc:creator` names only the first is read, unless EXIF's `Artist` is there as well.
+- **Put a new PNG chunk before `iDOT`, not just before `IDAT`.** `iDOT` is Apple's, in every PNG macOS writes,
+  and counts to the data from its own start.
+- **`CGImageDestinationCopyImageSource` loses metadata while reporting success.** In a JPEG it dropped every
+  maker note, and in a PNG with `eXIf` the place and the caption went and the new date did not land.
+- **A RAW file opens with a TIFF's first bytes.** NEF and DNG both do. What tells them apart is in their
+  directories: a PhotometricInterpretation of 32803 or 34892, or a DNGVersion.
+
 ### Vision, and reading a PDF page that is a picture (OCR)
 
 M28-era, the find bar's last surface (docs/HISTORY.md ▸ 2026-09-19). All measured on macOS 26

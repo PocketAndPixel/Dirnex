@@ -15,6 +15,8 @@ final class XMPPacket {
         static let xmp = "http://ns.adobe.com/xap/1.0/"
         static let photoshop = "http://ns.adobe.com/photoshop/1.0/"
         static let exif = "http://ns.adobe.com/exif/1.0/"
+        static let tiff = "http://ns.adobe.com/tiff/1.0/"
+        static let pdf = "http://ns.adobe.com/pdf/1.3/"
     }
 
     struct Property: Hashable, Sendable {
@@ -42,6 +44,12 @@ final class XMPPacket {
         )
         static let dateTimeDigitized = Property(
             namespace: Namespace.exif, prefix: "exif", name: "DateTimeDigitized"
+        )
+        static let offsetTimeOriginal = Property(
+            namespace: Namespace.exif, prefix: "exif", name: "OffsetTimeOriginal"
+        )
+        static let offsetTimeDigitized = Property(
+            namespace: Namespace.exif, prefix: "exif", name: "OffsetTimeDigitized"
         )
         static let gpsLatitude = Property(
             namespace: Namespace.exif,

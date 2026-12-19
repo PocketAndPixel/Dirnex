@@ -1330,7 +1330,7 @@ media tabs are, filled off the main thread once the read is done. The PDF tab is
 
 **Added (Oleg), 2026-12-18, after Slice 9:** the two things the plan put off, the cover picture and PNG
 and TIFF, are M46's Slices 10 and 11 rather than milestones of their own. Slice 10 was probed the same
-day (below) and Slice 11 is not yet; each asks its questions before its core pass, as Slices 4 to 9 did.
+day (below) and Slice 11 the next; each asks its questions before its core pass, as Slices 4 to 9 did.
 
 **Slice 10, a song's cover: what there is.**
 
@@ -1556,6 +1556,92 @@ the files here use, and which ImageIO reads.
 - Which copy ImageIO reads when a file holds several, as measured for JPEG before Slice 5.
 - What ImageIO's own rewrite (`CGImageDestinationCopyImageSource`) does to a PNG and a TIFF, in case it
   keeps what it did not keep for a JPEG.
+
+**Probed 2026-12-19, before Slice 11**, read only, over about 94 000 PNGs (17 702 in the home folder, 862 on
+the share, the rest in macOS, its apps and `~/Library`) and 10 724 TIFFs, one of them on the share and the
+rest Apple's and Photoshop's interface pictures. Edits were tried on copies.
+
+- **PNG, what the files hold.** 635 of the home folder's have `eXIf` and 432 `iTXt`, nearly all of it XMP.
+  ImageMagick's hexadecimal EXIF is in about 110, its IPTC, Photoshop and `APP1` ones in a dozen. Texts are
+  mostly Software, then Description, Author, Artist, Title and Creation Time, the last in more than one
+  format. 15 in the home folder and 9 751 elsewhere are Xcode's own kind, with `CgBI` before `IHDR`. 5 have
+  a C2PA credential.
+- **`iDOT` stands right before the picture's data in all 5 596 files that have it**, and counts from its own
+  start. So a new chunk goes before it and no number in it changes. ImageIO decoded the same pixels with a
+  chunk put between the two, with a stale `iDOT` and with none.
+- **What ImageIO reads of a PNG:**
+  - Nothing after the picture's data: `eXIf`, XMP or text.
+  - EXIF over XMP over the texts, each text filling in what XMP lacks. XMP's dates lose their offset, so a
+    date with a zone needs EXIF. ImageMagick's EXIF wins over `eXIf`. Of two copies of a kind it reads the
+    first. `Creation Time` and `tIME` it does not read, nor ImageMagick's IPTC, Photoshop and `APP1`.
+  - **`Author` is the creator only once the file has XMP too**, so an edit of the caption seemed to add a
+    creator. `PhotoDetails` now reads `Author` itself where nothing else names one.
+  - **Of several creators in XMP it reads the first alone, unless EXIF names them too.**
+- **TIFF** reads as a JPEG does, in both byte orders. Photoshop's digest is in tag 34377 and matches the
+  IPTC value's MD5 in 484 of 484 files; 24 older ones store IPTC as LONGs, unswapped, and theirs matches
+  the records without the zeros that fill up the last LONG.
+- **1 609 TIFFs have several pages**, 2 to 7, and a later page can have its own caption, date and XMP, and
+  in 10 a creator or a copyright. None shares a value between pages. No BigTIFF.
+- **RAW:** each of 1 264 NEFs and 10 DNGs starts with a TIFF's bytes, and each is told apart by a directory
+  of sensor data or a DNG version. No TIFF has either.
+- **ImageIO's own rewrite** of a PNG with `eXIf` lost the place and the caption and did not land the date. In a
+  TIFF it dropped the date's offset and left the old caption. So the core writes both.
+
+**Slice 11: decided (Oleg, 2026-12-19).**
+
+- **A TIFF of several pages: the same for each page, with a warning that data will be overridden.** Taken to
+  mean that the edited fields go into every page, and Save asks first when a later page has a value of its
+  own there that the edit would write over.
+- **A PNG with a content credential is edited, and the credential is kept as it is**, as a JPEG's is.
+
+**Slice 11, core pass (2026-12-19).** The core edits a PNG's and a TIFF's metadata. The app is untouched:
+`PhotoMetadataSave.canEdit` still answers for a JPEG and a HEIC alone, and the new `editableFormat(fileAt:)`
+names all four.
+
+- **PNG** (`PNGMetadataFile`, `PNGMetadataWrite`): the EXIF block and the XMP packet are edited as a JPEG's
+  are, each chunk replaced where it was and in the form it had, ImageMagick's included. A new one goes
+  before the picture's data, `iDOT` and an animation's first `fcTL`. Of the texts, only the ones the file has
+  are written; what ImageMagick repeats of a field (`exif:DateTimeOriginal`, `dc:title`) goes when the
+  field changes. Several creators go into EXIF as well, for the rule above. Every other chunk is copied byte
+  for byte.
+- **Refused** (`unsupportedLayout`): EXIF or XMP held twice or after the picture's data, XMP in a plain
+  text, and ImageMagick's IPTC, Photoshop or `APP1`. That is 27 of the 37 884 PNGs here that hold any text
+  or metadata. A `CgBI` one is not a PNG to anyone but Apple and stays read-only.
+- **TIFF** (`TIFFMetadataFile`, `TIFFMetadataWrite`): each page is edited as an EXIF block is, with XMP, IPTC
+  and Photoshop's resources as entries of its directory. A directory that grows goes after the end of the
+  file and the page before it follows; no strip, tile or maker note moves. What two pages share is left
+  until both are edited, then cleared if nothing uses it. A file with a RAW's marks, or not named `.tif` or
+  `.tiff`, is read-only.
+- **The save reads back every page** (`PhotoDetails.laterPages`, which the reader has to fill): each with the
+  edited fields, and its own for the rest. `PhotoDetails.pagesOverwritten(by:)` says how many later pages
+  would lose a value of their own, for the warning.
+- **Three faults in what Slice 5 shipped**, found on the way and fixed for a JPEG and a HEIC too:
+  - An EXIF block whose last directory ends the block with no next pointer **crashed** the save.
+  - XMP's `exif:OffsetTimeOriginal`, which macOS writes, kept the old offset, so a new date without a zone
+    did not read back and was refused.
+  - A creator in `pdf:Author`, where Canva puts it in every PNG it exports, came back after being cleared.
+    ImageIO reads `pdf:Title`, `pdf:Subject`, `tiff:Artist`, `tiff:ImageDescription` and `tiff:Copyright` the
+    same way, and an edit now follows them all where the packet has them.
+- **Held to the corpus on copies, through ImageIO:** five edits each (all the fields, the caption, the date
+  with no zone, the place, everything cleared), and the first one then cleared. All 10 724 TIFFs took all of
+  them, every page of every file with the same pixels. So did 36 589 PNGs, the one Canva export once
+  `pdf:Author` was followed. After that fix 3 904 of the TIFFs and 6 028 of the PNGs were run again, not
+  all. libtiff read 40 edited files of two pages without a warning.
+- **A 768 MB TIFF** saved in 1.1 s and took 3.1 GB of memory at its peak, four times the file. No limit is
+  set short of TIFF's own 4 GB.
+- **Tests:** `PhotoPNGWriteTests` (12), `PhotoTIFFWriteTests` (7), `PhotoTIFFFormatTests` (3) and
+  `PhotoLaterPagesTests` (4), with six more in the EXIF, XMP and details suites.
+- **Negative controls:** each of 14 made the suites fail, a new chunk put after `iDOT`, a page not told where
+  the next one went and a digest over the padded records among them.
+- **Split:** the XMP half of `PhotoMetadataEdit` moved to a file of its own.
+- **Left for the app pass:** `canEdit` answering for all four formats, the batch with it; the app's reader
+  filling `laterPages`; the warning before Save, and for the batch; the sentences that say "JPEG or HEIC" or
+  "64 KB", in 13 languages; `kCGImagePropertyPNGAuthor` in the app's key test; LOCATION-SUPPORT.md; and a
+  live check.
+- **Checks:** `swift test` passed (6 856) and both linters are clean. The app suite passed (3 064, with
+  `GestureWaitTests`' known issue) on a quiet Mac. Run beside builds it failed in waits that gave up, and one
+  of them, in `SyncCompareAgainTests`, then took an element of an empty list and ended the test host: after a
+  restart the summary reads "306 tests passed", so read the log for `Restarting` as well.
 
 ### Still open
 

@@ -74,24 +74,32 @@ struct EXIFBlock: Equatable, Sendable {
     static let entryLimit = 1000
 
     init(_ bytes: [UInt8]) throws(Failure) {
-        guard bytes.count >= 8 else { throw .notTIFF }
-        switch (bytes[0], bytes[1]) {
-        case (0x49, 0x49): order = .littleEndian
-        case (0x4D, 0x4D): order = .bigEndian
-        default: throw .notTIFF
-        }
+        guard let order = Self.byteOrder(bytes) else { throw .notTIFF }
+        let primary = Int(Self.uint32(bytes, at: 4, order))
+        try self.init(bytes, order: order, primaryAt: primary, hasThumbnail: true)
+    }
+
+    /// One page of a TIFF file, whose directory is at `offset`: the file's bytes, with that directory as
+    /// the primary one. The directory after it is the next page rather than a thumbnail's, so it is not
+    /// read here.
+    init(page offset: Int, of bytes: [UInt8]) throws(Failure) {
+        guard let order = Self.byteOrder(bytes) else { throw .notTIFF }
+        try self.init(bytes, order: order, primaryAt: offset, hasThumbnail: false)
+    }
+
+    private init(
+        _ bytes: [UInt8],
+        order: ByteOrder,
+        primaryAt offset: Int,
+        hasThumbnail: Bool
+    ) throws(Failure) {
         self.bytes = bytes
-        guard Self.uint16(bytes, at: 2, order) == 42 else { throw .notTIFF }
+        self.order = order
         var found: [DirectoryKind: Directory] = [:]
         var seen: Set<Int> = []
-        let primary = try Self.directory(
-            bytes,
-            at: Int(Self.uint32(bytes, at: 4, order)),
-            order,
-            &seen
-        )
+        let primary = try Self.directory(bytes, at: offset, order, &seen)
         found[.primary] = primary
-        if primary.next != 0 {
+        if hasThumbnail, primary.next != 0 {
             // A thumbnail directory that does not read is left out rather than failing the block: it
             // is kept byte for byte either way.
             found[.thumbnail] = try? Self.directory(bytes, at: Int(primary.next), order, &seen)
@@ -133,10 +141,14 @@ struct EXIFBlock: Equatable, Sendable {
     /// Where `entry`'s value lies in the block when it does not fit in the entry, `nil` when it does or
     /// when its type or its place cannot be read.
     func valueRange(of entry: Entry) -> Range<Int>? {
-        guard let unit = Self.unitSize(entry.type) else { return nil }
+        Self.valueRange(of: entry, in: bytes, order)
+    }
+
+    static func valueRange(of entry: Entry, in bytes: [UInt8], _ order: ByteOrder) -> Range<Int>? {
+        guard let unit = unitSize(entry.type) else { return nil }
         let size = unit * Int(entry.count)
         guard size > 4 else { return nil }
-        let start = Int(Self.uint32(entry.field, at: 0, order))
+        let start = Int(uint32(entry.field, at: 0, order))
         guard start <= bytes.count, size <= bytes.count - start else { return nil }
         return start..<(start + size)
     }
@@ -187,6 +199,18 @@ struct EXIFBlock: Equatable, Sendable {
 
     // MARK: - Reading
 
+    /// The byte order a TIFF header names, `nil` for bytes that are not one: a BigTIFF's version is 43.
+    static func byteOrder(_ bytes: [UInt8]) -> ByteOrder? {
+        guard bytes.count >= 8 else { return nil }
+        let order: ByteOrder
+        switch (bytes[0], bytes[1]) {
+        case (0x49, 0x49): order = .littleEndian
+        case (0x4D, 0x4D): order = .bigEndian
+        default: return nil
+        }
+        return uint16(bytes, at: 2, order) == 42 ? order : nil
+    }
+
     private static func directory(
         _ bytes: [UInt8],
         at offset: Int,
@@ -199,18 +223,20 @@ struct EXIFBlock: Equatable, Sendable {
         let count = Int(uint16(bytes, at: offset, order))
         let end = offset + 2 + 12 * count
         guard count <= entryLimit, end <= bytes.count else { throw .damagedDirectory }
-        let entries = (0..<count).map { index in
-            let start = offset + 2 + 12 * index
-            return Entry(
-                tag: uint16(bytes, at: start, order),
-                type: uint16(bytes, at: start + 2, order),
-                count: uint32(bytes, at: start + 4, order),
-                field: Array(bytes[(start + 8)..<(start + 12)])
-            )
-        }
+        let entries = (0..<count).map { entry(bytes, at: offset + 2 + 12 * $0, order) }
         // A last directory written without its next pointer still reads: the pointer is then nothing.
         let next = end + 4 <= bytes.count ? uint32(bytes, at: end, order) : 0
         return Directory(offset: offset, entries: entries, next: next)
+    }
+
+    /// The twelve bytes of an entry at `start`.
+    static func entry(_ bytes: [UInt8], at start: Int, _ order: ByteOrder) -> Entry {
+        Entry(
+            tag: uint16(bytes, at: start, order),
+            type: uint16(bytes, at: start + 2, order),
+            count: uint32(bytes, at: start + 4, order),
+            field: Array(bytes[(start + 8)..<(start + 12)])
+        )
     }
 
     static func pointer(_ entry: Entry, _ order: ByteOrder) -> UInt32 {

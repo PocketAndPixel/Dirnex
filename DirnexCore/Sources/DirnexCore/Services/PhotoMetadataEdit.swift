@@ -1,7 +1,9 @@
 import Foundation
 
 /// The places one picture keeps what a person writes about it (PLAN.md §M46 ▸ Slice 5), as a JPEG or a
-/// HEIF holds them: EXIF's TIFF block, an XMP packet, and in a JPEG the IPTC records.
+/// HEIF holds them: EXIF's TIFF block, an XMP packet, and in a JPEG the IPTC records. A PNG holds the
+/// first two, with its text beside them (``PNGMetadataFile``), and each page of a TIFF its own
+/// (``TIFFMetadataFile``).
 struct PhotoMetadataCopies: Equatable, Sendable {
     /// The TIFF block, from its byte order on.
     var exif: [UInt8]?
@@ -28,11 +30,12 @@ enum PhotoMetadataEdit {
     }
 
     /// The copies with `edited` written into them. `original` is ImageIO's reading of the picture, from
-    /// which the edit's changes are taken.
+    /// which the edit's changes are taken. `addsArtist` is ``PhotoEXIFEdit``'s.
     static func apply(
         _ edited: PhotoMetadata,
         original: PhotoDetails,
-        to copies: PhotoMetadataCopies
+        to copies: PhotoMetadataCopies,
+        addsArtist: Bool = false
     ) throws(Refusal) -> PhotoMetadataCopies {
         let changes = PhotoMetadata.Changes(from: PhotoMetadata(original), to: edited)
         let edited = edited.normalized
@@ -48,101 +51,51 @@ enum PhotoMetadataEdit {
             block = nil
         }
         if block != nil || copies.exif == nil, let exif = PhotoEXIFEdit.edit(
-            block, to: edited, changes: changes, orientation: original.orientation
+            block, to: edited, changes: changes, orientation: original.orientation,
+            addsArtist: addsArtist
         ) {
             result.exif = exif
         }
 
-        let packet: XMPPacket?
-        do {
-            packet = try copies.xmp.map { data throws(XMPPacket.Failure) in try XMPPacket(data) }
-        } catch {
-            throw .damagedXMP
-        }
-        if let xmp = editXMP(packet, edited: edited, changes: changes, oldDate: original.dateTaken) {
+        if let xmp = try xmp(
+            copies.xmp,
+            edited: edited,
+            changes: changes,
+            oldDate: original.dateTaken
+        ) {
             result.xmp = xmp
         }
-
         if let iptc = copies.iptc, changes.dateTaken || changes.words {
-            guard var records = try? IPTCRecords(iptc) else { throw .damagedIPTC }
-            editIPTC(&records, edited: edited, changes: changes)
-            result.iptc = records.bytes
+            result.iptc = try Self.iptc(iptc, edited: edited, changes: changes)
         }
         return result
     }
 
-    // MARK: - XMP
-
-    /// The packet with the edit in it, or `nil` where XMP is left as it is: the edit changes only the
-    /// date or the place, and the packet holds neither, or there is no packet and nothing else changes.
-    private static func editXMP(
-        _ packet: XMPPacket?,
+    /// The XMP packet `data` with the edit in it, or `nil` where XMP is left as it is (`editXMP`).
+    static func xmp(
+        _ data: Data?,
         edited: PhotoMetadata,
         changes: PhotoMetadata.Changes,
         oldDate: PhotoDate?
-    ) -> Data? {
-        let dates: [XMPPacket.Property] = [
-            .dateCreated,
-            .dateTimeOriginal,
-            .createDate,
-            .dateTimeDigitized
-        ]
-        let datesHeld = packet.map { packet in dates.contains(where: packet.contains) } ?? false
-        let placeHeld = packet?.contains(namespace: XMPPacket.Namespace.exif, namePrefix: "GPS") ?? false
-        guard changes.words || (changes.dateTaken && datesHeld) || (changes.location && placeHeld)
-        else { return nil }
-        let packet = packet ?? .empty()
-        if changes.title { packet.setDefaultLanguageText(edited.title, for: .title) }
-        if changes.caption { packet.setDefaultLanguageText(edited.caption, for: .description) }
-        if changes.copyright { packet.setDefaultLanguageText(edited.copyright, for: .rights) }
-        if changes.keywords { packet.setList(edited.keywords, ordered: false, for: .subject) }
-        if changes.creators { packet.setList(edited.creators, ordered: true, for: .creator) }
-        if changes.rating { packet.setText(edited.rating.map(String.init), for: .rating) }
-        if changes.dateTaken, datesHeld { editXMPDates(
-            packet,
-            date: edited.dateTaken,
-            oldDate: oldDate
-        ) }
-        if changes.location, placeHeld { editXMPPlace(packet, location: edited.location) }
-        return packet.serialized()
+    ) throws(Refusal) -> Data? {
+        let packet: XMPPacket?
+        do {
+            packet = try data.map { data throws(XMPPacket.Failure) in try XMPPacket(data) }
+        } catch {
+            throw .damagedXMP
+        }
+        return editXMP(packet, edited: edited.normalized, changes: changes, oldDate: oldDate)
     }
 
-    /// The date taken goes where the packet holds it (`photoshop:DateCreated`, `exif:DateTimeOriginal`),
-    /// and the date it was made or digitized follows where it was the same. A date cleared takes all four
-    /// away, or the one left would read as the date taken.
-    private static func editXMPDates(_ packet: XMPPacket, date: PhotoDate?, oldDate: PhotoDate?) {
-        let text = date.map(xmpText)
-        for property in [XMPPacket.Property.dateCreated, .dateTimeOriginal] where packet.contains(
-            property
-        ) {
-            packet.setText(text, for: property)
-        }
-        for property in [XMPPacket.Property.createDate, .dateTimeDigitized] where packet.contains(
-            property
-        ) {
-            let held = packet.text(property).flatMap(xmpDate)
-            if date == nil || sameClock(held, oldDate) { packet.setText(text, for: property) }
-        }
-    }
-
-    /// A place goes where the packet holds one, replacing the whole old record as EXIF's is; a place
-    /// cleared takes every `exif:GPS…` property away.
-    private static func editXMPPlace(_ packet: XMPPacket, location: PhotoLocation?) {
-        packet.removeAll(namespace: XMPPacket.Namespace.exif, namePrefix: "GPS")
-        guard let location else { return }
-        packet.setText("2.3.0.0", for: .gpsVersionID)
-        packet.setText(
-            xmpCoordinate(location.latitude, positive: "N", negative: "S"),
-            for: .gpsLatitude
-        )
-        packet.setText(
-            xmpCoordinate(location.longitude, positive: "E", negative: "W"),
-            for: .gpsLongitude
-        )
-        if let altitude = location.altitude {
-            packet.setText("\(Int((abs(altitude) * 100).rounded()))/100", for: .gpsAltitude)
-            packet.setText(altitude < 0 ? "1" : "0", for: .gpsAltitudeRef)
-        }
+    /// The IPTC records with the edit in them.
+    static func iptc(
+        _ bytes: [UInt8],
+        edited: PhotoMetadata,
+        changes: PhotoMetadata.Changes
+    ) throws(Refusal) -> [UInt8] {
+        guard var records = try? IPTCRecords(bytes) else { throw .damagedIPTC }
+        editIPTC(&records, edited: edited.normalized, changes: changes)
+        return records.bytes
     }
 
     // MARK: - IPTC
@@ -257,7 +210,7 @@ enum PhotoMetadataEdit {
     }
 
     /// Whether two dates read the same clock, a missing offset matching any.
-    private static func sameClock(_ one: PhotoDate?, _ two: PhotoDate?) -> Bool {
+    static func sameClock(_ one: PhotoDate?, _ two: PhotoDate?) -> Bool {
         guard let one, let two else { return false }
         let offsets = one.utcOffset == nil || two.utcOffset == nil || one.utcOffset == two.utcOffset
         return offsets && one.year == two.year && one.month == two.month && one.day == two.day
