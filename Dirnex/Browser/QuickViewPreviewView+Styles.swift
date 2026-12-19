@@ -23,6 +23,20 @@ extension QuickViewPreviewView {
         if isJSON(url) { return .json }
         if isXML(url) { return .xml }
         if isRichTextSource(url) { return .richText }
-        return isRenderableHTML(url) || isRenderableMarkdown(url) ? .page : nil
+        if isRenderableHTML(url) || isRenderableMarkdown(url) { return .page }
+        return detailsKind(of: url).map { .details($0) }
+    }
+
+    /// Which of Get Info's readers a file Quick View can show beside its metadata goes to: a film, a
+    /// song, a picture or a PDF, by its name as Get Info goes by it (PLAN.md §M46 ▸ Slice 12). Only a
+    /// file on this disk with its bytes here: a cloud placeholder's are not, and reading its headers
+    /// would download it because the cursor passed over the row.
+    static func detailsKind(of url: URL) -> FileDetailsKind? {
+        guard let kind = FileDetailsKind.of(fileNamed: url.lastPathComponent) else { return nil }
+        var info = stat()
+        guard stat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_flags & UInt32(SF_DATALESS) == 0
+        else { return nil }
+        return kind
     }
 }

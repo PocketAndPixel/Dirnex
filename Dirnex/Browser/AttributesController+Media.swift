@@ -18,24 +18,22 @@ extension AttributesController {
     ]
 
     /// Whether the item gets a Video tab.
-    var offersFilmTab: Bool {
-        snapshot.entry.kind == .file && !snapshot.entry.isDataless && !snapshot.isSymlink
-            && Self.filmExtensions.contains(
-                (snapshot.entry.name as NSString).pathExtension.lowercased()
-            )
+    var offersFilmTab: Bool { detailsKind == .film }
+
+    /// Which of the Video, Audio, Image and PDF tabs the item gets, if any: a file of a name a reader
+    /// here knows, not a link to one and not a cloud placeholder (``FileDetailsKind``).
+    var detailsKind: FileDetailsKind? {
+        guard snapshot.entry.kind == .file, !snapshot.entry.isDataless, !snapshot.isSymlink else {
+            return nil
+        }
+        return FileDetailsKind.of(fileNamed: snapshot.entry.name)
     }
 
     /// The tab's content: a note while the headers are read, then the film's facts and its tracks.
     func makeFilmTab() -> NSView {
         makeMediaTab(
-            reading: String(
-                localized: "Reading the film’s tracks…",
-                comment: "Get Info's Video tab, while the film's headers are being read."
-            ),
-            failure: String(
-                localized: "Couldn’t read this film’s tracks.",
-                comment: "Get Info's Video tab, when the file is damaged or not the film its name says."
-            ),
+            reading: FileDetailsKind.film.readingNote,
+            failure: FileDetailsKind.film.failureNote,
             read: { [editable = canEditFilm] in try FilmRead(url: $0, editable: editable) },
             pane: { $0.makeFilmPane($1) }
         )
@@ -112,75 +110,15 @@ extension AttributesController {
 
     /// The container, the length and the whole file's bit rate.
     func makeFormatRows(_ details: MediaDetails) -> [NSView] {
-        var rows: [NSView] = [AttributeRow.make(
-            label: String(
-                localized: "Container:",
-                comment: "Get Info's Video and Audio tabs: the file's format."
-            ),
-            value: details.container.displayName
-        )]
-        if let duration = details.duration, duration.isFinite, duration > 0 {
-            rows.append(AttributeRow.make(
-                label: String(
-                    localized: "Duration:",
-                    comment: "Get Info's Video and Audio tabs: how long the film or the sound runs."
-                ),
-                value: FilmDetailsText.duration(duration)
-            ))
-        }
-        if let rate = details.overallBitRate(fileSize: UInt64(max(0, snapshot.entry.byteSize))) {
-            rows.append(AttributeRow.make(
-                label: String(
-                    localized: "Bit rate:",
-                    comment: "Get Info's Video and Audio tabs: the whole file's bits a second, all tracks together."
-                ),
-                value: FilmDetailsText.bitRate(rate)
-            ))
-        }
-        return rows
+        FilmDetailsText.formatFields(details, fileSize: UInt64(max(0, snapshot.entry.byteSize)))
+            .map { AttributeRow.make(label: $0.label, value: $0.value) }
     }
 
     /// The title, when it was made, and what made it: as much of each as the file says. The Audio tab
     /// shows the title among the tags, and asks for the rest alone.
     func makeProvenanceRows(_ details: MediaDetails, includesTitle: Bool = true) -> [NSView] {
-        var rows: [NSView] = []
-        if includesTitle, let title = details.title, !title.isEmpty {
-            rows.append(AttributeRow.make(
-                label: String(
-                    localized: "Title:",
-                    comment: "Get Info's Video, Audio, Image and PDF tabs: the title the file gives itself."
-                ),
-                value: title
-            ))
-        }
-        if let date = details.encodedDate {
-            rows.append(AttributeRow.make(
-                label: String(
-                    localized: "Encoded:",
-                    comment: "Get Info's Video and Audio tabs: when the file says it was made."
-                ),
-                value: date.formatted(date: .abbreviated, time: .shortened)
-            ))
-        }
-        if let application = details.writingApp, !application.isEmpty {
-            rows.append(AttributeRow.make(
-                label: String(
-                    localized: "Application:",
-                    comment: "Get Info's Video, Audio, Image and PDF tabs: the program that wrote the file."
-                ),
-                value: application
-            ))
-        }
-        if let library = details.muxingApp, !library.isEmpty, library != details.writingApp {
-            rows.append(AttributeRow.make(
-                label: String(
-                    localized: "Library:",
-                    comment: "Get Info's Video and Audio tabs: the library under the writing program, \"libebml\"."
-                ),
-                value: library
-            ))
-        }
-        return rows
+        FilmDetailsText.provenanceFields(details, includesTitle: includesTitle)
+            .map { AttributeRow.make(label: $0.label, value: $0.value) }
     }
 
     /// Puts `content` in `container` in place of whatever was there, edge to edge.

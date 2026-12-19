@@ -1149,6 +1149,7 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info for several items: move the photos' date taken, set their place, set the songs' shared tags and cover (Image and Audio tabs) | yes<sup>abg</sup> | not checked<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | n/a | no<sup>abg</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a PDF's pages, words, text and security (PDF tab) | yes<sup>abh</sup> | yes, limited<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: an app's version, processors, system and signer (App tab) | yes<sup>abi</sup> | yes, limited<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Quick View: a film's, a song's, a picture's or a PDF's metadata (Metadata tab) | yes<sup>abj</sup> | yes, limited<sup>abj</sup> | yes, limited<sup>r, abj</sup> | not checked<sup>s, abj</sup> | not checked<sup>s, abj</sup> | not checked<sup>s, abj</sup> | not checked<sup>s, abj</sup> | n/a | not checked<sup>abj</sup> | yes | yes |
 | Privilege escalation for a root-only change | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes | yes |
 | Finder tags (`⌃T`, tag dots) | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Cloud sync badges | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | no<sup>ooo</sup> | yes | yes |
@@ -1438,6 +1439,15 @@ Mac, or an iPhone app), the processors it runs on, the oldest macOS or iOS it as
 it with their team, the date and whether the hardened runtime is on, which is not said of Apple's own
 apps: they carry no runtime flag and are guarded by other means. The signature is read, not checked: a
 check hashes every file in the bundle. A link to an app gets no tab, as a link to a film gets none.
+
+<sup>abj</sup> Quick View's "1 Media · 2 Metadata" (PLAN.md §M46 Slice 12). The second tab shows, read-only,
+what Get Info's Video, Audio, Image or PDF tab shows (<sup>aaz</sup>, <sup>aba</sup>, <sup>abb</sup>,
+<sup>abh</sup>), read from the file Quick View is showing. On this Mac that is the file itself, and a link
+above the rows opens Get Info on that tab. An archive's member, a server's file and a Photos original are read
+from the copy Quick View already works from (<sup>r</sup>, <sup>s</sup>), so they get the tab with no link:
+Get Info would describe the row, not the copy. Checked live for a picture inside a zip; a server's file and a
+Photos original take the same path and were not checked live. A cloud placeholder gets no Metadata tab, since
+reading it would download it.
 
 ## 6. Transfer behaviour
 

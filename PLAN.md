@@ -296,6 +296,9 @@ only:
       M4A song, one song at a time and across a selection. Added after Slice 9 (below).
   11. **PNG and TIFF** (core, then app): a JPEG's fields, written by the core into every copy the file
       keeps, once probed. Added after Slice 9 (below).
+  12. **Metadata in Quick View** (app only): "1 Media · 2 Metadata" on a film, a song, a picture or a
+      PDF, the second read-only, with a link that opens Get Info on the tab that edits it. Asked
+      2026-12-19 (below).
 
 **Decided (Oleg), 2026-12-16, before Slice 4:**
 
@@ -1680,8 +1683,62 @@ and for several, and asks before an edit replaces what a TIFF's later pages say.
 - **Checks:** `swift test` passed (6 856), and the app suite (3 069, with `GestureWaitTests`' known issue) in
   one run on a quiet Mac. Both linters are clean, and every one of the 1 654 keys is in the catalog.
 
+**Slice 12, Metadata in Quick View (2026-12-19).** Asked the same day (Oleg): tabs in Quick View for a film, a
+song, a photo or a PDF, as a Markdown file has "1 Source · 2 Page", the second showing its metadata read-only,
+with an Edit link that opens Get Info on its Video, Audio, Image or PDF tab. App only: the reads are Slices 1
+to 3 and 9's, so there was no core pass.
+
+- **A sixth dual-style family** (`QuickViewDualStyleKind.details`), for every name Get Info gives a fifth tab
+  (`FileDetailsKind`, now the one answer for both). `1` is the file as Quick View drew it before, and `2` its
+  metadata. The header calls them "1 Media · 2 Metadata", and a PDF's first "Document", RTF's word for its
+  drawn style.
+- **One remembered choice for the four kinds**, Media by default (`Dirnex.pref.quickViewDetailsStyle`): the
+  question is the same for each, the file or what it says of itself.
+- **Get Info's reads and Get Info's words** (`QuickViewDetailsRead`, `QuickViewDetailsText`), off the main
+  thread. The captions and values come from `FilmDetailsText`, `SoundDetailsText`, `PhotoDetailsText` and
+  `PDFDetailsText`, and Get Info's own rows now use the two helpers the film's gained. A film's track is a row
+  of its own, under its kind.
+- **One read-only text view rather than Get Info's fields** (`QuickViewDetailsView`). It reflows from a pane's
+  width to a screen's, a long value wraps, and a drag selects across rows for ⌘C. A song's cover sits above
+  its tags. The details of the file before stay up while the next is read, and give way to "Reading…" only
+  after 250 ms.
+- **The link** reads "Edit…" where Get Info changes the file, and "Get Info" where it only shows it: a PDF,
+  an AVI or ASF, a RAW picture, Matroska sound and WMA. It opens Get Info on the cursor's file, on its fifth
+  tab (`AttributesController.opensOnDetailsTab`). A server's file, an archive's member and a link get the tab
+  and no link: Quick View reads them from a copy or through the link, where Get Info would describe the row.
+  A cloud placeholder gets no Metadata tab, since reading it downloads it.
+- **Read again when the file changes.** The tab keeps the file's size and modification time
+  (`ArchiveUndoWitness`), so after a Save in Get Info the pane's refresh shows the new values.
+- **Found on the way: Media on a film would have drawn its bytes as text.** The text backend took any file
+  that offers both styles, which a film now does. It takes those whose first style is a source (`hasSource`).
+- **The header**: a film's playback readout moves after "1 Media · 2 Metadata" rather than under it.
+- **View ▸ View Source and View Rendered Page keep their titles** and switch these tabs too. The command
+  palette finds them by "media", "video", "metadata", "exif", "tags" and "details".
+- **Two keys added**, "Media" and "Metadata", in all 14 languages. "Edit…" and "Document" serve a second
+  site each, and their comments say so.
+- **Tests:** `QuickViewDetailsTests` (7) and `QuickViewDetailsLinkTests` (6): which names offer the tabs, the
+  shared choice and the labels, what reaches the screen for a PDF, a FLAC with its cover, an MP4 and a PNG, a
+  re-read after the PNG changes and none before, a damaged PDF, the link's words and its click, which rows the
+  pane offers it for, Get Info's opening tab, and the header. `QuickViewMarkdownPreviewTests` had pinned a
+  JPEG as offering one style, and now pins a zip.
+- **Negative controls:** each of four made exactly its test fail: the old text-backend rule, the re-read
+  turned off, the readout left at the edge, and Get Info left on General.
+- **Live, in `build/live-copy`**, on made-up files: a JPEG with a camera, a place and words, a FLAC, a PDF,
+  an MKV and an MP4 from FFmpeg, and the JPEG in a zip.
+  - Each showed its metadata with its link, "Get Info" for the PDF. Edit… opened Get Info on the Image
+    tab, and on the Video tab from the full-window surface. A changed title saved, and Quick View showed it
+    without the cursor moving.
+  - The JPEG inside the zip showed its metadata with no link.
+  - With the player up, the readout sat after "1 Media · 2 Metadata".
+- **Not tried:** a server's file, a Photos original, a cloud placeholder, the full-screen surface, the `1`
+  and `2` keys by hand, and any language but English on screen.
+- **Checks:** `swift test` passed (6 856), and the app suite (2 971 passed, 109 live suites skipped, with
+  `GestureWaitTests`' known issue) once `QuickViewMarkdownPreviewTests` was updated; that suite then passed
+  alone. Both linters are clean, and every one of the 1 656 keys is in the catalog.
+
 **Every slice of M46 has landed.** Left open in it: why the cover suites tipped the full app suite into waits
-that gave up (Slice 10, app pass).
+that gave up (Slice 10, app pass), and Show in Maps, which Get Info's Image tab has and Quick View's Metadata
+tab does not.
 
 ### Still open
 

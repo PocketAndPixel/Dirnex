@@ -52,12 +52,20 @@ struct QuickViewMarkdownPreviewTests {
         let tree = try TempDirectory()
         defer { tree.cleanup() }
         // RTF joined as a family of its own in M39 (`QuickViewRichTextSourceTests`); an OpenDocument
-        // file is rich text too, and still has one style, not being text.
-        for name in ["README.md", "page.html", "page.xhtml", "notes.markdown", "letter.rtf"] {
+        // file is rich text too, and still has one style, not being text. A picture joined in M46
+        // Slice 12, with its Metadata beside it (`QuickViewDetailsTests`); an archive did not.
+        for name in [
+            "README.md",
+            "page.html",
+            "page.xhtml",
+            "notes.markdown",
+            "letter.rtf",
+            "photo.jpg"
+        ] {
             let url = try tree.write(name, contents: "hi")
             #expect(QuickViewPreviewView.offersBothStyles(url), "\(name) should offer both")
         }
-        for name in ["notes.txt", "photo.jpg", "essay.odt", "page.webarchive"] {
+        for name in ["notes.txt", "bundle.zip", "essay.odt", "page.webarchive"] {
             let url = try tree.write(name, contents: "hi")
             #expect(!QuickViewPreviewView.offersBothStyles(url), "\(name) should not")
         }

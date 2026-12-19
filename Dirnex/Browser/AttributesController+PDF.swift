@@ -11,22 +11,13 @@ import DirnexCore
 /// its answer (`PDFDetails`).
 extension AttributesController {
     /// Whether the item gets a PDF tab.
-    var offersPDFTab: Bool {
-        snapshot.entry.kind == .file && !snapshot.entry.isDataless && !snapshot.isSymlink
-            && (snapshot.entry.name as NSString).pathExtension.lowercased() == "pdf"
-    }
+    var offersPDFTab: Bool { detailsKind == .pdf }
 
     /// The tab's content: a note while the document is read, then what it says.
     func makePDFTab() -> NSView {
         makeMediaTab(
-            reading: String(
-                localized: "Reading the document…",
-                comment: "Get Info's PDF tab, while the document is being read."
-            ),
-            failure: String(
-                localized: "Couldn’t read this document.",
-                comment: "Get Info's PDF tab, when the file is damaged or not the PDF its name says."
-            ),
+            reading: FileDetailsKind.pdf.readingNote,
+            failure: FileDetailsKind.pdf.failureNote,
             read: { try PDFRead(url: $0) },
             pane: { $0.makePDFPane($1) }
         )

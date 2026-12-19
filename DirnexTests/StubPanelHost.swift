@@ -174,6 +174,14 @@ final class StubPanelHost: PanelHost {
         quickViewStylePicks.append(style)
     }
 
+    /// Whether a pane's Metadata tab is told it has a link to Get Info, and how often a pane followed it
+    /// (PLAN.md §M46 ▸ Slice 12): in ⌃Q the link is in the covered pane's surface.
+    var quickViewOffersDetailsInfo = false
+    private(set) var quickViewDetailsInfoShows = 0
+    func showQuickViewDetailsInfo() {
+        quickViewDetailsInfoShows += 1
+    }
+
     /// Every link a pane's preview handed on, with the document it was clicked in (PLAN.md §M39): in
     /// ⌃Q the click lands in the covered pane's surface, which has to pass it to the window.
     private(set) var quickViewLinks: [(link: DocumentLink, location: VFSPath)] = []

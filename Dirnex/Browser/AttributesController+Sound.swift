@@ -14,24 +14,13 @@ extension AttributesController {
     static let soundExtensions: Set<String> = ["flac", "mp3", "mp2", "m4a", "m4b", "mka", "wma"]
 
     /// Whether the item gets an Audio tab.
-    var offersSoundTab: Bool {
-        snapshot.entry.kind == .file && !snapshot.entry.isDataless && !snapshot.isSymlink
-            && Self.soundExtensions.contains(
-                (snapshot.entry.name as NSString).pathExtension.lowercased()
-            )
-    }
+    var offersSoundTab: Bool { detailsKind == .sound }
 
     /// The tab's content: a note while the file is read, then its tags and its sound.
     func makeSoundTab() -> NSView {
         makeMediaTab(
-            reading: String(
-                localized: "Reading the file’s tags…",
-                comment: "Get Info's Audio tab, while the song's tags are being read."
-            ),
-            failure: String(
-                localized: "Couldn’t read this file’s tags.",
-                comment: "Get Info's Audio tab, when the file is damaged or not the sound its name says."
-            ),
+            reading: FileDetailsKind.sound.readingNote,
+            failure: FileDetailsKind.sound.failureNote,
             read: { [editable = canEditSound] in try SoundRead(url: $0, editable: editable) },
             pane: { $0.makeSoundPane($1) }
         )
@@ -103,10 +92,7 @@ extension AttributesController {
         rows += makeFormatRows(details)
         if let track = details.tracks.first(where: { $0.kind == .audio }) {
             rows.append(AttributeRow.make(
-                label: String(
-                    localized: "Sound:",
-                    comment: "Get Info's Audio tab: the sound's codec, channels, sample rate, depth and bit rate."
-                ),
+                label: SoundDetailsText.soundLabel,
                 value: SoundDetailsText.sound(track)
             ))
         }
@@ -153,8 +139,9 @@ extension AttributesController {
 }
 
 /// What the Audio tab reads off the main thread: the details, the bytes of the picture it shows, and for a
-/// song that can be changed here, its tags as the editor starts from.
-private struct SoundRead: Sendable {
+/// song that can be changed here, its tags as the editor starts from. Quick View's Metadata tab reads a
+/// song through it too (PLAN.md §M46 ▸ Slice 12).
+struct SoundRead: Sendable {
     /// A cover bigger than this is not read for a 128-point square.
     static let coverLimit: UInt64 = 16 << 20
 

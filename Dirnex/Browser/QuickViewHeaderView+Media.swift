@@ -5,6 +5,10 @@ import DirnexCore
 
 /// The header constraints that come and go with the media readout.
 struct QuickViewHeaderMediaConstraints {
+    /// The readout at the leading edge, or after "1 Media · 2 Metadata" when the strip shows them (PLAN.md
+    /// §M46 ▸ Slice 12).
+    var playbackAtEdge: NSLayoutConstraint?
+    var playbackAfterStyles: NSLayoutConstraint?
     var nameClearsPlayback: NSLayoutConstraint?
     var nameClearsSound: NSLayoutConstraint?
     var nameClearsSubtitle: NSLayoutConstraint?
@@ -24,17 +28,7 @@ extension QuickViewHeaderView {
     /// stay whole in the tooltip, and the sound's menu says what the button no longer can. The readout
     /// does not give way, since a clipped clock says nothing.
     func buildMediaReadout() {
-        let title = LocalizedCatalog.command(for: "view.quickViewPlayPause")?.title
-        playbackButton.isBordered = false
-        playbackButton.imagePosition = .imageLeading
-        playbackButton.imageHugsTitle = true
-        playbackButton.contentTintColor = .secondaryLabelColor
-        playbackButton.toolTip = title
-        // A click must not take focus: the arrow keys keep driving the file list under the preview.
-        playbackButton.refusesFirstResponder = true
-        playbackButton.target = self
-        playbackButton.action = #selector(playbackClicked(_:))
-        playbackButton.isHidden = true
+        buildPlaybackButton()
         factsLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         factsLabel.textColor = .secondaryLabelColor
         factsLabel.lineBreakMode = .byTruncatingTail
@@ -49,8 +43,12 @@ extension QuickViewHeaderView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
+        let playbackAtEdge = playbackButton.leadingAnchor.constraint(
+            equalTo: leadingAnchor,
+            constant: 12
+        )
         NSLayoutConstraint.activate([
-            playbackButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            playbackAtEdge,
             playbackButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             soundButton.leadingAnchor.constraint(
                 equalTo: playbackButton.trailingAnchor,
@@ -68,6 +66,11 @@ extension QuickViewHeaderView {
             symbol.isActive = true
         }
         mediaConstraints = QuickViewHeaderMediaConstraints(
+            playbackAtEdge: playbackAtEdge,
+            playbackAfterStyles: playbackButton.leadingAnchor.constraint(
+                equalTo: styleStrip.trailingAnchor,
+                constant: 10
+            ),
             nameClearsPlayback: nameLabel.leadingAnchor.constraint(
                 greaterThanOrEqualTo: playbackButton.trailingAnchor,
                 constant: 12
@@ -103,11 +106,33 @@ extension QuickViewHeaderView {
         )
     }
 
+    /// The play state and the time, borderless and secondary, a click pausing or playing.
+    private func buildPlaybackButton() {
+        let title = LocalizedCatalog.command(for: "view.quickViewPlayPause")?.title
+        playbackButton.isBordered = false
+        playbackButton.imagePosition = .imageLeading
+        playbackButton.imageHugsTitle = true
+        playbackButton.contentTintColor = .secondaryLabelColor
+        playbackButton.toolTip = title
+        // A click must not take focus: the arrow keys keep driving the file list under the preview.
+        playbackButton.refusesFirstResponder = true
+        playbackButton.target = self
+        playbackButton.action = #selector(playbackClicked(_:))
+        playbackButton.isHidden = true
+    }
+
     /// Draw the readout for `caption`, or put it away when the caption is not a movie's or a sound's.
     func showMedia(of caption: QuickViewCaption?) {
         let media = caption?.media
         playbackButton.isHidden = media == nil
         mediaConstraints.nameClearsPlayback?.isActive = media != nil
+        // After the styles when the strip names them, at the edge where the strip is empty. Off before on,
+        // so the two never hold at once.
+        let afterStyles = media != nil && caption?.style != nil
+        mediaConstraints.playbackAtEdge?.isActive = false
+        mediaConstraints.playbackAfterStyles?.isActive = false
+        mediaConstraints.playbackAfterStyles?.isActive = afterStyles
+        mediaConstraints.playbackAtEdge?.isActive = !afterStyles
         if let media {
             playbackButton.image = NSImage(
                 systemSymbolName: media.isPlaying ? "play.fill" : "pause.fill",

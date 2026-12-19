@@ -108,6 +108,14 @@ enum SoundDetailsText {
         String(localized: "Comment:", comment: "Get Info's Audio tab: the tag's free comment.")
     }
 
+    /// The caption of the sound's line (``sound(_:)``).
+    static var soundLabel: String {
+        String(
+            localized: "Sound:",
+            comment: "Get Info's Audio tab: the sound's codec, channels, sample rate, depth and bit rate."
+        )
+    }
+
     /// "3 / 12", or "3" when the tag gives no count. A count with no number says nothing about this
     /// song, so it is left out.
     static func position(_ number: Int?, of count: Int?) -> String? {

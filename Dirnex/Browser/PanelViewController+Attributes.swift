@@ -145,10 +145,30 @@ extension PanelViewController {
 
     // MARK: - Single item
 
-    private func showSingleAttributes(_ entry: FileEntry) {
+    /// The row under the cursor when Get Info has a Video, Audio, Image or PDF tab for it: a file on this
+    /// Mac whose bytes are here, of a name a reader knows. What Quick View's Metadata tab links to (PLAN.md
+    /// §M46 ▸ Slice 12), which reads a server's file or an archive's member from a copy, and follows a link,
+    /// where Get Info would describe the server's row, the member or the link itself.
+    var quickViewDetailsEntry: FileEntry? {
+        guard !cursorOnParentRow, let entry = panel.currentEntry, entry.kind == .file,
+              entry.path.backend == .local, !entry.isDataless, entry.nameMatchesPath,
+              FileDetailsKind.of(fileNamed: entry.name) != nil
+        else { return nil }
+        return entry
+    }
+
+    /// Get Info on the cursor's file, open on the tab with its details: the Metadata tab's link. The
+    /// cursor's file whatever is marked, since that is the file Quick View is showing.
+    func showDetailsAttributes() {
+        guard let entry = quickViewDetailsEntry else { return }
+        showSingleAttributes(entry, opensOnDetailsTab: true)
+    }
+
+    private func showSingleAttributes(_ entry: FileEntry, opensOnDetailsTab: Bool = false) {
         do {
             let snapshot = try AttributesSnapshot.read(entry)
             let controller = AttributesController(snapshot: snapshot)
+            controller.opensOnDetailsTab = opensOnDetailsTab
             // Two hooks the controller needs but should not own: journaling a commit is the window's
             // job (⌘Z spans both panes), and re-listing after one lands is this pane's.
             controller.recordUndo = { [weak self] record in

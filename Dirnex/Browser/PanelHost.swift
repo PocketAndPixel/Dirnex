@@ -105,6 +105,13 @@ protocol PanelHost: ClosedTabHost {
     /// ⌃Q surface, which sits in the covered pane while the window owns the preference.
     func setQuickViewRenderStyle(_ style: QuickViewRenderStyle)
 
+    /// Whether Get Info has a tab for the file Quick View's Metadata tab describes, and so whether the tab
+    /// has a link to it (PLAN.md §M46 ▸ Slice 12). The window's, for `setQuickViewRenderStyle`'s reason.
+    var quickViewOffersDetailsInfo: Bool { get }
+
+    /// Open Get Info on that file, on its Video, Audio, Image or PDF tab: the Metadata tab's link.
+    func showQuickViewDetailsInfo()
+
     /// Follow a link clicked on a page `surface` is rendering, from the document at `location`: move
     /// the active pane's cursor to the file it names, open it in the browser, or say why neither
     /// (PLAN.md §M39). The window's, because the ⌃Q surface sits in the covered pane while the link

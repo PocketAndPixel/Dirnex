@@ -198,7 +198,10 @@ extension CommandCatalog {
             id: "view.quickViewSource",
             title: "View Source",
             category: .view,
-            keywords: ["quick view", "html", "source", "markup", "text", "raw", "code", "1"],
+            keywords: [
+                "quick view", "html", "source", "markup", "text", "raw", "code", "media", "video",
+                "1"
+            ],
             // No shortcut here: `1` / `2` are taken by the window's Quick View key monitor while a
             // preview is up, and only for a file that offers both renderings. A bare digit as a
             // *menu* key equivalent is window-global, which would swallow `1` everywhere else in
@@ -209,7 +212,12 @@ extension CommandCatalog {
             id: "view.quickViewRenderedPage",
             title: "View Rendered Page",
             category: .view,
-            keywords: ["quick view", "html", "render", "page", "web", "browser", "preview", "2"],
+            // A film's, a song's, a picture's or a PDF's metadata too (PLAN.md §M46 ▸ Slice 12).
+            keywords: [
+                "quick view", "html", "render", "page", "web", "browser", "preview", "metadata",
+                "exif",
+                "tags", "details", "2"
+            ],
             shortcut: nil
         ),
         Command(

@@ -9,6 +9,82 @@ import Foundation
 /// specifications' own and stay as they are, written the way MediaInfo writes them ("Main 10@L5.1"),
 /// which is the notation people who read such tables already know.
 enum FilmDetailsText {
+    typealias Field = SoundDetailsText.Field
+
+    /// The container, the length and the whole file's bit rate, for a file of `fileSize` bytes. The Video
+    /// and Audio tabs and Quick View's Metadata tab (PLAN.md §M46 ▸ Slice 12) lay them out.
+    static func formatFields(_ details: MediaDetails, fileSize: UInt64) -> [Field] {
+        var fields = [Field(
+            label: String(
+                localized: "Container:",
+                comment: "Get Info's Video and Audio tabs: the file's format."
+            ),
+            value: details.container.displayName
+        )]
+        if let duration = details.duration, duration.isFinite, duration > 0 {
+            fields.append(Field(
+                label: String(
+                    localized: "Duration:",
+                    comment: "Get Info's Video and Audio tabs: how long the film or the sound runs."
+                ),
+                value: Self.duration(duration)
+            ))
+        }
+        if let rate = details.overallBitRate(fileSize: fileSize) {
+            fields.append(Field(
+                label: String(
+                    localized: "Bit rate:",
+                    comment: "Get Info's Video and Audio tabs: the whole file's bits a second, all tracks together."
+                ),
+                value: Self.bitRate(rate)
+            ))
+        }
+        return fields
+    }
+
+    /// The title, when it was made, and what made it: as much of each as the file says. A song's title is
+    /// among its tags, so the Audio tab asks for the rest alone.
+    static func provenanceFields(_ details: MediaDetails, includesTitle: Bool = true) -> [Field] {
+        var fields: [Field] = []
+        if includesTitle, let title = details.title, !title.isEmpty {
+            fields.append(Field(
+                label: String(
+                    localized: "Title:",
+                    comment: "Get Info's Video, Audio, Image and PDF tabs: the title the file gives itself."
+                ),
+                value: title
+            ))
+        }
+        if let date = details.encodedDate {
+            fields.append(Field(
+                label: String(
+                    localized: "Encoded:",
+                    comment: "Get Info's Video and Audio tabs: when the file says it was made."
+                ),
+                value: date.formatted(date: .abbreviated, time: .shortened)
+            ))
+        }
+        if let application = details.writingApp, !application.isEmpty {
+            fields.append(Field(
+                label: String(
+                    localized: "Application:",
+                    comment: "Get Info's Video, Audio, Image and PDF tabs: the program that wrote the file."
+                ),
+                value: application
+            ))
+        }
+        if let library = details.muxingApp, !library.isEmpty, library != details.writingApp {
+            fields.append(Field(
+                label: String(
+                    localized: "Library:",
+                    comment: "Get Info's Video and Audio tabs: the library under the writing program, \"libebml\"."
+                ),
+                value: library
+            ))
+        }
+        return fields
+    }
+
     /// "1:23:45", or "0:01:30" for a short one.
     static func duration(_ seconds: Double) -> String {
         Duration.seconds(seconds.rounded()).formatted(.time(pattern: .hourMinuteSecond))

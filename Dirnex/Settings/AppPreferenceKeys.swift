@@ -22,6 +22,8 @@ extension AppPreferences {
         static let quickViewJSONStyle = "Dirnex.pref.quickViewJSONStyle"
         static let quickViewXMLStyle = "Dirnex.pref.quickViewXMLStyle"
         static let quickViewRichTextStyle = "Dirnex.pref.quickViewRichTextStyle"
+        /// A film, a song, a picture or a PDF as itself or as its metadata (PLAN.md §M46 ▸ Slice 12).
+        static let quickViewDetailsStyle = "Dirnex.pref.quickViewDetailsStyle"
         static let quickViewJavaScriptEnabled = "Dirnex.pref.quickViewJavaScriptEnabled"
         static let syntaxTheme = "Dirnex.pref.syntaxTheme"
         static let quickViewFetchLimit = "Dirnex.pref.quickViewFetchLimit"

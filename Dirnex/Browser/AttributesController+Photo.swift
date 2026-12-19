@@ -21,24 +21,13 @@ extension AttributesController {
     }()
 
     /// Whether the item gets an Image tab.
-    var offersPhotoTab: Bool {
-        snapshot.entry.kind == .file && !snapshot.entry.isDataless && !snapshot.isSymlink
-            && Self.photoExtensions.contains(
-                (snapshot.entry.name as NSString).pathExtension.lowercased()
-            )
-    }
+    var offersPhotoTab: Bool { detailsKind == .photo }
 
     /// The tab's content: a note while the file is read, then what it says.
     func makePhotoTab() -> NSView {
         makeMediaTab(
-            reading: String(
-                localized: "Reading the picture’s details…",
-                comment: "Get Info's Image tab, while the photo's metadata is being read."
-            ),
-            failure: String(
-                localized: "Couldn’t read this picture’s details.",
-                comment: "Get Info's Image tab, when the file is damaged or not the picture its name says."
-            ),
+            reading: FileDetailsKind.photo.readingNote,
+            failure: FileDetailsKind.photo.failureNote,
             read: { [editable = canEditPhoto] in try PhotoRead(url: $0, editable: editable) },
             pane: { $0.makePhotoPane($1) }
         )

@@ -13,7 +13,7 @@ import DirnexCore
 /// to zoom, so the commands are disabled there.
 extension QuickViewPreviewView {
     /// The zooming backend on screen, if any — every backend on `ContentTarget`'s list zooms but the
-    /// player, which each switch below answers as it answers `nil`.
+    /// player and the Metadata tab, which each switch below answers as it answers `nil`.
     private var zoomTarget: ContentTarget? { contentTarget }
 
     /// The current level relative to how the file opened, or `nil` when nothing on screen zooms.
@@ -25,7 +25,7 @@ extension QuickViewPreviewView {
         case let .image(scrollView): scrollView.zoomLevel
         case let .table(surface): surface.zoomLevel
         case let .tree(surface): surface.zoomLevel
-        case .media, nil: nil
+        case .media, .details, nil: nil
         }
     }
 
@@ -44,7 +44,7 @@ extension QuickViewPreviewView {
         case let .image(scrollView): !scrollView.isAtStartingZoom
         case let .table(surface): !surface.isAtStartingZoom
         case let .tree(surface): !surface.isAtStartingZoom
-        case .media, nil: false
+        case .media, .details, nil: false
         }
     }
 
@@ -63,7 +63,7 @@ extension QuickViewPreviewView {
         case let .image(scrollView): scrollView.resetZoom()
         case let .table(surface): surface.setZoomLevel(1)
         case let .tree(surface): surface.setZoomLevel(1)
-        case .media, nil: break
+        case .media, .details, nil: break
         }
     }
 
@@ -75,7 +75,7 @@ extension QuickViewPreviewView {
         case let .image(scrollView): scrollView.setZoomLevel(level)
         case let .table(surface): surface.setZoomLevel(level)
         case let .tree(surface): surface.setZoomLevel(level)
-        case .media, nil: break
+        case .media, .details, nil: break
         }
     }
 
@@ -99,7 +99,7 @@ extension QuickViewPreviewView {
             } else {
                 false
             }
-        case .web, .text, .table, .tree, .media, nil: false
+        case .web, .text, .table, .tree, .media, .details, nil: false
         }
     }
 }

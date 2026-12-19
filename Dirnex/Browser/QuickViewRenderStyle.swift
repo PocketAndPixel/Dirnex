@@ -46,8 +46,23 @@ enum QuickViewRenderStyle: String, CaseIterable, Identifiable {
     /// strip that already carries the file's name and position. "1 Source · 2 Page" whole would
     /// crowd it, so each style names only itself and the digit says which key. What the rendered
     /// style is called depends on what it renders.
+    ///
+    /// A film's, a song's, a picture's and a PDF's two are the file and what its headers say of it
+    /// (PLAN.md §M46 ▸ Slice 12): "1 Media · 2 Metadata", and "1 Document · 2 Metadata" for a PDF.
     func headerLabel(for kind: QuickViewDualStyleKind) -> String {
         switch (self, kind) {
+        case (.source, .details(.pdf)):
+            Self.documentLabel
+        case (.source, .details):
+            String(
+                localized: "Media",
+                comment: "Quick View header: a film, a song or a picture shown as itself, beside its Metadata."
+            )
+        case (.rendered, .details):
+            String(
+                localized: "Metadata",
+                comment: "Quick View header: what a film's, a song's, a picture's or a PDF's own headers say of it."
+            )
         case (.source, _):
             String(
                 localized: "Source",
@@ -70,11 +85,16 @@ enum QuickViewRenderStyle: String, CaseIterable, Identifiable {
             )
         // Not "Page": its Chinese is a *web* page, and an RTF file is a letter or a manual.
         case (.rendered, .richText):
-            String(
-                localized: "Document",
-                comment: "Quick View header, short name for an RTF file drawn as its formatted document"
-            )
+            Self.documentLabel
         }
+    }
+
+    /// "Document": an RTF file drawn as its formatted document, and a PDF drawn as its pages.
+    private static var documentLabel: String {
+        String(
+            localized: "Document",
+            comment: "Quick View header: an RTF file drawn as its formatted document, or a PDF as its pages."
+        )
     }
 }
 
@@ -109,11 +129,23 @@ enum QuickViewDualStyleKind: Equatable {
     /// Slice 3). It opens on the document, which is all it showed before it had a source, and an RTFD
     /// package or an OpenDocument file is not in it: neither is text.
     case richText
+    /// A film, a song, a picture or a PDF: the file as the player, the image view or `PDFView` draws it
+    /// (`source`, the digit `1`), or what its own headers say of it, as Get Info's fifth tab does
+    /// (`rendered`, `2`), PLAN.md §M46 ▸ Slice 12. The four remember one choice between them: someone
+    /// reading a folder's photos for their dates wants the next film's dates too. It opens on the file.
+    case details(FileDetailsKind)
+
+    /// Whether the family's first style is the file's own text, which the text backend draws. A film's,
+    /// a song's, a picture's or a PDF's is the file drawn as itself.
+    var hasSource: Bool {
+        if case .details = self { return false }
+        return true
+    }
 
     /// The style a file of this family opens in until the user picks the other.
     var defaultStyle: QuickViewRenderStyle {
         switch self {
-        case .page: .default
+        case .page, .details: .default
         case .table, .json, .xml, .richText: .rendered
         }
     }

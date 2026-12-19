@@ -100,7 +100,7 @@ extension SidebarViewController {
         menu.addItem(serverMenuItem(
             String(
                 localized: "Edit…",
-                comment: "Saved-server context-menu item: edit the connection."
+                comment: "Edits a saved server (its context menu), or opens Get Info (Quick View's Metadata tab)."
             ),
             #selector(editServerItem(_:)),
             server.name

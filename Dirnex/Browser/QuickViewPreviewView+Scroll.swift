@@ -24,6 +24,7 @@ extension QuickViewPreviewView {
         case let .image(scrollView): scrollView.scrollDocument(move)
         case let .table(surface): surface.scrollView.scrollDocument(move)
         case let .tree(surface): surface.scrollView.scrollDocument(move)
+        case let .details(view): view.scrollView.scrollDocument(move)
         case nil: break
         }
     }

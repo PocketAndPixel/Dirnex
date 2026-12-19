@@ -82,6 +82,11 @@ final class AttributesController: NSViewController {
     /// control-liveness site reads as "is editing offered" rather than hard-coding `true`.
     let canEdit: Bool
 
+    /// Whether the sheet opens on its Video, Audio, Image or PDF tab rather than on General: Quick View's
+    /// Metadata tab asks for it, from its Edit link (PLAN.md §M46 ▸ Slice 12). An item with no such tab
+    /// opens on General.
+    var opensOnDetailsTab = false
+
     /// Journal a committed change so ⌘Z reverses it — set by the pane to its window's undo surface.
     var recordUndo: ((UndoRecord) -> Void)?
     /// Hand a recursive apply to the window's operation queue — set by the pane. A tree walk is not
@@ -315,6 +320,9 @@ private extension AttributesController {
 
         // Last, so the four every item has keep ⌘1 to ⌘4.
         addDetailsTab()
+        if opensOnDetailsTab, tabView.numberOfTabViewItems > Self.everyItemsTabs {
+            tabView.selectLastTabViewItem(nil)
+        }
 
         tabView.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -371,6 +379,9 @@ private extension AttributesController {
             )
         }
     }
+
+    /// General, Permissions, Sharing and Attributes: the tabs before the one with the file's own details.
+    static let everyItemsTabs = 4
 
     func addTab(title: String, view: NSView) {
         let item = NSTabViewItem()
