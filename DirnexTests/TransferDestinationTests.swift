@@ -104,7 +104,7 @@ struct TransferDestinationTests {
         fixture.source.pane.copyToOtherPane(nil)
         try await settleUntil { fixture.source.host.enqueued.count == 1 }
 
-        let job = fixture.source.host.enqueued[0]
+        let job = try #require(fixture.source.host.enqueued.first)
         #expect(job.kind == .copy)
         #expect(job.destinationDirectory == typed)
         #expect(job.sources.map(\.name) == ["a.txt"])
@@ -127,8 +127,9 @@ struct TransferDestinationTests {
         fixture.source.pane.moveToOtherPane(nil)
         try await settleUntil { fixture.source.host.enqueued.count == 1 }
 
-        #expect(fixture.source.host.enqueued[0].kind == .move)
-        #expect(fixture.source.host.enqueued[0].destinationDirectory == typed)
+        let job = try #require(fixture.source.host.enqueued.first)
+        #expect(job.kind == .move)
+        #expect(job.destinationDirectory == typed)
         #expect(fixture.source.host.recordedUndo.isEmpty)
     }
 
@@ -157,8 +158,7 @@ struct TransferDestinationTests {
 
         host.typedDestination = nil
         fixture.source.pane.copyToOtherPane(nil)
-        #expect(host.enqueued.count == 1)
-        #expect(host.enqueued[0].destinationDirectory == fixture.destination)
+        #expect(host.enqueued.map(\.destinationDirectory) == [fixture.destination])
     }
 
     /// The create's failure is the alert, and the tracker is told nothing is coming, which is what

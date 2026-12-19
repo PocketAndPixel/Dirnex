@@ -257,6 +257,20 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
 
 ### Swift Testing and `xcodebuild`
 
+- **Limit the number of app tests sharing the main actor.** On 2026-12-20, the main thread was running
+  tests in 1,150 of 1,264 samples. The first waits failed after 31 s. In another run seven workers
+  waited in `HeldComparison.prepare` and one in `BinServer.propfind`. Neither appeared in the sample
+  before the first timeout here, so the evidence did not point to a single suite.
+  - A scan timed out in `SyncCompareAgainTests`, which then indexed an empty list. The restarted
+    host reported 306 tests passed. Check the exit status and the full `.xcresult` after a restart.
+  - The shared scheme sets `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH` for Test only. On Xcode
+    27.3 a temporary test counted how many of its 40 cases were inside a 100 ms sleep at once. The
+    peak was 40 before the change, 8 with the scheme and 1 with CI's `-parallel-testing-enabled NO`.
+    The setting is experimental. If a different Xcode ignores it, the CI flag also works locally.
+    Count cases inside the test body. Swift Testing can log a test as started while it waits its turn.
+  - A timeout in `settleUntil` must throw. `Issue.record` alone let the caller use missing results.
+    `GestureWaitTests` checks both the thrown error and the source location with a zero time limit.
+
 - **Xcode's relaunch flag did not give Swift Testing a fresh host per repetition.** Measured
   2026-10-28 on Xcode 27.1 with `-test-iterations 3 -test-repetition-relaunch-enabled YES`: the
   same host started repetition 2 of fast tests while slow tests were still on their first run.

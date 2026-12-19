@@ -1923,15 +1923,19 @@ with + and − under it, and it shows for an editable song with no other tags to
   and the commit before this slice passed none of four (below). The live suites did not run, since no server
   was up.
 
-**Every slice of M46 has landed.** Left open in it: Show in Maps, which Get Info's Image tab has and Quick
-View's Metadata tab does not, and why a parallel run of the app suite fails in waits that gave up. Slice 10
-blamed the two cover suites, but on 2026-12-20 the commit before Slice 14 failed four parallel runs of four,
-on a Mac that was not short of CPU. Three of them lost the host to an index out of range in
-`TransferDestinationTests.missingFolderIsMade`, as one run with the slice did in `SyncCompareAgainTests`.
-**A lead, not proven:** a `sample` of that host 36 s in showed seven threads of the user-initiated global
-queue asleep in `HeldComparison.prepare` and one in `BinServer.propfind`, each waiting for a test that needed
-the main actor, and `BlockingWork.run`, which the failed waits were waiting for, takes its threads from that
-queue.
+**Every slice of M46 has landed.** Show in Maps remains open for Quick View's Metadata tab.
+Get Info's Image tab already has it.
+
+**Parallel app tests (2026-12-20).** The commit before Slice 14 failed four parallel runs out of four.
+Many tests shared the main actor and ran out of time waiting for results. The shared scheme now runs
+up to eight test cases at once. CI still runs one at a time. The wait times are unchanged.
+`settleUntil` now reports the caller and throws on timeout. The transfer and sync tests also check
+the job or rows before using them. The timeout test failed with the old helper and passed with the fix.
+
+Two full runs passed in 140 s each (2 993 passed, 109 skipped). With local SFTP, FTP and WebDAV
+servers up, 3 076 passed and 26 skipped in 143 s. Each run had one expected timeout in
+`GestureWaitTests`, no host restart and no change to saved preferences. All 6 890 core tests and
+both linters passed.
 
 ### Still open
 
