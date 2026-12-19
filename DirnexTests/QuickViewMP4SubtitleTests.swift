@@ -290,7 +290,7 @@ extension QuickViewMP4SubtitleTests {
         #expect(media.subtitles.map(\.id) == [Grouped.english, Grouped.russian, Grouped.forced])
         #expect(media.subtitles.map(\.name) == ["Full", nil, nil], "\(media.subtitles)")
         let languages = media.subtitles.map { MediaLanguage.primary($0.language) }
-        #expect(languages == ["en", "ru", "ru"], "a MOV's are Macintosh numbers AVFoundation names")
+        #expect(languages == ["en", "ru", "ru"], "a MOV's are Macintosh numbers the core names")
         media.selectSubtitle(Grouped.russian)
         let item = try await ready(media)
         let group = try await group(item)

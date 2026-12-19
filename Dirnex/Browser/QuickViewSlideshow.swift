@@ -85,9 +85,6 @@ final class QuickViewSlideshow {
     /// Whether the display is being kept awake, which is for as long as the show runs.
     var keepsDisplayAwake: Bool { activity != nil }
 
-    /// Whether a countdown is running, rather than the show waiting for a picture to arrive.
-    var isCountingDown: Bool { countdown != nil }
-
     /// Whether `pane`, as it is now, is still showing this slideshow's pictures: the same pane, in
     /// the folder the show started in. Tab to the other pane, or a folder entered or left, ends it.
     func isStill(showing pane: PanelViewController) -> Bool {

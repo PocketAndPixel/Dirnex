@@ -133,25 +133,6 @@ final class RowIconLoader {
         return nil
     }
 
-    /// ``image(for:)`` for `entry`, its key made here.
-    func image(
-        for entry: FileEntry,
-        kind: Kind,
-        pointSize: CGFloat,
-        scale: CGFloat,
-        appearance: NSAppearance
-    ) -> NSImage? {
-        image(
-            for: key(
-                for: entry,
-                kind: kind,
-                pointSize: pointSize,
-                scale: scale,
-                appearance: appearance
-            )
-        )
-    }
-
     /// The images a ``didLoadNotification`` brought, by key.
     static func arrivals(in notification: Notification) -> [Key: NSImage] {
         notification.userInfo?[arrivalsKey] as? [Key: NSImage] ?? [:]

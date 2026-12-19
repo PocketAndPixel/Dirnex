@@ -48,7 +48,7 @@ public enum PackRunner {
         do {
             staging = try PackStaging(for: job.archive)
         } catch {
-            return report(job: job, outcome: .failed(.archiveNotWritable))
+            return report(outcome: .failed(.archiveNotWritable))
         }
         defer { staging.clean() }
         // The folders a typed path names are made before the write and taken back if it lands no
@@ -92,9 +92,9 @@ public enum PackRunner {
                 isCancelled: isCancelled
             )
         } catch is CancellationError {
-            return report(job: job, outcome: nil, wasCancelled: true)
+            return report(outcome: nil, wasCancelled: true)
         } catch let error as EncryptedArchiveError {
-            return report(job: job, outcome: .failed(error))
+            return report(outcome: .failed(error))
         } catch {
             // Anything else reaching here came from the source walk — a directory that stopped being
             // readable between the marking and the walk. It is about a *path*, so it goes home as a
@@ -160,11 +160,10 @@ public enum PackRunner {
         )
         switch delivery.run(using: backend, onProgress: onProgress, isCancelled: isCancelled) {
         case .delivered: break
-        case .cancelled: return report(job: job, outcome: nil, wasCancelled: true)
+        case .cancelled: return report(outcome: nil, wasCancelled: true)
         case let .failed(error): return failed(job, with: error)
         }
         return report(
-            job: job,
             outcome: .created(
                 PackSummary(
                     archive: job.archive,
@@ -191,7 +190,6 @@ public enum PackRunner {
     }
 
     private static func report(
-        job: PackJob,
         outcome: PackOutcome?,
         completedItems: Int = 0,
         completedBytes: Int64 = 0,

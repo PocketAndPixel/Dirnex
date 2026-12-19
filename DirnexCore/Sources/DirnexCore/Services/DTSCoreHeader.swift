@@ -256,8 +256,6 @@ struct DTSBitReader {
         self.bytes = bytes
     }
 
-    var remaining: Int { bytes.count * 8 - position }
-
     /// The next `count` bits, up to 32, as an unsigned value.
     mutating func bits(_ count: Int) throws -> Int {
         guard count > 0 else { return 0 }

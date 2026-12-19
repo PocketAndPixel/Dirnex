@@ -198,7 +198,15 @@ final class BrowserWindowController: NSWindowController, PanelHost, PaneKeyWindo
         // to a lazily-mounted read-only `ArchiveBackend`) while every local path still runs
         // through `LocalBackend` unchanged — including the shared queue and undo journal.
         let backend = CompositeBackend(local: LocalBackend())
-        queue = FileOperationQueue(backend: backend, plainPackWriter: ArchivePacker())
+        // A film rewrite asks for the undo store as it swaps the film in, and a batch of photos and
+        // songs before each file, so the snapshots they keep are the journal's at that moment (PLAN.md
+        // §M46 ▸ Slices 4 and 8). The batch reads its photos through ImageIO, as the Image tab does.
+        queue = FileOperationQueue(
+            backend: backend,
+            plainPackWriter: ArchivePacker(),
+            rewriteUndo: { ArchiveUndoStorage.request().undoCopy },
+            photoReader: { PhotoRead.details(at: URL(fileURLWithPath: $0)) }
+        )
         undoController = UndoController(backend: backend, defaults: .standard)
         let home = VFSPath.local(NSHomeDirectory())
         // Each pane restores its own tabs from the last session, keyed by side — unless the

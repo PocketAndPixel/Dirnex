@@ -103,14 +103,6 @@ public extension WebDAVServiceError {
             ?? status
     }
 
-    /// Whether the credentials were refused, which the connect flow answers by asking for them
-    /// again rather than by reporting.
-    var isCredentialFailure: Bool { status == 401 }
-
-    /// Whether a lock held by someone else is what refused this: a 423 on the resource itself, or
-    /// on a member of a folder (the 424 above).
-    var isLocked: Bool { effectiveStatus == 423 }
-
     /// The members a body named as locked, as decoded server paths.
     var lockedMemberPaths: [String] {
         members.filter { $0.status == 423 }.map(\.path)

@@ -173,24 +173,15 @@ struct TextMergeTests {
         #expect(Self.text(merged.result.lines) == "A\nb\nX\n")
     }
 
-    @Test("conflicts are found from any row, open ones only when asked")
-    func movingBetweenConflicts() {
+    @Test("each conflict keeps the rows it covers, and a choice closes one")
+    func conflictRows() {
         var merge = Self.merge(
             "a\nb\nc\nd\ne\nf\ng\n",
             "a\nB1\nc\nD1\ne\nF1\ng\n",
             "a\nB2\nc\nD2\ne\nF2\ng\n"
         )
         #expect(merge.conflictRows == [1..<2, 3..<4, 5..<6])
-        #expect(merge.conflict(after: -1) == 0)
-        #expect(merge.conflict(after: 1) == 1)
-        #expect(merge.conflict(after: 5) == nil)
-        #expect(merge.conflict(before: merge.rows.count) == 2)
-        #expect(merge.conflict(before: 1) == nil)
-        #expect(merge.conflict(containing: 3) == 1)
-        #expect(merge.conflict(containing: 2) == nil)
         merge.apply(TextMerge.Step(conflict: 1, choice: .theirs))
-        #expect(merge.conflict(after: 1, onlyOpen: true) == 2)
-        #expect(merge.conflict(before: 5, onlyOpen: true) == 0)
         #expect(merge.openConflictCount == 2)
     }
 

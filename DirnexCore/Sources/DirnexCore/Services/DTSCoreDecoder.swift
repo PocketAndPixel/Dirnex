@@ -7,8 +7,6 @@ public struct DTSDecodedFrame: Equatable, Sendable {
     public let layout: DTSChannelLayout
     /// Interleaved in the layout's order, at a full scale of 1.
     public let samples: [Float]
-
-    public var frames: Int { samples.count / max(1, layout.channels) }
 }
 
 /// The two vector code books of ETSI TS 102 114 Annex D.10, which no edition of the specification

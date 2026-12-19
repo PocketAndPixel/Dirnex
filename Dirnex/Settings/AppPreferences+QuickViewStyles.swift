@@ -19,6 +19,7 @@ extension AppPreferences {
         case .json: quickViewJSONStyle
         case .xml: quickViewXMLStyle
         case .richText: quickViewRichTextStyle
+        case .details: quickViewDetailsStyle
         }
     }
 
@@ -29,6 +30,23 @@ extension AppPreferences {
         case .json: quickViewJSONStyle = style
         case .xml: quickViewXMLStyle = style
         case .richText: quickViewRichTextStyle = style
+        case .details: quickViewDetailsStyle = style
+        }
+    }
+
+    /// How Quick View draws a film, a song, a picture or a PDF: as itself, or as what its headers say
+    /// (PLAN.md §M46 ▸ Slice 12). Read from the defaults each time rather than kept beside the other
+    /// styles, which `AppPreferences`' length ceiling has no room for; nothing observes it but the
+    /// notification every style change posts.
+    var quickViewDetailsStyle: QuickViewRenderStyle {
+        get {
+            QuickViewRenderStyle(rawValue: defaults.string(forKey: Keys.quickViewDetailsStyle) ?? "")
+                ?? QuickViewDualStyleKind.details(.film).defaultStyle
+        }
+        set {
+            guard newValue != quickViewDetailsStyle else { return }
+            defaults.set(newValue.rawValue, forKey: Keys.quickViewDetailsStyle)
+            NotificationCenter.default.post(name: Self.quickViewRenderStyleDidChange, object: self)
         }
     }
 }

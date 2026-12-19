@@ -113,11 +113,7 @@ enum MermaidERLayout {
                 )
             },
             entities: diagram.entities.indices.map {
-                tables[$0].drawn(
-                    diagram.entities[$0],
-                    in: placed.frames[entityAt[$0]],
-                    metric: metric
-                )
+                tables[$0].drawn(diagram.entities[$0], in: placed.frames[entityAt[$0]])
             },
             edges: zip(diagram.relationships, placed.edges).map { relationship, edge in
                 MermaidERDrawing.Edge(
@@ -166,8 +162,7 @@ enum MermaidERLayout {
 
         func drawn(
             _ entity: MermaidERDiagram.Entity,
-            in frame: MermaidRect,
-            metric: MarkdownTextMetric
+            in frame: MermaidRect
         ) -> MermaidERDrawing.Entity {
             let top = frame.y + bandHeight
             var texts = [MermaidERDrawing.Text(

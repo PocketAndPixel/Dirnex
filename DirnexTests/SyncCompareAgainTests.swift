@@ -73,7 +73,7 @@ struct SyncCompareAgainTests {
         let sheet = Self.sheet(fixture)
         defer { sheet.stopObservingCompareSaves() }
         try await settleUntil { !sheet.isScanning }
-        #expect(sheet.rows.map(\.entry.relativePath) == ["a.txt", "b.txt"])
+        try #require(sheet.rows.map(\.entry.relativePath) == ["a.txt", "b.txt"])
         sheet.rows[1].included = false
 
         try fixture.saveRightToMatchLeft()

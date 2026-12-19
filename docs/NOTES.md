@@ -257,6 +257,20 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
 
 ### Swift Testing and `xcodebuild`
 
+- **Limit the number of app tests sharing the main actor.** On 2026-12-20, the main thread was running
+  tests in 1,150 of 1,264 samples. The first waits failed after 31 s. In another run seven workers
+  waited in `HeldComparison.prepare` and one in `BinServer.propfind`. Neither appeared in the sample
+  before the first timeout here, so the evidence did not point to a single suite.
+  - A scan timed out in `SyncCompareAgainTests`, which then indexed an empty list. The restarted
+    host reported 306 tests passed. Check the exit status and the full `.xcresult` after a restart.
+  - The shared scheme sets `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH` for Test only. On Xcode
+    27.3 a temporary test counted how many of its 40 cases were inside a 100 ms sleep at once. The
+    peak was 40 before the change, 8 with the scheme and 1 with CI's `-parallel-testing-enabled NO`.
+    The setting is experimental. If a different Xcode ignores it, the CI flag also works locally.
+    Count cases inside the test body. Swift Testing can log a test as started while it waits its turn.
+  - A timeout in `settleUntil` must throw. `Issue.record` alone let the caller use missing results.
+    `GestureWaitTests` checks both the thrown error and the source location with a zero time limit.
+
 - **Xcode's relaunch flag did not give Swift Testing a fresh host per repetition.** Measured
   2026-10-28 on Xcode 27.1 with `-test-iterations 3 -test-repetition-relaunch-enabled YES`: the
   same host started repetition 2 of fast tests while slow tests were still on their first run.
@@ -301,6 +315,10 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   sandbox was not it. `xcrun --kill-cache` fixed it, after which `xcrun -v --find metal` resolved
   through `$TMPDIR/xcrun_db` to that mount. Don't reach for the `-downloadComponent` the error
   suggests: nothing was missing.
+  - **After an Xcode update the toolchain really is missing.** Met 2026-12-16: Xcode 27.3 arrived
+    overnight, and the next build stopped at `PictureDeinterlacer.metal` with the same error.
+    `xcodebuild -downloadComponent MetalToolchain` fetched 839 MB and installed a new version, and the
+    build then passed. Read `-showComponent` first to tell this case from the cache above.
 - **An Objective-C exception raised inside a Swift Testing body does not fail the test — it wedges
   the test host, and `xcodebuild` sits there until something kills it.** Measured 2026-09-14: a test
   read `textStorage.attribute(_:at:6:)` before an asynchronous RTF read had landed, the storage was
@@ -476,6 +494,10 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
       `NSSplitView Subview Frames BrowserPanesV2` is where to read the result, and it moved at once:
       a release at x 800 left 649.5, one 4.5 pt from the even split snapped to exactly 574.5, and one
       15.5 pt away left 589.5.
+  - **A test that makes a press the app's current event has to put another in its place.** Seen 2026-12-19:
+    `NSApp.currentEvent` stays as the last event taken from the queue, so the next test's table still saw a
+    `.leftMouseDown` and did not select its first row. It failed in two runs of three, by the order the
+    tests ran in. Post and take an `.applicationDefined` event in a `defer`, or ask the rule without an event.
   - **Turn off the fixture window's opening animation before showing it.** With the default
     animation, a posted x=380 arrived at x=379.582, and x=430 at x=430.601. With `.none`, the
     coordinates stayed exact. An `.alertPanel` animation amplified this into five failed drag tests
@@ -2810,6 +2832,12 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     `firstResponder` and calls `scrollToVisible` with an 8 pt margin for the focus ring. It traces a
     field editor back to its field, because the editor lives outside the document. Tables already
     scroll to their own selection and need none of this.
+    - **Following the focus can slide the pane sideways.** Seen 2026-12-19: editing a table's cell moved all of
+      Get Info's Audio tab 4 pt left, since `scrollToVisible` moves both ways and the margin reached past the
+      clip. `UprightClipView` holds x at 0 in `constrainBoundsRect`. A test has to scroll with
+      `scrollToVisible`: `NSClipView.scroll(to:)` skips `constrainBoundsRect`.
+    - **Lay the window out before focusing a view that has just been shown.** It is scrolled to where it is at
+      that moment, and Get Info's box for long values came up half under the fold.
 - **A search field that owns a list's key handling is one click away from being cut out of it.** The
   ⌘K palette routes ⎋, ⏎ and ↑/↓ through `control(_:doCommandBy:)`, which fires *only* while the
   field is first responder — and a stock `NSTableView` takes first responder in `mouseDown:`. So one
@@ -3155,6 +3183,28 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
       asked for, in the one place the user reads rather than scans. Push the glyph's color and the
       label's separately: the label is then untouched in every state but the pill, and the sidebar's
       text reads the same whatever palette is set.
+  - **What AppKit draws for a source list's icon with no tint set changes with macOS, so state the
+    color.** Reported 2026-12-13: an update to macOS 27 turned every sidebar icon blue, where only the
+    selected row's had been. The code set no tint and had taken the old gray for a rule. Measured on
+    27.2.1 in an off-screen `.sourceList` table: an explicit `contentTintColor` is what is drawn on a
+    plain row and on a selected one without the focus, in both appearances, and the emphasized row
+    draws white whatever it is (next note). `SidebarCellView.applyIconTint` sets it on every pass.
+    - **`NSTintConfiguration` is no help to a table.** Only `NSOutlineViewDelegate` is asked for one
+      (`outlineView(_:tintConfigurationForItem:)`); `NSTableViewDelegate` has no such method.
+    - **The same probe with no tint drew white on dark and black on light, not blue**, its window not
+      being key. So an off-screen window cannot show what the default looks like in the app.
+    - **`secondaryLabelColor` on an icon is far dimmer in the sidebar than on anything else.** The
+      material's vibrancy takes it to 2.4:1 against the background in dark and 1.9:1 in light, fainter
+      than the section headers set in the same color. `systemGray` gave 7.0 and 3.5. Read off
+      captures of the running app, where every candidate sat on a row of its own.
+    - **An icon given `labelColor` does not match a label given `labelColor`.** On the selected row in
+      light the name's ink is `#19191B` (12:1 on the pill) and the icon's `#6F7170` (3.4:1), and
+      `controlTextColor` gives `#3F3F41`. `textColor` gives `#030305`, close enough to pass for the
+      same color. Drawn by an image view that answers `false` to `allowsVibrancy`, `controlTextColor`
+      gives `#212121`, the only closer one found.
+    - **Compare such colors in an active window.** In an inactive one macOS dims the labels, the accent
+      and `systemGray` (3.1 there in dark) and leaves `secondaryLabelColor` as it was, so the choice
+      looks closer than it is.
   - **`NSImageView.contentTintColor` is ignored for a template image in an *emphasized*
     `NSTableCellView`** — the cell draws it white regardless, pixel-identical to an untinted control,
     in either assignment order (probed both). It works while the cell is `.normal`, which is the
@@ -3289,6 +3339,22 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     is one" would have filled WebDAV's globe, which was kept as an outline on purpose. Name each mark.
   - **Outline marks are too thin at two thirds of a 15 pt glyph.** Rendered beside filled ones at sidebar
     size, outlines at 8.5 pt read as smudges, and SFTP's `network` and WebDAV's `globe` were one shape.
+
+- **The first click on an editable cell can start the edit with no row selected.** Seen 2026-12-19 with real
+  clicks on Get Info's Other tags, a view-based table with editable text fields, the focus in another control
+  and nothing selected: the click went straight into the field, so − had no tag to work on. Every later click
+  behaved, selecting first. `validateProposedFirstResponder(_:for:)` cannot stop it: a log showed the click
+  never asked it (its one call in that press came from `-[NSCell resetCursorRect:inView:]`). Overriding
+  `hitTest` to answer the table for a press on an unselected row does (`OtherTagsTableView`).
+  - **A test does not show it.** That was macOS 26.6.2. In the test host on 27.2.1 the stock table answered
+    itself in all 12 combinations of focus, a window shown or not, and the event's location, so a test through
+    `hitTest` passed with the fix removed. The rule has a function of its own, which the test asks, and the
+    clicks were compared with and without the override in one build.
+  - **Selecting a row in code while a cell is being edited moves the edit** to the same column of the new row.
+    End the edit first, with `makeFirstResponder(table)`.
+  - **Return in a cell ends the edit and then goes on as a key equivalent**, so it can press the sheet's
+    default button too. Answer `insertNewline:` in `control(_:textView:doCommandBy:)`. Escape ends the edit
+    and keeps what was typed, so putting the old text back is the delegate's work (`cancelOperation:`).
 
 #### Reloading and the row model
 
@@ -3675,6 +3741,9 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     the hosting view promoted into the field's place. Override the container's
     `accessibilityChildren()` instead, and check by walking the tree in a test, not by reading the
     property: the property test passed while the running app had the extra element.
+- **`wraps = false` without `usesSingleLineMode` is a one-line cell that keeps line breaks.** Probed
+  2026-12-19: pasted line breaks stay in the field editor's text and ⌥Return inserts one, so a cell can notice
+  a value of several lines and hand it to a larger box, where single-line mode would have flattened it.
 - **A macOS 26 field's border is a 1 pt ring just *outside* its frame, at 9% opacity**, which is why
   it is so faint. Measured 2026-10-09: black at 9% in Light Mode, light gray at 9% in Dark Mode, the
   same for editable, read-only and disabled fields, and for secure and token fields (only the fill
@@ -4510,6 +4579,15 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     `AVMovableView` in the tree. A temporary probe that sent `mouseEntered(with:)` to the owner of every
     tracking area under the player built it with no pointer at all. The regression test puts a
     stand-in with the bar's constraints into the player (`QuickViewMediaWidthTests`).
+  - **A click on the picture needs a recognizer in `contentOverlayView`; `mouseDown` there hears none.**
+    Probed 2026-12-13 with presses sent through a window. On macOS 27.2 AVKit keeps an
+    `NSClickGestureRecognizer` on the view around the overlay, and a `mouseDown` override in the overlay
+    got drags and not one click. On 26.6 it got both. An `NSClickGestureRecognizer` on a view in the
+    overlay fired for every click on both, each half of a double-click included, and left a drag alone.
+    The overlay takes every hit over the picture that AVKit's controls don't, so the play button, the
+    scrubber and the bar's bare background never reach it (`QuickViewPictureClickView`).
+    - **Off screen, or in a window that is not key, the recognizer gets nothing**, as with any view that
+      does not accept first mouse. A probe read "AVKit swallows it" from that until its view accepted one.
 - **Matroska muxers leave out every element whose value is the default, so an absent element means its
   default, not "unknown".** Read 2026-11-20 across mkvmerge 3.4, 6.8, 57 and 88, libwebm, Lavf and NCH
   Prism (PLAN.md §M42 ▸ Slice 3). mkvmerge omits `Language` for an English track (default `eng`) and
@@ -4839,6 +4917,26 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     messages said bottom field first, while the order counts and FFmpeg's `idet` said top first for
     all 100. FFmpeg's H.264 decoder takes the counts first and the message only where they are alike,
     and `PictureFieldReader` does the same.
+- **What CoreGraphics says of a PDF's facts, for Get Info's PDF tab** (PLAN.md §M46 ▸ Slice 9, probed
+  2026-12-18 over the 124 PDFs on this Mac and the share).
+  - **On a PDF that needs a password to open, `CGPDFDocument.info` hands back ciphertext.** A made-up
+    file with a user password: `isEncrypted` true, `isUnlocked` false, `numberOfPages` 3, `page(at:)`
+    `nil`, and its Title read as binary noise with no error. Read no Info string unless `isUnlocked`.
+  - **`accessPermissions` is every bit set (`0xFFFFFFFF`) on a file that is not encrypted**, and only
+    the granted bits on one that is: 3 (printing), 35, 140 and 32 were met. So "withheld" is the eight
+    known bits less the granted ones, and only for an encrypted file.
+  - **`CGPDFStringCopyDate` drops the offset and misreads ISO 8601.** It answers a moment, so where a
+    document was written is lost, and "2023-01-23T12:18:24Z" (which Microsoft's sensitivity labels write
+    into a PDF's custom fields) came back as 1 January. The core reads the text (`PhotoDate(pdf:)`) and
+    agreed with CoreGraphics on the other 180 dates that carry an offset.
+  - **`CGPDFStringCopyTextString` decodes PDFDocEncoding right**, ™ (0x92) and © (0xA9) included, and
+    UTF-16BE with its BOM. No Info string in the corpus was UTF-8 without a BOM.
+  - **`getVersion` already takes the catalog's `/Version`** where it is later than the header's: the 6
+    files whose header said 1.3 or 1.4 and whose catalog said one later read as the catalog's.
+  - **`CGPDFScanner` does not step into a form XObject**, so counting text operators on a page misses
+    text drawn inside a form: 2 files read as having none where PDFKit's `PDFPage.string` found text.
+    Whether the page's resources, its forms' included, name a font agreed with PDFKit on all 124, and
+    cost 67 ms over a 959-page scan's every page.
 
 ### Previews: web views
 
@@ -6417,6 +6515,25 @@ DTS decoder, and both have traps (PLAN.md §M42 ▸ DTS).
   exactly between two levels is rounded down by the default (simple) IDCT and up by an exact one,
   and predicted pictures spread it. Measure the spread of `-idct int`, `xvid` and `faani` against the
   default before setting a bar for another decoder (PLAN.md §M43 Slice 2).
+- **As readers of an MP4's metadata, FFmpeg and AVFoundation look in different boxes**, so a writer has to
+  be checked with both (PLAN.md §M46 ▸ Slice 7, 2026-12-17). FFmpeg takes a track's language from `mdhd`
+  and ignores `elng`, gives the enabled flag as `disposition:default`, and reads `udta/name` as the tag
+  `name` in an MP4 and a MOV alike. AVFoundation reads `elng` before `mdhd`, and `udta/name` only in a MOV.
+  `ffprobe` shows QuickTime's keyed title as `com.apple.quicktime.title`, not as `title`, so a format
+  title missing from its output is not a title missing from the file.
+- **A Macintosh language number, an `mdhd` language below 0x400, is named three ways** (PLAN.md §M46 ▸
+  Slice 7, measured 2026-12-17 over every number from 0 to 151 in copies of FFmpeg's MOV and MP4).
+  - **FFmpeg** names it in any file, by a table of its own: mostly bibliographic codes ("ger", "dut",
+    "chi" for both Chinese), a few two-letter ones ("hr", "fo"), and nothing past 138.
+  - **AVFoundation** names it only in a QuickTime movie (brand `qt  `, or no `ftyp`), as an ISO
+    639-2/T code, with a tag in `extendedLanguageTag` where a script tells two apart (`zh-Hant`). In an
+    MP4 it unpacks the number as letters: "und" for 0, "``a" for 1. Its code for 151, Nynorsk, is "non",
+    which is Old Norse.
+  - **Core Foundation**'s `CFLocaleCreateCanonicalLocaleIdentifierFromScriptManagerCodes(nil, code,
+    -1)` gives the tags AVFoundation's script cases use, and "nn" for 151. Region 0 is the United States,
+    and it turned 32 into "en_US".
+  - So an MP4 whose field was never set reads as English in FFmpeg and as no language in AVFoundation.
+    FFmpeg's MP4 chapter lists and three camera films (`mp41`) on this Mac have such a 0.
 
 ### mdfind
 
@@ -11844,6 +11961,61 @@ the same cases (`Fixtures/bug-report-vectors.json`, from the private repo's
   Mach-O first (a missed `*.debug.dylib` crashes launch with "different Team IDs"). Release
   pipelines satisfy both gates automatically, so this is a local-verification problem only.
 
+### Reading an app bundle: Info.plist, Mach-O and the signature
+
+For Get Info's App tab (PLAN.md §M46 ▸ Slice 9), probed 2026-12-18 over the 244 apps in
+`/Applications`, `/System/Applications`, `~/Applications` and CoreServices.
+
+- **`CFBundleExecutable` can be missing, and CoreFoundation then takes the bundle's own name.** macOS
+  27's `/System/Library/CoreServices/PassViewer.app` has no such key and runs `Contents/MacOS/PassViewer`.
+  A reader that gives up there reads no processors for it.
+- **macOS 27's own apps carry `arm64e` and a second slice, subtype 12 with the pointer-authentication
+  bit, which `codesign` and `file` call `arm64e.x1`.** `lipo -detailed_info` lists it as an "unknown
+  arm64 cpusubtype". 182 of the 244 apps carry the pair.
+- **`LSMinimumSystemVersion` and the executable's minimum disagree, and the later one holds.** In 7 apps:
+  Xcode declares 26.6 over a binary built for 14.0, which LaunchServices enforces, and VLC 10.7.5 over an
+  arm64 slice that cannot run before 11.0. A Mac Catalyst slice's `LC_BUILD_VERSION` minimum is an
+  iOS version (14.0 for macOS 11) and is no help; only the Info.plist says the macOS one. An iPhone app
+  installed from the App Store keeps its real bundle behind a `WrappedBundle` link, with `Info.plist` and
+  the executable at its top.
+- **Four apps' executables are shell scripts** (Google Drive's shortcuts, Python's IDLE). The Security
+  framework still reads their signatures, which a script keeps in extended attributes, so a reader of the
+  Mach-O code directory alone calls them unsigned.
+- **`SecCodeCopySigningInformation` with `kSecCSSigningInformation` and no validation is cheap**: 0 ms at
+  the median and 110 ms at most, Xcode included. `SecStaticCodeCheckValidity` hashes every file in the
+  bundle, which is minutes for Xcode. The signer's certificate summary names the kind: "macOS Software
+  Signing" (Apple's own, "Software Signing" before 10.15), "Apple Mac OS Application Signing" (Mac App
+  Store), "Apple iPhone OS Application Signing", "Developer ID Application: <name> (<team>)". An ad hoc
+  signature has no certificates and the `kSecCodeSignatureAdhoc` flag (`0x2`); Chrome's web apps are
+  ad hoc with the hardened runtime (`0x10A02`). An unsigned bundle answers no identifier at all.
+- **8 apps write their version as an empty string**, and one as "0.4.26+4". Every value read was a
+  string.
+
+### A photo's metadata, as ImageIO reads it
+
+For Get Info's Image tab (PLAN.md §M46 ▸ Slices 3, 5 and 11), probed 2026-12-16 and 2026-12-19 on files
+made for it and on the ones on this Mac.
+
+- **A file keeps a field in several places and ImageIO answers one of them**, so an edit goes into every
+  copy the file has and is read back through ImageIO. EXIF wins over XMP over IPTC, and IPTC over both
+  where Photoshop's digest of it no longer matches.
+- **XMP has more than one name for a field.** Where `dc` says nothing, ImageIO reads `pdf:Title`,
+  `pdf:Subject`, `pdf:Author`, `tiff:Artist`, `tiff:ImageDescription` and `tiff:Copyright`. Canva writes the
+  creator as `pdf:Author` in the PNGs it exports. A field cleared from `dc` alone comes back.
+- **A date's offset can live in XMP alone**, as `exif:OffsetTimeOriginal`. ImageIO gives it to whatever date
+  EXIF has, so a new date with no zone reads back with the old one.
+- **A PNG reads differently from a JPEG holding the same blocks:**
+  - Nothing after the picture's data is read. ImageMagick writes `eXIf` there.
+  - XMP's dates lose their offset.
+  - The text chunk `Author` is the creator only once the file has XMP too.
+  - Of several `dc:creator` names only the first is read, unless EXIF's `Artist` is there as well.
+- **Put a new PNG chunk before `iDOT`, not just before `IDAT`.** `iDOT` is Apple's, in every PNG macOS writes,
+  and counts to the data from its own start.
+- **`CGImageDestinationCopyImageSource` loses metadata while reporting success.** In a JPEG it dropped every
+  maker note, and in a PNG with `eXIf` the place and the caption went and the new date did not land.
+- **A RAW file opens with a TIFF's first bytes.** NEF and DNG both do. What tells them apart is in their
+  directories: a PhotometricInterpretation of 32803 or 34892, or a DNGVersion.
+
 ### Vision, and reading a PDF page that is a picture (OCR)
 
 M28-era, the find bar's last surface (docs/HISTORY.md ▸ 2026-09-19). All measured on macOS 26
@@ -12280,6 +12452,17 @@ overturned the obvious implementation.
     Once an escalation decides which steps the executor gets, the two have to measure the same way
     (`LocalAttributeRestore`), or a step handed over as needing nobody is refused after a password
     the user has just typed.
+
+- **A batch whose record is journaled at its end has to keep its own undo copies alive meanwhile.**
+  Found 2026-12-17 building M46 Slice 8. `ArchiveUndoStore` drops every snapshot no live record names
+  whenever it makes room, and a per-file save captures through it, so in a loop the second photo's
+  save deleted the first one's copy, and so on down the batch: every file changed, and only the last
+  one could be put back. Each save is now told the batch's earlier copies are live, after the
+  journal's own (`MetadataBatch`). A test that undoes the whole batch from disk catches it; a test that
+  checks only the last file does not.
+- **Journaled patches cost about 2.7 times their bytes.** Measured the same day: a song edit's patches
+  are `Data` in a `Codable` step, base64 and JSON escaping on top, so 815 KB of raw patches made a
+  2.23 MB record. Size a journal budget against the encoded record, not the raw bytes.
 
 ### Transfers and batches
 

@@ -23,6 +23,7 @@ extension BrowserWindowController {
         )
         preview.onClose = { [weak self] in self?.closeQuickView() }
         preview.onPickStyle = { [weak self] in self?.setQuickViewRenderStyle($0) }
+        preview.detailsActions = quickViewDetailsActions
         preview.autoplaysMedia = { AppPreferences.shared.quickViewAutoplayMedia }
         preview.trackPicks = .standard
         preview.links.follow = { [weak self] in self?.followQuickViewLink($0, from: $1, on: $2) }
@@ -48,6 +49,7 @@ extension BrowserWindowController {
         )
         preview.onClose = { [weak self] in self?.closeQuickView() }
         preview.onPickStyle = { [weak self] in self?.setQuickViewRenderStyle($0) }
+        preview.detailsActions = quickViewDetailsActions
         preview.autoplaysMedia = { AppPreferences.shared.quickViewAutoplayMedia }
         preview.trackPicks = .standard
         preview.links.follow = { [weak self] in self?.followQuickViewLink($0, from: $1, on: $2) }

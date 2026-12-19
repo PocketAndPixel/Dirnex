@@ -113,6 +113,9 @@ final class QuickViewPreviewView: NSView {
     var placeholderCard: QuickViewPlaceholderCard?
     /// Internal for the same reason, from `QuickViewPreviewView+Media`.
     var mediaView: QuickViewMediaView?
+    /// Internal for the same reason, from `QuickViewPreviewView+Details`, as is what its link does.
+    var detailsView: QuickViewDetailsView?
+    var detailsActions = QuickViewDetailsActions()
     /// Whether a movie or a sound plays once it is up, asked each time one is, and the tracks last picked
     /// in one. Off and kept nowhere until the window hands over the app's, so a test asserts about no one's.
     var autoplaysMedia: () -> Bool = { false }
@@ -127,7 +130,7 @@ final class QuickViewPreviewView: NSView {
     var placeholderActions: RemotePreviewActions?
     /// The URL currently loaded, so an unrelated refresh that re-drives the same file is skipped
     /// instead of flickering the preview.
-    private var loadedURL: URL?
+    private(set) var loadedURL: URL?
     /// The style it was loaded in, which is the other half of that identity: the same file in the
     /// other style is a different thing to show, not the same thing again.
     private var loadedStyle = QuickViewRenderStyle.default
@@ -230,13 +233,15 @@ final class QuickViewPreviewView: NSView {
         location: VFSPath? = nil
     ) {
         guard url != loadedURL || style != loadedStyle || placeholder != loadedPlaceholder
-            || !hasLoaded else { return }
+            || !hasLoaded || detailsAreStale(url) else { return }
         loadedURL = url
         loadedStyle = style
         loadedPlaceholder = placeholder
         hasLoaded = true
         links.location = location
-        showsPicture = url.map(Self.isImage) == true
+        // A film's, a song's, a picture's or a PDF's metadata, in place of the file (PLAN.md §M46 ▸ Slice 12).
+        let details = style == .rendered ? url.flatMap(Self.detailsKind(of:)) : nil
+        showsPicture = details == nil && url.map(Self.isImage) == true
         // The table and the tree are put away here rather than by every other backend, for the reason
         // the card below is: a sixth hand-written list is six chances to forget one. Each stays up while
         // the next file is data too, so stepping between two keeps the old one on screen until the new
@@ -260,44 +265,12 @@ final class QuickViewPreviewView: NSView {
         // Here for the same reason: whichever backend takes the surface next, a document still being
         // converted for the previous file is converting for nobody.
         cancelDocumentConversion()
-        if let url, Self.isPDF(url) {
-            showPDF(url)
-        } else if let url, Self.isImage(url) {
-            showImage(url)
-        } else if let url, showsData, isTable {
-            showTable(url)
-        } else if let url, showsData {
-            showTree(url)
-        } else if let url, Self.isRenderableHTML(url), style == .rendered {
-            showRenderedHTML(url)
-        } else if let url, Self.isRenderableMarkdown(url), style == .rendered {
-            showRenderedMarkdown(url)
-        } else if let url, Self.isWebArchive(url) {
-            showWebArchive(url)
-        } else if let url, Self.isRichTextSource(url), style == .rendered {
-            showRichText(url)
-        } else if let url, Self.isText(url) || Self.offersBothStyles(url) {
-            // HTML and RTF reach the text backend only here, in `.source` — `isText` still refuses
-            // both, so that a file which is *only* ever text keeps the one rule it always had. Markdown
-            // needs no such exception: `isText` takes it already, which is what made `1` work on a
-            // `.md` before this milestone existed.
-            showText(url)
-        } else if let url, Self.isConvertibleDocument(url) {
-            showConvertedDocument(url)
-        } else if let url, Self.isRichTextDocument(url) {
-            showRichText(url)
-        } else if let url, Self.isUnclaimed(url) && !Self.isMedia(url)
-            || Self.isMistypedSource(url) && !isPlayerShowing(url) {
-            // `VERSION`, `.gitignore`, `nginx.conf`: no type says what they are, so their bytes do,
-            // and a binary goes on to Quick Look as it did before. A `.ts` reaches the same test from
-            // the other side — macOS types it as an MPEG-2 transport stream, and its bytes are what
-            // separate the TypeScript file from the video (`isMistypedSource`), unless the player has
-            // it up already, handed over from another size (`handOffMedia`). A container macOS leaves
-            // untyped (a `.mkv` without VLC) goes straight on to the player (PLAN.md §M42).
-            showText(url, refusingPlaceholders: true)
-        } else {
-            showBinary(url)
+        if let url, let details {
+            showDetails(url, kind: details)
+            return
         }
+        standDownDetails()
+        route(url, style: style, showsData: showsData, isTable: isTable)
     }
 
     /// Release both backends' loaded documents so nothing lingers in memory while the mode is off.
@@ -330,6 +303,7 @@ final class QuickViewPreviewView: NSView {
         tableSurface?.clearTable()
         treeSurface?.clearDocument()
         treeShowsRecords = false
+        detailsView?.clearDetails()
     }
 
     /// The file the header names. Ignored when this surface has no header.
@@ -416,7 +390,8 @@ final class QuickViewPreviewView: NSView {
                 tableSurface,
                 treeSurface,
                 mediaView?.playerView,
-                mediaView?.sampleBufferView.timeline,
+                mediaView?.sampleBufferView,
+                detailsView,
                 headerView,
                 placeholderCard?.downloadButton,
                 placeholderCard?.stopButton

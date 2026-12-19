@@ -1,8 +1,6 @@
 // Written from docs/MSMPEG4-VIDEO.md ▸ Slices, ▸ The macroblock in a key picture, ▸ DC and ▸ WMV1,
 // which describe FFmpeg's decoder in our own words. Nothing here is translated from FFmpeg's code.
 
-import MPEG4Video
-
 /// Decodes one picture into `frame`. It holds the decoder's buffers as pointers, so a picture's
 /// loops run with no reference counting and no exclusivity checks.
 struct MSMPEG4PictureDecoder {

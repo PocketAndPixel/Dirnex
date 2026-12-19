@@ -50,12 +50,6 @@ public struct H264PictureOrder: Sendable {
         }
     }
 
-    /// Whether a picture can be read yet: a stream whose parameter sets come with its first frame
-    /// has none before it.
-    public var knowsParameters: Bool {
-        !sequences.isEmpty && !pictures.isEmpty
-    }
-
     /// The first sequence parameter set seen.
     public var sequence: H264SequenceParameters? {
         sequences.keys.min().flatMap { sequences[$0] }

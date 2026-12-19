@@ -113,7 +113,7 @@ extension BrowserWindowController {
         switch read {
         case let .success(documents):
             earlier?.close()
-            presentMerge(item, documents, theirs: kept, at: revision, over: host)
+            presentMerge(item, documents, theirs: kept, at: revision)
         case let .failure(failure):
             store.discard(kept)
             presentMergeFailure(
@@ -192,8 +192,7 @@ extension BrowserWindowController {
         _ item: CheckedWriteBack,
         _ documents: MergeDocuments,
         theirs: URL,
-        at revision: RemoteFileRevision,
-        over host: NSWindow?
+        at revision: RemoteFileRevision
     ) {
         let name = item.edit.name
         let location = focusedPanel.compareDetail(for: item.destination)

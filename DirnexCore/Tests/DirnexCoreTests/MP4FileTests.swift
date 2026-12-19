@@ -20,8 +20,10 @@ struct MP4FileTests {
         try MP4File(source: FileByteSource(url: try url(name)))
     }
 
-    private func minted(_ track: MP4TestWriter.TextTrack) throws -> MP4Track {
-        try #require(try MP4File(source: DataByteSource(MP4TestWriter.file(track))).tracks.first)
+    private func minted(_ track: MP4TestWriter.TextTrack, brand: String? = "isom") throws -> MP4Track {
+        try #require(
+            try MP4File(source: DataByteSource(MP4TestWriter.file(track, brand: brand))).tracks.first
+        )
     }
 
     @Test("a film laid out as Oleg's are: names from the handlers, every track enabled, in no group")
@@ -79,14 +81,13 @@ struct MP4FileTests {
         #expect(file.subtitles.map(\.isDefault) == [true, false, false])
     }
 
-    @Test(
-        "a MOV's Macintosh languages are left to the caller, and its counted handler names are read"
-    )
+    @Test("a MOV's Macintosh languages are named, and its counted handler names are read")
     func quickTime() throws {
         let file = try Self.fixture("lavf-text.mov")
+        #expect(file.tracks.map(\.language) == [nil, "en", "ru", "en", "ru", "ru"], "0x7FFF is none")
         #expect(file.subtitles.map(\.id) == [4, 5, 6])
         #expect(file.subtitles.map(\.format) == ["text", "text", "text"])
-        #expect(file.subtitles.map(\.language) == [nil, nil, nil])
+        #expect(file.subtitles.map(\.language) == ["en", "ru", "ru"])
         #expect(file.subtitles.map(\.name) == ["Full", nil, nil])
         // A count before the name, which could otherwise only be a control character.
         var track = MP4TestWriter.TextTrack(
@@ -131,6 +132,42 @@ struct MP4FileTests {
         }
         track.language = 0x55C4
         #expect(try minted(track).language == "und")
+    }
+
+    @Test(
+        "A Macintosh language number is named in a QuickTime movie alone, as AVFoundation names it"
+    )
+    func macintoshLanguages() throws {
+        var track = MP4TestWriter.TextTrack(
+            samples: [(MP4TestWriter.sample("One"), 1000)],
+            chunks: [1]
+        )
+        let named = [0: "en", 2: "de", 19: "zh-Hant", 32: "ru", 33: "zh-Hans", 151: "nn"]
+        for (code, tag) in named {
+            track.language = code
+            #expect(try minted(track, brand: "qt  ").language == tag, "code \(code)")
+        }
+        for code in [95, 127, 152, 0x3FF, 0x7FFF] {
+            track.language = code
+            #expect(try minted(track, brand: "qt  ").language == nil, "no language has \(code)")
+        }
+        track.language = 32
+        #expect(try minted(track, brand: nil).language == "ru", "an old movie has no ftyp")
+        for brand in ["isom", "mp41", "mp42"] {
+            track.language = 0
+            #expect(
+                try minted(track, brand: brand).language == nil,
+                "an MP4's 0 is a field left unset"
+            )
+        }
+        track.language = 0x4AB3
+        #expect(
+            try minted(track, brand: "qt  ").language == "rus",
+            "a movie may pack the letters too"
+        )
+        track.language = 0
+        track.extendedLanguage = "en-GB"
+        #expect(try minted(track, brand: "qt  ").language == "en-GB", "elng comes first")
     }
 
     @Test("a sound's channels are read where its description counts more than two")

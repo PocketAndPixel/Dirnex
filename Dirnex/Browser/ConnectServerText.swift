@@ -151,7 +151,7 @@ enum ConnectText {
     static var security: String {
         String(
             localized: "Security:",
-            comment: "Connect field label: which FTP security mode (FTPS or plain FTP)."
+            comment: "Field label: Connect's FTP security mode, and Get Info's encryption of a PDF."
         )
     }
 
@@ -198,7 +198,7 @@ enum ConnectText {
     static var timeZone: String {
         String(
             localized: "Time zone:",
-            comment: "Connect field label: the clock an FTP server writes its file times on."
+            comment: "Field label: a time zone, an FTP server's clock or a photo's date taken."
         )
     }
 

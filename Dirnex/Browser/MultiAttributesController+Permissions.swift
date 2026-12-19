@@ -258,7 +258,8 @@ extension MultiAttributesController {
     }
 
     func refreshSaveEnabled() {
-        saveButton?.isEnabled = canEdit && !buildPatch().isEmpty
+        saveButton?.isEnabled = canEdit && metadataIsValid
+            && (!buildPatch().isEmpty || metadataPlan() != nil)
     }
 
     /// Turn the live controls into the ``AttributePatch`` the commit applies. A control still on its

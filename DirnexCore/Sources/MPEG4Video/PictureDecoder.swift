@@ -264,7 +264,6 @@ enum Mode {
     static let inter: UInt8 = 0x16
     static let interQ: UInt8 = 0x17
     static let intraMask: UInt8 = 0x08
-    static let oneVectorMask: UInt8 = 0x02
     static let quantiserMask: UInt8 = 0x01
     /// `MBtype_mode`: the mode for the low three bits of MCBPC.
     static let fromType: [UInt8] = [inter, interQ, inter4V, intra, intraQ, 0x15, skipped, skipped]

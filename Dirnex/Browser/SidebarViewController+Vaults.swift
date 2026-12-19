@@ -73,7 +73,7 @@ extension SidebarViewController {
     }
 
     /// An open or shut padlock — the one distinction the row exists to draw, and the one a user
-    /// reads without looking. Template, so the source list tints it like every glyph beside it.
+    /// reads without looking. Template, so the cell tints it like every glyph beside it.
     /// Which padlock is `SidebarPlacePresentation`'s, so the Go ▸ Places menu reports the same state
     /// (PLAN.md §M20) — it is handed the answer here because a `VaultLocation` is the *saved* entry
     /// and whether it is attached is `hdiutil`'s to say.

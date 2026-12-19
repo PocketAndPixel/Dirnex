@@ -120,6 +120,16 @@ extension BrowserWindowController {
                 presentAttributeApplyOutcome(of: report, kind: job.kind)
                 continue
             }
+            // A film rewrite journals its own step and words its own failure, in a film's terms.
+            if case .matroskaRewrite = job.kind {
+                presentMatroskaRewriteOutcome(of: report, kind: job.kind)
+                continue
+            }
+            // So does a change to several photos and songs, in their terms.
+            if case .metadataBatch = job.kind {
+                presentMetadataBatchOutcome(of: report)
+                continue
+            }
             // A pack reports its archive, or the writer's own refusal, through `presentPackOutcome`,
             // and a `VFSError` about a path the ordinary way below: the tool missing, the write or
             // the upload refused, a source gone, a file where a typed folder would go.
@@ -167,7 +177,8 @@ extension BrowserWindowController {
     static func reportsToItsGesture(_ kind: FileOperation.Kind) -> Bool {
         switch kind {
         case .materialize, .writeBack: true
-        case .copy, .move, .checksum, .attributes, .pack, .plainPack: false
+        case .copy, .move, .checksum, .attributes, .pack, .plainPack, .matroskaRewrite, .metadataBatch:
+            false
         }
     }
 
@@ -215,7 +226,8 @@ extension BrowserWindowController {
     nonisolated static func isPack(_ kind: FileOperation.Kind) -> Bool {
         switch kind {
         case .pack, .plainPack: true
-        case .copy, .move, .checksum, .attributes, .materialize, .writeBack: false
+        case .copy, .move, .checksum, .attributes, .materialize, .writeBack, .matroskaRewrite,
+             .metadataBatch: false
         }
     }
 

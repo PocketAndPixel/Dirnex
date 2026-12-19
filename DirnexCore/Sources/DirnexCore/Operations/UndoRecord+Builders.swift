@@ -45,7 +45,11 @@ public extension UndoRecord {
         // Every write-back confirmation has said so since M21 Slice 10 ("uploading replaces the
         // copy on the server and can't be undone"), which is what makes this the marked
         // non-reversible operation PLAN.md §6 requires rather than a silently dropped one.
-        case .checksum, .attributes, .pack, .plainPack, .materialize, .writeBack: return nil
+        //
+        // `.matroskaRewrite` and `.metadataBatch` journal themselves from their own answers on the
+        // report, as `.attributes` does: the files stay where they were, so there is no outcome to read.
+        case .checksum, .attributes, .pack, .plainPack, .materialize, .writeBack, .matroskaRewrite,
+             .metadataBatch: return nil
         }
         var steps: [UndoStep] = []
         var nonReversible = 0
@@ -70,12 +74,8 @@ public extension UndoRecord {
         )
     }
 
-    /// Undo a New Folder by removing the folder — while it's still empty (`removeCreatedFolder`).
-    static func newFolder(at path: VFSPath, date: Date = Date()) -> UndoRecord {
-        UndoRecord(label: .newFolder, date: date, steps: [.removeCreatedFolder(path)])
-    }
-
-    /// Undo a New Folder that made folders on the way too (`Folder A/sub folder A`, 2026-11-18): one
+    /// Undo a New Folder by removing the folder while it's still empty (`removeCreatedFolder`), and the
+    /// folders it made on the way with it (`Folder A/sub folder A`, 2026-11-18): one
     /// record, so one ⌘Z takes back everything one F7 made. `made` is outermost first, as
     /// ``NestedCreation/makeFolder(_:in:using:)`` returns it, and the steps remove innermost first,
     /// each only while empty — so `Folder A` goes once `sub folder A` has gone, and stays if the

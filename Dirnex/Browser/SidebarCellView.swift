@@ -19,7 +19,7 @@ final class SidebarCellView: NSTableCellView {
     var onEject: (() -> Void)?
 
     /// What the glyph — the leading icon and the eject button — draws in while this row is the
-    /// sidebar's cursor, or `nil` — the untouched case — to leave it to AppKit. Pushed by
+    /// sidebar's cursor, or `nil` — the untouched case — to leave it to `applyIconTint`. Pushed by
     /// `SidebarRowView`, which is the only place that knows the row's selection *and* emphasis; a
     /// cell sees only `backgroundStyle`, which is `.normal` for a selected-but-unfocused row and so
     /// cannot tell it from an ordinary one.
@@ -43,6 +43,19 @@ final class SidebarCellView: NSTableCellView {
             guard labelForeground != oldValue else { return }
             applySelectionForeground()
         }
+    }
+
+    /// Whether the row is one the user added (`SidebarPlace.isUserAdded`), whose icon is drawn in the
+    /// accent where a built-in row's is gray. Set on every pass after `configure`, so a recycled cell
+    /// never keeps the last row's answer.
+    var isUserAdded = false {
+        didSet { applyIconTint() }
+    }
+
+    /// Whether this row is the sidebar's selection, focused or not. Pushed by `SidebarRowView`, for
+    /// the reason given at `glyphForeground`.
+    var isRowSelected = false {
+        didSet { applyIconTint() }
     }
 
     private let icon = NSImageView()
@@ -162,9 +175,9 @@ final class SidebarCellView: NSTableCellView {
     }
 
     /// Paint the glyph and the eject button in the pushed glyph color and the name in the pushed
-    /// label color — or hand each back to AppKit, which tints a template symbol and colors a label
-    /// from the cell's own `backgroundStyle`. `nil` restores exactly what the cell was built with, so
-    /// an untouched palette leaves the sidebar drawing as it always did.
+    /// label color. With `nil` the glyph goes back to the template it was built with, in the color
+    /// `applyIconTint` gives it, and the label to AppKit, which colors it from the cell's own
+    /// `backgroundStyle`.
     ///
     /// **The glyph cannot go through `contentTintColor`, which is the obvious spelling and is
     /// silently ignored.** Probed on a real cell: an emphasized `NSTableCellView` draws its
@@ -181,6 +194,34 @@ final class SidebarCellView: NSTableCellView {
             icon.image = Self.tinted(baseImage, glyphForeground)
         } else {
             icon.image = baseImage
+        }
+        applyIconTint()
+    }
+
+    /// The icon's color when no cursor color is pushed: the accent for a row the user added, and for
+    /// a built-in one gray, or the label's color while it is selected.
+    ///
+    /// Always stated, never left `nil`, because what AppKit draws for `nil` in a source list changes
+    /// with macOS: the icons were gray until an update to macOS 27 turned every one of them blue
+    /// (NOTES.md ▸ Drawing rows and cells). On the focused selection AppKit ignores this and draws
+    /// the icon white, which is what that row wants. A tag's dot and a glyph painted in the
+    /// cursor color are not template images and keep their own.
+    ///
+    /// `systemGray` rather than the eject button's `secondaryLabelColor`, which the sidebar's
+    /// vibrancy dims on an icon to 2.4:1 against the background, fainter than the section headers.
+    /// `textColor` rather than the `labelColor` the name is set in for the same reason: on an icon
+    /// that one comes out at 3.4:1 on the selection beside a name at 12:1.
+    private func applyIconTint() {
+        guard icon.image?.isTemplate == true else {
+            icon.contentTintColor = nil
+            return
+        }
+        icon.contentTintColor = if isUserAdded {
+            .controlAccentColor
+        } else if isRowSelected {
+            .textColor
+        } else {
+            .systemGray
         }
     }
 

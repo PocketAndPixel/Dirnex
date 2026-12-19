@@ -146,6 +146,39 @@ public enum UndoStep: Sendable, Equatable, Codable {
         restored: ArchiveUndoWitness
     )
 
+    /// Undo/redo an edit written into a file as patches: a film's metadata saved from Get Info (PLAN.md
+    /// §M46 ▸ Slice 4).
+    ///
+    /// The edit changed a few kilobytes of the file's head, so the step carries those bytes rather than
+    /// a copy of the file: `patches` write this direction's bytes over the other's, and `inverse` swaps
+    /// the two sides. The file has to be `expected` to the nanosecond and hold each patch's original
+    /// before anything is written, which is the guard ``restoreSavedFile(file:snapshot:expected:restored:)``
+    /// takes from its witness, and it is given `restored`'s modification time afterwards, so the step
+    /// back finds the file as it expects.
+    case restorePatchedFile(
+        file: VFSPath,
+        patches: [FilePatch],
+        expected: FileStamp,
+        restored: FileStamp
+    )
+
+    /// Undo/redo an edit that wrote a stretch of a file again, with patches beside it: an MP4's or a MOV's
+    /// header written again where it lies, where it is last, or at the end of the file it was moved to
+    /// (PLAN.md §M46 ▸ Slice 7).
+    ///
+    /// The header is megabytes, too much for the journal, and the film too much for the undo store, so
+    /// the store keeps the stretch's two sides instead (`stretch`) and the patches ride in the journal,
+    /// as ``restorePatchedFile(file:patches:expected:restored:)``'s do. The same guards hold: the file has
+    /// to be `expected`, hold each patch's original and the outgoing stretch before anything is written,
+    /// and it is given `restored`'s modification time afterwards.
+    case restoreFileStretch(
+        file: VFSPath,
+        patches: [FilePatch],
+        stretch: FileStretch,
+        expected: FileStamp,
+        restored: FileStamp
+    )
+
     /// The step that reverses this one — the heart of Redo (see `UndoRecord.inverted`).
     var inverse: UndoStep {
         switch self {
@@ -185,7 +218,47 @@ public enum UndoStep: Sendable, Equatable, Codable {
                 expected: restored,
                 restored: expected
             )
+        case let .restorePatchedFile(file, patches, expected, restored):
+            return .restorePatchedFile(
+                file: file,
+                patches: patches.inverse,
+                expected: restored,
+                restored: expected
+            )
+        case let .restoreFileStretch(file, patches, stretch, expected, restored):
+            return .restoreFileStretch(
+                file: file,
+                patches: patches.inverse,
+                stretch: stretch.inverse,
+                expected: restored,
+                restored: expected
+            )
         }
+    }
+}
+
+/// A stretch of a file an undo step writes again, its two sides kept in the undo store (PLAN.md §M46 ▸
+/// Slice 7). The sides differ in length only where the stretch runs to the end of the file, which is then
+/// cut or grown.
+public struct FileStretch: Sendable, Equatable, Codable {
+    /// Where the stretch starts in the file.
+    public let offset: UInt64
+    /// The store's copy of what this direction writes at `offset`, `nil` for nothing: the file then ends
+    /// at `offset`.
+    public let incoming: VFSPath?
+    /// The store's copy of what the file holds at `offset` before this direction writes, `nil` for
+    /// nothing: the file ends there.
+    public let outgoing: VFSPath?
+
+    public init(offset: UInt64, incoming: VFSPath?, outgoing: VFSPath?) {
+        self.offset = offset
+        self.incoming = incoming
+        self.outgoing = outgoing
+    }
+
+    /// The stretch the other direction writes.
+    public var inverse: FileStretch {
+        FileStretch(offset: offset, incoming: outgoing, outgoing: incoming)
     }
 }
 
@@ -252,12 +325,14 @@ public extension UndoRecord {
     /// ids, because the step already carries the path and a second spelling of the same fact is how
     /// the two drift.
     var archiveSnapshotPaths: Set<String> {
-        Set(steps.compactMap { step in
+        Set(steps.flatMap { step -> [String] in
             switch step {
             case let .restoreArchive(_, snapshot, _, _, _), let .restoreSavedFile(_, snapshot, _, _):
-                snapshot.path
+                [snapshot.path]
+            case let .restoreFileStretch(_, _, stretch, _, _):
+                [stretch.incoming, stretch.outgoing].compactMap { $0?.path }
             default:
-                nil
+                []
             }
         })
     }

@@ -207,7 +207,6 @@ struct H264PictureOrderTests {
     func parameterSetsInTheFrame() {
         let sequence = H264TestWriter.Sequence()
         var order = H264PictureOrder()
-        #expect(!order.knowsParameters)
         let slice = H264TestWriter.slice(sequence, idr: true, type: 2, orderLSB: 0)
         #expect(order.picture(in: [slice]) == nil)
         let picture = order.picture(
@@ -221,6 +220,5 @@ struct H264PictureOrderTests {
             isField: false,
             topFieldFirst: nil
         ))
-        #expect(order.knowsParameters)
     }
 }

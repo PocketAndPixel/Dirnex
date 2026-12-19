@@ -4,7 +4,7 @@ A dual-pane, keyboard-first file manager for macOS in the spirit of Total Comman
 built native (Swift), with macOS-only superpowers TC never had: Quick Look, Spotlight
 search, APFS clones, Finder tags, a command palette, and universal undo.
 
-Status: **M0–M45 shipped** (14 languages; M29's licensing is on in betas, off in stable until the
+Status: **M0–M46 shipped** (14 languages; M29's licensing is on in betas, off in stable until the
 store opens; M30's Report a Bug is in every release built while `DIRNEX_BUG_REPORT_URL` is set) ·
 Created: 2026-07-05 ·
 Log: [docs/HISTORY.md](docs/HISTORY.md) · What works where:
@@ -99,7 +99,7 @@ Dirnex/
 Sizes are relative (S ≈ days, M ≈ 1–2 weeks, L ≈ 3+ weeks of focused work).
 Each milestone ends in something runnable; no milestone depends on a later one.
 
-### Shipped: M0 → M45 (2026-07-05 → 2026-12-13)
+### Shipped: M0 → M46 (2026-07-05 → 2026-12-19)
 
 Every milestone is closed. The checklists and the full per-pass progress log — what was probed,
 decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source comments citing
@@ -153,12 +153,13 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 | M43 | MPEG-4 Part 2 past the simple profile | 12-09 | **Global motion compensation**, which no encoder here writes, and static sprites, a shape other than a rectangle, scalability, NEWPRED and reduced resolution, none of which anything on this Mac writes, so a layer using any keeps the card; **data partitioning and reversible codes**, until a file needs them; **MS-MPEG-4 v3**, a codec of its own — **since shipped** with M45; **the advanced simple profile in an MP4 or MOV**, which AVFoundation answers for; **DivX's packed B-pictures in a Matroska track**; and, at the close (Oleg), **the workarounds FFmpeg applies to old DivX, Xvid and Lavc streams**, **the pixel shape the layer states** and **full range**, since all eight of the share's films are one Xvid shape at square pixels and play. **Not tested**: a layer header in mid-stream resetting the field-time unit, an interlaced B-plane whose field times are out of order, `intra_dc_vlc_thr` other than 0, the header extension code, and VideoToolbox as a second oracle. **Not run live**: bottom field first, which the app tests play |
 | M44 | Windows Media in Quick View | 12-10 | **WVC1**, VC-1's advanced profile, with interlacing and most of the patents still live; **WMV1, WMV2 and MS-MPEG-4 v3**, codecs of their own, so the ASF sample keeps the card — all but WMV2 **since shipped** with M45; **WMA Pro, Lossless and Voice**; **multires**, which FFmpeg 9.1 reads and never uses, so nothing could check ours, and **sync markers**; **STRUCT_C's reserved bits set the way older WMV3 streams set them**, refused rather than decoded wrongly; **WMV3 in an AVI**, which AVI's codec table lacks and no file here holds. **Not tested**: a sound frame begun in one ASF object and finished in the next. **Not run live**: the sound of any WMA file, the 1440p sample's smoothness in a window nothing covers, a seek in a B-picture clip, and the four main-profile tools, which the app tests play |
 | M45 | MS-MPEG-4 v3, WMV1 and subtitles in Quick View | 12-13 | **MS-MPEG-4 versions 1 and 2, and WMV2**, which keep the card; **subtitle files beside the film**, which none of the 628 here has; **VobSub and any other subtitle format**, listed in the menu as "can't show"; **a line's placement, font and color**, so an ASS line marked for the top shows at the foot; **the line on screen after a seek in a file whose index names no text**; **a track with only a few lines and nothing to say so**, which about five of 440 files open on; **the last place's PGS line for about 50 ms after a seek**. **Not tested**: an ASF with two sounds keeping the pick. **Not run live**: the sound beside an MS-MPEG-4 or WMV1 picture and its smoothness in a window nothing covers, a subtitle picked in AVKit's own menu, one for the hard of hearing kept for the next film, a PGS film over a share, and VoiceOver on a PGS line |
+| M46 | What a film, a song or a photo holds, in Get Info, and editing it | 12-19 | **The camera, the lens and the exposure**, which the camera measured, and **RAW files**, GoPro's among them, read-only; **PDFs and apps**, read-only; **AVI, ASF, Matroska sound and WMA**, read-only, and **Matroska's, WMA's, Ogg's and WAV's tags**, not read; **a fragmented MP4**, refused; **GIF, WebP, AVIF, BigTIFF, a HEIC picture sequence** and a PNG whose metadata ImageMagick keeps as IPTC, Photoshop or `APP1` (27 of the 37 884 here), left as they are; **a cover kept in a Vorbis comment or as QuickTime's keyed artwork**; **a cover dragged from the other pane**, since Get Info is app-modal; **bundles other than `.app`, and command-line tools**; **a server's file, an archive's member and a Photos original**, which get no tab in Get Info. **Not handled**: Show in Maps in Quick View's Metadata tab, and the HDR of a film whose HEVC parameter sets are in the stream alone. **Not run live**: a save on a mounted share, a cloud placeholder's row, several fields typed into (a photo's place and zone, a song's numbers and date, a film's names and languages, the batch's picker), a Matroska rewrite's progress, Stop and pause, a cover from another app or pasted, VoiceOver on the other tags' table, and most languages |
 
 ### Next
 
-**No milestone is open.** M45 (MS-MPEG-4 v3, WMV1 and subtitles in Quick View), asked 2026-12-10, closed
-2026-12-13. It is archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M44 and the 2026-11-24 pass
-over what the update to macOS 27.2 broke.
+**No milestone is open.** M46 (What a film, a song or a photo holds, in Get Info, and editing it), asked
+2026-12-15, closed 2026-12-19. It is archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M45 and
+the 2026-11-24 pass over what the update to macOS 27.2 broke.
 
 The app's share of selling Dirnex (the private companion repo `dirnex-home`, milestones C1–C15) was
 two milestones, **M29** (a license, and the reminder it removes) and **M30** (Report a Bug), both
@@ -170,7 +171,7 @@ your key?" link in Settings ▸ License.
 
 ### Still open
 
-Everything through M45 is shipped, and the record of it — the milestone checklists, the dated
+Everything through M46 is shipped, and the record of it — the milestone checklists, the dated
 passes that landed outside a milestone of their own, and the reasoning behind every decision — is in
 **[docs/HISTORY.md](docs/HISTORY.md)**, which also tells how everything else on this list came off
 it (HISTORY.md ▸ the follow-on log). M36–M40 took up the items in the table's *undone* column that

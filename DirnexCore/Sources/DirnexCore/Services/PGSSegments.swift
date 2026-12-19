@@ -49,10 +49,6 @@ struct PGSByteReader {
         return bytes[position..<(position + count)].reduce(0) { $0 << 8 | Int($1) }
     }
 
-    mutating func skip(_ count: Int) {
-        position = min(bytes.count, position + count)
-    }
-
     /// Every byte not read yet.
     mutating func rest() -> ArraySlice<UInt8> {
         defer { position = bytes.count }

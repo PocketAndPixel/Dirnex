@@ -28,7 +28,7 @@ struct QuickViewTablePreviewTests {
             let url = try tree.write(name, contents: "a,b")
             #expect(QuickViewPreviewView.isDelimitedTable(url), "\(name) should be a table")
             #expect(QuickViewPreviewView.dualStyleKind(of: url) == .table)
-            #expect(QuickViewPreviewView.offersBothStyles(url))
+            #expect(QuickViewPreviewView.dualStyleKind(of: url) != nil)
         }
         for name in ["notes.txt", "config.json", "README.md", "page.html", "budget.xlsx"] {
             let url = try tree.write(name, contents: "a,b")

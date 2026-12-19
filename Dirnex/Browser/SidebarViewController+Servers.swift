@@ -75,7 +75,7 @@ extension SidebarViewController {
     /// A per-protocol SF Symbol so a saved server reads as remote at a glance: a globe-ish network
     /// glyph for SFTP, a connected-drive glyph for an SMB share, and an up/down transfer glyph for
     /// FTP — the protocol's own name, and unmistakable against the other two at 14 pt.
-    /// Template so the source list tints it with the row's text color like the other sidebar glyphs.
+    /// Template so the cell tints it like the other sidebar glyphs.
     private static func serverIcon(for connection: ServerConnection) -> NSImage {
         let symbol = SidebarPlacePresentation.symbolName(for: .server(connection)) ?? "network"
         return templateSymbol(symbol, pointSize: 14, describedAs: String(
@@ -100,7 +100,7 @@ extension SidebarViewController {
         menu.addItem(serverMenuItem(
             String(
                 localized: "Edit…",
-                comment: "Saved-server context-menu item: edit the connection."
+                comment: "Edits a saved server (its context menu), or opens Get Info (Quick View's Metadata tab)."
             ),
             #selector(editServerItem(_:)),
             server.name

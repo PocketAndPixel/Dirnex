@@ -34,6 +34,27 @@ public struct MatroskaTrack: Equatable, Sendable {
         }
     }
 
+    /// A picture's colours as ITU-T H.273 code points, and its bits a channel (PLAN.md §M46 ▸
+    /// Slice 1). Each is `nil` where the file leaves it out.
+    public struct Colour: Equatable, Sendable {
+        public var matrix: UInt64?
+        public var bitsPerChannel: UInt64?
+        public var transfer: UInt64?
+        public var primaries: UInt64?
+
+        public init(
+            matrix: UInt64? = nil,
+            bitsPerChannel: UInt64? = nil,
+            transfer: UInt64? = nil,
+            primaries: UInt64? = nil
+        ) {
+            self.matrix = matrix
+            self.bitsPerChannel = bitsPerChannel
+            self.transfer = transfer
+            self.primaries = primaries
+        }
+    }
+
     /// The picture's dimensions.
     public struct Video: Equatable, Sendable {
         public var pixelWidth: UInt64 = 0
@@ -49,6 +70,8 @@ public struct MatroskaTrack: Equatable, Sendable {
         /// `FieldOrder`: 1 top field first, 6 bottom first, 9 and 14 stored in one order and shown in
         /// the other (bottom and top first), 0 progressive, 2 undetermined.
         public var fieldOrder: UInt64?
+        /// `Colour`, where the file writes one.
+        public var colour: Colour?
 
         public init(
             pixelWidth: UInt64 = 0,
@@ -57,7 +80,8 @@ public struct MatroskaTrack: Equatable, Sendable {
             displayHeight: UInt64? = nil,
             displayUnit: UInt64 = 0,
             flagInterlaced: UInt64 = 0,
-            fieldOrder: UInt64? = nil
+            fieldOrder: UInt64? = nil,
+            colour: Colour? = nil
         ) {
             self.pixelWidth = pixelWidth
             self.pixelHeight = pixelHeight
@@ -66,6 +90,7 @@ public struct MatroskaTrack: Equatable, Sendable {
             self.displayUnit = displayUnit
             self.flagInterlaced = flagInterlaced
             self.fieldOrder = fieldOrder
+            self.colour = colour
         }
 
         /// Whether the top field is shown first, where the file says which.
@@ -161,6 +186,9 @@ public struct MatroskaTrack: Equatable, Sendable {
     public var audio: Audio?
     /// What was done to every frame's bytes when they were written.
     public var frameEncoding: MatroskaFrameEncoding = .none
+    /// The Dolby Vision configuration record a `BlockAdditionMapping` carries (`dvcC`, `dvvC` or
+    /// `dvwC`), which marks the track as Dolby Vision whatever its codec.
+    public var dolbyVisionConfiguration: Data?
 
     public init() {}
 }
@@ -220,6 +248,10 @@ extension MatroskaTrack {
             case 0xE0: track.video = try readVideo(child, with: &reader)
             case 0xE1: track.audio = try readAudio(child, with: &reader)
             case 0x6D80: track.frameEncoding = try readEncodings(child, with: &reader)
+            case 0x41E4:
+                if let record = try readDolbyVisionMapping(child, with: &reader) {
+                    track.dolbyVisionConfiguration = record
+                }
             default:
                 if try !track.readIdentity(child, with: &reader) {
                     try track.readCodec(child, with: &reader)
@@ -272,10 +304,42 @@ extension MatroskaTrack {
             case 0x54B2: video.displayUnit = try reader.unsigned(child) ?? 0
             case 0x9A: video.flagInterlaced = try reader.unsigned(child) ?? 0
             case 0x9D: video.fieldOrder = try reader.unsigned(child)
+            case 0x55B0: video.colour = try readColour(child, with: &reader)
             default: break
             }
         }
         return video
+    }
+
+    private static func readColour(_ element: EBMLElement, with reader: inout EBMLReader) throws -> Colour {
+        var colour = Colour()
+        for child in try reader.children(of: element) {
+            switch child.id {
+            case 0x55B1: colour.matrix = try reader.unsigned(child)
+            case 0x55B2: colour.bitsPerChannel = try reader.unsigned(child)
+            case 0x55BA: colour.transfer = try reader.unsigned(child)
+            case 0x55BB: colour.primaries = try reader.unsigned(child)
+            default: break
+            }
+        }
+        return colour
+    }
+
+    /// The Dolby Vision record of a `BlockAdditionMapping`, or `nil` for a mapping of another kind.
+    /// mkvmerge writes the record's own box type as the mapping's `BlockAddIDType`.
+    private static func readDolbyVisionMapping(
+        _ element: EBMLElement,
+        with reader: inout EBMLReader
+    ) throws -> Data? {
+        let dolbyVisionTypes: Set<UInt64> = [0x6476_6343, 0x6476_7643, 0x6476_7743]
+        var type: UInt64?
+        var record = Data()
+        for child in try reader.children(of: element) {
+            if child.id == 0x41E7 { type = try reader.unsigned(child) }
+            if child.id == 0x41ED { record = try reader.binary(child, limit: 1024) }
+        }
+        guard let type, dolbyVisionTypes.contains(type) else { return nil }
+        return record
     }
 
     private static func readAudio(_ element: EBMLElement, with reader: inout EBMLReader) throws -> Audio {

@@ -28,6 +28,8 @@ struct AudioFrameHeader: Equatable, Sendable {
     let channels: Int
     /// MPEG audio's layer, 1 to 3.
     var layer: Int?
+    /// MPEG audio's bits a second, as the header's rate index names them.
+    var bitRate: Int?
     /// For ADTS, the configuration its header describes.
     var audioSpecificConfig: Data?
 
@@ -110,6 +112,7 @@ struct AudioFrameHeader: Equatable, Sendable {
             channels: head[3] >> 6 == 3 ? 1 : 2
         )
         header.layer = layer
+        header.bitRate = bitRate
         return header
     }
 

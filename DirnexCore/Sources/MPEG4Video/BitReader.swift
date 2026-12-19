@@ -89,19 +89,9 @@ struct BitReader {
         position &+= stuffingCount
     }
 
-    /// Moves to the next byte boundary, if not on one (`BitstreamByteAlignNoForceStuffing`).
-    mutating func alignToByte() {
-        position = (position &+ 7) & ~7
-    }
-
     /// True when the stuffing reads as a zero and then ones (`validStuffing`).
     var hasValidStuffing: Bool {
         let count = stuffingCount
         return peek(count) == (UInt32(1) &<< UInt32(count &- 1)) &- 1
-    }
-
-    /// The 32 bits at the next byte boundary, for finding a start code.
-    var alignedWord: UInt32 {
-        peek(32, at: (position &+ 7) & ~7)
     }
 }

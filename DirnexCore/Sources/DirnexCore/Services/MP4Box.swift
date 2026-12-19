@@ -83,6 +83,13 @@ struct MP4BoxReader {
         try box(path, in: range).flatMap { try body($0) }
     }
 
+    /// The first `count` bytes of what `box` holds, or fewer where it is shorter: the counts at the
+    /// head of a sample table, without the table.
+    mutating func prefix(of box: MP4Box, count: Int) throws -> Data {
+        let available = box.body.upperBound - box.body.lowerBound
+        return try bytes(at: box.body.lowerBound, count: Int(min(UInt64(count), available)))
+    }
+
     /// Up to `count` bytes at `offset`, out of the window when it holds them all.
     private mutating func bytes(at offset: UInt64, count: Int) throws -> Data {
         guard count <= Self.windowSize else { return try source.read(at: offset, count: count) }

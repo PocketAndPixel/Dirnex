@@ -99,19 +99,6 @@ public struct WebDAVSession: Sendable, Hashable {
     /// Whether this session's requests are signed in with the Mac's Kerberos ticket.
     public var signsInWithTicket: Bool { authentication == .negotiate }
 
-    /// The same session with a different time budget — how a transfer is armed without loosening
-    /// the metadata calls.
-    public func with(maxTime: Int) -> WebDAVSession {
-        WebDAVSession(
-            location: location,
-            dial: dial,
-            trust: trust,
-            authentication: authentication,
-            connectTimeout: connectTimeout,
-            maxTime: maxTime
-        )
-    }
-
     /// The same session authenticating differently — how the probe asks first with nothing and
     /// then with the scheme the server named.
     public func with(authentication: WebDAVAuthScheme?) -> WebDAVSession {

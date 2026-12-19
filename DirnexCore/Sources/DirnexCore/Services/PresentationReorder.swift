@@ -61,8 +61,6 @@ struct PresentationReorder<Payload: Sendable>: Sendable {
         base = 0
     }
 
-    var isEmpty: Bool { queue.isEmpty }
-
     private mutating func assignLowest() {
         var lowest = 0
         for index in waiting.indices.dropFirst() where waiting[index].key < waiting[lowest].key {

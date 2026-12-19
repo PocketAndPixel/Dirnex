@@ -54,6 +54,23 @@ public enum SidebarPlace: Equatable, Sendable {
         case let .volume(volume): volume.path
         }
     }
+
+    /// Whether the user put this place in the sidebar themselves: a saved search, a server, a vault,
+    /// or a pinned folder of their own. The sidebar draws those icons in the accent and the rest in
+    /// gray.
+    ///
+    /// The rest are there without being asked for: Recents, the Trash, the Cloud rows, the mounted
+    /// volumes, the tags, and the standard folders Favorites starts with. A standard folder the user
+    /// removed and pinned again counts as one of those, since the pin list doesn't record who added
+    /// an entry. It also wears the standard glyph again (`SidebarLocations.standardKind`).
+    public func isUserAdded(home: String = NSHomeDirectory()) -> Bool {
+        switch self {
+        case .savedSearch, .server, .vault: true
+        case let .favorite(entry):
+            SidebarLocations.standardKind(for: entry.path, home: home) == nil
+        case .recents, .trash, .iCloudDrive, .photos, .cloudMount, .volume, .tag: false
+        }
+    }
 }
 
 /// A section of the sidebar — or one of the two headerless system rows — together with what is in

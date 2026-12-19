@@ -221,7 +221,7 @@ struct DTSDecodingDemuxerTests {
         var times: [Int64] = []
         while let packet = try demuxer.next(track: 0) {
             #expect(packet.data.count == 2012 && packet.frameCount == 512)
-            #expect((try decoder.decode(packet.data)).frames == 512)
+            #expect(try decoder.decode(packet.data).samples.count == 512 * 6)
             times.append(packet.time)
         }
         #expect(times == (0..<24).map { Int64((Double($0 * 2012) / 188_625 * 1e9).rounded()) })

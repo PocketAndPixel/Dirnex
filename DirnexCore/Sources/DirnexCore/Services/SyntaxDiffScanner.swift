@@ -21,7 +21,7 @@ enum SyntaxDiffScanner {
         var lineStart = 0
         while lineStart < units.count {
             let end = Unit.lineEnd(from: lineStart, in: units)
-            if end > lineStart, let kind = kind(ofLineAt: lineStart, to: end, in: units) {
+            if end > lineStart, let kind = kind(ofLineAt: lineStart, in: units) {
                 tokens.append(
                     SyntaxToken(offset: lineStart, length: end - lineStart, kind: kind)
                 )
@@ -42,11 +42,7 @@ enum SyntaxDiffScanner {
 
     private static let hunk = Unit.pattern("@@")
 
-    private static func kind(
-        ofLineAt start: Int,
-        to end: Int,
-        in units: [UInt16]
-    ) -> SyntaxToken.Kind? {
+    private static func kind(ofLineAt start: Int, in units: [UInt16]) -> SyntaxToken.Kind? {
         for header in headers where Unit.matches(header, in: units, at: start) {
             return .typeOrTag
         }

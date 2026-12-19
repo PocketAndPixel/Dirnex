@@ -10,7 +10,7 @@ for Settings and dialogs).
 - **[PLAN.md](PLAN.md) is the authoritative source of truth** — architecture rules (§2, locked
   unless proven wrong), the testing strategy, and the current milestone. Read the relevant
   section before starting work, and add a progress note when a slice lands.
-- **[docs/HISTORY.md](docs/HISTORY.md)** — the M0–M45 build log; each milestone is archived here as
+- **[docs/HISTORY.md](docs/HISTORY.md)** — the M0–M46 build log; each milestone is archived here as
   it closes. Source comments citing `PLAN.md §M5` and the like point here. Read it for the
   reasoning behind a shipped decision; it's archive, not instruction.
 - **[docs/NOTES.md](docs/NOTES.md)** — durable engineering gotchas: Swift 6 traps, AppKit
@@ -60,7 +60,8 @@ The sections, and when each one matters:
   into `####` topics.
 - **Release pipeline**: a release, the workflows, Sparkle.
 - **Distribution and licensing**: the license, `NOTICE`, license keys, bug reports.
-- **macOS system gates**: App Intents, Vision and OCR.
+- **macOS system gates**: App Intents, reading an app bundle and its signature, a photo's metadata as
+  ImageIO reads it, Vision and OCR.
 - **Design lessons that generalize**: designing a gesture, an undo, a batch, a guard or a backend
   change, one `###` per topic.
 

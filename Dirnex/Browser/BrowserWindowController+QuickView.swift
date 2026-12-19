@@ -316,7 +316,7 @@ extension BrowserWindowController {
     /// something and says nothing everywhere else.
     ///
     /// The two are *not* the same question, which is why the mark has its own test rather than
-    /// riding on `offersBothStyles`. A Markdown preview is a page **we** generated, with the file's
+    /// riding on `dualStyleKind(of:)`. A Markdown preview is a page **we** generated, with the file's
     /// raw HTML escaped (PLAN.md §M18) — so there is no script in it to have refused, and
     /// "(no JavaScript)" would be true and meaningless. Same argument that already keeps the mark
     /// out of source mode.

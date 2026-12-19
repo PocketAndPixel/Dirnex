@@ -151,6 +151,41 @@ struct SavedFileUndoTests {
         #expect(Fixture.read(path) == "somebody else's version\n")
     }
 
+    /// Moves the file's modification time by `nanoseconds`, to the nanosecond.
+    private static func nudge(_ path: String, by nanoseconds: Int) throws {
+        let time = try #require(Fixture.modificationTime(path))
+        let total = time.tv_sec * 1_000_000_000 + time.tv_nsec + nanoseconds
+        var times = [
+            timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)),
+            timespec(tv_sec: total / 1_000_000_000, tv_nsec: total % 1_000_000_000)
+        ]
+        #expect(utimensat(AT_FDCWD, path, &times, 0) == 0)
+    }
+
+    @Test(
+        "a file whose time is a microsecond off the save's is undone, one a millisecond off is not"
+    )
+    func toleratesATimePutBackThroughADate() throws {
+        // Get Info's undo of a Save that set the Modified date too puts back the date the photo's write
+        // left before this step runs, through a `Date` and `utimes` (PLAN.md §M46 ▸ Slice 5).
+        let tree = try TempTree()
+        defer { tree.cleanup() }
+        let path = try tree.writeFile("a.txt", contents: Self.text)
+        let record = try Self.saved(path, in: tree)
+        try Self.nudge(path, by: 1000)
+        #expect(UndoJournal.revert(record, using: backend).succeeded)
+        #expect(Fixture.read(path) == Self.text)
+
+        let other = try tree.writeFile("b.txt", contents: Self.text)
+        let refused = try Self.saved(other, in: tree)
+        try Self.nudge(other, by: 1_000_000)
+        #expect(
+            UndoJournal.revert(refused, using: backend).failures.first?.error
+                == .unsupported(.archiveChangedSinceRewrite(archive: "b.txt"))
+        )
+        #expect(Fixture.read(other) == Self.savedText)
+    }
+
     @Test("an undo whose write fails partway leaves the saved bytes and the copy as they were")
     func keepsBothVersionsAfterAFailedUndo() throws {
         let tree = try TempTree()
