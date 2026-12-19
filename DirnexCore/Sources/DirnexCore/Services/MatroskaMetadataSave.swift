@@ -43,13 +43,6 @@ public enum MatroskaMetadataSave {
         case needsRewrite
     }
 
-    /// What saving `edited` into the file at `path` would take, read now, for the panel to say before
-    /// Save. Blocking; it reads the file's head.
-    public static func plan(_ edited: MatroskaMetadata, fileAt path: String) throws -> MatroskaEditPlan {
-        let file = try MatroskaFile(source: FileByteSource(url: URL(fileURLWithPath: path)))
-        return try MatroskaEditPlan(edited, for: file)
-    }
-
     // MARK: - In place
 
     /// Saves `edited` into the file at `path` in place. `witness` is the file as it was read, `nil` to

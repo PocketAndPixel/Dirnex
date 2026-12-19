@@ -26,7 +26,6 @@ struct WebDAVResponseErrorTests {
         let refusal = error(424, .delete, body: body)
         #expect(refusal.members.count == 1)
         #expect(refusal.effectiveStatus == 423)
-        #expect(refusal.isLocked)
         let locked = try #require(refusal.lockedMemberPaths.first)
         #expect(WebDAVHref.samePath(locked, "/home/dirnex-webdav-fixture/Папка/inside.txt"))
         // The member's name, not the folder's: that is the file somebody has open.
@@ -36,7 +35,6 @@ struct WebDAVResponseErrorTests {
 
         // The negative control: the same status without the body is not a lock.
         let bare = error(424, .delete)
-        #expect(!bare.isLocked)
         #expect(bare.vfsError(for: Self.folder) == .io(path: Self.folder, code: EIO))
     }
 
@@ -48,7 +46,6 @@ struct WebDAVResponseErrorTests {
             body: try WebDAVFixtures.data("nas-put-locked-423", extension: "html")
         )
         #expect(refusal.members.isEmpty)
-        #expect(refusal.isLocked)
         #expect(refusal.vfsError(for: Self.file) == .unsupported(.lockedOnServer(name: "a.txt")))
     }
 
@@ -128,12 +125,6 @@ struct WebDAVResponseErrorTests {
     ])
     func plainStatuses(_ status: Int, _ expected: VFSError) {
         #expect(error(status, .get).vfsError(for: Self.file) == expected)
-    }
-
-    @Test("only a 401 asks for the password again")
-    func credentialFailure() {
-        #expect(error(401, .propfind).isCredentialFailure)
-        #expect(!error(403, .propfind).isCredentialFailure)
     }
 
     @Test("curl's exit codes below HTTP")

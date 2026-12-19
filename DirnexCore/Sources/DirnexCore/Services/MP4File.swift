@@ -194,7 +194,6 @@ public struct MP4Track: Equatable, Sendable {
         let flags = format == "tx3g" ? MP4Bytes.uint32(descriptions, at: 24) : 0
         isForced = flags & Self.allSamplesForced != 0 || role == "forced-subtitle"
         shape = try MP4TrackShape(
-            box,
             header: header,
             media: media,
             descriptions: descriptions,

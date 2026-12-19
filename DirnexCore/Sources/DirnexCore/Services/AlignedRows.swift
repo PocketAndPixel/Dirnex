@@ -64,17 +64,9 @@ enum RowAlignment {
         var changeRows: [Range<Int>] = []
     }
 
-    static func layout(
-        left: [TextLine],
-        right: [TextLine],
-        diff: LineDiff,
-        options: LineDiffOptions
-    ) -> Layout {
-        layout(left: left, right: right, diff: diff, options: options, check: {})
-    }
-
-    /// `layout`, asking `check` often enough that a large comparison can be stopped. On a dense pair
-    /// this is the slow part: 27 s of 32 s at 256 MiB and 954 300 changes (measured 2026-11-08).
+    /// The two texts' lines leveled into rows, asking `check` often enough that a large comparison can
+    /// be stopped. On a dense pair this is the slow part: 27 s of 32 s at 256 MiB and 954 300 changes
+    /// (measured 2026-11-08).
     static func layout<Stop: Error>(
         left: [TextLine],
         right: [TextLine],
@@ -189,15 +181,6 @@ enum RowAlignment {
         }
     }
 
-    /// Which lines of a block to put on one row: positions into `left` and `right`, in order.
-    static func alikePairs(
-        _ left: [TextLine],
-        _ right: [TextLine],
-        options: LineDiffOptions
-    ) -> [(Int, Int)] {
-        alikePairs(left, right, options: options, check: {})
-    }
-
     private static func fingerprints<Stop: Error>(
         of lines: [TextLine],
         options: LineDiffOptions,
@@ -212,6 +195,7 @@ enum RowAlignment {
         return prints
     }
 
+    /// Which lines of a block to put on one row: positions into `left` and `right`, in order.
     static func alikePairs<Stop: Error>(
         _ left: [TextLine],
         _ right: [TextLine],

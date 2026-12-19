@@ -74,11 +74,6 @@ struct ID3v2TagEdit {
         header + body
     }
 
-    /// Where the frames end and the padding starts.
-    var framesEnd: Int {
-        frames.last?.range.upperBound ?? 0
-    }
-
     // MARK: - The entries
 
     /// The frames as the reader sorts them, read through `tag`, the reader's view of the same tag: each

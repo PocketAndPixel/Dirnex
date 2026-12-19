@@ -182,9 +182,9 @@ struct PresentationReorderTests {
             "the anchor at key 8 still has no tick"
         )
         #expect(window.flush().map(\.payload) == [1, 2, 3])
-        #expect(window.isEmpty)
+        #expect(window.flush().isEmpty)
         _ = window.push(key: 5, tick: 9, payload: 9)
         window.reset()
-        #expect(window.isEmpty && window.flush().isEmpty)
+        #expect(window.flush().isEmpty)
     }
 }

@@ -41,10 +41,9 @@ public struct MP4TrackShape: Equatable, Sendable {
 
     public init() {}
 
-    /// The shape `track` describes; `header` is its `tkhd`, `media` its `mdia`, `descriptions` its
+    /// The shape a track describes: `header` is its `tkhd`, `media` its `mdia`, `descriptions` its
     /// `stsd`.
     init(
-        _ track: MP4Box,
         header: Data,
         media: MP4Box,
         descriptions: Data,

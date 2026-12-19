@@ -60,11 +60,6 @@ public struct NestedName: Sendable, Equatable {
         components[components.count - 1]
     }
 
-    /// Whether the name passes through a folder on the way.
-    public var isNested: Bool {
-        components.count > 1
-    }
-
     /// The names joined back with single slashes, for a sentence about what was typed.
     public var displayPath: String {
         components.joined(separator: "/")

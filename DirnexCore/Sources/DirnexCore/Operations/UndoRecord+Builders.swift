@@ -74,12 +74,8 @@ public extension UndoRecord {
         )
     }
 
-    /// Undo a New Folder by removing the folder — while it's still empty (`removeCreatedFolder`).
-    static func newFolder(at path: VFSPath, date: Date = Date()) -> UndoRecord {
-        UndoRecord(label: .newFolder, date: date, steps: [.removeCreatedFolder(path)])
-    }
-
-    /// Undo a New Folder that made folders on the way too (`Folder A/sub folder A`, 2026-11-18): one
+    /// Undo a New Folder by removing the folder while it's still empty (`removeCreatedFolder`), and the
+    /// folders it made on the way with it (`Folder A/sub folder A`, 2026-11-18): one
     /// record, so one ⌘Z takes back everything one F7 made. `made` is outermost first, as
     /// ``NestedCreation/makeFolder(_:in:using:)`` returns it, and the steps remove innermost first,
     /// each only while empty — so `Folder A` goes once `sub folder A` has gone, and stays if the

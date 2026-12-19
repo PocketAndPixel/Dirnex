@@ -63,11 +63,11 @@ struct QuickViewMarkdownPreviewTests {
             "photo.jpg"
         ] {
             let url = try tree.write(name, contents: "hi")
-            #expect(QuickViewPreviewView.offersBothStyles(url), "\(name) should offer both")
+            #expect(QuickViewPreviewView.dualStyleKind(of: url) != nil, "\(name) should offer both")
         }
         for name in ["notes.txt", "bundle.zip", "essay.odt", "page.webarchive"] {
             let url = try tree.write(name, contents: "hi")
-            #expect(!QuickViewPreviewView.offersBothStyles(url), "\(name) should not")
+            #expect(QuickViewPreviewView.dualStyleKind(of: url) == nil, "\(name) should not")
         }
     }
 
@@ -80,7 +80,7 @@ struct QuickViewMarkdownPreviewTests {
         let tree = try TempDirectory()
         defer { tree.cleanup() }
         let url = try tree.write("README.md", contents: "# hi")
-        #expect(QuickViewPreviewView.offersBothStyles(url))
+        #expect(QuickViewPreviewView.dualStyleKind(of: url) != nil)
         #expect(!QuickViewPreviewView.isRenderableHTML(url))
     }
 

@@ -51,14 +51,6 @@ enum EBMLEncoding {
         return nil
     }
 
-    /// The width of the size field in an element's header that starts `bytes`.
-    static func sizeWidth(ofHeader bytes: ArraySlice<UInt8>) -> Int? {
-        guard let id = EBMLReader.variableInteger(bytes, keepingMarker: true),
-              let size = EBMLReader.variableInteger(bytes.dropFirst(id.length), keepingMarker: false)
-        else { return nil }
-        return size.length
-    }
-
     /// The element `bytes` hold, its size field written one byte wider: the same element, one byte
     /// longer. `nil` where the field is eight bytes already.
     static func widened(_ bytes: [UInt8]) -> [UInt8]? {
@@ -123,29 +115,10 @@ struct EBMLNode: Equatable {
         return EBMLNode(id: element.id, sizeWidth: width, payload: .children(children))
     }
 
-    /// The length of the data, each child's worked out once: a size that asked for its children's
-    /// lengths twice at every level would cost twice as much again for every level down, and `Cues` are
-    /// four deep.
-    var dataLength: Int {
-        switch payload {
-        case let .data(data): data.count
-        case let .children(children): children.reduce(0) { $0 + $1.encodedLength }
-        }
-    }
-
     /// The size field's width as it will be written: the file's, while it holds the size.
-    var writtenSizeWidth: Int {
-        writtenSizeWidth(for: dataLength)
-    }
-
     private func writtenSizeWidth(for length: Int) -> Int {
         UInt64(length) <= EBMLEncoding.largestSize(width: sizeWidth)
             ? sizeWidth : EBMLEncoding.minimalWidth(UInt64(length))
-    }
-
-    var encodedLength: Int {
-        let length = dataLength
-        return EBMLEncoding.idBytes(id).count + writtenSizeWidth(for: length) + length
     }
 
     /// The element written out. The children are written first and the size is taken from their bytes,

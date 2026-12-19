@@ -62,7 +62,6 @@ struct EBMLEncodingTests {
         let element = try #require(try reader.element(at: 0))
         #expect(try reader.unsigned(element) == 1)
         #expect(element.end == 4)
-        #expect(EBMLEncoding.sizeWidth(ofHeader: wider[...]) == 2)
         #expect(EBMLEncoding.widened(EBMLWriter.element(0x88, [1], size: .eight)) == nil)
     }
 
@@ -84,7 +83,6 @@ struct EBMLEncodingTests {
     func roundTrip() throws {
         let node = try node(tracks)
         #expect(node.encoded == tracks)
-        #expect(node.encodedLength == tracks.count)
         #expect(node.sizeWidth == 8)
         #expect(node.children.count == 2)
     }
@@ -144,7 +142,6 @@ struct EBMLEncodingTests {
                 truncatingIfNeeded: sum >> (8 * UInt32($0))
             ) }
         )
-        #expect(encoded.count == node.encodedLength)
     }
 
     @Test("A CRC-32 that is not its parent's first child, or not four bytes, is refused")

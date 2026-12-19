@@ -135,25 +135,6 @@ public struct TextComparison: Sendable {
         )
     }
 
-    // MARK: - Moving between changes
-
-    /// The first change that starts below `row`, or `nil` past the last one. Pass `-1` for the
-    /// first change of all.
-    public func change(after row: Int) -> Range<Int>? {
-        changeRows.first { $0.lowerBound > row }
-    }
-
-    /// The last change that starts above `row`, or `nil` before the first one. From inside a change,
-    /// that is the one before it.
-    public func change(before row: Int) -> Range<Int>? {
-        changeRows.last { $0.lowerBound < row }
-    }
-
-    /// The position of the change holding `row` among all of them, for "change 3 of 12".
-    public func changeIndex(containing row: Int) -> Int? {
-        changeRows.firstIndex { $0.contains(row) }
-    }
-
     // MARK: - What the rows do not show
 
     private static func unshownDifferences<Stop: Error>(

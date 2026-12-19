@@ -105,10 +105,4 @@ public struct PhotoDetails: Equatable, Sendable {
         if cameraModel.lowercased().hasPrefix(brand.lowercased()) { return cameraModel }
         return "\(cameraMake) \(cameraModel)"
     }
-
-    /// Whether there is anything to say beyond the picture's size and colour.
-    public var hasCameraDetails: Bool {
-        camera != nil || lens != nil || exposureTime != nil || fNumber != nil || iso != nil
-            || focalLength != nil
-    }
 }

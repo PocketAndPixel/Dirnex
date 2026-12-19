@@ -51,7 +51,7 @@ public enum WriteBackRunner {
 
         for item in job.items {
             if isCancelled() {
-                return report(written, failures, completedBytes, job, cancelled: true)
+                return report(written, failures, completedBytes, cancelled: true)
             }
             // Constants, because the progress closure is `@Sendable`: it may read what this
             // iteration decided and must not see the running totals move under it.
@@ -83,7 +83,7 @@ public enum WriteBackRunner {
                 // driven by the transport alone would sit short of the total it started with.
                 completedBytes = before + max(0, item.byteSize)
             } catch is CancellationError {
-                return report(written, failures, before, job, cancelled: true)
+                return report(written, failures, before, cancelled: true)
             } catch {
                 completedBytes = before
                 // `CopyEngine`'s own spelling: a backend error is already a `VFSError`, and
@@ -93,14 +93,13 @@ public enum WriteBackRunner {
                 failures.append(OperationItemFailure(path: item.destination, error: failure))
             }
         }
-        return report(written, failures, completedBytes, job, cancelled: false)
+        return report(written, failures, completedBytes, cancelled: false)
     }
 
     private static func report(
         _ written: [VFSPath],
         _ failures: [OperationItemFailure],
         _ completedBytes: Int64,
-        _ job: WriteBackJob,
         cancelled: Bool
     ) -> OperationReport {
         OperationReport(

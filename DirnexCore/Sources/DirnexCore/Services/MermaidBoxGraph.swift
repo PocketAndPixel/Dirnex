@@ -46,9 +46,6 @@ struct MermaidBoxDrawing: Equatable {
         let labelCenter: MermaidPoint
         /// A node's line to itself, drawn as a loop beside it.
         let isLoop: Bool
-
-        var start: MermaidPoint { points[0] }
-        var end: MermaidPoint { points[points.count - 1] }
     }
 
     let width: Double

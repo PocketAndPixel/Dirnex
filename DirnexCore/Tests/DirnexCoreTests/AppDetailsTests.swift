@@ -96,7 +96,7 @@ struct AppDetailsTests {
         #expect(details.version == "2.4.1" && details.build == "2410")
         #expect(details.copyright == "© 2026 Example Ltd.")
         #expect(details.kind == .mac)
-        #expect(details.architectures.map(\.name) == ["x86_64", "arm64"])
+        #expect(details.executable.slices.map(\.architecture.name) == ["x86_64", "arm64"])
         #expect(details.minimumMacOS == OSVersion("10.13"), "Intel's 10.9 is older than declared")
         #expect(details.signature == nil, "the app's to read")
     }
@@ -118,7 +118,7 @@ struct AppDetailsTests {
         #expect(xcode.minimumMacOS == OSVersion("26.6"), "LaunchServices holds it to the declared")
         #expect(AppDetails(info: [:], executable: arm64Only).minimumMacOS == OSVersion("11.0"))
         let script = AppDetails(info: [:], executable: .script(interpreter: "/bin/sh"))
-        #expect(script.minimumMacOS == nil && script.architectures.isEmpty)
+        #expect(script.minimumMacOS == nil && script.executable.slices.isEmpty)
     }
 
     @Test("no CFBundleExecutable: the bundle's own name, as PassViewer.app has it")
@@ -129,7 +129,7 @@ struct AppDetailsTests {
         )
         try bundle.writeExecutable("PassViewer", MachOTestWriter.thin(MachOTestWriter.arm64e))
         let details = try AppDetails(bundleAt: bundle.url)
-        #expect(details.architectures.map(\.name) == ["arm64e"])
+        #expect(details.executable.slices.map(\.architecture.name) == ["arm64e"])
     }
 
     @Test(
@@ -183,7 +183,7 @@ struct AppDetailsTests {
         let details = try AppDetails(bundleAt: bundle.url)
         #expect(details.kind == .iPhoneAndIPad && details.identifier == "com.example.notes2go")
         #expect(details.minimumIOS == OSVersion("18.0") && details.minimumMacOS == nil)
-        #expect(details.architectures.map(\.name) == ["arm64"])
+        #expect(details.executable.slices.map(\.architecture.name) == ["arm64"])
 
         let escaping = try TemporaryBundle(info: nil)
         try FileManager.default.createSymbolicLink(

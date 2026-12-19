@@ -7,12 +7,8 @@ public enum MediaDetailsError: Error, Equatable, Sendable {
 }
 
 extension MediaDetails {
-    /// The containers Get Info's tab describes (PLAN.md §M46 ▸ Slices 1 and 2).
-    public static let readableContainers: Set<MediaContainer> = [
-        .matroska, .webM, .mpeg4, .quickTime, .avi, .asf, .flac, .mpegAudio
-    ]
-
-    /// Reads what `source` holds, from its first bytes to the reader of its container.
+    /// Reads what `source` holds, from its first bytes to the reader of its container (PLAN.md §M46 ▸
+    /// Slices 1 and 2).
     ///
     /// Reads headers alone: a Matroska film's head and the statistics at its end, an MP4's `moov` with
     /// its text tracks' sample tables, an AVI's or an ASF's header, a FLAC file's metadata, an MP3's

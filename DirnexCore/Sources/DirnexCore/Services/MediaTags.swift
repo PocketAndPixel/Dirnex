@@ -36,11 +36,6 @@ public struct MediaTags: Equatable, Sendable {
 
     public init() {}
 
-    /// Whether the file says nothing at all.
-    public var isEmpty: Bool {
-        self == MediaTags()
-    }
-
     /// What joins a field's values when the file gives it several.
     public static let valueSeparator = "; "
 }

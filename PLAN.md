@@ -1937,6 +1937,30 @@ servers up, 3 076 passed and 26 skipped in 143 s. Each run had one expected time
 `GestureWaitTests`, no host restart and no change to saved preferences. All 6 890 core tests and
 both linters passed.
 
+**Third dead-code sweep (2026-12-20).** `periphery` 3.7.4 on a clean index, each result read in
+place, under the rule of the October sweep (HISTORY.md, 2026-10-21): code only its own test used
+goes with the test's lines, and a test that used it as a one-line tool asks the API underneath.
+Nothing the app does changed.
+
+- **App:** `isCountingDown`, `isSettled` on the drag's transfer outcome, `isNestedArchive`,
+  `TrashOriginStore.origin(of:finderRecord:)`, `offersBothStyles`, a second `RowIconLoader.image(for:…)`,
+  two parameters nothing read and an unused import.
+- **Core:** `TextComparison`'s and `TextMerge`'s moving between changes and conflicts (the windows do
+  that themselves), `WebDAVResponseError` `isLocked`/`isCredentialFailure`, `WebDAVSession.with(maxTime:)`,
+  `MatroskaMetadataSave.plan(_:fileAt:)`, `ComparedText.read(contentsOf:)`, `EBMLNode`'s lengths, the MPEG-4
+  decoder's `bidirectionalVectors` buffer, about twenty small conveniences and seven parameters nothing
+  read. `EditedByteSource` and `UndoRecord.newFolder(at:)` moved to the core's test support.
+- **Catalog:** 15 strings no source asks for any more, in all their languages. A key counts as unused
+  when no `.stringsdata` of a clean build holds it and no source spells it or the identifier it is built from.
+- **The build put four back.** `BugReportProblem.field`, `ChecksumDigests.algorithms`, the state
+  diagram's `Edge.start` and `RemotePreviewAllowance.isEmpty` looked unused, and their tests check
+  something real through them.
+- **Checks:** a second scan found nothing newly unused. Core 6 889 tests (one fewer, for the removed
+  `isCredentialFailure`), app 3 103 with `GestureWaitTests`' known issue, both linters clean, saved
+  preferences unchanged. With the local SFTP, FTP, WebDAV and NTLM servers up, 3 076 ran and passed.
+  The 26 skipped need a real S3 account or an SFTP password sign-in. Nextcloud and Kerberos did not run,
+  since Docker was not running.
+
 ### Still open
 
 Everything through M45 is shipped, and the record of it — the milestone checklists, the dated

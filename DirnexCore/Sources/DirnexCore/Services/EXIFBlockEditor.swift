@@ -147,7 +147,7 @@ struct EXIFBlockEditor {
             next: next ?? original.directories[.primary]?.next ?? 0
         )
         let plans = plannedDirectories()
-        let changed = changedKinds(plans)
+        let changed = changedKinds()
         builder.clear(
             changed: changed,
             plans: plans,
@@ -208,9 +208,7 @@ struct EXIFBlockEditor {
 
     /// The directories written again: those the edit names, and the primary one whenever a directory
     /// it points at is.
-    private func changedKinds(_ plans: [EXIFBlock.DirectoryKind: [Planned]]) -> Set<
-        EXIFBlock.DirectoryKind
-    > {
+    private func changedKinds() -> Set<EXIFBlock.DirectoryKind> {
         var changed: Set<EXIFBlock.DirectoryKind> = removed.union(replaced.keys)
         for (kind, tags) in changes where !tags.isEmpty {
             changed.insert(kind)
@@ -223,7 +221,7 @@ struct EXIFBlockEditor {
     /// edit leaves alone, every value of an entry it keeps, and the thumbnail's picture.
     private func keptRanges(_ plans: [EXIFBlock.DirectoryKind: [Planned]]) -> [Range<Int>] {
         var ranges: [Range<Int>] = [0..<8]
-        let changed = changedKinds(plans)
+        let changed = changedKinds()
         for (kind, directory) in original.directories where !changed.contains(kind) {
             ranges.append(directory.tableRange)
             ranges += directory.entries.compactMap(original.valueRange(of:))

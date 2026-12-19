@@ -42,7 +42,7 @@ struct TrashPutBackRecordTests {
         let trash = mount.appending(".Trash")
         store.record([Self.trashed(mount.appending("a.txt"), in: trash)])
 
-        #expect(store.origin(of: trash.appending("a.txt"), finderRecord: nil) == TrashOrigin(
+        #expect(store.snapshot.origin(of: trash.appending("a.txt"), finderRecord: nil) == TrashOrigin(
             directory: mount,
             name: "a.txt"
         ))
@@ -58,7 +58,7 @@ struct TrashPutBackRecordTests {
             .record([Self.trashed(.local("/Users/x/Desktop/a.txt"), in: trash)])
 
         let reopened = TrashOriginStore(defaults: suite, isInVault: { _ in false })
-        #expect(reopened.origin(of: trash.appending("a.txt"), finderRecord: nil)?.directory
+        #expect(reopened.snapshot.origin(of: trash.appending("a.txt"), finderRecord: nil)?.directory
             == .local("/Users/x/Desktop"))
     }
 
@@ -77,8 +77,8 @@ struct TrashPutBackRecordTests {
             Self.trashed(.local("/Users/x/Desktop/ok.txt"), in: trash)
         ])
 
-        #expect(store.origin(of: trash.appending("taxes.pdf"), finderRecord: nil) == nil)
-        #expect(store.origin(of: trash.appending("ok.txt"), finderRecord: nil) != nil)
+        #expect(store.snapshot.origin(of: trash.appending("taxes.pdf"), finderRecord: nil) == nil)
+        #expect(store.snapshot.origin(of: trash.appending("ok.txt"), finderRecord: nil) != nil)
     }
 
     /// Locking a vault takes the records with it, for the image unlocked outside Dirnex and browsed
@@ -94,8 +94,8 @@ struct TrashPutBackRecordTests {
 
         store.forget(pathsUnder: "/Volumes/Vault")
 
-        #expect(store.origin(of: trash.appending("taxes.pdf"), finderRecord: nil) == nil)
-        #expect(store.origin(of: trash.appending("keep.txt"), finderRecord: nil) != nil)
+        #expect(store.snapshot.origin(of: trash.appending("taxes.pdf"), finderRecord: nil) == nil)
+        #expect(store.snapshot.origin(of: trash.appending("keep.txt"), finderRecord: nil) != nil)
     }
 
     @Test("emptying the Trash takes the records with it")
@@ -106,7 +106,7 @@ struct TrashPutBackRecordTests {
 
         store.prune(stillTrashed: [], inTrashesRead: [trash])
 
-        #expect(store.origin(of: trash.appending("a.txt"), finderRecord: nil) == nil)
+        #expect(store.snapshot.origin(of: trash.appending("a.txt"), finderRecord: nil) == nil)
     }
 
     /// The narrowness half of pruning: a trash whose listing failed contributes no entries, so
@@ -119,7 +119,7 @@ struct TrashPutBackRecordTests {
 
         store.prune(stillTrashed: [], inTrashesRead: [.local("/Users/x/.Trash")])
 
-        #expect(store.origin(of: trash.appending("a.txt"), finderRecord: nil) != nil)
+        #expect(store.snapshot.origin(of: trash.appending("a.txt"), finderRecord: nil) != nil)
     }
 
     // MARK: - The merge, where the restore flow actually reads it
@@ -174,8 +174,8 @@ struct TrashPutBackRecordTests {
         pane.runDelete([entry.path], permanent: false)
 
         let landed = VFSPath.local("/.Trash/t.txt")
-        await settle { store.origin(of: landed, finderRecord: nil) != nil }
-        #expect(store.origin(of: landed, finderRecord: nil) == TrashOrigin(
+        await settle { store.snapshot.origin(of: landed, finderRecord: nil) != nil }
+        #expect(store.snapshot.origin(of: landed, finderRecord: nil) == TrashOrigin(
             directory: TrashlessProbe.directory,
             name: "t.txt"
         ))
@@ -197,7 +197,7 @@ struct TrashPutBackRecordTests {
         pane.runDelete([TrashlessProbe.file("t.txt").path], permanent: true)
 
         await settle { !backend.removedPaths.isEmpty }
-        #expect(store.origin(of: .local("/.Trash/t.txt"), finderRecord: nil) == nil)
+        #expect(store.snapshot.origin(of: .local("/.Trash/t.txt"), finderRecord: nil) == nil)
     }
 
     private static func temporaryTrash() throws -> VFSPath {

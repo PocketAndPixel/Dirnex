@@ -55,7 +55,7 @@ struct GoProRAWDetailsTests {
             )
             #expect(FileDetailsKind.of(fileAt: url) == nil, "\(name)")
             #expect(QuickViewPreviewView.detailsKind(of: url) == nil, "\(name)")
-            #expect(!QuickViewPreviewView.offersBothStyles(url), "\(name)")
+            #expect(QuickViewPreviewView.dualStyleKind(of: url) == nil, "\(name)")
         }
     }
 

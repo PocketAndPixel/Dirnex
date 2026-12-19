@@ -86,11 +86,6 @@ public struct AppDetails: Equatable, Sendable {
         }
     }
 
-    /// The processors the app runs on, in the executable's order.
-    public var architectures: [CPUArchitecture] {
-        executable.slices.map(\.architecture)
-    }
-
     /// The oldest macOS the app runs on: the later of `LSMinimumSystemVersion` and the oldest any of its
     /// macOS slices runs on. Both hold. Of the 244 apps probed, Xcode declared 26.6 over a binary built
     /// for 14.0, which LaunchServices enforces, and VLC 10.7.5 over an arm64 slice that cannot run before

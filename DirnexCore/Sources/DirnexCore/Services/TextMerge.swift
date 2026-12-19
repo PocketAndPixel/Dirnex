@@ -154,28 +154,6 @@ public struct TextMerge: Sendable {
         return ComparisonPaneText(lines: lines, rows: rows.map { $0.line(in: column) })
     }
 
-    // MARK: - Moving between conflicts
-
-    /// The first conflict that starts below `row`, or `nil` past the last one. Pass `-1` for the
-    /// first of all, and `onlyOpen` to pass over those already chosen.
-    public func conflict(after row: Int, onlyOpen: Bool = false) -> Int? {
-        conflictRows.indices.first { conflictRows[$0].lowerBound > row && isWanted($0, onlyOpen) }
-    }
-
-    /// The last conflict that starts above `row`, or `nil` before the first one.
-    public func conflict(before row: Int, onlyOpen: Bool = false) -> Int? {
-        conflictRows.indices.last { conflictRows[$0].lowerBound < row && isWanted($0, onlyOpen) }
-    }
-
-    /// The conflict holding `row`, for "conflict 2 of 5".
-    public func conflict(containing row: Int) -> Int? {
-        conflictRows.firstIndex { $0.contains(row) }
-    }
-
-    private func isWanted(_ conflict: Int, _ onlyOpen: Bool) -> Bool {
-        !onlyOpen || choices[conflict] == nil
-    }
-
     // MARK: - The result's lines
 
     /// What conflict `conflict` puts in the result for `choice`.

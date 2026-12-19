@@ -160,7 +160,7 @@ struct MP4MetadataTests {
     @Test("a movie with no tags has none, and its film reads as before")
     func none() throws {
         let file = try Self.file(Writer.box("moov", Writer.box("udta", [])))
-        #expect(file.tags.isEmpty)
+        #expect(file.tags == MediaTags())
         #expect(file.encoder == nil)
     }
 }

@@ -136,12 +136,14 @@ struct ComparedTextTests {
         let text = String(String(repeating: line, count: size / 100 + 1).prefix(size))
         let path = try tree.writeFile("big.txt", contents: text)
         let url = URL(fileURLWithPath: path)
-        #expect(try ComparedText.read(contentsOf: url).text.utf8.count == size)
+        let limit = ByteComparator.prescanByteLimit
+        let data = try ComparedText.contents(of: url, byteLimit: limit)
+        #expect(try ComparedText.decode(data).text.utf8.count == size)
         #expect(throws: ComparedText.Failure.tooLarge(byteSize: Int64(size), limit: 1024)) {
-            try ComparedText.read(contentsOf: url, byteLimit: 1024)
+            try ComparedText.contents(of: url, byteLimit: 1024)
         }
         #expect(throws: ComparedText.Failure.unreadable) {
-            try ComparedText.read(contentsOf: url.appendingPathExtension("missing"))
+            try ComparedText.contents(of: url.appendingPathExtension("missing"), byteLimit: limit)
         }
     }
 }

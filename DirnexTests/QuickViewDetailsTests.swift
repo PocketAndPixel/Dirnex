@@ -37,7 +37,7 @@ struct QuickViewDetailsTests {
         for (name, kind) in named {
             let url = try tree.write(name, contents: "x")
             #expect(QuickViewPreviewView.dualStyleKind(of: url) == .details(kind), "\(name)")
-            #expect(QuickViewPreviewView.offersBothStyles(url), "\(name)")
+            #expect(QuickViewPreviewView.dualStyleKind(of: url) != nil, "\(name)")
         }
         let folder = tree.root.appendingPathComponent("album.png", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

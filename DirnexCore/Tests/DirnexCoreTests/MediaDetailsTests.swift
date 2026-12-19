@@ -238,7 +238,6 @@ struct MediaDetailsTests {
         #expect(throws: MediaDetailsError.unreadable(.ogg)) { try MediaDetails(source: ogg) }
         let text = DataByteSource(Data("just some text, not a film".utf8))
         #expect(throws: MediaDetailsError.unreadable(nil)) { try MediaDetails(source: text) }
-        #expect(MediaDetails.readableContainers.contains(.webM))
     }
 
     @Test("WebM by its doc type")
