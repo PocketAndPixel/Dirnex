@@ -1143,10 +1143,10 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info: change a Matroska film's title and tracks (Video tab) | yes<sup>abc</sup> | not checked<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | n/a | no<sup>abc</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: change an MP4's or a MOV's title and tracks (Video tab) | yes<sup>abf</sup> | not checked<sup>abf</sup> | no<sup>abf</sup> | no<sup>abf</sup> | no<sup>abf</sup> | no<sup>abf</sup> | no<sup>abf</sup> | n/a | no<sup>abf</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a song's tags and sound (Audio tab) | yes<sup>aba</sup> | yes, limited<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
-| Get Info: change a FLAC, MP3 or M4A song's tags (Audio tab) | yes<sup>abe</sup> | not checked<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: change a FLAC, MP3 or M4A song's tags and cover (Audio tab) | yes<sup>abe</sup> | not checked<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a photo's camera, date, place and words (Image tab) | yes<sup>abb</sup> | yes, limited<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | n/a | no<sup>abb</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: change a JPEG's or a HEIC's words, date and place (Image tab) | yes<sup>abd</sup> | not checked<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | n/a | no<sup>abd</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
-| Get Info for several items: move the photos' date taken, set their place, set the songs' shared tags (Image and Audio tabs) | yes<sup>abg</sup> | not checked<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | n/a | no<sup>abg</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info for several items: move the photos' date taken, set their place, set the songs' shared tags and cover (Image and Audio tabs) | yes<sup>abg</sup> | not checked<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | n/a | no<sup>abg</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: a PDF's pages, words, text and security (PDF tab) | yes<sup>abh</sup> | yes, limited<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: an app's version, processors, system and signer (App tab) | yes<sup>abi</sup> | yes, limited<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Privilege escalation for a root-only change | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes | yes |
@@ -1390,8 +1390,10 @@ counts, date, genre, composer and comment (PLAN.md §M46 Slice 6). The core writ
 the tag keeps (FLAC's padding, the ID3v2 tag's, an M4A's `free` box), and the whole file into itself
 where there is none, and reads it back before the save counts; ⌘Z puts the old bytes back, from the
 journal for a small edit and from the archive undo store for the rest. An MP3's ID3v1 tag follows its
-ID3v2 tag. The cover, the copyright, the publisher and every other tag stay as they are. A Matroska or
-WMA song keeps its read-only rows. The write goes through a local path, so a mounted share takes it too.
+ID3v2 tag. Since Slice 10 the cover too: a JPEG or a PNG dropped from another app, pasted or chosen
+replaces the picture the tab shows, written first as a front cover, and Remove Cover takes it away; the
+song's other pictures stay. The copyright, the publisher and every other tag stay as they are. A Matroska
+or WMA song keeps its read-only rows. The write goes through a local path, so a mounted share takes it too.
 A cloud mount's downloaded song should take it as any local write, but no write to a provider's file has
 been checked. A server's song gets no fields, as a film's (<sup>abc</sup>).
 
@@ -1410,7 +1412,8 @@ server's film gets no fields, as a Matroska film's (<sup>abc</sup>).
 HEIC is among them and an Audio tab when a FLAC, an MP3 or an M4A is, each saying how many of the marked
 items it changes. Every photo's date taken moves by one amount, earlier or later, and can take another
 zone; an undated photo keeps none. The place is kept, set or removed. A song field ticked is set on every
-song, or cleared where it is empty. Save hands one job to the window's queue, which writes each file
+song, or cleared where it is empty, and the cover row sets one picture on every song or removes every
+song's cover. Save hands one job to the window's queue, which writes each file
 through the save Get Info uses for one, and ⌘Z puts every file back while the batch fits the archive undo
 store; a batch past it asks first and keeps no undo. Only files with a local path are read, so a mounted
 share's should be too, though none was checked. A cloud placeholder is skipped rather than downloaded, and

@@ -45,6 +45,8 @@ final class AttributesController: NSViewController {
     /// The Audio tab's editing half, once a FLAC, MP3 or M4A song has been read (``SoundMetadataEditor``).
     /// Save writes its edit first (``AttributesController+SoundSave``).
     var soundEditor: SoundMetadataEditor?
+    /// The Audio tab's cover, once a song that can be changed has been read (``SoundCoverEditor``).
+    var soundCover: SoundCoverEditor?
 
     /// The ACL as the Sharing tab currently has it, or what was read when that tab built no editor.
     var workingAccessControlList: AccessControlList {

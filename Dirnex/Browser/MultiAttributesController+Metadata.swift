@@ -120,7 +120,13 @@ extension MultiAttributesController {
             ))
             return
         }
-        let editor = SoundBatchEditor(summary: SoundBatchSummary(songs.map(\.metadata)))
+        let editor = SoundBatchEditor(
+            summary: SoundBatchSummary(songs.map(\.metadata)),
+            folder: songs.first?.entry.path.parent.map { URL(
+                fileURLWithPath: $0.path,
+                isDirectory: true
+            ) }
+        )
         editor.onChange = { [weak self] in self?.refreshSaveEnabled() }
         soundEditor = editor
         Self.fill(container, with: AttributeRow.pane(

@@ -1455,6 +1455,64 @@ untouched.
 - **Checks:** `swift test` passed (6 821). Both linters are clean. The app is untouched, so `xcodebuild
   test` waits for the app pass.
 
+**Slice 10, app pass (2026-12-18).** The Audio tab's cover square takes a picture, Save writes it with the
+tags as one undo, and the tab for several songs has a cover row.
+
+- **The square** (`SoundCoverWell`) takes a drop or a paste: the first file, else a PNG's, a JPEG's or a
+  TIFF's bytes. It is the tab's first key view, so ⌘V lands on it, and Delete or Edit ▸ Delete takes the
+  cover away. Beside it, **Choose Picture…** opens at the song's own folder for a JPEG or a PNG, and
+  **Remove Cover** (`SoundCoverEditor`).
+- **A picture is checked when it is offered, not at Save** (`SoundCover.taking`, in the core): a file's
+  size before its bytes are read, off the main thread, then that it is a JPEG or a PNG. A refusal shows in
+  orange under the buttons. TIFF is let in only so that a picture copied as TIFF alone is told why it was
+  turned down, since a cover's bytes go in as they are.
+- **After Remove, the square shows what Get Info will show**: the next picture by `coverIndex`'s rule,
+  else "No cover". Remove after a picture taken into a song with none leaves nothing to save.
+- **The tab's picture comes from `MediaTags.coverIndex`**, so the picture shown is the one an edit
+  replaces. The app had kept its own copy of the rule.
+- **Save** hands the edit to `SoundMetadataSave.save(_:cover:…)`: tags, cover and attributes are one write
+  and one undo step, and a cover alone lights Save.
+- **Several songs:** the cover row is ticked as a field is, by taking a picture or by Remove, and ticking it
+  empty opens Choose, at the first song's folder. Its square says "As each song has it" rather than
+  showing the songs' covers, which would mean reading every song's picture, and "Each song’s cover
+  removed" after Remove.
+- **Changed from the proposal:**
+  - **No drop from the other pane.** Get Info is app-modal (`presentAsMovableWindow`), so no drag can
+    start in a pane while it is up. From a pane, ⌘C the picture before opening Get Info and ⌘V it into the
+    square: a local row's ⌘C carries its file URL. A server row's carries only Dirnex's own payload, which
+    the square does not read. Or Choose Picture…, which opens beside the song.
+  - **The question before a batch Undo cannot put back does not come sooner.**
+    `MetadataBatchJob.canUndo` already counts every song's whole size, cover or not.
+- **Tests:** `SoundCoverEditingTests` (7) and `SoundCoverBatchTests` (2) in the app, `SoundCoverTakingTests`
+  (3) in the core. `SoundDetailsTextTests.flacTab` now finds the cover in the square. The pictures are
+  made with ImageIO.
+- **Negative controls:** each of six made the cover suites fail, with 1 to 9 issues: Save leaving the cover
+  out, Save not lighting for a cover alone, the batch dropping the cover, Remove after a picked picture
+  undoing the pick in a song that had a cover, TIFF not let in, and the square after Remove showing the
+  first picture left. In the core, without the size check the 16 MB-and-1-byte file no one may read came
+  back unreadable rather than too large.
+- **Live, in `build/live-copy`**, on copies of three of the made-up songs:
+  - The FLAC's tab drew its PNG in the square, both buttons and the hint, the square focused. Remove Cover
+    gave "No cover", dimmed itself and lit Save. The saved FLAC had no picture, the same tags and the same
+    decoded audio, and Undo gave back its bytes.
+  - Choose Picture… opened at the songs' folder. Choosing in the panel was out of reach (LIVE-VERIFICATION.md),
+    so a temporary env-gated line took `front.jpg` through the same `take(.file:)` the panel's answer calls.
+  - In Russian, the MP3 with no cover took it: the saved `APIC` held `front.jpg`'s bytes as a front cover,
+    the audio decoded the same, and Undo gave back the bytes and the date. The labels and the two-line hint
+    fitted.
+  - The three songs together, in Russian: the cover row came ticked with the picture, Save gave each song
+    `front.jpg` as its cover, and one Undo gave all three back byte for byte.
+  - No privacy prompt: the TCC requests in the log fell at the AppleEvents.
+- **Not tried:** a drop from another app, and ⌘V in the running app, since computer use refuses Paste.
+  **Not probed:** what Safari, Chrome or Preview put on the board when they copy a picture.
+- **Checks:** `swift test` passed (6 824). Both linters are clean, and every one of the 1 648 keys is in the
+  catalog. The 18 suites the first full run failed in pass beside the cover suites when run alone (147
+  tests). **The full app suite did not pass with this pass**: five runs, with 14 to 118 issues each, all in
+  waits that gave up, mostly in the Quick View player, Sync, Compare-watch and code-page suites, never in a
+  cover suite. At `HEAD` it passed two runs of three, the third failing the same way with 43 issues. With the
+  two new suites skipped it passed one run of two. On their own the two take 0.86 s. **Open:** why their
+  presence tips the run.
+
 **Slice 11, PNG and TIFF: what there is.**
 
 - **The Image tab reads both** through ImageIO (Slice 3) and shows rows only: the save takes a JPEG's

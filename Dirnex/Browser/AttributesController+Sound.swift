@@ -48,7 +48,29 @@ extension AttributesController {
     private func makeSoundPane(_ read: SoundRead) -> NSView {
         let details = read.details
         var rows: [NSView] = []
-        if let data = read.cover, let image = NSImage(data: data), image.isValid {
+        let image = read.cover.flatMap(NSImage.init(data:)).flatMap { $0.isValid ? $0 : nil }
+        if let editing = read.editing {
+            let cover = SoundCoverEditor(
+                side: 128,
+                original: image,
+                originalPlaceholder: SoundCoverText.noCover,
+                afterRemoval: read.afterRemoval.flatMap(NSImage.init(data:)).flatMap { $0.isValid ? $0 : nil },
+                removedPlaceholder: SoundCoverText.noCover,
+                canRemoveOriginal: editing.hasPictures,
+                folder: snapshot.entry.path.parent.map { URL(
+                    fileURLWithPath: $0.path,
+                    isDirectory: true
+                ) }
+            )
+            soundCover = cover
+            rows.append(AttributeRow.make(
+                label: String(
+                    localized: "Cover:",
+                    comment: "Get Info's Audio tab: the picture the file carries, its album's cover."
+                ),
+                view: cover.makeView(noteWidth: Self.coverNoteWidth)
+            ))
+        } else if let image {
             rows.append(AttributeRow.make(
                 label: String(
                     localized: "Cover:",
@@ -68,6 +90,7 @@ extension AttributesController {
                 witness: editing.witness,
                 metadata: editing.metadata
             )
+            editor.cover = soundCover
             soundEditor = editor
             editor.onChange = { [weak self] in self?.refreshSaveEnabled() }
             rows += editor.makeRows()
@@ -112,6 +135,9 @@ extension AttributesController {
         return AttributeRow.make(label: field.label, field: value)
     }
 
+    /// The width of the note beside the cover's square and its buttons.
+    static let coverNoteWidth = AttributesControllerLayout.noteWidth - AttributeRow.labelWidth - 128 - 28
+
     /// The cover, fitted into a square the height of a few rows.
     private static func coverView(_ image: NSImage) -> NSView {
         let view = NSImageView(image: image)
@@ -136,21 +162,36 @@ private struct SoundRead: Sendable {
         let metadata: SoundMetadata
         /// Taken before the read, so a write while the tab read the song is found at Save.
         let witness: ArchiveUndoWitness?
+        /// Whether the song holds a picture, which Remove Cover takes away.
+        let hasPictures: Bool
     }
 
     let details: MediaDetails
     let cover: Data?
+    /// The picture the tab shows once the cover is removed, for a song with more than one.
+    let afterRemoval: Data?
     let editing: Editing?
 
     init(url: URL, editable: Bool) throws {
         let witness = ArchiveUndoWitness.current(ofFileAt: url.path)
         let source = try FileByteSource(url: url)
         details = try MediaDetails(source: source)
-        cover = SoundDetailsText.cover(details.tags.pictures).flatMap { picture in
-            picture.storedSize <= Self.coverLimit ? try? picture.data(from: source) : nil
-        }
+        cover = Self.data(of: SoundDetailsText.cover(details.tags), in: source)
         editing = editable && SoundMetadataSave.canEdit(fileAt: url.path)
-            ? Editing(metadata: SoundMetadata(details.tags), witness: witness)
+            ? Editing(
+                metadata: SoundMetadata(details.tags),
+                witness: witness,
+                hasPictures: !details.tags.pictures.isEmpty
+            )
             : nil
+        afterRemoval = editing == nil
+            ? nil
+            : Self.data(of: SoundDetailsText.coverAfterRemoval(details.tags), in: source)
+    }
+
+    private static func data(of picture: MediaPicture?, in source: FileByteSource) -> Data? {
+        picture.flatMap { picture in
+            picture.storedSize <= coverLimit ? try? picture.data(from: source) : nil
+        }
     }
 }

@@ -647,6 +647,12 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   window was in `CGWindowListCopyWindowInfo`, but `app_list_windows` did not list it and an
   `app_screenshot` by its id answered that it was not among the app's windows. Full-screen control
   answered it. Name an export or copy so it lands on nothing, unless the dialog is the subject.
+- **An open panel's files are out of reach of background computer use too.** Seen 2026-12-18 on Get Info's
+  Choose Picture… in `build/live-copy`: the sheet came up at the right folder and its Cancel took a
+  press, but its column view refused a typed letter and an arrow key ("cannot be sent that key while
+  Dirnex is in the background"), and `app_ax_find` found no file row, its walk cut short. A temporary
+  env-gated line handing the method the panel's answer calls a path got the file through, and everything
+  after it ran the shipped path.
 - **A background `app_click` on a row of the inactive pane selects it and leaves the other pane
   active.** Seen 2026-11-08: the click reported `set AXSelected=true` on the right pane's row, and the
   function bar's F5 then copied the *left* pane's cursor row the other way, a server's `#recycle` down

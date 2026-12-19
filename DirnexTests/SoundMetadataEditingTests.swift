@@ -305,7 +305,7 @@ extension SoundMetadataEditingTests {
         .appending(path: "DirnexCore/Tests/DirnexCoreTests/Fixtures")
 
     /// A folder of its own holding a copy of `fixture` under `name`; the caller removes the folder.
-    private static func copy(_ fixture: String, as name: String) throws -> (folder: URL, file: URL) {
+    static func copy(_ fixture: String, as name: String) throws -> (folder: URL, file: URL) {
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "SoundEdit-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -314,7 +314,7 @@ extension SoundMetadataEditingTests {
         return (folder, file)
     }
 
-    private static func controller(for url: URL, undoIn folder: URL? = nil) throws -> AttributesController {
+    static func controller(for url: URL, undoIn folder: URL? = nil) throws -> AttributesController {
         let entry = try LocalBackend().stat(at: .local(url.path))
         let controller = try AttributesController(snapshot: AttributesSnapshot.read(entry))
         if let folder {
@@ -326,14 +326,14 @@ extension SoundMetadataEditingTests {
     }
 
     /// The Audio tab's editor, once the song has been read off the main thread.
-    private static func editor(of controller: AttributesController) async throws -> SoundMetadataEditor {
+    static func editor(of controller: AttributesController) async throws -> SoundMetadataEditor {
         for _ in 0..<300 where controller.soundEditor == nil && controller.soundFields == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
         return try #require(controller.soundEditor)
     }
 
-    private static func type(_ text: String, into field: NSTextField, of editor: SoundMetadataEditor) {
+    static func type(_ text: String, into field: NSTextField, of editor: SoundMetadataEditor) {
         field.stringValue = text
         editor.controlTextDidChange(
             Notification(name: NSControl.textDidChangeNotification, object: field)
@@ -341,7 +341,7 @@ extension SoundMetadataEditingTests {
     }
 
     /// Saves, and waits for the record the Save journals.
-    private static func save(_ controller: AttributesController) async throws -> UndoRecord {
+    static func save(_ controller: AttributesController) async throws -> UndoRecord {
         var records: [UndoRecord] = []
         controller.recordUndo = { records.append($0) }
         controller.saveAttributes(nil)
@@ -353,7 +353,7 @@ extension SoundMetadataEditingTests {
     }
 
     /// The song's tags as the core reads them.
-    private static func tags(_ url: URL) throws -> MediaTags {
+    static func tags(_ url: URL) throws -> MediaTags {
         try MediaDetails(source: FileByteSource(url: url)).tags
     }
 }

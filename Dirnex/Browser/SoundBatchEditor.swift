@@ -13,6 +13,9 @@ import DirnexCore
 /// The title and the track number are each song's own and not offered. A track count goes only where a
 /// song has a number, which ID3 and MP4 need (``SoundBatchEdit``). The disc's number and count are one
 /// row, set together.
+///
+/// **The cover is a row of its own** (Slice 10, ``SoundBatchEditor+Cover``), ticked by a picture taken or
+/// by Remove Cover rather than by typing.
 @MainActor
 final class SoundBatchEditor: NSObject, NSTextFieldDelegate {
     /// One row: its box, the fields it sets, and the controls that hold their values.
@@ -52,10 +55,24 @@ final class SoundBatchEditor: NSObject, NSTextFieldDelegate {
     let dateNote = SoundBatchEditor.note()
     let trackCountNote = SoundBatchEditor.note()
     private(set) var boxes: [Row: NSButton] = [:]
+    /// The cover's square and buttons, and the box that says it is set.
+    let cover: SoundCoverEditor
+    let coverBox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
 
-    init(summary: SoundBatchSummary) {
+    /// `folder` is where Choose Picture… opens, the first song's.
+    init(summary: SoundBatchSummary, folder: URL? = nil) {
         self.summary = summary
+        cover = SoundCoverEditor(
+            side: 80,
+            original: nil,
+            originalPlaceholder: SoundCoverText.eachSongsOwn,
+            afterRemoval: nil,
+            removedPlaceholder: SoundCoverText.eachRemoved,
+            canRemoveOriginal: true,
+            folder: folder
+        )
         super.init()
+        setUpCover()
     }
 
     // MARK: - The edit
@@ -65,7 +82,11 @@ final class SoundBatchEditor: NSObject, NSTextFieldDelegate {
         guard isValid else { return SoundBatchEdit() }
         var fields: Set<SoundBatchEdit.Field> = []
         for row in Row.allCases where isTicked(row) { fields.formUnion(row.fields) }
-        return SoundBatchEdit(fields: fields, values: values)
+        return SoundBatchEdit(
+            fields: fields,
+            values: values,
+            cover: coverBox.state == .on ? cover.edit : nil
+        )
     }
 
     /// What every field holds, ticked or not.
@@ -144,7 +165,8 @@ final class SoundBatchEditor: NSObject, NSTextFieldDelegate {
             (.composer, [composerField]),
             (.comment, [comment])
         ]
-        var views: [NSView] = rows.map { row, controls in
+        var views: [NSView] = [makeCoverRow()]
+        views += rows.map { row, controls in
             let label = Self.label(of: row)
             let box = NSButton(
                 checkboxWithTitle: "",

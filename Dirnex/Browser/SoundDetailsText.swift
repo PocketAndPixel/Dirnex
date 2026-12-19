@@ -139,8 +139,18 @@ enum SoundDetailsText {
             .joined(separator: " ")
     }
 
-    /// The picture the tab shows: the front cover, else the first the file holds.
-    static func cover(_ pictures: [MediaPicture]) -> MediaPicture? {
-        pictures.first { $0.type == MediaPicture.frontCover } ?? pictures.first
+    /// The picture the tab shows, and the one a cover edit replaces (`MediaTags.coverIndex`): the front
+    /// cover, else the first the file holds.
+    static func cover(_ tags: MediaTags) -> MediaPicture? {
+        tags.coverIndex.map { tags.pictures[$0] }
+    }
+
+    /// The picture the tab shows once Remove Cover has taken the cover away (PLAN.md §M46 ▸ Slice 10):
+    /// the next by the same rule, `nil` where the cover was the only one.
+    static func coverAfterRemoval(_ tags: MediaTags) -> MediaPicture? {
+        guard let index = tags.coverIndex else { return nil }
+        var rest = tags
+        rest.pictures.remove(at: index)
+        return cover(rest)
     }
 }

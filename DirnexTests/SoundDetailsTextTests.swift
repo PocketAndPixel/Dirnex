@@ -84,9 +84,14 @@ struct SoundDetailsTextTests {
             mimeType: "image/png",
             location: 10..<20
         )
-        #expect(SoundDetailsText.cover([other, front]) == front)
-        #expect(SoundDetailsText.cover([other]) == other)
-        #expect(SoundDetailsText.cover([]) == nil)
+        func tags(_ pictures: [MediaPicture]) -> MediaTags {
+            var tags = MediaTags()
+            tags.pictures = pictures
+            return tags
+        }
+        #expect(SoundDetailsText.cover(tags([other, front])) == front)
+        #expect(SoundDetailsText.cover(tags([other])) == other)
+        #expect(SoundDetailsText.cover(tags([])) == nil)
     }
 
     // MARK: - The tab
@@ -155,7 +160,8 @@ struct SoundDetailsTextTests {
             controller.mediaTagTable?.entries == [MediaTagEntry(name: "ISRC", value: "XX0000000001")]
         )
         let container = try #require(tabs.tabViewItems.last?.view)
-        let covers = views(in: container).compactMap { ($0 as? NSImageView)?.image }
+        // A song that can be changed here shows its cover in the square that takes a new one (Slice 10).
+        let covers = views(in: container).compactMap { ($0 as? SoundCoverWell)?.image }
         #expect(covers.map(\.size) == [NSSize(width: 16, height: 16)])
         // The table under the rows takes no focus, so opening the tab leaves its pane at the top.
         let tables = views(in: container).compactMap { $0 as? NSTableView }
