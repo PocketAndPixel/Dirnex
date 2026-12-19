@@ -54,7 +54,7 @@ final class QuickViewDetailsView: NSView, NSTextViewDelegate {
     /// The captions' column grows to its widest caption within these.
     private static let captionWidths: ClosedRange<CGFloat> = 60...220
     /// A song's cover at its largest.
-    private static let coverSide: CGFloat = 160
+    private static let coverSide: CGFloat = 240
 
     override init(frame: NSRect) {
         super.init(frame: frame)
