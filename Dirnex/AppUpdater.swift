@@ -91,9 +91,16 @@ final class AppUpdater: NSObject, SPUUpdaterDelegate {
     private var probeTimer: Timer?
 
     /// When the last probe went out, for this process only. Deliberately not persisted: the launch
-    /// probe is unconditional, so the only consumer is the activation catch-up below, and a date on
-    /// disk would just be a second source of truth for a decision that can't outlive the process.
+    /// probe is unconditional, so only the timer and the activation catch-up below read it, and a
+    /// date on disk would just be a second source of truth for a decision that can't outlive the
+    /// process.
     private var lastProbe: Date?
+
+    /// How many probes in a row ended without an answer from the feed (`probeEnded(answered:)`).
+    /// Nonzero puts the next probe a minute or so away instead of a full interval: at login macOS
+    /// reopens the app before the network is up, and the launch probe that fails then used to leave
+    /// the indicator dark for eight hours (`UpdateCheckSchedule`).
+    private var probeFailures = 0
 
     private let schedule = UpdateCheckSchedule()
 
@@ -120,9 +127,11 @@ final class AppUpdater: NSObject, SPUUpdaterDelegate {
     /// A timer does not fire while the machine is asleep, so a laptop opened after a night comes
     /// back with an armed timer that is hours overdue and will not fire until its original fire date
     /// passes. Re-asking on activation is what makes the first thing the user sees after waking a
-    /// current answer rather than yesterday's.
+    /// current answer rather than yesterday's. After a probe that got no answer it asks sooner, a
+    /// minute after the attempt, however far the retries have backed off.
     @objc private func applicationDidBecomeActive() {
-        guard schedule.isDue(lastCheck: lastProbe, now: Date()) else { return }
+        guard schedule.isDueOnActivation(lastCheck: lastProbe, failures: probeFailures, now: Date())
+        else { return }
         runProbe()
     }
 
@@ -140,12 +149,38 @@ final class AppUpdater: NSObject, SPUUpdaterDelegate {
         if !updater.sessionInProgress {
             updater.checkForUpdateInformation()
         }
+        // Armed now rather than when the probe ends, so the chain goes on even if no end is ever
+        // reported (the no-op above reports none); `probeEnded` re-aims it once the result is in.
         scheduleNextProbe()
+    }
+
+    /// A probe's check ended. An answer from the feed resets the failure count and the regular
+    /// interval applies; no answer counts one more failure and brings the next probe close.
+    private func probeEnded(answered: Bool) {
+        probeFailures = answered ? 0 : probeFailures + 1
+        scheduleNextProbe()
+    }
+
+    /// Whether a check ended with an answer from the feed, given the error Sparkle ended it with.
+    /// `nil` is a found update (the probe stops as soon as it has one), `SUNoUpdateError` is none,
+    /// and `SUInstallationCanceledError` is the license's hold-back (`heldBack`), which also means
+    /// the feed was read. Anything else is no answer: the download failed (no network yet at
+    /// login), or what came back wasn't a feed that parsed and verified (a Wi-Fi login page).
+    nonisolated static func checkGotAnswer(_ error: (any Error)?) -> Bool {
+        guard let error else { return true }
+        let nsError = error as NSError
+        guard nsError.domain == SUSparkleErrorDomain else { return false }
+        return nsError.code == Int(SUError.noUpdateError.rawValue)
+            || nsError.code == Int(SUError.installationCanceledError.rawValue)
     }
 
     private func scheduleNextProbe() {
         probeTimer?.invalidate()
-        let delay = schedule.delayUntilNextCheck(lastCheck: lastProbe, now: Date())
+        let delay = schedule.delayUntilNextCheck(
+            lastCheck: lastProbe,
+            failures: probeFailures,
+            now: Date()
+        )
         let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
             // A main-runloop timer fires on the main thread by construction, so the assumption holds.
             MainActor.assumeIsolated { self?.runProbe() }
@@ -214,14 +249,20 @@ final class AppUpdater: NSObject, SPUUpdaterDelegate {
         )
     }
 
-    /// A check ended. If it was held back for the notice, the notice comes now: Sparkle's session is
-    /// over, so **Update Anyway** can start a new one.
+    /// A check ended. If it was one of the app's probes, its result sets when the next one goes out.
+    /// If it was held back for the notice, the notice comes now: Sparkle's session is over, so
+    /// **Update Anyway** can start a new one.
     nonisolated func updater(
         _: SPUUpdater,
-        didFinishUpdateCycleFor _: SPUUpdateCheck,
-        error _: (any Error)?
+        didFinishUpdateCycleFor updateCheck: SPUUpdateCheck,
+        error: (any Error)?
     ) {
-        onMain { $0.presentPendingCoverageNotice() }
+        let isProbe = updateCheck == .updateInformation
+        let answered = Self.checkGotAnswer(error)
+        onMain { updater in
+            if isProbe { updater.probeEnded(answered: answered) }
+            updater.presentPendingCoverageNotice()
+        }
     }
 
     // MARK: - Main-actor hop
