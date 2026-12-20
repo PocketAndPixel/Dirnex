@@ -11720,6 +11720,23 @@ See [RELEASING.md](RELEASING.md) for the procedure. The traps:
 - **A timer does not fire while the Mac sleeps**, so an 8 h probe armed before a lid close is hours
   overdue on wake and still waiting for its original fire date. The catch-up is
   `NSApplication.didBecomeActiveNotification` re-asking the schedule, not a shorter interval.
+- **A probe that failed is not a check, and counting it as one leaves the indicator dark for a whole
+  interval.** Reported 2026-12-20: a user shut the Mac down with Dirnex open, macOS reopened it at
+  login, and no update showed until a quit and relaunch. The launch probe goes out before the
+  network is up. A failed fetch ends Sparkle's cycle with `SUDownloadError` (2001, the `NSURLError`
+  under it) and calls neither `didFindValidUpdate` nor `updaterDidNotFindUpdate`, while `AppUpdater`
+  had stamped the probe as taken before it went out, so the timer and the activation catch-up both
+  waited 8 h. Now only an answer counts (`AppUpdater.checkGotAnswer`: no error, `SUNoUpdateError`,
+  or the license's 4007). A failure is retried after a minute, doubling up to the interval, and
+  activation probes a minute after a failed attempt whatever the backoff (`UpdateCheckSchedule`).
+  Measured 2026-12-20 in `build/live-copy` against `Tooling/fake-update-feed.py`, down at launch:
+  - up at 30 s: fetched at 60 s, and the indicator lit;
+  - down through failures at 0, 60 and 180 s, up at 195 s: the copy brought to the front at 245 s
+    fetched that second rather than at 420 s, and nothing was fetched after;
+  - the old `AppUpdater` (control), up at 30 s and brought to the front at 120 s: one failure and no
+    fetch in 150 s.
+  - On a user's Mac, `log show --last 1h --predicate 'subsystem == "org.sparkle-project.Sparkle"'`
+    soon after login shows `Encountered download feed error` for a launch probe that failed.
 - **Holding back an update: `updater(_:shouldProceedWithUpdate:updateCheck:)`, and the error it
   throws decides whether the user sees anything** (M29 Slice 5). Probed 2026-09-30 against Sparkle
   2.9.4 with a throwaway host app and a local appcast, one run per check type, watching the visible
