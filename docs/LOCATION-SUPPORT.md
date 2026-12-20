@@ -1139,6 +1139,17 @@ month while a name cost 2.0 ms an asset through the public call, and found no fe
 | Get Info: permissions, flags, dates | yes | yes | read-only<sup>tt</sup> | mode editable<sup>tt</sup> | mode + date editable<sup>tt</sup> | read-only<sup>tt</sup> | read-only<sup>tt</sup> | read-only<sup>tt</sup> | read-only<sup>tt</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: owner and group | yes | yes | read-only<sup>tt</sup> | editable with an exec channel<sup>tt</sup> | read-only<sup>tt</sup> | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Get Info: ACLs, extended attributes | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: what a film holds (Video tab) | yes<sup>aaz</sup> | yes, limited<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | no<sup>aaz</sup> | n/a | no<sup>aaz</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: change a Matroska film's title and tracks (Video tab) | yes<sup>abc</sup> | not checked<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | no<sup>abc</sup> | n/a | no<sup>abc</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: change an MP4's or a MOV's title and tracks (Video tab) | yes<sup>abf</sup> | not checked<sup>abf</sup> | no<sup>abf</sup> | no<sup>abf</sup> | no<sup>abf</sup> | no<sup>abf</sup> | no<sup>abf</sup> | n/a | no<sup>abf</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: a song's tags and sound (Audio tab) | yes<sup>aba</sup> | yes, limited<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | no<sup>aba</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: change a FLAC, MP3 or M4A song's tags, other tags and cover (Audio tab) | yes<sup>abe</sup> | not checked<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | no<sup>abe</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: a photo's camera, date, place and words (Image tab) | yes<sup>abb</sup> | yes, limited<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | no<sup>abb</sup> | n/a | no<sup>abb</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: change a JPEG's, HEIC's, PNG's or TIFF's words, date and place (Image tab) | yes<sup>abd</sup> | not checked<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | no<sup>abd</sup> | n/a | no<sup>abd</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info for several items: move the photos' date taken, set their place, set the songs' shared tags and cover (Image and Audio tabs) | yes<sup>abg</sup> | not checked<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | no<sup>abg</sup> | n/a | no<sup>abg</sup> | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: a PDF's pages, words, text and security (PDF tab) | yes<sup>abh</sup> | yes, limited<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | no<sup>abh</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Get Info: an app's version, processors, system and signer (App tab) | yes<sup>abi</sup> | yes, limited<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | no<sup>abi</sup> | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
+| Quick View: a film's, a song's, a picture's or a PDF's metadata (Metadata tab) | yes<sup>abj</sup> | yes, limited<sup>abj</sup> | yes, limited<sup>r, abj</sup> | not checked<sup>s, abj</sup> | not checked<sup>s, abj</sup> | not checked<sup>s, abj</sup> | not checked<sup>s, abj</sup> | n/a | not checked<sup>abj</sup> | yes | yes |
 | Privilege escalation for a root-only change | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes | yes |
 | Finder tags (`⌃T`, tag dots) | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | yes<sup>ee</sup> | yes<sup>ee</sup> |
 | Cloud sync badges | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | no<sup>ooo</sup> | yes | yes |
@@ -1338,6 +1349,108 @@ volumes. A server without the extension (`sftp-server -P statvfs`, or one that i
 the address alone and is not asked again until relaunch. FTP has no standard verb for it. A cloud
 folder sits on the startup disk, whose own row shows its space, and a provider's account quota is not
 read.
+
+<sup>aaz</sup> A fifth tab, Video, last so ⌘1 to ⌘4 keep their tabs, for a file named as Matroska, WebM,
+MP4, MOV, AVI or ASF (PLAN.md §M46 Slice 1). It reads the file's headers on this Mac, from a local disk
+or a mounted share, and fills after the panel opens: over the share the read is a few round trips. A
+cloud placeholder gets no tab, since reading its headers downloads it. A server's file, an archive's
+member and a Photos original get none in M46: the readers take any random-access source, and the remote
+backends' ranged reads could feed them, but M46 scheduled no slice for it.
+
+<sup>aba</sup> A fifth tab, Audio, on the Video tab's terms (<sup>aaz</sup>), for a file named as FLAC,
+MP3, MP2, M4A, M4B, Matroska sound or WMA (PLAN.md §M46 Slice 2): the tags with their cover, the sound,
+and the tags with no row of their own. A Matroska file shows its sound and title, and a WMA file its
+sound alone, since the core reads neither's tags yet.
+
+<sup>abb</sup> A fifth tab, Image, on the Video tab's terms (<sup>aaz</sup>), for a file named as any
+picture ImageIO reads, RAW files among them (PLAN.md §M46 Slice 3): the title, caption, keywords,
+rating, creator and copyright, when and where it was taken with Show in Maps, the camera and the
+exposure, and the picture's size and colour. ImageIO reads the file here, so it is limited to a local
+disk and a mounted share like the other two tabs. A Photos original gets none: Photos keeps its own
+copy of these facts, and PhotoKit hands over an original only by exporting it. A GoPro RAW (`.GPR`)
+gets the tab too, though macOS gives the name no type (PLAN.md §M46 Slice 13): ImageIO reads its
+metadata whole, and its size comes from its DNG tags since ImageIO never decodes its picture. A file
+named `.gpr` is read as one only when its first bytes are a DNG's, so a Gerber file so named gets no tab.
+
+<sup>abc</sup> A Matroska or WebM film's title, and each track's name, language and Default, Forced,
+Commentary and hard-of-hearing marks (PLAN.md §M46 Slice 4). A change that fits the room the film keeps
+beside its header is written there in place; one that does not asks first and then writes the whole
+film again as a job in the window's queue, undoable while the copy fits the archive undo budget. Both
+write through a local path, so a mounted share takes them too. A cloud mount's downloaded film should
+take them as any local write, but no write to a provider's file has been checked. A server's film gets
+no fields: the core's writer patches and rewrites a file on this Mac, and M46 scheduled no remote
+slice.
+
+<sup>abd</sup> A JPEG's, HEIC's, PNG's or TIFF's title, caption, keywords, rating, creator, copyright, date
+taken with its zone, and place (PLAN.md §M46 Slices 5 and 11). The core writes every copy the file keeps of
+each (EXIF, XMP, IPTC and a PNG's texts) in place, and ImageIO reads the file back before the save counts;
+⌘Z puts the old bytes back while they fit the archive undo budget. An edit goes into every page of a TIFF,
+and Save asks first where a later page has a value of its own it would replace. Any other picture keeps the
+read-only rows, a RAW file, a GIF and Xcode's own kind of PNG among them, and Save refuses a PNG that keeps
+its metadata twice or after the picture. The write goes through a local path, so a mounted share takes it
+too. A cloud mount's downloaded
+photo should take it as any local write, but no write to a provider's file has been checked. A server's
+photo gets no fields, as a film's (<sup>abc</sup>), and a Photos original no tab (<sup>abb</sup>).
+
+<sup>abe</sup> A FLAC, MP3 or M4A song's title, artist, album, album artist, track and disc with their
+counts, date, genre, composer and comment (PLAN.md §M46 Slice 6). The core writes an edit into the room
+the tag keeps (FLAC's padding, the ID3v2 tag's, an M4A's `free` box), and the whole file into itself
+where there is none, and reads it back before the save counts; ⌘Z puts the old bytes back, from the
+journal for a small edit and from the archive undo store for the rest. An MP3's ID3v1 tag follows its
+ID3v2 tag. Since Slice 10 the cover too: a JPEG or a PNG dropped from another app, pasted or chosen
+replaces the picture the tab shows, written first as a front cover, and Remove Cover takes it away; the
+song's other pictures stay. Since Slice 14 the other tags too, changed, added or removed in the table under
+them. The copyright and the publisher stay as they are. A Matroska or WMA song keeps its read-only rows. The write goes through a local path, so a mounted share takes it too.
+A cloud mount's downloaded song should take it as any local write, but no write to a provider's file has
+been checked. A server's song gets no fields, as a film's (<sup>abc</sup>).
+
+<sup>abf</sup> An MP4's or a MOV's title, and each track's name, language and Enabled mark (PLAN.md §M46
+Slice 7). A change that fits the header's room, its own size or a `free` box beside it, is written over
+the bytes it changes, and ⌘Z takes it back from the journal. Where the header comes last, the file grows
+or shrinks at the end; where it comes first with no room, the header moves to the end and its old place
+becomes a `free` box, which writes megabytes rather than the film and costs it fast start. Either keeps
+the bytes it moved in the archive undo store for ⌘Z. The core reads the file back before the save counts,
+every track's samples where they were. Save refuses a fragmented film, with the reason, before writing
+anything. The write goes through a local path, so a mounted share takes it too. A cloud mount's
+downloaded film should take it as any local write, but no write to a provider's file has been checked. A
+server's film gets no fields, as a Matroska film's (<sup>abc</sup>).
+
+<sup>abg</sup> Get Info for several marked items (PLAN.md §M46 Slice 8) offers an Image tab when a JPEG, a
+HEIC, a PNG or a TIFF is among them and an Audio tab when a FLAC, an MP3 or an M4A is, each saying how many
+of the marked items it changes. Where a TIFF's later pages would lose a date or a place of their own, Save
+asks first. Every photo's date taken moves by one amount, earlier or later, and can take another
+zone; an undated photo keeps none. The place is kept, set or removed. A song field ticked is set on every
+song, or cleared where it is empty, and the cover row sets one picture on every song or removes every
+song's cover. Save hands one job to the window's queue, which writes each file
+through the save Get Info uses for one, and ⌘Z puts every file back while the batch fits the archive undo
+store; a batch past it asks first and keeps no undo. Only files with a local path are read, so a mounted
+share's should be too, though none was checked. A cloud placeholder is skipped rather than downloaded, and
+a cloud mount's downloaded file should take the change as any local write, but none has been checked. A
+server's file is left alone, as one file's is (<sup>abc</sup>).
+
+<sup>abh</sup> A fifth tab, PDF, on the Video tab's terms (<sup>aaz</sup>), for a file named `.pdf` (PLAN.md
+§M46 Slice 9): the title, author, subject and keywords, how many pages and their size with the paper's
+name, whether the pages hold text or are pictures, what the encryption allows, the PDF version, and when
+and in what the document was made. CoreGraphics reads the file here, so a local disk and a mounted share
+take it, though only a local disk was checked live, and a cloud placeholder gets no tab. A document that
+needs a password says so and gives its page count alone. A server's PDF and an archive's get none:
+CoreGraphics reads a file or a whole data provider, and M46 scheduled no ranged reader for it.
+
+<sup>abi</sup> A fifth tab, App, on the PDF tab's terms (<sup>abh</sup>), for a folder named `.app`: the
+version and build, the bundle id and copyright, what it was made for (a Mac, an iPad app built for the
+Mac, or an iPhone app), the processors it runs on, the oldest macOS or iOS it asks for, and who signed
+it with their team, the date and whether the hardened runtime is on, which is not said of Apple's own
+apps: they carry no runtime flag and are guarded by other means. The signature is read, not checked: a
+check hashes every file in the bundle. A link to an app gets no tab, as a link to a film gets none.
+
+<sup>abj</sup> Quick View's "1 Media · 2 Metadata" (PLAN.md §M46 Slice 12). The second tab shows, read-only,
+what Get Info's Video, Audio, Image or PDF tab shows (<sup>aaz</sup>, <sup>aba</sup>, <sup>abb</sup>,
+<sup>abh</sup>), read from the file Quick View is showing. On this Mac that is the file itself, and a link
+above the rows opens Get Info on that tab. An archive's member, a server's file and a Photos original are read
+from the copy Quick View already works from (<sup>r</sup>, <sup>s</sup>), so they get the tab with no link:
+Get Info would describe the row, not the copy. Checked live for a picture inside a zip; a server's file and a
+Photos original take the same path and were not checked live. A cloud placeholder gets no Metadata tab, since
+reading it would download it.
 
 ## 6. Transfer behaviour
 

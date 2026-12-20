@@ -253,7 +253,7 @@ struct RemoteArchiveBrowseTests {
         let mount = "/tmp/DirnexRemote/aaa/backup.zip"
         host.nestedArchiveRegistry.record(mountOnDiskPath: mount, origin: origin)
 
-        // Read-only: F8, F5-into and paste all draw `isNestedArchive`, and a write here would land
+        // Read-only: F8, F5-into and paste all draw `isWritableArchive`, and a write here would land
         // in a temp file rather than in the archive on the server.
         pane.panel = Panel(
             model: DirectoryModel(
@@ -263,7 +263,6 @@ struct RemoteArchiveBrowseTests {
                 )
             )
         )
-        #expect(pane.isNestedArchive)
         #expect(!pane.isWritableArchive)
         // And the way up is the server's own directory, never `/tmp/DirnexRemote/aaa`.
         #expect(host.nestedArchiveRegistry.origin(ofMountAt: mount) == origin)

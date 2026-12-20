@@ -105,8 +105,6 @@ struct PGSSubtitlesTests {
         #expect([29, 30, 45, 50].map { line(subtitles, $0) } == [nil, 2, 5, 6])
         subtitles.forget(before: 60)
         #expect(subtitles.count == 1)
-        subtitles.removeAll()
-        #expect(line(subtitles, 60) == nil)
     }
 
     @Test(

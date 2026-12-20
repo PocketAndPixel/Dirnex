@@ -23,7 +23,7 @@ extension SidebarViewController {
     }
 
     /// A magnifying-glass SF Symbol so a saved search reads as a query, not a folder. Template
-    /// so the source list tints it with the row's text color like the favorite glyphs.
+    /// so the cell tints it like the favorite glyphs.
     static let savedSearchIcon = templateSymbol(
         "magnifyingglass",
         pointSize: 14,

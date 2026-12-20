@@ -27,7 +27,6 @@ struct NestedNameTests {
     func plainName() throws {
         let name = try #require(Self.parsed("untitled folder"))
         #expect(name.components == ["untitled folder"])
-        #expect(!name.isNested)
         #expect(name.target(in: Self.directory) == .local("/Users/tester/Work/untitled folder"))
         #expect(name.folders(in: Self.directory).isEmpty)
         #expect(name.outermost(in: Self.directory) == name.target(in: Self.directory))
@@ -37,7 +36,6 @@ struct NestedNameTests {
     func nestedName() throws {
         let name = try #require(Self.parsed("folder A/sub folder A"))
         #expect(name.components == ["folder A", "sub folder A"])
-        #expect(name.isNested)
         #expect(name.name == "sub folder A")
         #expect(
             name.target(in: Self.directory) == .local("/Users/tester/Work/folder A/sub folder A")

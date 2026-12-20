@@ -39,7 +39,13 @@ extension MediaCodecName {
         "A_VORBIS": "Vorbis", "A_OPUS": "Opus", "A_FLAC": "FLAC", "A_ALAC": "ALAC",
         "A_PCM/INT/LIT": "PCM", "A_PCM/INT/BIG": "PCM", "A_PCM/FLOAT/IEEE": "PCM",
         "A_TTA1": "TTA", "A_WAVPACK4": "WavPack", "A_MPC": "Musepack",
-        "A_QUICKTIME/QDMC": "QDesign", "A_QUICKTIME/QDM2": "QDesign", "A_ATRAC/AT1": "ATRAC"
+        "A_QUICKTIME/QDMC": "QDesign", "A_QUICKTIME/QDM2": "QDesign", "A_ATRAC/AT1": "ATRAC",
+        // Subtitles, which Get Info lists (PLAN.md §M46 ▸ Slice 1).
+        "S_TEXT/UTF8": "SubRip", "S_TEXT/ASCII": "Text", "S_TEXT/SSA": "SSA", "S_TEXT/ASS": "ASS",
+        "S_SSA": "SSA", "S_ASS": "ASS", "S_TEXT/WEBVTT": "WebVTT", "D_WEBVTT/SUBTITLES": "WebVTT",
+        "S_TEXT/USF": "USF", "S_HDMV/PGS": "PGS", "S_HDMV/TEXTST": "HDMV Text",
+        "S_VOBSUB": "VobSub",
+        "S_DVBSUB": "DVB", "S_KATE": "Kate", "S_IMAGE/BMP": "Bitmap", "S_ARIBSUB": "ARIB"
     ]
 
     /// The compression code of a `BITMAPINFOHEADER`, which a Video for Windows track carries as its

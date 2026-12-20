@@ -201,14 +201,15 @@ struct WebArchiveSealTests {
         let converted = try MHTMLArchive.webArchive(
             from: WebArchiveFixtures.data("chrome-frames.mhtml")
         )
-        let result = WebArchiveSeal.seal(converted)
-        #expect(
-            result.originalURL(for: Self.sealed + "o1/a/b?c#d") == WebArchiveFixtures.origin + "/a/b?c#d"
-        )
-        #expect(result.originalURL(for: "X-DIRNEX-ARCHIVE://O1") == WebArchiveFixtures.origin)
-        #expect(result.originalURL(for: Self.sealed + "cid/a%2Fb") == "cid:a/b")
-        #expect(result.originalURL(for: Self.sealed + "o9/x") == nil)
-        #expect(result.originalURL(for: "https://elsewhere.example/") == nil)
+        let origins = WebArchiveSeal.seal(converted).origins
+        func original(_ sealedURL: String) -> String? {
+            WebArchiveSeal.originalURL(for: sealedURL, origins: origins)
+        }
+        #expect(original(Self.sealed + "o1/a/b?c#d") == WebArchiveFixtures.origin + "/a/b?c#d")
+        #expect(original("X-DIRNEX-ARCHIVE://O1") == WebArchiveFixtures.origin)
+        #expect(original(Self.sealed + "cid/a%2Fb") == "cid:a/b")
+        #expect(original(Self.sealed + "o9/x") == nil)
+        #expect(original("https://elsewhere.example/") == nil)
     }
 
     // MARK: - Helpers

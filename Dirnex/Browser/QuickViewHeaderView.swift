@@ -115,7 +115,8 @@ final class QuickViewHeaderView: NSVisualEffectView {
     /// the two keys announce themselves, so it names *both* and dims the one you are not in rather
     /// than naming only the alternative — which reads as a label for what you are looking at.
     /// Each style is a button since 2026-10-20, so a hand on the trackpad picks one as its digit does.
-    private let styleStrip = NSStackView()
+    /// Internal, for the media readout, which follows it over a film or a song (`QuickViewHeaderView+Media`).
+    let styleStrip = NSStackView()
     /// One per style, in `QuickViewRenderStyle.allCases` order. Internal, for the tests.
     let styleButtons = QuickViewRenderStyle.allCases.map { style in
         QuickViewHeaderView.makeStyleButton(for: style)

@@ -120,6 +120,10 @@ extension PanelViewController {
         )
         preview.onClose = { [weak self] in self?.host?.closeQuickView() }
         preview.onPickStyle = { [weak self] in self?.host?.setQuickViewRenderStyle($0) }
+        preview.detailsActions = QuickViewDetailsActions(
+            offersLink: { [weak self] in self?.host?.quickViewOffersDetailsInfo ?? false },
+            follow: { [weak self] in self?.host?.showQuickViewDetailsInfo() }
+        )
         preview.autoplaysMedia = { AppPreferences.shared.quickViewAutoplayMedia }
         preview.trackPicks = .standard
         preview.links.follow = { [weak self] link, location, surface in

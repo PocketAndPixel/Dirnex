@@ -7,11 +7,11 @@ import DirnexCore
 ///
 /// In-process, which is the reason it exists. Quick Look drew these files before, in another process,
 /// where the surface has to swallow every click on its behalf (docs/NOTES.md ▸ AppKit), so its play
-/// button could be seen and never pressed. This view's controls take the mouse, and the keys reach the
-/// player from the file table: ⌘P plays and pauses, and the ⇧-keys move along the timeline
-/// (`QuickViewScroll.timelineTarget`).
+/// button could be seen and never pressed. This view's controls take the mouse, a click on the picture
+/// plays and pauses (`QuickViewPictureClickView`), and the keys reach the player from the file table:
+/// ⌘P plays and pauses too, and the ⇧-keys move along the timeline (`QuickViewScroll.timelineTarget`).
 ///
-/// Nothing plays until it is asked to: by ⌘P, or by the surface once a file is up when Settings says
+/// Nothing plays until it is asked to: by ⌘P or a click, or by the surface once a file is up when Settings says
 /// movies and sounds play on their own (`play()`). `stop()` is what every way off the file calls, so
 /// a sound never goes on after the cursor or the mode has left it.
 ///
@@ -46,6 +46,8 @@ final class QuickViewMediaView: NSView {
     /// picture they are drawn in. Internal, for `QuickViewMediaView+Subtitles`.
     var mp4Subtitles: QuickViewMP4Subtitles?
     let mp4SubtitleView = QuickViewSubtitleView()
+    /// Takes a click on AVKit's picture. Internal, for the tests.
+    let pictureClickView = QuickViewPictureClickView()
     /// The language a file's sound and subtitles are picked in while nobody has picked another: the
     /// app's, which a test may set to another.
     var soundLanguage = Bundle.main.preferredLocalizations.first
@@ -58,6 +60,9 @@ final class QuickViewMediaView: NSView {
     /// Told whenever what the header says about the player may have moved: a second of playback, a
     /// start or a stop, a seek, a new file. Set by the surface, which redraws its caption.
     var onReadoutChange: (() -> Void)?
+    /// What a click on the picture does, in either half of the player. Set by the surface, which plays or
+    /// pauses and shows that it did.
+    var onPictureClick: (() -> Void)?
     /// The player's periodic report, attached while a file is up and taken off by `stop()`, so a player
     /// with nothing in it reports nothing.
     private var timeObserver: Any?
@@ -89,9 +94,14 @@ final class QuickViewMediaView: NSView {
         player.actionAtItemEnd = .pause
         // Between the picture and AVKit's controls.
         if let overlay = playerView.contentOverlayView {
-            mp4SubtitleView.frame = overlay.bounds
-            mp4SubtitleView.autoresizingMask = [.width, .height]
-            overlay.addSubview(mp4SubtitleView)
+            for view in [pictureClickView, mp4SubtitleView] {
+                view.frame = overlay.bounds
+                view.autoresizingMask = [.width, .height]
+                overlay.addSubview(view)
+            }
+        }
+        for view in [pictureClickView, sampleBufferView.clickView] {
+            view.onClick = { [weak self] in self?.onPictureClick?() }
         }
         // Laid out by frame in `layout()`, not pinned, so nothing inside them reaches the pane. AVKit's
         // inline control bar asks for 750 pt at priority 499, above the panes' 250, and a pinned player

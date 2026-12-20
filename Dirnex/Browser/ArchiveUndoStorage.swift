@@ -55,6 +55,11 @@ enum ArchiveUndoStorage {
         /// For a caller that does not want a rewrite journalled at all — a test, or a Mac where
         /// Application Support could not be created.
         static let none = Request(store: nil, live: [])
+
+        /// The same request as the core's rewrites take it, `nil` without a store.
+        var undoCopy: ComparedFileSave.UndoCopy? {
+            store.map { ComparedFileSave.UndoCopy(store: $0, live: live) }
+        }
     }
 
     /// What the app's own rewrites capture into.

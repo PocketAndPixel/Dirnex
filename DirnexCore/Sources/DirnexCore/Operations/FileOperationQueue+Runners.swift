@@ -24,6 +24,10 @@ extension FileOperationQueue {
         let onProgress: @Sendable (OperationProgress) -> Void
         let isCancelled: @Sendable () -> Bool
         let resolvers: Resolvers
+        /// Where a `.matroskaRewrite` or a `.metadataBatch` keeps old files for ⌘Z, asked as it writes.
+        let rewriteUndo: @Sendable () -> ComparedFileSave.UndoCopy?
+        /// ImageIO's reading of a photo, for a `.metadataBatch`.
+        let photoReader: MetadataBatch.PhotoReader?
     }
 
     /// Run `operation` to completion on the calling thread, which is a `BlockingWork` thread.
@@ -86,6 +90,21 @@ extension FileOperationQueue {
             report = WriteBackRunner.run(
                 operation,
                 using: backend,
+                onProgress: { onProgress($0) },
+                isCancelled: { isCancelled() }
+            )
+        case .matroskaRewrite:
+            report = MatroskaRewriteRunner.run(
+                operation,
+                undoCopy: context.rewriteUndo,
+                onProgress: { onProgress($0) },
+                isCancelled: { isCancelled() }
+            )
+        case .metadataBatch:
+            report = MetadataBatchRunner.run(
+                operation,
+                photoReader: context.photoReader,
+                undoCopy: context.rewriteUndo,
                 onProgress: { onProgress($0) },
                 isCancelled: { isCancelled() }
             )

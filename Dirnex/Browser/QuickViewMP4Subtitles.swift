@@ -175,14 +175,8 @@ extension QuickViewMP4Subtitles.Opened {
     @MainActor
     static func load(_ asset: AVURLAsset, file: MP4File?) async -> Self? {
         guard let file, !file.subtitles.isEmpty else { return nil }
-        var tracks = file.subtitles
-        for index in tracks.indices where tracks[index].language == nil {
-            // A Macintosh language number, which AVFoundation has the names of.
-            let track = try? await asset.loadTrack(
-                withTrackID: CMPersistentTrackID(tracks[index].id)
-            )
-            tracks[index].language = await track?.languageName
-        }
+        // A MOV's Macintosh language numbers come named from the core, as AVFoundation names them.
+        let tracks = file.subtitles
         var soundLanguage: String?
         for sound in (try? await asset.loadTracks(withMediaType: .audio)) ?? []
             where MediaLanguage.primary(soundLanguage) == nil {

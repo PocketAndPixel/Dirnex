@@ -45,6 +45,16 @@ enum AttributeRow {
         return field
     }
 
+    /// A value that runs on to more lines rather than being cut, for one that has to be read whole: a
+    /// PDF's list of what its owner forbids ran past the sheet in Russian. It needs no width of its own,
+    /// unlike ``note(_:isWarning:)``: the row is pinned to the sheet and the caption's column is fixed, so
+    /// the value wraps at what is left (`DetailRowTests` lays it out with no pin).
+    static func wrappingValueField(_ value: String) -> NSTextField {
+        let field = NSTextField(wrappingLabelWithString: value)
+        field.isSelectable = true
+        return field
+    }
+
     /// A row whose value is an arbitrary view (a checkbox grid, a flags column).
     static func make(label: String, view: NSView) -> NSView {
         let caption = NSTextField(labelWithString: label)
@@ -66,6 +76,26 @@ enum AttributeRow {
         caption.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         caption.lineBreakMode = .byTruncatingTail
         return row([caption, control])
+    }
+
+    static let glyphButtonWidth: CGFloat = 28
+
+    /// A square button that is only a symbol, for the row under a table (+, −). A glyph-only control is
+    /// silent to VoiceOver and has no room for prose, so the words live in the tooltip and the
+    /// accessibility label: every language's fuller phrasing fits both (docs/NOTES.md, the shortcut
+    /// recorder's pill).
+    static func glyphButton(_ symbol: String, label: String) -> NSButton {
+        let button = NSButton(
+            image: NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(),
+            target: nil,
+            action: nil
+        )
+        button.bezelStyle = .rounded
+        button.setButtonType(.momentaryPushIn)
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
+        button.widthAnchor.constraint(equalToConstant: glyphButtonWidth).isActive = true
+        return button
     }
 
     /// A wrapping explanatory paragraph. Always width-constrained — a wrapping `NSTextField` with no
@@ -192,6 +222,9 @@ enum AttributesControllerLayout {
     /// it, and a list nobody can see the rights of is not the trade to make. The pane scrolls, so a
     /// long list is reachable and a long translation cannot crush the rows.
     static let aclTableHeight: CGFloat = 120
+    /// The Video tab's track list, under up to seven rows of facts: five two-line rows show without
+    /// scrolling, which a film with a picture, two sounds and two subtitles needs.
+    static let mediaTableHeight: CGFloat = 200
     /// What the "Apply to enclosed items" footer row adds to the sheet, when a folder is involved.
     /// The sheet grows by it rather than the tabs shrinking — an `NSStackView` that cannot fit its
     /// arranged views compresses them, which is how a whole checkbox row once vanished from the

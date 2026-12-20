@@ -18,8 +18,8 @@ import AppKit
 /// **Only the emphasized half is filled**, for the same reason `PanelRowView` gives: AppKit's
 /// unemphasized selection is a pure gray that says "the focus moved", and flattening the two makes
 /// every pane and the sidebar read as permanently unfocused. What the unemphasized state *does* take
-/// from the palette is its **glyph** — a selected-but-unfocused source-list row draws its icon in the
-/// accent, and that is the second place the cursor color belongs (see
+/// from the palette is its **glyph** — a selected-but-unfocused sidebar row marks its icon with a color
+/// of its own, and that is the second place the cursor color belongs (see
 /// `SidebarCellView.glyphForeground`). The **label** deliberately stays out of it: the color it
 /// takes on the filled pill is a derived, legible foreground, never the cursor color itself, so a
 /// custom palette never recolors the sidebar's text.
@@ -71,10 +71,10 @@ final class SidebarRowView: NSTableRowView {
     /// Hand each cell the colors its glyph and its label should draw in.
     ///
     /// The **glyph** is what carries the palette: the derived foreground on top of the filled pill,
-    /// the cursor color itself on the unfocused row AppKit would have tinted with the accent, and
-    /// `nil` — AppKit's own — everywhere else. The **label** takes only the derived foreground, which
-    /// is not the cursor color but the color that stays legible *on* it; off the filled pill it is
-    /// left to AppKit, so the sidebar's text reads the same whatever palette is set.
+    /// the cursor color itself on the unfocused selection, and `nil` — the cell's own tint
+    /// (`SidebarCellView.applyIconTint`) — everywhere else. The **label** takes only the derived
+    /// foreground, which is not the cursor color but the color that stays legible *on* it; off the
+    /// filled pill it is left to AppKit, so the sidebar's text reads the same whatever palette is set.
     private func applySelectionForeground() {
         var glyph: NSColor?
         var text: NSColor?
@@ -87,6 +87,7 @@ final class SidebarRowView: NSTableRowView {
             }
         }
         for case let cell as SidebarCellView in subviews {
+            cell.isRowSelected = isSelected
             cell.glyphForeground = glyph
             cell.labelForeground = text
         }

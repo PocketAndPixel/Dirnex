@@ -1,5 +1,4 @@
 import AppKit
-import DirnexCore
 
 /// One line of a compare pane, which paints its row's color across the whole pane before drawing its
 /// text (PLAN.md §M31 Slice 3).

@@ -2,8 +2,6 @@ import DirnexCore
 import Foundation
 import Testing
 
-@testable import Dirnex
-
 /// The space a server says is left (``WebDAVQuota``, PLAN.md §M38 Slice 7), asked of every endpoint.
 /// One request each, through the real `curl`. A server that reports RFC 4331's quota answers within
 /// the quota its account was given (``WebDAVLiveEndpoint/quotaBytes``), and every other answers none.

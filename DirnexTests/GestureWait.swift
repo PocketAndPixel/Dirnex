@@ -1,7 +1,7 @@
 import Testing
 
 /// Wait for an async gesture, allowing for main-actor delays in the full app suite.
-/// Like the remote-fetch tests, allow 30 seconds; completed work returns on the next poll.
+/// A timeout must stop the caller before it uses a result that has not arrived.
 /// Check the result before the deadline so a late resume cannot reject work already completed.
 /// Sleeping yields the main actor to callbacks; spinning the run loop does not.
 @MainActor
@@ -12,13 +12,11 @@ func settleUntil(
 ) async throws {
     let deadline = ContinuousClock.now + within
     while !predicate() {
-        guard ContinuousClock.now < deadline else {
-            Issue.record(
-                "timed out waiting for the gesture to settle",
-                sourceLocation: sourceLocation
-            )
-            return
-        }
+        try #require(
+            ContinuousClock.now < deadline,
+            "timed out waiting for the gesture to settle",
+            sourceLocation: sourceLocation
+        )
         try await Task.sleep(for: .milliseconds(10))
     }
 }

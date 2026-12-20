@@ -71,7 +71,7 @@ extension RemoteAttributesController {
             if verdict.isComplete {
                 dismiss(nil)
             } else {
-                presentPartial(verdict, change: change)
+                presentPartial(verdict)
             }
         }
     }
@@ -81,7 +81,7 @@ extension RemoteAttributesController {
     /// It stays open. A refusal here is not the end of the gesture — the mode on screen is now the
     /// real one, and the user is one checkbox away from asking for something the server will take —
     /// so closing would hide the answer at the moment it became useful.
-    private func presentPartial(_ verdict: RemoteAttributeVerdict, change: RemoteAttributeChange) {
+    private func presentPartial(_ verdict: RemoteAttributeVerdict) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(

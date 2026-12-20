@@ -65,13 +65,4 @@ enum MermaidStateParser {
         }
         return nil
     }
-
-    /// `"text"` without its quotes; anything else as written.
-    static func unquoted(_ text: String) -> String {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
-        guard trimmed.count >= 2, trimmed.hasPrefix("\""), trimmed.hasSuffix("\"") else {
-            return trimmed
-        }
-        return String(trimmed.dropFirst().dropLast())
-    }
 }

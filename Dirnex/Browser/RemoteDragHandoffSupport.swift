@@ -22,10 +22,6 @@ final class RemoteDragTransferOutcome: @unchecked Sendable {
         lock.withLock { value }
     }
 
-    var isSettled: Bool {
-        settled != nil
-    }
-
     func settle(_ settled: Settled) {
         lock.withLock { value = settled }
     }

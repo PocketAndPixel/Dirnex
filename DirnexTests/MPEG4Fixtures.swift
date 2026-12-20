@@ -14,7 +14,6 @@ import Testing
 enum MPEG4Fixtures {
     nonisolated static let width = 96
     nonisolated static let height = 64
-    nonisolated static let count = 30
 
     /// A stream of the core's fixtures, with its count and its pictures' length, `scale` / `rate`
     /// seconds.

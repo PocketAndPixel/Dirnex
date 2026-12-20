@@ -71,11 +71,6 @@ public struct PGSSubtitles: Sendable {
         }
     }
 
-    /// Drop every set.
-    public mutating func removeAll() {
-        self = PGSSubtitles()
-    }
-
     /// Drop the sets that no longer matter once the clock is at `time`: those before the epoch of the one
     /// showing then.
     public mutating func forget(before time: Int64) {

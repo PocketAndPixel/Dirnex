@@ -233,10 +233,8 @@ final class DecoderBuffers {
     /// Six blocks of coefficients, the 16-wide prediction, and the transform's output.
     let blocks: UnsafeMutablePointer<Int16>
     let prediction: UnsafeMutablePointer<UInt8>
-    /// A B-macroblock's backward prediction, laid out as `prediction`, and its vectors: four x and
-    /// four y forward, then four x and four y backward.
+    /// A B-macroblock's backward prediction, laid out as `prediction`.
     let backwardPrediction: UnsafeMutablePointer<UInt8>
-    let bidirectionalVectors: UnsafeMutablePointer<Int>
     let transform: UnsafeMutablePointer<Int32>
     let intraMatrix: UnsafeMutablePointer<Int32>
     let interMatrix: UnsafeMutablePointer<Int32>
@@ -277,7 +275,6 @@ final class DecoderBuffers {
         blocks = allocate(6 * 64, Int16(0))
         prediction = allocate(384, UInt8(0))
         backwardPrediction = allocate(384, UInt8(0))
-        bidirectionalVectors = allocate(16, 0)
         transform = allocate(64, Int32(0))
         intraMatrix = allocate(64, Int32(0))
         interMatrix = allocate(64, Int32(0))

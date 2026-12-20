@@ -179,13 +179,13 @@ extension QuickViewPreviewView {
     /// A placeholder is judged by its name alone. Reading a cloud file's bytes downloads it, and
     /// deciding *which backend draws a row* must never cost a download — the transfer that follows
     /// is the user's own gesture and is asked for separately.
+    ///
+    /// Anything else is the core's question, which Get Info and the Metadata tab ask too (PLAN.md §M46 ▸
+    /// Slice 13), and which refuses a named pipe before opening it rather than wait for a writer.
     static func isGoProRAW(_ url: URL) -> Bool {
         guard GoProRAW.namesGoProRAW(url.lastPathComponent) else { return false }
         if isPlaceholder(url) { return true }
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
-        defer { try? handle.close() }
-        let head = try? handle.read(upToCount: GoProRAW.headerLength)
-        return GoProRAW.hasContainerHeader(head ?? Data())
+        return GoProRAW.isGoProRAW(fileAt: url)
     }
 
     /// Whether `url` is a camera RAW, so it decodes through Core Image rather than `NSImage(data:)`.

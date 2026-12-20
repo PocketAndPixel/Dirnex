@@ -94,18 +94,10 @@ struct AlignedRowsTests {
         #expect(!result.rows[1].lineEndingsDiffer)
     }
 
-    @Test("moving between changes goes by each change's first row, and stops at the ends")
-    func navigation() {
+    @Test("each change keeps the rows it covers, in order")
+    func changeRows() {
         let result = comparison("a\nb\nc\nd\ne\n", "a\nB\nc\nD\ne\n")
         #expect(result.changeRows == [1..<2, 3..<4])
-        #expect(result.change(after: -1) == 1..<2)
-        #expect(result.change(after: 1) == 3..<4)
-        #expect(result.change(after: 3) == nil)
-        #expect(result.change(before: 3) == 1..<2)
-        #expect(result.change(before: 1) == nil)
-        #expect(result.change(before: 99) == 3..<4)
-        #expect(result.changeIndex(containing: 3) == 1)
-        #expect(result.changeIndex(containing: 2) == nil)
     }
 
     @Test("every line appears in exactly one row, in order, on 300 random pairs")

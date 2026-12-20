@@ -23,6 +23,11 @@ public enum MediaContainer: String, Sendable, CaseIterable {
     case flashVideo
     case mpeg4
     case quickTime
+    /// A FLAC stream in its own file (PLAN.md §M46 ▸ Slice 2).
+    case flac
+    /// MPEG audio in its own file: an MP3, MP2 or MP1. Never named by `sniff`, since an ID3 tag in front
+    /// can be longer than the bytes it reads (`MediaDetails(source:)`).
+    case mpegAudio
 
     /// How the card names it.
     public var displayName: String {
@@ -37,6 +42,8 @@ public enum MediaContainer: String, Sendable, CaseIterable {
         case .flashVideo: "Flash Video"
         case .mpeg4: "MPEG-4"
         case .quickTime: "QuickTime"
+        case .flac: "FLAC"
+        case .mpegAudio: "MPEG Audio"
         }
     }
 
@@ -78,6 +85,7 @@ public enum MediaContainer: String, Sendable, CaseIterable {
         if bytes.starts(with: Array(".RMF".utf8)) { return .realMedia }
         if bytes.starts(with: mxfPartitionKey) { return .mxf }
         if bytes.starts(with: Array("FLV".utf8) + [0x01]) { return .flashVideo }
+        if bytes.starts(with: Array("fLaC".utf8)) { return .flac }
         return isoBaseMedia(bytes)
     }
 

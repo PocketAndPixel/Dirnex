@@ -10,11 +10,13 @@ struct GestureWaitTests {
         try await settleUntil(within: .zero) { true }
     }
 
-    @Test("a gesture that never completes reports a timeout at its caller")
-    func missingCompletionTimesOut() async throws {
+    @Test("a timeout reports the caller and stops the test before it uses the result")
+    func missingCompletionTimesOut() async {
         let location = #_sourceLocation
-        try await withKnownIssue("The missing completion must report a timeout") {
-            try await settleUntil(within: .zero, sourceLocation: location) { false }
+        await withKnownIssue("The missing completion must report a timeout") {
+            await #expect(throws: ExpectationFailedError.self) {
+                try await settleUntil(within: .zero, sourceLocation: location) { false }
+            }
         } matching: { issue in
             issue.sourceLocation == location
         }

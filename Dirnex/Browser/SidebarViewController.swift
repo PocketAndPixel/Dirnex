@@ -369,7 +369,13 @@ extension SidebarViewController: NSTableViewDelegate {
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        switch rows[row] {
+        let view = view(for: rows[row])
+        (view as? SidebarCellView)?.isUserAdded = rows[row].place?.isUserAdded() ?? false
+        return view
+    }
+
+    private func view(for row: Row) -> NSView? {
+        switch row {
         case let .header(section):
             let cell = reuse(SidebarHeaderView.identifier) as? SidebarHeaderView
             let header = cell ?? SidebarHeaderView()
@@ -407,8 +413,8 @@ extension SidebarViewController: NSTableViewDelegate {
         }
     }
 
-    /// Every sidebar glyph is a template SF Symbol, so the source list tints it with the row's
-    /// text color — and turns it white on the selected row — matching the label beside it.
+    /// Every sidebar glyph is a template SF Symbol, so the cell can color it by whose row it is
+    /// (`SidebarCellView.isUserAdded`) and AppKit turns it white on the focused selection.
     /// `internal`, not `private`: the favorites companion file renders its own glyphs through this,
     /// and Swift `private` does not cross files.
     static func templateSymbol(

@@ -96,7 +96,7 @@ public extension S3Backend {
         guard !sourceKey.isEmpty, !destinationKey.isEmpty else {
             throw VFSError.unsupported(.deleteConnectionRoot)
         }
-        guard try isSingleObject(key: sourceKey, at: source) else {
+        guard try isSingleObject(at: source) else {
             throw VFSError.io(path: source, code: EXDEV)
         }
         // No action named: `CopyObject` is authorized by `s3:GetObject` on the source **and**
@@ -127,7 +127,7 @@ public extension S3Backend {
         let key = S3Key.key(for: path)
         guard !key.isEmpty else { throw VFSError.unsupported(.deleteConnectionRoot) }
 
-        if try isSingleObject(key: key, at: path) {
+        if try isSingleObject(at: path) {
             _ = try write(at: path, action: .deleteObject) { try transport.deleteObject(key: key) }
             return
         }
@@ -146,14 +146,14 @@ public extension S3Backend {
 
     // MARK: - Transfer
 
-    /// Whether `key` names an object of its own, as opposed to a prefix (or nothing).
+    /// Whether `path` names an object of its own, as opposed to a prefix (or nothing).
     ///
     /// The exactness is the rule that bites, and it is `stat`'s rule reused rather than re-derived:
     /// listing with `prefix=README` comes back holding `README.crams` and friends and *no*
     /// `README`, so anything reading the first row decides the shape of an operation from a
     /// sibling's name. Here that would send a single-object rename down the recursive path, or —
     /// worse — a recursive delete down the single-object one.
-    private func isSingleObject(key: String, at path: VFSPath) throws -> Bool {
+    private func isSingleObject(at path: VFSPath) throws -> Bool {
         guard let entry = try? stat(at: path) else { return false }
         return entry.kind != .directory
     }

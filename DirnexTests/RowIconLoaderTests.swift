@@ -101,15 +101,9 @@ struct RowIconLoaderTests {
         kind: RowIconLoader.Kind,
         appearance: NSAppearance
     ) async -> NSImage? {
-        let ask = {
-            RowIconLoader.shared.image(
-                for: entry,
-                kind: kind,
-                pointSize: 16,
-                scale: 2,
-                appearance: appearance
-            )
-        }
+        let loader = RowIconLoader.shared
+        let key = loader.key(for: entry, kind: kind, pointSize: 16, scale: 2, appearance: appearance)
+        let ask = { loader.image(for: key) }
         let deadline = ContinuousClock.now + .seconds(30)
         while ContinuousClock.now < deadline {
             if let image = ask() { return image }

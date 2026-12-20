@@ -72,11 +72,6 @@ public struct AVIStream: Equatable, Sendable {
         guard let tick = tickSeconds, length > 0 else { return nil }
         return Double(length) * tick
     }
-
-    /// The four-character code stream `number`'s chunks start with.
-    var chunkPrefix: String {
-        String(format: "%02d", number)
-    }
 }
 
 /// One entry of an OpenDML super index: where a standard index chunk is, and how many ticks it covers.

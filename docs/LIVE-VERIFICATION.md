@@ -164,6 +164,11 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
       copy dialog: after the function bar's F5 and the sheet's OK, Pause or Stop, `lsappinfo front`
       named the copy more often than not, though not every time. Batch a sheet's presses into one
       `app_batch` and put Oleg's app back after each batch rather than after each press.
+    - **While computer use held the copy's window, the copy took the front back by itself.** Seen
+      2026-12-18 on multi-item Get Info, Oleg in Chrome: after `open -b` put Chrome in front, `lsappinfo
+      front` named the copy again within a second or two, five reads running, with no call in between,
+      and it kept doing so after Get Info closed. After `app_release` Chrome stayed in front through five
+      reads. Release the hold before putting his app back, not only at the end of the run.
     - **So did a background click on the Matroska timeline**, which the tool sends as an `AXValue`
       write on the slider (2026-11-21).
       - **The value it writes follows the coordinate in a straight line, and a fraction of a point
@@ -184,6 +189,9 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     image has assessment disabled, so `build/live-copy`'s ad-hoc build and the Developer ID release
     both opened from `/tmp` with nothing to answer. A tool compiled there before a `tart stop` was
     gone after the next boot, and `tart exec` answered 125.
+  - **A posted click after a posted ⌘ key can arrive as a ⌘-click.** Seen 2026-12-19: after ⌘I, clicks on a
+    table's rows added to the selection and took rows out of it, which read as a fault in the table. Post from
+    a `CGEventSource(stateID: .privateState)` and set `flags` on every mouse event.
   - **A menu Dirnex opened from the keyboard ignored a posted click on its item.** ⌃T's menu stayed
     up after the click; a posted Down and Return chose the item. Finder's context menu, opened by a
     posted right-click, did take a posted click.
@@ -313,6 +321,8 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
 - **A check in the light appearance needs no change to the system.** Seen 2026-11-09: `open <app> --args
   -NSRequiresAquaSystemAppearance YES` drew the whole app light with the Mac still dark, and
   `-AppleLanguages '(de)'` beside it set the language for that launch.
+  - **There is no such argument for dark.** Seen 2026-12-13 with the Mac light: `-AppleInterfaceStyle Dark`
+    left the app light. A temporary env-gated `NSApp.appearance = NSAppearance(named: .darkAqua)` did it.
 
 - **A `reveal` sent straight after `run operation "file.newTab"` can be lost.** Measured 2026-10-15
   building three tabs for the tab-move check: reveal, new tab, reveal, new tab, reveal came out as
@@ -562,6 +572,14 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   and System Events needs assistive access the shell lacks. A display-scope `left_click_drag` moved
   it, which needs full-screen control and Oleg's approval. To check only that a saved frame comes
   back, quit the app and seed `NSWindow Frame <name>` with `defaults write` instead.
+- **A window of another app lying over the copy's stops every background press, presses by element
+  included, and this session's own window can be the one.** Seen 2026-12-17 on Get Info in
+  `build/live-copy`, with Oleg in a full-screen Space. The first steps worked: the Image tab, and typing
+  into the focused title, the caption and an empty field. Then every click, key and press by element
+  index was refused as belonging to "a different process", and `app_focus` was refused whenever the copy
+  was in front. `CGWindowListCopyWindowInfo` at the window's points named the Claude window above it. A
+  field that holds text but not the focus took no typing either. Read the window order before a run that
+  needs more than the focused field, and plan the rest for Oleg's hands.
 - **A drag out to another app can be driven with full-screen control, one way.** Measured 2026-10-24
   dragging rows from Dirnex into a Finder window: `left_click_drag` from a row to the target ran a
   real drag session, and Finder took the drop and the promise was fulfilled. Pressing the button,
@@ -632,6 +650,12 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   window was in `CGWindowListCopyWindowInfo`, but `app_list_windows` did not list it and an
   `app_screenshot` by its id answered that it was not among the app's windows. Full-screen control
   answered it. Name an export or copy so it lands on nothing, unless the dialog is the subject.
+- **An open panel's files are out of reach of background computer use too.** Seen 2026-12-18 on Get Info's
+  Choose Picture… in `build/live-copy`: the sheet came up at the right folder and its Cancel took a
+  press, but its column view refused a typed letter and an arrow key ("cannot be sent that key while
+  Dirnex is in the background"), and `app_ax_find` found no file row, its walk cut short. A temporary
+  env-gated line handing the method the panel's answer calls a path got the file through, and everything
+  after it ran the shipped path.
 - **A background `app_click` on a row of the inactive pane selects it and leaves the other pane
   active.** Seen 2026-11-08: the click reported `set AXSelected=true` on the right pane's row, and the
   function bar's F5 then copied the *left* pane's cursor row the other way, a server's `#recycle` down
@@ -742,6 +766,12 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   second capture a moment later drew it. The next Find came back with image *and* summary both
   stale — there the async search had simply not landed yet. Either way the first capture said the
   action did nothing; take another before believing it.
+  - **A window under another of the same app at the same frame can capture as the one on top.** Seen
+    2026-12-18 on Get Info in `build/live-copy`, which opens every panel at one spot. Two PDF panels
+    captured as the Dirnex.app panel above them, while each capture's accessibility tree still named
+    its own PDF tab. Earlier, a panel for one PDF captured as the next PDF's panel, and an `app_zoom` of
+    it a minute later drew its own. Check the picture's file name against the tree, and close each panel
+    once read (its Cancel, pressed by element index) so the next one is on top.
 - **computer-use's `app_menu` can refuse a menu item as disabled from a stale validation.** Seen
   2026-10-19 checking Reopen Closed Tab: right after File ▸ Close Tab had filled the closed-tab list,
   pressing the new item by path came back "disabled — it was NOT pressed". A `list` of the same menu

@@ -65,12 +65,6 @@ final class TrashOriginStore {
         persist()
     }
 
-    /// Where the item now at `trashed` came from, for a caller that has only one to ask about.
-    /// `finderRecord` wins wherever there is one — the merge rule lives in the core value.
-    func origin(of trashed: VFSPath, finderRecord: TrashOrigin?) -> TrashOrigin? {
-        records.origin(of: trashed, finderRecord: finderRecord)
-    }
-
     /// Drop records for items that have left the Trash, from the gather that just listed it.
     ///
     /// Scoped to `trashesRead` rather than to every trash there is: a volume that unmounted between

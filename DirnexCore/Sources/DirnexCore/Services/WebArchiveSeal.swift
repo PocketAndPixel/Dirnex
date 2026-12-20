@@ -43,17 +43,12 @@ public enum WebArchiveSeal {
         /// Each synthetic origin, `x-dirnex-archive://o1`, and the origin it stands for, as the
         /// archive first wrote it.
         public let origins: [String: String]
-
-        /// The real URL behind `sealedURL`, or `nil` for a URL that is not one of this archive's —
-        /// for a link the user clicked, which should open where its author pointed it.
-        public func originalURL(for sealedURL: String) -> String? {
-            WebArchiveSeal.originalURL(for: sealedURL, origins: origins)
-        }
     }
 
-    /// ``Sealed/originalURL(for:)`` from the origin table alone, for a caller that keeps the table and
-    /// not the archive: Quick View holds the sealed page as the property list WebKit loads, and
-    /// needs only the table to send a clicked link where its author pointed it (PLAN.md §M39 ▸ Slice 5).
+    /// The real URL behind `sealedURL`, or `nil` for a URL that is not one of the archive's — for a
+    /// link the user clicked, which should open where its author pointed it. It takes
+    /// ``Sealed/origins`` rather than the archive: Quick View holds the sealed page as the property
+    /// list WebKit loads, and needs only the table (PLAN.md §M39 ▸ Slice 5).
     public static func originalURL(for sealedURL: String, origins: [String: String]) -> String? {
         guard let split = splitOrigin(sealedURL),
               split.origin.lowercased().hasPrefix(scheme + "://")

@@ -22,6 +22,32 @@ final class AttributesController: NSViewController {
     /// also where the Sharing tab's working list lives, so Save reads its edits back through it.
     var accessControlTable: AccessControlTableController?
     private var extendedAttributeTable: ExtendedAttributeTableController?
+    /// The Video tab's track list, once its film has been read (``AttributesController+Media``).
+    var mediaTrackTable: MediaTrackTableController?
+    /// The Video tab's editing half, once a Matroska or WebM film has been read
+    /// (``FilmMetadataEditor``). Save writes its edit first (``AttributesController+FilmSave``).
+    var filmEditor: FilmMetadataEditor?
+    /// The Audio tab's other tags, once a file whose tags cannot be changed here has been read
+    /// (``AttributesController+Sound``).
+    var mediaTagTable: MediaTagTableController?
+    /// The Audio tab's rows of tags, once its file has been read: what the tab says, for its tests.
+    var soundFields: [SoundDetailsText.Field]?
+    /// The Image tab's rows, once its file has been read (``AttributesController+Photo``).
+    var photoFields: [PhotoDetailsText.Field]?
+    /// Where the Image tab's Show in Maps goes, once the file has been read and named a place.
+    var mapsURL: URL?
+    /// The PDF tab's rows, once its document has been read (``AttributesController+PDF``).
+    var pdfFields: [PDFDetailsText.Field]?
+    /// The App tab's rows, once its bundle has been read (``AttributesController+App``).
+    var appFields: [AppDetailsText.Field]?
+    /// The Image tab's editing half, once a photo it can change has been read (``PhotoMetadataEditor``). Save
+    /// writes its edit first (``AttributesController+PhotoSave``).
+    var photoEditor: PhotoMetadataEditor?
+    /// The Audio tab's editing half, once a FLAC, MP3 or M4A song has been read (``SoundMetadataEditor``).
+    /// Save writes its edit first (``AttributesController+SoundSave``).
+    var soundEditor: SoundMetadataEditor?
+    /// The Audio tab's cover, once a song that can be changed has been read (``SoundCoverEditor``).
+    var soundCover: SoundCoverEditor?
 
     /// The ACL as the Sharing tab currently has it, or what was read when that tab built no editor.
     var workingAccessControlList: AccessControlList {
@@ -57,12 +83,24 @@ final class AttributesController: NSViewController {
     /// control-liveness site reads as "is editing offered" rather than hard-coding `true`.
     let canEdit: Bool
 
+    /// Whether the sheet opens on its Video, Audio, Image or PDF tab rather than on General: Quick View's
+    /// Metadata tab asks for it, from its Edit link (PLAN.md §M46 ▸ Slice 12). An item with no such tab
+    /// opens on General.
+    var opensOnDetailsTab = false
+
     /// Journal a committed change so ⌘Z reverses it — set by the pane to its window's undo surface.
     var recordUndo: ((UndoRecord) -> Void)?
     /// Hand a recursive apply to the window's operation queue — set by the pane. A tree walk is not
     /// the sheet's to run: it can cover a hundred thousand items and needs the determinate bar,
     /// pause and cancel a copy gets, so the sheet only ever describes the job.
     var enqueueRecursive: ((AttributeApplyJob, [FileEntry]) -> Void)?
+    /// Hand a film rewrite to the window's operation queue — set by the pane. Writing a film again
+    /// whole takes minutes over a share, and the sheet is app-modal (PLAN.md §M46 ▸ Slice 4).
+    var enqueueFilmRewrite: ((MatroskaRewriteJob, FileEntry) -> Void)?
+    /// Where a photo's or a song's old bytes are kept for ⌘Z — set by the pane to the app's undo store.
+    /// Unset, a photo's save, and a song's too large to journal, cannot be undone, which keeps a test away
+    /// from the developer's own store (``ArchiveUndoStorage/Request``).
+    var metadataUndoCopy: (@Sendable () -> ComparedFileSave.UndoCopy?)?
 
     /// The footer's "Apply to enclosed items" control, present only for a directory — there is
     /// nothing enclosed in a file. Retained for the sheet's lifetime; `NSControl.target` is weak.
@@ -281,6 +319,12 @@ private extension AttributesController {
             view: extended.makeView(width: Self.contentWidth)
         )
 
+        // Last, so the four every item has keep ⌘1 to ⌘4.
+        addDetailsTab()
+        if opensOnDetailsTab, tabView.numberOfTabViewItems > Self.everyItemsTabs {
+            tabView.selectLastTabViewItem(nil)
+        }
+
         tabView.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             tabView.widthAnchor.constraint(equalToConstant: Self.contentWidth),
@@ -290,6 +334,55 @@ private extension AttributesController {
         ])
         return tabView
     }
+
+    /// The tab with what the file says of itself, for the kinds of file that get one: a film, a song, a
+    /// picture, a PDF or an app. At most one, after the four every item has.
+    func addDetailsTab() {
+        if offersFilmTab {
+            addTab(
+                title: String(
+                    localized: "Video",
+                    comment: "Get Info: the tab with a film's tracks, and the kind of a picture track in its table."
+                ),
+                view: makeFilmTab()
+            )
+        } else if offersSoundTab {
+            addTab(
+                title: String(
+                    localized: "Audio",
+                    comment: "Get Info: the tab with a song's tags, and the kind of a sound track in a film's table."
+                ),
+                view: makeSoundTab()
+            )
+        } else if offersPhotoTab {
+            addTab(
+                title: String(
+                    localized: "Image",
+                    comment: "Get Info: the tab with a photo's size, camera, date, place and description."
+                ),
+                view: makePhotoTab()
+            )
+        } else if offersPDFTab {
+            addTab(
+                title: String(
+                    localized: "PDF",
+                    comment: "Get Info: the tab with a PDF's pages, words and security."
+                ),
+                view: makePDFTab()
+            )
+        } else if offersAppTab {
+            addTab(
+                title: String(
+                    localized: "App",
+                    comment: "Get Info: the tab with an app's version, processors, requirements and signature."
+                ),
+                view: makeAppTab()
+            )
+        }
+    }
+
+    /// General, Permissions, Sharing and Attributes: the tabs before the one with the file's own details.
+    static let everyItemsTabs = 4
 
     func addTab(title: String, view: NSView) {
         let item = NSTabViewItem()

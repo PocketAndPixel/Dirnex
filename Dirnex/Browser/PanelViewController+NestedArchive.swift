@@ -10,23 +10,16 @@ import DirnexCore
 /// show the full chain.
 ///
 /// A nested mount is the extracted temp copy, so writing to it wouldn't reach the enclosing
-/// archive; `isNestedArchive` keeps it read-only this pass (writing back through nesting is a
+/// archive; `isWritableArchive` keeps it read-only this pass (writing back through nesting is a
 /// later item), matching how the app grays out unsupported ops (§M5 "capability degradation").
 ///
 /// **An archive on a *server* is the same shape and shares the same registry** (PLAN.md §M24
 /// Slice 6, at the bottom of this file): its mount is a temp copy of the whole file, so walking up
 /// has to reach the server rather than the extraction, and writing to it would land in a temp file
-/// rather than in the archive the user is looking at. `isNestedArchive` reads `true` for it and
-/// means what it has always meant — *this mount's bytes are a copy of something that lives
-/// elsewhere* — which is why widening it was the fix rather than a second gate beside it.
+/// rather than in the archive the user is looking at. The registry names it a mount, and that means
+/// what it has always meant — *this mount's bytes are a copy of something that lives elsewhere* —
+/// which is why widening it was the fix rather than a second gate beside it.
 extension PanelViewController {
-    /// The archive pane is browsing a nested mount (an archive-inside-an-archive extracted to
-    /// temp), not a real on-disk archive — the gate that keeps its contents read-only.
-    var isNestedArchive: Bool {
-        guard let archivePath = panel.path.backend.archivePath else { return false }
-        return host?.nestedArchiveRegistry.isNestedMount(archivePath) ?? false
-    }
-
     /// A browsed archive that accepts writes — the gate for delete (F8), add-into (F5/F6), and
     /// paste-into. True for a top-level archive; false for a nested mount and for a self-extractor
     /// (``archiveAcceptsWrites(atOnDiskPath:)``). Distinct from the read-only `isArchive`, which
@@ -152,7 +145,7 @@ extension PanelViewController {
 /// is, so it reuses the registry above rather than growing a second one. Three things fall out of
 /// that and all three are what is wanted: walking up at the archive root goes back to the *server's*
 /// directory rather than to the extraction, the breadcrumb chain names the server, and the mount is
-/// **read-only** — `isNestedArchive` is the gate F8, F5-into and paste already draw, and a write to
+/// **read-only** — `isWritableArchive` is the gate F8, F5-into and paste already draw, and a write to
 /// this copy would land in a temp file rather than in the archive on the server. Writing into one is
 /// repack-then-upload, which the pack half of this slice makes reachable and which is its own pass.
 extension PanelViewController {

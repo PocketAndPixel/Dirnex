@@ -71,14 +71,6 @@ public struct ComparedText: Sendable {
         return Int64(size)
     }
 
-    /// Read and decode a whole local file. Blocking; call it off the main thread.
-    public static func read(
-        contentsOf url: URL,
-        byteLimit: Int64 = ByteComparator.prescanByteLimit
-    ) throws(Failure) -> ComparedText {
-        try decode(contents(of: url, byteLimit: byteLimit))
-    }
-
     /// A whole local file's bytes, refused past `byteLimit`. Blocking.
     static func contents(of url: URL, byteLimit: Int64) throws(Failure) -> Data {
         guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else {

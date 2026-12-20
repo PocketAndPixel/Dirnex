@@ -145,10 +145,31 @@ extension PanelViewController {
 
     // MARK: - Single item
 
-    private func showSingleAttributes(_ entry: FileEntry) {
+    /// The row under the cursor when Get Info has a Video, Audio, Image or PDF tab for it: a file on this
+    /// Mac whose bytes are here, of a name a reader knows. What Quick View's Metadata tab links to (PLAN.md
+    /// §M46 ▸ Slice 12), which reads a server's file or an archive's member from a copy, and follows a link,
+    /// where Get Info would describe the server's row, the member or the link itself. A `.gpr` is read for
+    /// its first four bytes, as Get Info reads it (PLAN.md §M46 ▸ Slice 13).
+    var quickViewDetailsEntry: FileEntry? {
+        guard !cursorOnParentRow, let entry = panel.currentEntry, entry.kind == .file,
+              entry.path.backend == .local, !entry.isDataless, entry.nameMatchesPath,
+              FileDetailsKind.of(fileAt: URL(fileURLWithPath: entry.path.path)) != nil
+        else { return nil }
+        return entry
+    }
+
+    /// Get Info on the cursor's file, open on the tab with its details: the Metadata tab's link. The
+    /// cursor's file whatever is marked, since that is the file Quick View is showing.
+    func showDetailsAttributes() {
+        guard let entry = quickViewDetailsEntry else { return }
+        showSingleAttributes(entry, opensOnDetailsTab: true)
+    }
+
+    private func showSingleAttributes(_ entry: FileEntry, opensOnDetailsTab: Bool = false) {
         do {
             let snapshot = try AttributesSnapshot.read(entry)
             let controller = AttributesController(snapshot: snapshot)
+            controller.opensOnDetailsTab = opensOnDetailsTab
             // Two hooks the controller needs but should not own: journaling a commit is the window's
             // job (⌘Z spans both panes), and re-listing after one lands is this pane's.
             controller.recordUndo = { [weak self] record in
@@ -158,10 +179,29 @@ extension PanelViewController {
             controller.enqueueRecursive = { [weak self] job, sources in
                 self?.enqueueRecursiveAttributes(job, sources: sources)
             }
+            controller.enqueueFilmRewrite = { [weak self] job, film in
+                self?.enqueueFilmRewrite(job, film: film)
+            }
+            controller.metadataUndoCopy = { ArchiveUndoStorage.request().undoCopy }
             presentAsMovableWindow(controller)
         } catch {
             presentUnreadable(named: entry.name, error: error)
         }
+    }
+
+    /// Hand a film rewrite Get Info's Save asked for to the window's queue (PLAN.md §M46 ▸ Slice 4).
+    /// The film's folder is the job's destination, which the queue reads only for the volume.
+    private func enqueueFilmRewrite(_ job: MatroskaRewriteJob, film: FileEntry) {
+        host?.enqueue(
+            FileOperation(
+                kind: .matroskaRewrite(job),
+                sources: [film],
+                destinationDirectory: film.path.parent ?? panel.path
+            ),
+            conflictPolicy: .fail,
+            resolveConflict: nil,
+            onError: nil
+        )
     }
 
     /// One spelling of the failure for both callers, so the catalog has one key and one comment.
@@ -204,7 +244,27 @@ extension PanelViewController {
         controller.enqueueRecursive = { [weak self] job, sources in
             self?.enqueueRecursiveAttributes(job, sources: sources)
         }
+        controller.enqueueMetadataBatch = { [weak self] job, files in
+            self?.enqueueMetadataBatch(job, files: files)
+        }
         presentAsMovableWindow(controller)
+    }
+
+    /// Hand the multi-selection sheet's batch of photos and songs to the window's queue (PLAN.md §M46 ▸
+    /// Slice 8). The first file's folder is the job's destination, which the queue reads only for the
+    /// volume.
+    private func enqueueMetadataBatch(_ job: MetadataBatchJob, files: [FileEntry]) {
+        guard let first = files.first else { return }
+        host?.enqueue(
+            FileOperation(
+                kind: .metadataBatch(job),
+                sources: files,
+                destinationDirectory: first.path.parent ?? panel.path
+            ),
+            conflictPolicy: .fail,
+            resolveConflict: nil,
+            onError: nil
+        )
     }
 
     // MARK: - Recursive apply
