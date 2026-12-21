@@ -12,10 +12,10 @@ import AppKit
 /// status letters and sync badges are *information* rather than decoration — recoloring them would
 /// be letting the user rename the alphabet.
 struct PanelPalette: Equatable {
-    /// Overrides `.controlAccentColor` at the path bar's current crumb, the active tab chip and the
-    /// titlebar update indicator. Framed in Settings as an override rather than as a setting of its
-    /// own, because macOS already ships this control (System Settings ▸ Appearance ▸ Accent) and
-    /// `.controlAccentColor` already follows it.
+    /// Overrides `.controlAccentColor` at the path bar's current crumb, the active tab chip, the
+    /// sidebar icons of the rows the user added and the titlebar update indicator. Framed in Settings
+    /// as an override rather than as a setting of its own, because macOS already ships this control
+    /// (System Settings ▸ Appearance ▸ Accent) and `.controlAccentColor` already follows it.
     var accent: NSColor?
 
     /// The cursor row's background, or `nil` to leave the drawing to AppKit.
