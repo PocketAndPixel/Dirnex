@@ -255,7 +255,12 @@ final class PanelTab {
     /// trail right below it (`displayName` is the shared answer, and the load-failure sheet's too).
     var title: String {
         if let customTitle, !customTitle.isEmpty { return customTitle }
-        if panel.path.isRoot, panel.path.backend == .local { return "Macintosh HD" }
-        return panel.path.displayName
+        return Self.placeName(for: panel.path)
+    }
+
+    /// What a tab showing `path` is called, for a place the pane is still opening too.
+    static func placeName(for path: VFSPath) -> String {
+        if path.isRoot, path.backend == .local { return "Macintosh HD" }
+        return path.displayName
     }
 }

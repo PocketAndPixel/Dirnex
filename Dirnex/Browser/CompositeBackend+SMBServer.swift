@@ -16,8 +16,9 @@ struct SMBServerConnection {
 /// ceiling's sake (docs/NOTES.md ▸ Lint ceilings and file splitting). The storage is in the main file,
 /// since an extension cannot hold any.
 extension CompositeBackend {
-    /// Establish (or replace) the connection listing `server`'s shares. Nothing is asked of the server
-    /// here: the caller has already listed it once, to learn whether the account is let in.
+    /// Establish (or replace) the connection listing `server`'s shares, for a tab coming back. Nothing
+    /// is asked of the server here: the tab's own listing is the first to ask. A connect that has
+    /// already listed it registers its own backend, with that list in it.
     @discardableResult
     func connectSMBServer(server: SMBLocation, password: String?) -> SMBServerBackend {
         let enumerator = SMBShareEnumerator(server: server.server, password: password)

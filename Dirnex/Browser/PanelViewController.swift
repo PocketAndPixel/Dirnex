@@ -53,6 +53,12 @@ final class PanelViewController: NSViewController {
     // Internal so `PanelViewController+Chrome` can update them from its own file.
     let pathBar = PathBarView()
     let statusLabel = NSTextField(labelWithString: "")
+    /// Beside the status line while something slow is opening (`PanelViewController+Opening`).
+    let openingSpinner = NSProgressIndicator()
+    /// Keeps a long status line clear of the spinner, active only while it shows.
+    var openingSpinnerRoom: NSLayoutConstraint?
+    /// What this pane is opening and not yet showing, or `nil`. Driven by `+Opening`.
+    var pendingOpening: PaneOpening?
     // The tab strip above the path bar; hidden until the pane has more than one tab.
     let tabBar = TabBarView()
     /// The gap above the 24 pt tab strip, which centers it in the window's 32 pt title bar.
@@ -95,7 +101,11 @@ final class PanelViewController: NSViewController {
     /// Bumped on every navigation so a slow listing that resolves after the user has
     /// already moved on is discarded instead of clobbering the current directory.
     /// Internal so `PanelViewController+Tabs` can discard a stale load on tab switch.
-    var loadToken = 0
+    /// A load discarded this way is no longer being opened, so its notice goes too.
+    var loadToken = 0 {
+        didSet { abandonOpening() }
+    }
+
     /// Space-on-dir walks in flight over a **billed** backend, by the folder each is measuring —
     /// the handles `cancelUnwatchedDirectorySizeWalks` cancels when this pane stops looking
     /// (PLAN.md §M21 Slice 11). A local walk is deliberately absent: it is fire-and-forget by
@@ -241,6 +251,7 @@ final class PanelViewController: NSViewController {
         container.fileTable = tableView
         stack.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(stack)
+        installOpeningSpinner(in: container)
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: container.topAnchor),
             stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),

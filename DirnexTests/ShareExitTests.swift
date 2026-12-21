@@ -119,6 +119,49 @@ struct ShareExitTests {
         #expect(enumerator.calls == 1)
     }
 
+    @Test("connecting to a server asks it for its shares once, and only a refresh asks again")
+    func connectListsTheServerOnce() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ShareConnect-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pane = PanelViewController(
+            backend: CompositeBackend(local: LocalBackend()),
+            restoration: nil,
+            defaultPath: .local(folder.path),
+            restorationKey: nil
+        )
+        pane.loadViewIfNeeded()
+        defer { pane.watcher = nil }
+        try await settleUntil { pane.tabs[0].hasLoaded }
+
+        // A guest, so the connect has no password to file in the Keychain.
+        let guest = SMBLocation(host: "nas")
+        let root = VFSPath(backend: .smbServer(guest), path: "/")
+        let enumerator = CountingShareEnumerator([SMBShare(name: "home"), SMBShare(name: "media")])
+        let attempt = await pane.connectSMBServer(
+            PanelViewController.SMBConnectRequest(
+                location: guest,
+                password: nil,
+                saveName: nil,
+                activityName: nil
+            ),
+            focus: VFSPath(backend: .smbServer(guest), path: "/media"),
+            enumerator: enumerator
+        )
+        guard case .succeeded = attempt else {
+            Issue.record("the connect did not succeed")
+            return
+        }
+        try await settleUntil { pane.panel.path == root && pane.tabs[0].hasLoaded }
+        #expect(pane.panel.displayedEntries.map(\.name) == ["home", "media"])
+        #expect(pane.panel.currentEntry?.name == "media")
+        #expect(enumerator.calls == 1)
+
+        #expect(try pane.backend.listDirectory(at: root).count == 2)
+        #expect(enumerator.calls == 2)
+    }
+
     @Test("a folder no share is mounted at still goes up to its parent")
     func plainFolderGoesToItsParent() async {
         await Self.withMountTable([]) {

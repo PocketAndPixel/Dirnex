@@ -287,14 +287,21 @@ extension PanelViewController {
     /// and a failure surfaces the standard error alert.
     ///
     /// `focusing` is `false` for a bucket opened here from the other pane with Cmd+Return, whose
-    /// focus stays where the user pressed it.
+    /// focus stays where the user pressed it. `opening` is what the status line says is being opened
+    /// meanwhile, when that is not the host: a share or a bucket by its own name.
     func runConnect(
         host: String,
+        opening name: String? = nil,
         focusing: Bool = true,
         _ attempt: @escaping () async -> ConnectServerPrompt.Attempt
     ) {
+        let opening = beginOpening(name ?? host)
         Task {
-            if case let .failed(message) = await attempt() {
+            let outcome = await attempt()
+            // A connect that landed has handed the line to its own navigation by now, and this ends
+            // nothing. Before the alert, which would otherwise sit over a line still saying "Opening".
+            endOpening(opening)
+            if case let .failed(message) = outcome {
                 presentOperationFailure(message: connectFailureTitle(host), detail: message)
             } else if focusing {
                 focusTable()
