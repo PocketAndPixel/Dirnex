@@ -74,7 +74,7 @@ extension PanelViewController {
         recordHistory: Bool,
         unasked: Bool
     ) {
-        loadToken += 1
+        let opening = beginLoad(of: path)
         let token = loadToken
         let tab = tabs[activeTabIndex]
         let awaited = tab.awaitedShare
@@ -105,6 +105,7 @@ extension PanelViewController {
             } catch {
                 let detail = await shareMountFailure(error, mounting: share, password: password)
                 guard token == loadToken, tabs[activeTabIndex] === tab else { return }
+                endOpening(opening)
                 standDown(tab, reason: .listingFailed(detail))
                 if !unasked {
                     presentOperationFailure(message: connectFailureTitle(share.host), detail: detail)

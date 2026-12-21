@@ -26,6 +26,10 @@ extension PanelViewController {
         // caller (PLAN.md §M21 Slice 11). Harmless on the first activation, when nothing is in
         // flight.
         cancelUnwatchedDirectorySizeWalks()
+        // So is a listing the tab being left was still waiting for. A tab on this disk re-lists below
+        // and dropped it that way, but an archive, a server or a results tab re-lists nothing, and
+        // the late rows landed on it, under the wrong path.
+        loadToken += 1
         applyColumnLayout(for: tabs[activeTabIndex])
         refreshTabBar()
         if tabs[activeTabIndex].hasLoaded {

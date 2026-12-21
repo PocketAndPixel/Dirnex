@@ -4315,6 +4315,13 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   - The dialog's answer was to never be indeterminate, as the queue bar never was, and let "Preparing…"
     say it in words. A test pins `isIndeterminate` false in every phase, which is the rule; the layer
     walk is the instrument for the symptom.
+- **A spinner stacked with the pane's status line shrank the line to the spinner's height.** Measured
+  2026-12-21: a horizontal `NSStackView` of a mini spinner (10 pt) and the 14 pt label, put where the
+  label had been in the pane's vertical stack, came out 10 pt high and as wide as the pane, over its
+  insets, so the file list above grew by 4 pt whenever the spinner showed. The row had the required
+  vertical hugging the label has on its own. The spinner is now pinned to the label from outside the
+  stack (`PanelViewController+Opening`), and the label is laid out as it was without one. A test compares
+  the list's frame with the spinner on and off.
 
 ### File-system events (FSEvents)
 
@@ -6874,6 +6881,8 @@ do not share a resolver, and neither half of that is obvious from either call si
     `HasPassword`. `IsHidden` and `PrinterShare` are in the header and did not appear, and no `IPC$`
     came back. Release both references after a call, the instance's and the one `QueryInterface`
     added (through the table's own `Release`): three sessions in one process ran clean.
+    Connecting is itself a listing, so the connect hands its list to the pane's first one
+    (`SMBShareAnswer`, 2026-12-21) rather than paying for a second session.
   - **`smbutil` is not the way to do it in the product**, for the reason this file gives for
     `curl -u`: its only credential route is `//user:pass@host`, i.e. `argv`, readable by any `ps`.
     It is fine as a probe, where one more trap costs a wrong diagnosis: an **unescaped `@` in the

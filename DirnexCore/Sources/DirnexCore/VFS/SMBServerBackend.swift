@@ -10,17 +10,36 @@ import Foundation
 /// create, rename or delete a share, and nothing can be copied into a list of them.
 ///
 /// Each listing is one session to the server, opened and closed by the ``SMBShareEnumerating`` it is
-/// given, about a second on a LAN by NetBIOS name and more by a `.local` one (PLAN.md §M35).
+/// given, about a second on a LAN by NetBIOS name and more by a `.local` one (PLAN.md §M35). The
+/// first is the exception when the connect hands over the list it already has (``SMBShareAnswer``).
 public struct SMBServerBackend: ConnectionScopedBackend {
     /// The server whose shares this lists, with no share named.
     public let server: SMBLocation
     let enumerator: any SMBShareEnumerating
+    /// What the connect was answered, until the first listing spends it.
+    private let answer: SMBShareAnswer?
 
-    /// - Parameter server: the server to list. A share in it is dropped, since the list is the
-    ///   server's whichever share a location happened to name.
-    public init(server: SMBLocation, enumerator: any SMBShareEnumerating) {
+    /// - Parameters:
+    ///   - server: the server to list. A share in it is dropped, since the list is the server's
+    ///     whichever share a location happened to name.
+    ///   - answered: the shares `enumerator` has just listed, when connecting was how the account was
+    ///     checked. The next listing is answered with them and costs no session.
+    public init(
+        server: SMBLocation,
+        enumerator: any SMBShareEnumerating,
+        answered: [SMBShare]? = nil
+    ) {
+        self.init(
+            server: server,
+            enumerator: enumerator,
+            answer: answered.map { SMBShareAnswer($0) }
+        )
+    }
+
+    init(server: SMBLocation, enumerator: any SMBShareEnumerating, answer: SMBShareAnswer?) {
         self.server = server.server
         self.enumerator = enumerator
+        self.answer = answer
     }
 
     public var id: VFSBackendID { .smbServer(server) }
@@ -42,7 +61,7 @@ public struct SMBServerBackend: ConnectionScopedBackend {
     public func listDirectory(at path: VFSPath) throws -> [FileEntry] {
         try requireOwnBackend(path)
         guard path.isRoot else { throw VFSError.notFound(path) }
-        return try mapping(path) { try enumerator.shares() }.map { share in
+        return try mapping(path) { try answer?.take() ?? enumerator.shares() }.map { share in
             shareEntry(share, at: VFSPath(backend: path.backend, path: "/\(share.name)"))
         }
     }

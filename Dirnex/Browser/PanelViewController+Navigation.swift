@@ -308,7 +308,7 @@ extension PanelViewController {
             settleRefusedWalk()
             return
         }
-        loadToken += 1
+        let opening = beginLoad(of: path)
         // Whatever this pane was paying a server to measure, it has stopped looking at. A local
         // walk is untracked and deliberately survives — see `PanelViewController+Sizing`.
         cancelUnwatchedDirectorySizeWalks()
@@ -351,6 +351,7 @@ extension PanelViewController {
                     showHidden: AppPreferences.shared.showHidden
                 )
                 guard token == loadToken else { return }
+                endOpening(opening)
                 // Before the folder on screen is replaced: where the pane was in it, for ⌘[ back.
                 rememberSpot(leaving: departed, inTab: tabIndex)
                 panel.setModel(model)
@@ -407,6 +408,7 @@ extension PanelViewController {
                 host?.panelDidNavigate(self)
             } catch {
                 guard token == loadToken else { return }
+                endOpening(opening)
                 // A walk along the trail settles first: a folder that is gone is skipped silently.
                 if settleFailedWalk(after: error, inTab: tabIndex) { return }
                 // An unasked load is a restore, and a restore has nobody waiting for its answer —

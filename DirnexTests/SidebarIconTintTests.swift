@@ -43,8 +43,21 @@ struct SidebarIconTintTests {
     func userRows() throws {
         for place in [pin, search, vault, server] {
             let tint = try cell(for: .place(place)).imageView?.contentTintColor
-            #expect(tint == .controlAccentColor, "\(place)")
+            #expect(tint == AppPreferences.shared.palette.resolvedAccent, "\(place)")
         }
+    }
+
+    /// The accent is the one set in Settings, not only the system's. Set on the cell rather than in the
+    /// preferences, which are the developer's own.
+    @Test("an accent of the user's own colors the rows they added and no other")
+    func customAccent() throws {
+        let added = try cell(for: .place(pin))
+        added.accent = .systemYellow
+        #expect(added.imageView?.contentTintColor == .systemYellow)
+
+        let builtIn = try cell(for: .place(.recents))
+        builtIn.accent = .systemYellow
+        #expect(builtIn.imageView?.contentTintColor == .systemGray)
     }
 
     @Test("a built-in row draws its icon in gray")
@@ -82,7 +95,7 @@ struct SidebarIconTintTests {
         let row = SidebarRowView()
         row.isSelected = true
         row.addSubview(cell)
-        #expect(cell.imageView?.contentTintColor == .controlAccentColor)
+        #expect(cell.imageView?.contentTintColor == AppPreferences.shared.palette.resolvedAccent)
     }
 
     /// The user's own cursor color is painted into the glyph, so there is no tint to add to it.

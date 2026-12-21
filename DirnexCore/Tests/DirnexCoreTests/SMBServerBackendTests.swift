@@ -125,6 +125,48 @@ struct SMBServerBackendTests {
         #expect(try backend.stat(at: home).comment == "Home directory of dirnex-test")
     }
 
+    @Test("the list a connect was answered with is the first listing, and the next one asks")
+    func firstListingSpendsTheConnectsAnswer() throws {
+        let enumerator = FakeSMBShareEnumerator(shares: [SMBShare(name: "home")])
+        let backend = SMBServerBackend(
+            server: Self.server,
+            enumerator: enumerator,
+            answered: [SMBShare(name: "media", comment: "Films")]
+        )
+        // The composite hands out copies of the backend, and they spend one answer between them.
+        let copy = backend
+
+        let first = try backend.listDirectory(at: Self.root())
+        #expect(first.map(\.name) == ["media"])
+        #expect(first.map(\.comment) == ["Films"])
+        #expect(enumerator.calls == 0)
+
+        #expect(try copy.listDirectory(at: Self.root()).map(\.name) == ["home"])
+        #expect(enumerator.calls == 1)
+    }
+
+    @Test("a server that offered no shares is answered from the connect too")
+    func emptyAnswerIsAnAnswer() throws {
+        let enumerator = FakeSMBShareEnumerator(shares: [SMBShare(name: "home")])
+        let backend = SMBServerBackend(server: Self.server, enumerator: enumerator, answered: [])
+
+        #expect(try backend.listDirectory(at: Self.root()).isEmpty)
+        #expect(enumerator.calls == 0)
+    }
+
+    @Test("an answer nobody listed in time is dropped, and the server is asked")
+    func staleAnswerIsNotUsed() throws {
+        let enumerator = FakeSMBShareEnumerator(shares: [SMBShare(name: "home")])
+        let backend = SMBServerBackend(
+            server: Self.server,
+            enumerator: enumerator,
+            answer: SMBShareAnswer([SMBShare(name: "media")], freshFor: .zero)
+        )
+
+        #expect(try backend.listDirectory(at: Self.root()).map(\.name) == ["home"])
+        #expect(enumerator.calls == 1)
+    }
+
     @Test("a share's own path is not listed here, and asks the server nothing")
     func deeperPathIsNotFound() {
         let enumerator = FakeSMBShareEnumerator(shares: [SMBShare(name: "media")])

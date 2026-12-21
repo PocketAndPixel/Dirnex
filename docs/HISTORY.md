@@ -27597,6 +27597,68 @@ Nothing the app does changed.
   The 26 skipped need a real S3 account or an SFTP password sign-in. Nextcloud and Kerberos did not run,
   since Docker was not running.
 
+**2026-12-21: the sidebar's icons take the accent set in Settings** (asked by Oleg, after the close; app).
+The icons of the rows the user added have been in the accent since 2026-12-13 (after §M45), but in macOS's
+own, so a color picked in Settings ▸ Panels reached the tab and the path bar and left them blue.
+
+- **The rows the user added only**, as Oleg confirmed: saved searches, pinned folders, vaults and servers. The
+  built-in ones stay gray, and with a cursor color set the selected row's icon still takes that instead.
+- The sidebar hands each cell `PanelPalette.resolvedAccent` (`SidebarCellView.accent`), and the rebuild it
+  already did on `paletteDidChange` repaints them at once.
+- **Tests:** one new in `SidebarIconTintTests`, and two there now expect the user's accent. **Negative controls:**
+  two faults, one at a time, each failed a test. The one where the sidebar never hands the accent over fails
+  only on a Mac with an accent set in Dirnex, since without one the two colors are the same.
+- **Live, in `build/live-copy`:** a row of each kind with a cyan accent, a pinned folder selected, and Use System
+  Colors turning them blue at once, in dark. **Not seen:** light, and macOS 14 to 26. The copy ran with
+  `CFFIXED_USER_HOME` at a scratch folder and its fixture as launch arguments, so its Application Support was
+  its own, and no access prompt was logged.
+- **Checks:** `swift test` passed (6 896), and `xcodebuild test` passed whole (3 110, one known issue). Both
+  linters are clean, and the defaults domain was unchanged by content afterwards.
+
+**2026-12-21: the status line says what a pane is opening** (asked by Oleg, after the close; app). A zip of a
+gigabyte or two on a share, and `..` from a share to its server's list, took seconds in which nothing on screen
+said the key had been heard. The pane keeps the folder it is leaving until the new listing arrives, so the only
+sign of a slow open was that nothing happened.
+
+- **A spinner and "Opening Photos.zip…"** take the item count's place once a load has run 0.3 s, and go when it
+  lands, fails or is abandoned (`PanelViewController+Opening`). A local folder lists well inside the delay, so
+  walking a disk never flickers the line. The sentence is F4's, already in all fourteen languages.
+- **Covered:** every `navigate`, so local and remote folders, archives and a tab's first listing; the connects run
+  from outside the sheet (`runConnect`), so `..` out of a share or a bucket, Return on one, a sidebar server and a
+  pinned share; a restored tab mounting its share; and the extraction before a nested archive opens. **Not
+  covered:** Recents, the Trash, iCloud Drive and searches, which land through `installResults`; a folder expanded
+  in a tree; and an archive on a server, whose download has the queue bar.
+- **It is tied to `loadToken`:** whatever abandons a load bumps the token, and that takes the notice down. A
+  connect that lands navigates from inside its own wait, and the notice carries over without a gap.
+- **A bug found on the way, older than this:** a slow listing landed in the wrong tab when the user had switched to
+  an archive, server or results tab meanwhile. Those re-list nothing when shown, so nothing dropped the load, and
+  its rows replaced theirs. `activateTab` now bumps the token for every tab.
+- **Tests:** seven new in `PaneOpeningNoticeTests`. The tab-switch one failed before its fix. **Negative controls:**
+  four faults, one at a time, each failed the test meant for it.
+- **Live, in `build/live-copy`,** driven by a temporary probe since Oleg was in a full-screen Space: a zip of
+  400 000 files gave the notice 0.34 s after the open, with the file list's frame the same before, during and
+  after. A saved SFTP server that accepts and never answers gave it for the connect, leaving for another folder
+  dropped it, and a connect that failed cleared it with the alert up. **Not seen:** `..` out of a real SMB share,
+  which needs the NAS and its Keychain password; the light appearance; a language other than English.
+- **Checks:** `swift test` passed (6 896), and `xcodebuild test` passed whole with the live servers up (3 117, one
+  known issue; the 26 skipped need a real S3 account or an SFTP password sign-in). Both linters are clean.
+
+**2026-12-21: a server is asked for its shares once when connecting** (Oleg's yes to the entry above's leftover;
+core and app). A connect lists the server to learn whether the account is let in, and then the pane's own listing
+asked again, so the first `..` out of a share cost two sessions where one had the answer.
+
+- **The connect's list is handed over with the connection.** `SMBServerBackend(server:enumerator:answered:)` holds
+  it in an `SMBShareAnswer`, and the first listing takes it instead of asking. It answers once, so a refresh always
+  reaches the server, and for five seconds, so a pane that moved on before it listed does not come back to an old
+  list. A restored tab connects without listing, so its first listing still asks.
+- **Tests:** three in the core and one that runs the pane's real connect with a counting enumerator, one session
+  for connect and landing together, then a second for the next listing. **Negative controls:** not handing the list
+  over, never spending it, and dropping the time limit each failed the test meant for it.
+- **Not seen:** the time saved on the NAS, which needs its Keychain password. By the figures in docs/NOTES.md ▸ SMB
+  a session is about 2.3 s by the bare name and over 8 s by `.local`.
+- **Checks:** `swift test` passed (6 899), and `xcodebuild test` passed whole with the live servers up (3 118, one
+  known issue). Both linters are clean.
+
 ### After M19 — the follow-on log (2026-08-07 → 2026-09-21)
 
 Ninety-one dated passes that landed outside a milestone of their own, between M18's close on

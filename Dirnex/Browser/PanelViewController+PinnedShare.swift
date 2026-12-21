@@ -52,7 +52,7 @@ extension PanelViewController {
         guard let host = shares.first?.host, !SidebarRowActivity.shared.isWorking(row) else { return }
         SidebarRowActivity.shared.begin(row)
         let token = loadToken
-        runConnect(host: host) { [self] in
+        runConnect(host: host, opening: entry.name) { [self] in
             defer { SidebarRowActivity.shared.end(row) }
             let result = await mountPinnedShare(entry, from: shares)
             guard token == loadToken else { return .succeeded } // the pane moved on while we mounted

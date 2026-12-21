@@ -8,7 +8,7 @@ extension PanelViewController {
     func updateChrome() {
         pathBar.setPath(panel.path, archiveAncestry: archiveBreadcrumbAncestry())
         pathBar.setBranch(gitSnapshot?.branch)
-        statusLabel.stringValue = statusText()
+        updateStatusLine()
         // The cursor may have moved, and in a tree it carries the active indent guide with it. A
         // no-op in list mode and whenever the guide has not actually changed.
         updateTreeGuides()
@@ -81,10 +81,12 @@ extension PanelViewController {
     /// short enough that it never reads as the pane's permanent state.
     private static let transientStatusDuration: TimeInterval = 4
 
-    /// The status line: a transient message when one is showing, else a selection summary when
-    /// anything is marked, otherwise the item count, prefixed with the active type-to-filter. The
-    /// synthetic `..` row is never counted — it isn't part of `panel`.
-    private func statusText() -> String {
+    /// The status line: what is being opened while that takes a while (`+Opening`), a transient
+    /// message when one is showing, else a selection summary when anything is marked, otherwise the
+    /// item count, prefixed with the active type-to-filter. The synthetic `..` row is never counted —
+    /// it isn't part of `panel`.
+    func statusText() -> String {
+        if let openingStatus { return openingStatus }
         if let transientStatus { return transientStatus }
         // A restored tab that could not be brought back has nothing to count and an alert would be
         // wrong (nobody asked for the load), so its reason holds the line until it lists — which is

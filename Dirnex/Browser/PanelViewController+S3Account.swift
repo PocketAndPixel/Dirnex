@@ -144,7 +144,13 @@ extension PanelViewController {
             return
         }
         request.inNewTab = inNewTab
-        runConnect(host: account.host, focusing: focusing) { [self] in await connectS3(request) }
+        runConnect(
+            host: account.host,
+            opening: path.lastComponent,
+            focusing: focusing
+        ) { [self] in
+            await connectS3(request)
+        }
     }
 
     /// The connect attempt one bucket row stands for — built once and shared, because Enter and a

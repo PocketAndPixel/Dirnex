@@ -7,8 +7,8 @@ import DirnexCore
 /// Four gestures, and each one crosses between backends rather than walking a path:
 ///
 /// - *Connect with no share* lists the server once, to learn whether the account is let in, then
-///   registers an `SMBServerBackend` and lands the pane on its root. NetFS's own share picker is
-///   never shown.
+///   registers an `SMBServerBackend` with that list and lands the pane on its root, which draws it
+///   without asking again. NetFS's own share picker is never shown.
 /// - *Return on a share* mounts it through `SMBMounter`, with no UI and the server's own account, and
 ///   goes into the mount point, a `.local` path like any volume.
 /// - *`..` at that mount point* goes back to the list, with the cursor on the share.
@@ -20,17 +20,19 @@ extension PanelViewController {
     ///
     /// The password is filed under the **server's** Keychain key (`user@host`), which is a share's
     /// key without the trailing `/share`, so the two never collide. `focus` is the share to land the
-    /// cursor on when this connect is a walk up out of one.
+    /// cursor on when this connect is a walk up out of one. `enumerator` is what asks the server,
+    /// NetFS unless a test brings its own.
     func connectSMBServer(
         _ request: SMBConnectRequest,
-        focus: VFSPath? = nil
+        focus: VFSPath? = nil,
+        enumerator: (any SMBShareEnumerating)? = nil
     ) async -> ConnectServerPrompt.Attempt {
         guard let composite = backend as? CompositeBackend else {
             return .failed(Self.genericConnectError)
         }
         let server = request.location.server
         let password = server.username == nil ? nil : request.password
-        let enumerator = SMBShareEnumerator(server: server, password: password)
+        let enumerator = enumerator ?? SMBShareEnumerator(server: server, password: password)
         let token = loadToken
         if let activityName = request.activityName { SidebarRowActivity.shared.begin(activityName) }
         defer {
@@ -43,11 +45,18 @@ extension PanelViewController {
         guard token == loadToken else { return .succeeded } // the pane moved on while we listed
 
         switch result {
-        case .success:
+        case let .success(shares):
             if server.username != nil, let password {
                 SecretKeychain.store(password: password, for: server)
             }
-            composite.connectSMBServer(server: server, password: password)
+            composite.register(
+                smbServer: SMBServerBackend(
+                    server: server,
+                    enumerator: enumerator,
+                    answered: shares
+                ),
+                password: password
+            )
             if let saveName = request.saveName {
                 saveServer(name: saveName, endpoint: .smb(server))
             }
@@ -89,7 +98,11 @@ extension PanelViewController {
         }
         var landing = request
         landing.inNewTab = inNewTab
-        runConnect(host: request.location.host, focusing: focusing) { [self] in
+        runConnect(
+            host: request.location.host,
+            opening: path.lastComponent,
+            focusing: focusing
+        ) { [self] in
             await mountSMB(landing)
         }
     }

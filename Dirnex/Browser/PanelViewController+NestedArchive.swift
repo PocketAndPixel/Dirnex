@@ -102,8 +102,10 @@ extension PanelViewController {
         let encoding = declaredNameEncoding(forArchiveAt: outerArchivePath)
         // Enter is an explicit request for the member's bytes, so an encrypted outer archive asks
         // for its passphrase here — once per archive per session (PLAN.md §M19).
-        withArchivePassphrase(forArchiveAt: outerArchivePath) { passphrase in
-            try await BlockingWork.run { () -> Result<String, any Error> in
+        withArchivePassphrase(forArchiveAt: outerArchivePath) { [self] passphrase in
+            // Begun here, past the passphrase prompt, so only the extraction is waited for.
+            let opening = beginOpening(entry.name)
+            let extracted = await BlockingWork.run { () -> Result<String, any Error> in
                 Result {
                     let extraction = try ArchiveExtractor.extract(
                         innerPaths: [innerPath],
@@ -115,11 +117,15 @@ extension PanelViewController {
                     // threw if nothing landed, so this file exists.
                     return extraction.extractedPaths[0]
                 }
-            }.get()
-        } onSuccess: { [weak self] mountPath in
+            }
+            if case .failure = extracted { endOpening(opening) }
+            return try (path: extracted.get(), opening: opening)
+        } onSuccess: { [weak self] mount in
             guard let self else { return }
-            host?.nestedArchiveRegistry.record(mountOnDiskPath: mountPath, origin: origin)
-            navigate(to: stagedArchiveRoot(atOnDiskPath: mountPath), inOtherPane: inOtherPane)
+            host?.nestedArchiveRegistry.record(mountOnDiskPath: mount.path, origin: origin)
+            navigate(to: stagedArchiveRoot(atOnDiskPath: mount.path), inOtherPane: inOtherPane)
+            // This pane's own navigation has taken the line over; the other pane's has not.
+            endOpening(mount.opening)
         } onFailure: { [weak self] error in
             guard let self else { return }
             // The refusal names the *outer* archive, which is the file whose code page is in
