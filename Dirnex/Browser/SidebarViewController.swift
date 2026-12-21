@@ -370,7 +370,10 @@ extension SidebarViewController: NSTableViewDelegate {
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let view = view(for: rows[row])
-        (view as? SidebarCellView)?.isUserAdded = rows[row].place?.isUserAdded() ?? false
+        if let cell = view as? SidebarCellView {
+            cell.accent = AppPreferences.shared.palette.resolvedAccent
+            cell.isUserAdded = rows[row].place?.isUserAdded() ?? false
+        }
         return view
     }
 

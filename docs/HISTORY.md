@@ -27597,6 +27597,24 @@ Nothing the app does changed.
   The 26 skipped need a real S3 account or an SFTP password sign-in. Nextcloud and Kerberos did not run,
   since Docker was not running.
 
+**2026-12-21: the sidebar's icons take the accent set in Settings** (asked by Oleg, after the close; app).
+The icons of the rows the user added have been in the accent since 2026-12-13 (after §M45), but in macOS's
+own, so a color picked in Settings ▸ Panels reached the tab and the path bar and left them blue.
+
+- **The rows the user added only**, as Oleg confirmed: saved searches, pinned folders, vaults and servers. The
+  built-in ones stay gray, and with a cursor color set the selected row's icon still takes that instead.
+- The sidebar hands each cell `PanelPalette.resolvedAccent` (`SidebarCellView.accent`), and the rebuild it
+  already did on `paletteDidChange` repaints them at once.
+- **Tests:** one new in `SidebarIconTintTests`, and two there now expect the user's accent. **Negative controls:**
+  two faults, one at a time, each failed a test. The one where the sidebar never hands the accent over fails
+  only on a Mac with an accent set in Dirnex, since without one the two colors are the same.
+- **Live, in `build/live-copy`:** a row of each kind with a cyan accent, a pinned folder selected, and Use System
+  Colors turning them blue at once, in dark. **Not seen:** light, and macOS 14 to 26. The copy ran with
+  `CFFIXED_USER_HOME` at a scratch folder and its fixture as launch arguments, so its Application Support was
+  its own, and no access prompt was logged.
+- **Checks:** `swift test` passed (6 896), and `xcodebuild test` passed whole (3 110, one known issue). Both
+  linters are clean, and the defaults domain was unchanged by content afterwards.
+
 ### After M19 — the follow-on log (2026-08-07 → 2026-09-21)
 
 Ninety-one dated passes that landed outside a milestone of their own, between M18's close on

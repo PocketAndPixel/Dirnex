@@ -52,6 +52,12 @@ final class SidebarCellView: NSTableCellView {
         didSet { applyIconTint() }
     }
 
+    /// The accent such a row's icon draws in: the user's own (`PanelPalette.resolvedAccent`), or the
+    /// system's while they have set none. Pushed beside `isUserAdded`, on every pass.
+    var accent: NSColor = .controlAccentColor {
+        didSet { applyIconTint() }
+    }
+
     /// Whether this row is the sidebar's selection, focused or not. Pushed by `SidebarRowView`, for
     /// the reason given at `glyphForeground`.
     var isRowSelected = false {
@@ -217,7 +223,7 @@ final class SidebarCellView: NSTableCellView {
             return
         }
         icon.contentTintColor = if isUserAdded {
-            .controlAccentColor
+            accent
         } else if isRowSelected {
             .textColor
         } else {

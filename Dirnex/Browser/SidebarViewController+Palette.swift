@@ -4,9 +4,9 @@ import AppKit
 /// `PanelViewController+Palette` so there is one pattern for "an app-wide preference a view must
 /// follow" rather than a new one per surface.
 ///
-/// The cursor color is the only one of the three that reaches here. The accent belongs to the path
-/// bar and the tab strip, and the mark color to a pane's marked rows — a sidebar row is a place,
-/// never a file, so it has neither.
+/// Two of the three reach here: the cursor color, on the selected row, and the accent, on the icons of
+/// the rows the user added (`SidebarCellView.accent`). The mark color belongs to a pane's marked rows —
+/// a sidebar row is a place, never a file, so it has none.
 extension SidebarViewController {
     /// Every row, so the selected one can wear the cursor color the panes already draw in.
     /// Supplied unconditionally, like the panes': `SidebarRowView` hands an untouched palette
