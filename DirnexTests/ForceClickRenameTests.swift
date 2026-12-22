@@ -198,7 +198,7 @@ struct ForceClickRenameTests {
         let notesRow = try row(of: Self.notes, in: fixture)
         try press(row: notesRow, in: fixture)
 
-        fixture.pane.fileTable(
+        fixture.pane.paneSurface(
             fixture.pane.tableView,
             didForceClickRow: try row(of: Self.todo, in: fixture)
         )

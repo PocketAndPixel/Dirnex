@@ -58,13 +58,13 @@ extension PanelViewController {
     }
 
     /// Move the cursor `delta` rows — what ← / → and the two-finger swipe both do while a
-    /// full-size Quick View covers the list (PLAN.md §M11). Routed through the table so the
+    /// full-size Quick View covers the list (PLAN.md §M11). Routed through the surface so the
     /// selection mirror, the chrome and the preview all update by the one existing path.
     /// Does nothing, and says so, when there is no file that way — see `canStepCursor(by:)`.
     @discardableResult
     func stepCursor(by delta: Int) -> Bool {
         guard canStepCursor(by: delta) else { return false }
-        tableView.moveCursor(by: delta)
+        surface.moveCursor(by: delta)
         return true
     }
 
@@ -74,8 +74,8 @@ extension PanelViewController {
     /// the list are hard: `moveCursor`'s clamp would otherwise let a swipe past the last file
     /// re-deal the file already on screen, which reads as a list that never ends.
     func canStepCursor(by delta: Int) -> Bool {
-        let target = tableView.selectedRow + delta
-        return target >= parentRowCount && target < tableView.numberOfRows
+        let target = surface.cursorRow + delta
+        return target >= parentRowCount && target < surface.rowCount
     }
 
     /// Step off the `..` row onto the first file, for a mode that is about to cover the list
@@ -83,8 +83,8 @@ extension PanelViewController {
     /// and neither ← / → nor the swipe will go back to `..`.
     func stepOffParentRowForQuickView() {
         guard cursorOnParentRow, !panel.isEmpty else { return }
-        tableView.selectRowIndexes(IndexSet(integer: parentRowCount), byExtendingSelection: false)
-        tableView.scrollRowToVisible(parentRowCount)
+        surface.placeCursor(onRow: parentRowCount)
+        surface.scrollRowToVisible(parentRowCount)
     }
 
     /// What a preview's header says about this pane's cursor (PLAN.md §M11). Counts

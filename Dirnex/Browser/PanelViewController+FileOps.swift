@@ -27,17 +27,17 @@ extension PanelViewController {
 
     // The ⌘Z / ⇧⌘Z actions and their validators live in `PanelViewController+Undo.swift`.
 
-    // MARK: - FileTableViewInput (keyboard)
+    // MARK: - PaneSurfaceInput (keyboard)
 
-    func fileTableNewFolder(_ tableView: FileTableView) {
+    func paneSurfaceNewFolder(_ surface: any PaneSurface) {
         promptForNewFolder()
     }
 
-    func fileTableDeleteToTrash(_ tableView: FileTableView) {
+    func paneSurfaceDeleteToTrash(_ surface: any PaneSurface) {
         deleteSelection(permanent: false)
     }
 
-    func fileTableDeletePermanently(_ tableView: FileTableView) {
+    func paneSurfaceDeletePermanently(_ surface: any PaneSurface) {
         deleteSelection(permanent: true)
     }
 

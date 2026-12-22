@@ -90,7 +90,9 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     store against *its own* journal (`ArchiveUndoStorage.purgeUnreferenced`). A copy's journal is
     empty, so its launch deletes every snapshot the real build's undo stack names. That day the store
     was already empty (its folder unchanged since the day before), so nothing was lost. Before
-    launching a copy, list the store, and copy its files aside if there are any. A copy stopped with
+    launching a copy, list the store, and copy its files aside if there are any. Better, gate the purges in
+    `AppDelegate` on the same variable as `cloudPlaces()`: on 2026-12-22 the store held four snapshots and
+    the preview cache 45 files, and both compared equal after the run. A copy stopped with
     `kill` also leaves its `gm-<id>.sock` there; `lsof` says which socket nobody holds.
     - **Nor the remote preview cache.** Found 2026-11-21: every launch removes
       `$TMPDIR/DirnexRemote` (`RemoteFileCache.purgeTemporaries`), and a copy launched by Oleg's
@@ -519,8 +521,12 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   - **A background `app_key escape` did arrive.** Seen 2026-11-19 on ⌘K's palette in
     `build/live-copy`, with the copy in front after a `run operation`: the tool reported it "delivered
     via raw input" to the palette's field, and the palette closed. So the swallowing above belongs to
-    the full-screen takeover. Not tried with the copy behind another app, and the palette's close is
-    not a test of any other window's Escape.
+    the full-screen takeover.
+    - **With the copy behind another app it does nothing, and the next key acts on the wrong state.**
+      Seen 2026-12-22: Escape meant to clear a filter was lost, other keys in the same batch were not, and
+      the Return after it opened a fixture file in TextEdit. Escape becomes an action AppKit sends through
+      the key window (NOTES.md ▸ Windows, sheets and key events in a test), which a background app does not
+      have. Bring the copy forward with `open -b` first, and look at the pane before a Return.
   - **`NSApp.postEvent` is the documented way in for a *monitor*, and it does not reach
     key-equivalent dispatch at all** — so it cannot verify a button's Escape or ⌘-key binding, and
     it fails in the quiet direction: the sheet simply stays open, which reads as a broken binding.

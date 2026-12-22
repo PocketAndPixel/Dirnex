@@ -38,9 +38,13 @@ final class PanelViewController: NSViewController {
         didSet { updateActiveAppearance() }
     }
 
-    /// Internal (not private) so the Quick Look extension in its own file can map the
-    /// cursor row to a source frame for the zoom animation.
+    /// The table that draws the list and the tree. Only the files about the table itself name it:
+    /// `PaneSurfaceRuleTests` holds the list.
     let tableView = FileTableView()
+
+    /// The view drawing this pane's rows, which is what everything else asks (PLAN.md §M47).
+    var surface: any PaneSurface { tableView }
+
     // Internal so the Quick View extension can pin its preview overlay over the file list.
     let scrollView = NSScrollView()
 
@@ -213,7 +217,7 @@ final class PanelViewController: NSViewController {
     override func loadView() {
         configureTable()
 
-        scrollView.documentView = tableView
+        scrollView.documentView = surface
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
@@ -248,7 +252,7 @@ final class PanelViewController: NSViewController {
         let container = PanelContainerView()
         // A click in the pane's chrome gaps (insets, spacing) must refocus the file table so the
         // responder-chain file commands (F5/F6/F8) stay live — see `PanelContainerView`.
-        container.fileTable = tableView
+        container.surface = surface
         stack.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(stack)
         installOpeningSpinner(in: container)
@@ -265,42 +269,6 @@ final class PanelViewController: NSViewController {
             view.widthAnchor.constraint(greaterThanOrEqualToConstant: 260),
             view.heightAnchor.constraint(greaterThanOrEqualToConstant: 200)
         ])
-    }
-
-    private func configureTable() {
-        // A contextual column (the size bar) is installed by the code that owns its condition, not
-        // here — at setup nothing is known about the mode or the directory yet.
-        for column in Column.allCases where !column.isContextual {
-            let tableColumn = NSTableColumn(
-                identifier: NSUserInterfaceItemIdentifier(column.rawValue)
-            )
-            tableColumn.title = column.title
-            tableColumn.width = column.defaultWidth
-            tableColumn.minWidth = column.minWidth
-            tableView.addTableColumn(tableColumn)
-        }
-
-        tableView.style = .plain
-        // Only the Name column absorbs slack as the pane resizes; Size and Date keep their
-        // set widths so they never scroll off-screen when a pane is narrow.
-        tableView.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-        // The cell centers its icon/text vertically; the system default height leaves it cramped,
-        // so give each row a little vertical breathing room above and below. How much is the
-        // app-wide `rowDensity` (PLAN.md §M15) — `.regular` is the 22 pt this was hardcoded to.
-        tableView.rowSizeStyle = .custom
-        tableView.rowHeight = AppPreferences.shared.rowDensity.rowHeight
-        tableView.usesAlternatingRowBackgroundColors = true
-        tableView.allowsMultipleSelection = false
-        tableView.allowsEmptySelection = true
-        tableView.allowsColumnSelection = false
-        tableView.dataSource = self
-        tableView.delegate = self
-        tableView.inputDelegate = self
-        tableView.target = self
-        tableView.doubleAction = #selector(handleDoubleClick)
-        configureDragging()
-        observeColumnLayoutChanges()
-        updateColumnHeaders()
     }
 
     deinit {
@@ -340,7 +308,7 @@ final class PanelViewController: NSViewController {
 
     func focusTable() {
         loadViewIfNeeded()
-        view.window?.makeFirstResponder(tableView)
+        view.window?.makeFirstResponder(surface)
     }
 
     private func updateActiveAppearance() {

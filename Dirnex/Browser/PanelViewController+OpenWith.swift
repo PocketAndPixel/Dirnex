@@ -276,8 +276,8 @@ extension PanelViewController {
         let picker = NSSharingServicePicker(items: urls)
         let row = cursorOnParentRow ? 0 : row(forEntryIndex: panel.cursor)
         // Same anchoring as the tags menu, and for the same reason: the model's cursor, not
-        // `tableView.selectedRow`, which is -1 whenever marks were made without moving the cursor.
-        picker.show(relativeTo: tableView.rect(ofRow: row), of: tableView, preferredEdge: .maxY)
+        // `surface.cursorRow`, which is -1 whenever marks were made without moving the cursor.
+        picker.show(relativeTo: surface.rect(ofRow: row), of: surface, preferredEdge: .maxY)
     }
 
     /// The system's own "Share…" item, for nesting in the right-click menu. AppKit fills its
@@ -290,15 +290,15 @@ extension PanelViewController {
 
     /// Drop `menu` under the cursor row, where the tags menu appears. The row is scrolled into view
     /// first, or the menu would open beside a row the pane is not showing. With no rows at all the
-    /// table answers a zero rect, which puts the menu at the top of the pane.
+    /// surface answers a zero rect, which puts the menu at the top of the pane.
     func popUpOverCursorRow(_ menu: NSMenu) {
         let row = cursorOnParentRow ? 0 : row(forEntryIndex: panel.cursor)
-        if row < tableView.numberOfRows { tableView.scrollRowToVisible(row) }
-        let anchor = tableView.rect(ofRow: row)
+        if row < surface.rowCount { surface.scrollRowToVisible(row) }
+        let anchor = surface.rect(ofRow: row)
         menu.popUp(
             positioning: nil,
             at: NSPoint(x: anchor.minX + 24, y: anchor.maxY),
-            in: tableView
+            in: surface
         )
     }
 }

@@ -353,7 +353,7 @@ extension BrowserWindowController {
     /// filter's text mid-word whenever the folder changed. A preview that really does change file
     /// puts the filter away, and hands the keyboard back itself (`QuickViewTableView.resetFilter`).
     private func restoreTableFocus(to panel: PanelViewController) {
-        guard window?.firstResponder !== panel.tableView,
+        guard window?.firstResponder !== panel.surface,
               !QuickViewPreviewView.isTypingInField(window?.firstResponder, among: quickViewSurfaces)
         else { return }
         panel.focusTable()
@@ -400,7 +400,7 @@ extension BrowserWindowController {
 
     /// Whether Esc means "close Quick View" here, or belongs to whatever holds focus. A file table
     /// runs its own progressive Esc (clear filter → close Quick View → clear marks) through
-    /// `fileTableCancel`, and a field editor cancels the edit it is in — the preview's own text view
+    /// `paneSurfaceCancel`, and a field editor cancels the edit it is in — the preview's own text view
     /// being the exception among `NSText`s, since it takes focus when the user clicks in to select
     /// something and Esc there means "out of the preview", exactly as it does with the pointer
     /// anywhere else on the surface. The terminal drawer owns Esc far more so: it is `vim`'s entire
@@ -408,7 +408,7 @@ extension BrowserWindowController {
     /// useless for the editor most likely to be running in it.
     private var escapeBelongsToQuickView: Bool {
         let responder = window?.firstResponder
-        if responder is FileTableView { return false }
+        if responder is any PaneSurface { return false }
         if responder is NSText, !(responder is QuickViewDocumentTextView) { return false }
         return !isTerminalFocused
     }
@@ -426,7 +426,7 @@ extension BrowserWindowController {
     /// Three exemptions, and only the first is shared with Esc verbatim. A **field editor** owns
     /// every character typed into it — a rename, the path bar, the filter — with the preview's own
     /// text view the exception, since a digit there is not being typed *anywhere*. The **terminal
-    /// drawer** owns its keys outright. And unlike Esc there is no `FileTableView` exemption: the
+    /// drawer** owns its keys outright. And unlike Esc there is no `PaneSurface` exemption: the
     /// table is exactly where these keys are meant to work.
     private var digitBelongsToQuickView: Bool {
         let responder = window?.firstResponder

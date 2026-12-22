@@ -157,10 +157,11 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 ### Next
 
-**M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with no slice landed yet. It is
-[below](#m47--the-thumbnail-grid-l). M46 (What a film, a song or a photo holds, in Get Info, and editing
-it), asked 2026-12-15, closed 2026-12-19, is archived in [docs/HISTORY.md](docs/HISTORY.md), as are
-M36–M45 and the 2026-11-24 pass over what the update to macOS 27.2 broke.
+**M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with Slice 1 (the surface) landed
+the same day and Slice 2 (sort in the View menu) next. It is §M47 below. M46 (What a film, a song or a
+photo holds, in Get Info, and editing it), asked 2026-12-15, closed 2026-12-19, is archived in
+[docs/HISTORY.md](docs/HISTORY.md), as are M36–M45 and the 2026-11-24 pass over what the update to
+macOS 27.2 broke.
 
 The app's share of selling Dirnex (the private companion repo `dirnex-home`, milestones C1–C15) was
 two milestones, **M29** (a license, and the reminder it removes) and **M30** (Report a Bug), both
@@ -282,6 +283,47 @@ the grid alone, while M15 called the two and the surface one unit. The surface i
 pays it either way. So Slice 1 shapes `PaneSurface` for a view that fills downwards and scrolls sideways
 too, and not for the grid alone.
 
+**Slice 1, app pass (2026-12-22).** A pane now asks a `PaneSurface` for everything about its rows, and
+`FileTableView` is the one view that answers (`FileTableView+Surface`). What a key or a press means is
+decoded once, in `PaneSurface+Keys`: a view calls `takesKey` and `takesPress` and keeps what they leave.
+`FileTableViewInput` is `PaneSurfaceInput`, 34 methods taking `any PaneSurface`. Nothing changed on
+screen, and the core is untouched.
+
+- **The exit criterion is a test.** `PaneSurfaceRuleTests` reads the sources. Six pane files may name
+  `tableView`: `+Table`, `+TableDragDrop`, `+Columns`, `+SizeBarColumn`, `+TreeGuides` and `+Density`.
+  `PanelViewController.swift` may on two lines, where the table is made and where it is handed out as
+  `surface`. No other file in the app names `FileTableView` or a pane's `tableView`. It is a test because
+  a pane drawn as a grid keeps its table off screen, so a line left talking to it would compile, run and
+  do nothing anybody sees.
+- **A row is a position and not a place.** `visibleRows` is a range and `rect(ofRow:)` a rectangle, and
+  nothing says that rows run downwards, so a grid and Brief view both fit. How far Page Up goes is the
+  view's answer (`pageStep`).
+- **Two reports are new in the contract**: the cursor moved, and a double-click. They were the table's
+  delegate method and its action. `NSTableView` reports a move the pane made as well as the user's own,
+  and `PaneSurface.placeCursor` says that a view which does not has to.
+- **The drop highlight is not in the contract**, though the proposal named it. The view a drop arrives
+  through draws its own, from `dropPlan`'s row, and nothing else asks for it. What a drop does is now
+  `performDrop`, and what a dragged row carries `dragWriter(forRow:)`, both without a table.
+- **Kept:** the names `syncCursorToTable`, `reconcileCursorFromTable` and `focusTable`, at about 130
+  places, to leave the change readable; and `dropPlan`'s `NSTableView.DropOperation`, which the drop
+  tests pass.
+- **`PaneKeysTests` was written first and passed on the old code**, 33 keys by the calls each makes. The
+  same keys then run on `PlainSurface`, a view that is no table. The existing tests changed by renames.
+- **Negative controls:** seven faults in one build. Six failed the test meant for them. The seventh, a
+  double-click arming the Force Click, passed, and nothing had covered it before this slice either.
+  `PanePressTests` now does, and fails with it.
+- **Found, and fixed here:** two links from this plan to its own M47 heading, committed with the plan,
+  failed the core suite (NOTES.md ▸ Fixtures and shared state). They are plain `§M47` now.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6899 tests in 727 suites; app 3139 tests in 496
+  suites, without the live suites, since no remote code changed.
+- **Run live**, in `build/live-copy`: the arrows, Home, End and Page Down, Space with a folder's size
+  landing in its row, typing to filter and Escape, Tab, a double-click, Backspace, F2, the tree's ← and →
+  with its guide, the size bars, Quick View following the cursor, and F5 on two marked files.
+- **Not run live:** a drag out and a drop, ⌘-click and ⇧-click, Force Click, the context menu, the tag and
+  Open With menus, a click on a tree's triangle, the ⌘-hold name and the ⌥ tap, and a full-size Quick
+  View's arrows. Tests cover the clicks, Force Click, `dropPlan` and the ⌘-hold name.
+- **Next:** Slice 2, sort in the View menu, which needs nothing from this one.
+
 ### Still open
 
 Everything through M46 is shipped, and the record of it — the milestone checklists, the dated
@@ -342,6 +384,6 @@ plan keeps the strategy, which is a rule that outlives any one pass.
 ## 7. Open questions
 
 **None open.** M47's, whether Brief view belongs in it, was answered the day it was asked, 2026-12-22
-([the milestone](#m47--the-thumbnail-grid-l)). Before it, M25's was the last, and it closed on
+(§M47). Before it, M25's was the last, and it closed on
 2026-08-29. Every question this plan asked since M0, and how each one closed, is in
 [docs/HISTORY.md](docs/HISTORY.md) ▸ **The questions the plan asked**.

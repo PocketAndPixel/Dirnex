@@ -560,6 +560,10 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   makes `keyWindow` answer the window for the press alone, which is the state a real key arrives in.
   In the probe, Tab then went all the way round, and the four suites passed. The app is unaffected:
   it never sends a key event itself, and AppKit delivers a real key to the key window.
+  - **Escape is the same.** Seen 2026-12-22: a file list handed Escape through `keyDown` called no
+    `cancelOperation:`, and did under `KeyWindowStandIn.during(window)` with the list as the window's
+    first responder. Calling `cancelOperation(nil)` in a test skips that step, so it says nothing about
+    the key.
 - **A fixture that builds its window in a helper and returns only the view leaves every later step
   running in no window at all.** Measured 2026-09-15: `QuickViewTableFixtures.loaded` created an
   `NSWindow`, laid the preview out in it and returned the preview, so `surface.window` was `nil` by the
@@ -1560,6 +1564,11 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
 
 ### Fixtures and shared state
 
+- **An edit to PLAN.md can fail the core suite.** `MarkdownCorpusTests` renders the repository's own
+  documents, and its table-of-contents test counts PLAN.md's in-page links against its headings, taking
+  every `#…` link to be the table's. Seen 2026-12-22: M47's plan linked twice to its own heading, 15
+  links against 13 headings, and was committed that way, because a plan-only change ran no tests. Write
+  `§M47` instead of a link, and run `swift test` after editing a document the suite reads.
 - **A corpus sampled from a source folder changes when a file is added beside it.** Seen 2026-11-14:
   `LineDiffGitCorpusTests.corpus()` takes every seventh file of `Services`, and two new files from M39
   Slice 8 shifted the sample, which shifted the seeded edits every later file got. README.md then drew

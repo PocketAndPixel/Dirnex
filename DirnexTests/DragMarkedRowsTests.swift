@@ -55,7 +55,7 @@ struct DragMarkedRowsTests {
         grabbing name: String
     ) -> [any NSPasteboardWriting]? {
         let index = pane.panel.displayedEntries.firstIndex { $0.name == name } ?? -1
-        return pane.fileTable(FileTableView(), dragWritersFromRow: pane.row(forEntryIndex: index))
+        return pane.paneSurface(FileTableView(), dragWritersFromRow: pane.row(forEntryIndex: index))
     }
 
     private static func promisedNames(_ writers: [any NSPasteboardWriting]?) -> [String] {

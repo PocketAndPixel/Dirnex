@@ -31,22 +31,22 @@ extension PanelViewController {
         let key = RowIconLoader.shared.key(
             for: entry,
             kind: kind,
-            pointSize: AppPreferences.shared.rowDensity.iconSize,
-            scale: tableView.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2,
-            appearance: tableView.effectiveAppearance
+            pointSize: surface.iconSize,
+            scale: surface.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2,
+            appearance: surface.effectiveAppearance
         )
         return (placeholder, key)
     }
 
-    /// Put `entry`'s icon in its name cell, asking the loader for it: the loaded image if it is in,
-    /// the placeholder and a load otherwise.
-    func applyRowIcon(to cell: FileCellView, for entry: FileEntry) {
+    /// Put `entry`'s icon in the view its row shows it in, asking the loader for it: the loaded image
+    /// if it is in, the placeholder and a load otherwise.
+    func applyRowIcon(to imageView: NSImageView?, for entry: FileEntry) {
         if let libraryIcon = iCloudLibraryIcon(for: entry) {
-            cell.imageView?.image = libraryIcon
+            imageView?.image = libraryIcon
             return
         }
         let request = rowIconRequest(for: entry)
-        cell.imageView?.image = request.key.flatMap { RowIconLoader.shared.image(for: $0) }
+        imageView?.image = request.key.flatMap { RowIconLoader.shared.image(for: $0) }
             ?? request.placeholder
     }
 
@@ -93,39 +93,33 @@ extension PanelViewController {
     /// Put each image that has just arrived in the row on screen it is for, and ask again for every
     /// other row on screen (see the type's comment).
     func applyArrivedRowIcons(_ arrivals: [RowIconLoader.Key: NSImage]) {
-        forEachVisibleNameCell { cell, entry in
+        forEachVisibleIcon { imageView, entry in
             if iCloudLibraryIcon(for: entry) == nil,
                let key = rowIconRequest(for: entry).key,
                let image = arrivals[key] {
-                cell.imageView?.image = image
+                imageView.image = image
             } else {
-                applyRowIcon(to: cell, for: entry)
+                applyRowIcon(to: imageView, for: entry)
             }
         }
     }
 
-    /// Ask again for the icon of every row on screen and put it in the row's cell. Only the image
+    /// Ask again for the icon of every row on screen and put it in the row. Only the image
     /// changes, so nothing is reloaded: the cursor, the marks and an open rename field stay as they
     /// are. A row off screen is asked when it is drawn.
     func refreshVisibleRowIcons() {
-        forEachVisibleNameCell { cell, entry in applyRowIcon(to: cell, for: entry) }
+        forEachVisibleIcon { imageView, entry in applyRowIcon(to: imageView, for: entry) }
     }
 
-    /// The name cell and entry of every row on screen that has both, `..` left out.
-    private func forEachVisibleNameCell(_ body: (FileCellView, FileEntry) -> Void) {
-        let column = tableView.column(
-            withIdentifier: NSUserInterfaceItemIdentifier(Column.name.rawValue)
-        )
-        guard column >= 0 else { return }
-        let rows = tableView.rows(in: tableView.visibleRect)
-        guard rows.length > 0 else { return }
-        for row in rows.location..<(rows.location + rows.length) {
+    /// The icon view and entry of every row on screen that has both, `..` left out.
+    private func forEachVisibleIcon(_ body: (NSImageView, FileEntry) -> Void) {
+        for row in surface.visibleRows {
             guard !isParentRow(row),
                   let index = entryIndex(forRow: row),
                   let entry = panel.displayedEntry(at: index),
-                  let cell = tableView.view(atColumn: column, row: row, makeIfNecessary: false) as? FileCellView
+                  let imageView = surface.iconView(atRow: row)
             else { continue }
-            body(cell, entry)
+            body(imageView, entry)
         }
     }
 }

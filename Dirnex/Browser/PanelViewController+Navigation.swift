@@ -252,19 +252,6 @@ extension PanelViewController {
         return false
     }
 
-    /// Double-click: go up on the `..` row, otherwise open the clicked entry.
-    @objc func handleDoubleClick() {
-        let row = tableView.clickedRow
-        guard row >= 0 else { return }
-        if isParentRow(row) {
-            goToParent()
-            return
-        }
-        guard let index = entryIndex(forRow: row) else { return }
-        panel.moveCursor(to: index)
-        openCurrentEntry()
-    }
-
     // MARK: - Loading a directory
 
     // Moved here from `PanelViewController` when the remote poll pushed that file past SwiftLint's

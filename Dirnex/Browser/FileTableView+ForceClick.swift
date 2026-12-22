@@ -50,10 +50,4 @@ extension FileTableView {
         super.pressureChange(with: event)
         forceClickStageChanged(to: event.stage)
     }
-
-    /// Internal for the tests, which cannot make the pressure event that calls it.
-    func forceClickStageChanged(to stage: Int) {
-        guard let row = forceClick.pressureChanged(toStage: stage) else { return }
-        inputDelegate?.fileTable(self, didForceClickRow: row)
-    }
 }

@@ -33,7 +33,7 @@ enum PaletteKey: Equatable {
     }
 
     /// ⌘Return, or ⌘ and keypad Enter, with no other modifier key held: the file list's own rule for
-    /// the same chord (`FileTableView.handleCommandReturn`). Only the four modifier keys count,
+    /// the same chord (`PaneSurface.takesKey`). Only the four modifier keys count,
     /// because keypad Enter carries the numeric-pad flag and Caps Lock a flag of its own whenever it
     /// is lit.
     static func isCommandReturn(_ event: NSEvent?) -> Bool {

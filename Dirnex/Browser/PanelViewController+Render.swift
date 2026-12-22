@@ -12,10 +12,10 @@ import DirnexCore
 /// be internal for the background-refresh sites in the other extensions to call it.
 extension PanelViewController {
     func reloadEverything() {
-        // Before `reloadData`, which asks for the bars row by row: the projection has to describe
+        // Before `reloadRows`, which asks for the bars row by row: the projection has to describe
         // the row set about to be drawn, not the one that was.
         rebuildSizeVisualization()
-        tableView.reloadData()
+        surface.reloadRows()
         renderedPath = panel.path
         updateColumnHeaders()
         syncCursorToTable()
@@ -58,7 +58,7 @@ extension PanelViewController {
     /// tab switch can re-render the newly active tab without disturbing its scroll.
     func renderRefresh() {
         rebuildSizeVisualization()
-        tableView.reloadData()
+        surface.reloadRows()
         renderedPath = panel.path
         syncCursorToTable(scroll: false)
         updateChrome()
@@ -77,7 +77,7 @@ extension PanelViewController {
         return true
     }
 
-    /// Mirror the table's live selection into the model cursor (the view→model half of
+    /// Mirror the surface's live cursor (a table's selection) into the model cursor (the view→model half of
     /// the cursor mirror), reporting whether a real row was selected. Runs both from the
     /// user's own selection change and — crucially — just before a background refresh
     /// re-anchors the cursor.
@@ -92,7 +92,7 @@ extension PanelViewController {
     /// background-refresh sites in the Tabs and Sizing extensions can call it.
     @discardableResult
     func reconcileCursorFromTable() -> Bool {
-        let row = tableView.selectedRow
+        let row = surface.cursorRow
         guard row >= 0 else { return false }
         cursorOnParentRow = isParentRow(row)
         if let index = entryIndex(forRow: row) {
@@ -101,11 +101,11 @@ extension PanelViewController {
         return true
     }
 
-    /// Push the cursor into the table's selection (the visible cursor). Navigation
+    /// Push the cursor into the surface (a table draws it as its selection). Navigation
     /// scrolls the cursor into view; a live refresh (`scroll: false`) does not. The
     /// `..` position is honored via `cursorOnParentRow` so a refresh doesn't bump the
     /// user off it, and an empty directory parks the cursor on `..` when one exists.
-    /// Internal so the table-input callbacks in `PanelViewController+TableInput` can
+    /// Internal so the input callbacks in `PanelViewController+SurfaceInput` can
     /// re-apply the cursor after marking a row.
     func syncCursorToTable(scroll: Bool = true) {
         isSyncingSelection = true
@@ -123,12 +123,12 @@ extension PanelViewController {
         // go up rather than treating a nonexistent entry as the target.
         cursorOnParentRow = targetRow == 0 && parentRowCount == 1
         guard targetRow >= 0 else {
-            tableView.deselectAll(nil)
+            surface.placeCursor(onRow: nil)
             return
         }
-        tableView.selectRowIndexes(IndexSet(integer: targetRow), byExtendingSelection: false)
+        surface.placeCursor(onRow: targetRow)
         if scroll {
-            tableView.scrollRowToVisible(targetRow)
+            surface.scrollRowToVisible(targetRow)
         }
     }
 }
