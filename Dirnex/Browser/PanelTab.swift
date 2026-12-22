@@ -142,6 +142,9 @@ final class PanelTab {
     /// folders mixed in (`RecentsQuery.resultSort`). Without this, ⌘[ from Recents shown over a folder
     /// would list that folder by date, and every folder after it. Session-scoped like `mergedSources`.
     var sortUnderResults: FileSort?
+    /// The order picked for this tab while its rows are still being put in it, and `nil` once they are.
+    /// Managed by `PanelViewController+Sort`.
+    var requestedSort: RequestedSort?
     /// The real directories a **merged** listing was assembled from — every trash for the Trash
     /// (PLAN.md §M8), the CloudDocs container plus each app library for iCloud Drive (§M9). Empty
     /// for every other kind of tab.

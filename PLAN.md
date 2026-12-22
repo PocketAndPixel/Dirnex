@@ -157,8 +157,9 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 ### Next
 
-**M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with Slice 1 (the surface) landed
-the same day and Slice 2 (sort in the View menu) next. It is §M47 below. M46 (What a film, a song or a
+**M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with Slice 1 (the surface) and
+Slice 2 (sort in the View menu) landed the same day and Slice 3 (geometry and pictures) next. It is
+§M47 below. M46 (What a film, a song or a
 photo holds, in Get Info, and editing it), asked 2026-12-15, closed 2026-12-19, is archived in
 [docs/HISTORY.md](docs/HISTORY.md), as are M36–M45 and the 2026-11-24 pass over what the update to
 macOS 27.2 broke.
@@ -323,6 +324,45 @@ screen, and the core is untouched.
   Open With menus, a click on a tree's triangle, the ⌘-hold name and the ⌥ tap, and a full-size Quick
   View's arrows. Tests cover the clicks, Force Click, `dropPlan` and the ⌘-hold name.
 - **Next:** Slice 2, sort in the View menu, which needs nothing from this one.
+
+**Slice 2, core and app (2026-12-22).** View ▸ Sort By holds Name, Extension, Size, Date Modified,
+Ascending and Descending, as six commands (`SortCommand`), so ⌘K, Settings ▸ Shortcuts and AppleScript
+have them too. A header's click and a command are one path, `sortRows(by:)` in
+`PanelViewController+Sort`. The strings are in all 14 languages.
+
+- **Decided on the way, and cheap to reverse:**
+  - *Picking the key a list is already in turns it around*, as a second click on its header does.
+    Ascending and Descending say which way and never turn, so a script that needs one order runs a key
+    and then a direction.
+  - *No default shortcuts.* Total Commander's ⌃F3 to ⌃F6 are macOS's own keys for moving the focus.
+  - *An item has its column's name*, so over Recents the date item reads Last Opened. Extension has no
+    column, so while it rules no header shows an arrow, and the menu's tick is the only sign.
+- **Probed, and fixed here: the core's extension order was wrong in three ways**, which nothing on
+  screen had reached before. `a.JPG` came after `c.jpg`, folders were ordered by whatever followed a dot
+  (`2024.03.01` before `2024.02.10`), and 100 000 files took 1.31 s against 0.59 s by name. `ExtensionOrder`
+  groups by extension without its case and sorts each group by name, in 0.60 s. A folder has no extension,
+  dot or not, and a package has. In the home folder 483 of 3 463 subfolders have a dot in their name.
+- **An order asked for is not yet the order on screen**, since a sort runs off the main thread. Sort by
+  Size and then Sort in Descending Order from one script turned around the order before both. So a tab
+  keeps what it was asked for (`requestedSort`), and the next pick, a re-list, a folder opened at once and
+  a new tab all start from `currentSort` (NOTES.md ▸ Reloading and the row model).
+- **A pick made during a rename is kept.** A sort must not land under an open name field, which would drop
+  what was typed. The header's click checked for one and then forgot the pick. It now runs when the field
+  closes.
+- **Negative controls:** ten faults in the core and fifteen in the app, each in one build. All failed
+  the test meant for them but one: a header that never sorts downwards passed, because the test only
+  clicked it on the way up. It clicks both ways now.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6911 tests in 729 suites; app 3153 tests in 498
+  suites, without the live suites, since no remote code changed.
+- **Run live**, in `build/live-copy`: Extension, Size, Date Modified and Descending from the menu, with
+  the arrow; Sort by Date from ⌘K; a header's click and then the same key from the menu; two commands in
+  one script, and a new tab in the same one; and a relaunch, which brought back a tab by extension and
+  one by size, both descending.
+- **Not run live:** Sort by Name, and the other five from ⌘K, which take the same path; the ticks and
+  Recents' title, which tests cover on the menu's own items; a pick during a rename, which a test covers;
+  a key given in Settings; the menu in another language; and a
+  folder of 100 000 files in the app.
+- **Next:** Slice 3, geometry and pictures.
 
 ### Still open
 

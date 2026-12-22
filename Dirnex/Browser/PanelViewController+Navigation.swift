@@ -320,7 +320,7 @@ extension PanelViewController {
         let departedMarks = panel.selection
         // A tab carries its sort from folder to folder; leaving results shown in place of a folder,
         // it is that folder's sort rather than the listing's own (`PanelTab.sortUnderResults`).
-        let sort = tabs[activeTabIndex].sortUnderResults ?? panel.model.sort
+        let sort = tabs[activeTabIndex].sortUnderResults ?? currentSort
         Task {
             do {
                 // Sort the fresh listing off the main thread (PLAN.md §M7 perf pass): a 100k

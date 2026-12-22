@@ -789,6 +789,8 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     can be stale anyway. Reopen Closed Tab being *disabled* afterwards says the closed tab was used, and
     a ⌘T that landed instead would have left it enabled. Ask what state only the gesture under test
     could leave behind.
+  - **A list gives titles and no ticks.** Seen 2026-12-22 on View ▸ Sort By: which item was ticked came
+    back nowhere, so read what the choice changed, and leave the tick itself to a test on the menu's item.
   - **A list does not re-validate the menu of an app in the background.** Seen 2026-11-19 on Edit ▸
     Undo in the copy, with Oleg's Chrome in front: after an undo that emptied the stack, `list` still
     gave "Undo Change Attributes" and a plain Redo, while the saved journal (`Dirnex.undoJournal`) held

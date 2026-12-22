@@ -364,7 +364,7 @@ extension PanelViewController: NSMenuItemValidation {
             // one you are in, and the item must not flicker enabled a moment after the folder opens.
             return isInGitRepository
         default:
-            return nil
+            return validateSortItem(menuItem)
         }
     }
 }

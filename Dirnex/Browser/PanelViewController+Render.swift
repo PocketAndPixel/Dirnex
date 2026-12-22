@@ -23,13 +23,15 @@ extension PanelViewController {
     }
 
     /// Install a model that was **sorted off the main thread** into the active pane, restoring the
-    /// two pieces of live state the background sort could not see:
+    /// three pieces of live state the background sort could not see:
     ///
     /// 1. the current type-to-filter text — a keystroke typed while the sort ran must survive;
     /// 2. any directory total (Space-on-dir or a size-visualization result) that *completed* while
-    ///    the sort ran — it landed on the live model, and the wholesale swap would drop it.
+    ///    the sort ran — it landed on the live model, and the wholesale swap would drop it;
+    /// 3. the order itself, when the user picked another while a re-list ran (`currentSort`). That one
+    ///    sorts again here, on the main thread, and only in that moment.
     ///
-    /// Both are cheap to re-apply on the main actor: re-filtering a sorted 100k listing is ~1 ms,
+    /// The first two are cheap to re-apply on the main actor: re-filtering a sorted 100k listing is ~1 ms,
     /// and `setDirectorySizes` re-sorts only when sorting by size (see `DirectoryModel`), so the
     /// size re-apply is a plain dictionary merge under the usual name/date sort. Restricted to
     /// entries still present, so a total for a since-deleted folder can't resurface.
@@ -37,9 +39,11 @@ extension PanelViewController {
     /// Used by the same-directory off-main paths — a live FSEvents refresh and a column-header
     /// re-sort. A *navigation* installs its model directly (`panel.setModel`): a fresh directory
     /// carries no filter of its own and has no totals in flight yet. Internal so the refresh site in
-    /// `+Watch` and the header-click in `+Table` can share it.
+    /// `+Watch` and the sort in `+Sort` can share it.
     func installSortedModel(_ sortedModel: DirectoryModel) {
         var model = sortedModel
+        let sort = currentSort
+        if model.sort != sort { model.sort = sort }
         model.filter = panel.model.filter
         let liveSizes = panel.model.directorySizes
         panel.setModel(model)

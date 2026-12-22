@@ -165,32 +165,7 @@ extension PanelViewController: NSTableViewDelegate {
         // silently re-sorting by whatever was last picked.
         guard let column = Column(rawValue: tableColumn.identifier.rawValue),
               let sortKey = column.sortKey else { return }
-        var sort = panel.model.sort
-        if sort.key == sortKey {
-            sort.ascending.toggle()
-        } else {
-            sort = FileSort(key: sortKey, ascending: true)
-        }
-        // Re-sort the current listing off the main thread (PLAN.md §M7 perf pass) — re-ordering a
-        // 100k directory is the same ~350 ms sort as opening one and must not freeze the header
-        // click. Guarded on `loadToken` so a navigation started before it lands wins.
-        let token = loadToken
-        let listing = panel.model.listing
-        let showHidden = panel.model.showHidden
-        let sizes = panel.model.directorySizes
-        Task {
-            let model = await DirectoryLoader.sorted(
-                listing, sort: sort, showHidden: showHidden, directorySizes: sizes
-            )
-            guard token == loadToken, panel.path == listing.path else { return }
-            if deferRefreshIfRenaming() { return }
-            reconcileCursorFromTable()
-            installSortedModel(model)
-            // Which moves the sort indicator too (`updateColumnHeaders`).
-            reloadEverything()
-            // Sort is per-tab and persisted (PLAN.md §M1).
-            persistState()
-        }
+        sortRows(by: currentSort.picking(sortKey))
     }
 }
 

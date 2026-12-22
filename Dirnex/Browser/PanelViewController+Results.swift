@@ -176,7 +176,7 @@ extension PanelViewController {
         let departed = panel.path
         if !isResultsListing {
             rememberSpot(leaving: departed, inTab: activeTabIndex)
-            tabs[activeTabIndex].sortUnderResults = panel.model.sort
+            tabs[activeTabIndex].sortUnderResults = currentSort
         }
         panel.setModel(resultsModel(entries, as: presentation))
         // The same line `navigate` runs here, and for the same reason: `setModel` *keeps* a tree

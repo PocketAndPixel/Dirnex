@@ -100,7 +100,7 @@ extension PanelViewController {
         startWatching(path)
         // Off-main sort (PLAN.md §M7 perf pass): re-activating a stale 100k tab must not re-sort on
         // the main actor. `installSortedModel` re-applies the live filter and any in-flight total.
-        let sort = panel.model.sort
+        let sort = currentSort
         let showHidden = panel.model.showHidden
         let sizes = panel.model.directorySizes
         Task {
@@ -154,7 +154,7 @@ extension PanelViewController {
         captureColumnLayout()
         let tab = PanelTab(
             path: path,
-            sort: panel.model.sort,
+            sort: currentSort,
             // The app-wide toggle, not this pane's model: the caller is typically a results tab,
             // which forces hidden files on, and a real directory must not inherit that.
             showHidden: AppPreferences.shared.showHidden,
@@ -212,7 +212,7 @@ extension PanelViewController {
         guard isResultsListing else {
             return PanelTab(
                 path: panel.path,
-                sort: panel.model.sort,
+                sort: currentSort,
                 showHidden: panel.model.showHidden
             )
         }

@@ -3379,6 +3379,20 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   two files that had just been erased. The real-directory refresh ends with
   `reconcileCursorFromTable` → `installSortedModel` → `reloadEverything`; a new refresh path needs
   the same tail.
+- **What the pane was asked for and what its rows are in differ while a sort runs, so the next step has
+  to start from the first.** A sort runs off the main thread, and reading `panel.model.sort` meanwhile
+  gives the order before it. Found 2026-12-22 adding the Sort By commands (PLAN.md §M47): two of them in
+  one script turned around the order before both, and a folder opened or a tab made at once came up in
+  the old one. A second click on a header, or a re-list planned before the first sort landed, had the
+  same hole, which in a folder of 100 000 files stays open for over half a second.
+  `PanelTab.requestedSort` holds what was asked, with the folder it was asked for, and `currentSort` is
+  what every reader takes. Three things to keep in mind:
+  - A re-list that lands first brings the order with it, and its rows are the newer ones, so the sort
+    that was running has nothing left to install. Rows changed in place, as a rename in a search listing
+    does, bring no order, so that sort starts again from the rows on screen.
+  - It has to be cleared on every way out (the tab left, the folder changed), or the tab keeps an order
+    it no longer owes.
+  - The test runs the two steps without waiting in between. With a wait after each, none of this fails.
 - **A bare `reloadData` drops the pane's cursor, because the cursor *is* the table's selection.**
   Three marks-only gestures — Invert Selection, ⌘A, Esc-clear — repainted with `tableView
   .reloadData()` and nothing else, so the blue row simply vanished while `panel.cursor` still pointed

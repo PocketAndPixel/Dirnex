@@ -285,9 +285,11 @@ extension PanelViewController: NSTextFieldDelegate {
         guard !canceled else {
             focusTable()
             if owedRefresh { refreshCurrentDirectory() }
+            landRequestedSort()
             return
         }
         performRename(source: entryID, oldName: entryID.lastComponent, to: newName)
         if owedRefresh { refreshCurrentDirectory() }
+        landRequestedSort()
     }
 }

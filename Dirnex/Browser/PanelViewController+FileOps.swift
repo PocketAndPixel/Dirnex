@@ -334,7 +334,7 @@ extension PanelViewController {
         // Off-main sort (PLAN.md §M7 perf pass): re-listing a 100k directory after a mutation must
         // not re-sort on the main actor. `installSortedModel` re-applies the live filter and any
         // total that lands during the sort.
-        let sort = panel.model.sort
+        let sort = currentSort
         let showHidden = panel.model.showHidden
         let sizes = panel.model.directorySizes
         Task {

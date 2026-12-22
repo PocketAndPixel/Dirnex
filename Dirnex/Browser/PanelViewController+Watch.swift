@@ -162,7 +162,7 @@ extension PanelViewController {
         return ListRefreshPlan(
             token: loadToken,
             path: watchedPath,
-            sort: panel.model.sort,
+            sort: currentSort,
             showHidden: panel.model.showHidden,
             sizes: panel.model.directorySizes
         )
