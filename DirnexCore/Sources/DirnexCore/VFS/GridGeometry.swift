@@ -127,6 +127,26 @@ public struct GridGeometry: Sendable, Equatable {
         return max(wholeLines - 1, 1) * columns
     }
 
+    // MARK: - Scrolling
+
+    /// How far down to be scrolled for `row` to stay where it was on screen, when this grid replaces
+    /// `old`, which was scrolled down by `offset`, in a view of `height`.
+    ///
+    /// A new width can change the number of columns, and then every tile moves to another line: in a
+    /// folder of 100 000 files, going from seven columns to six at the middle moves a tile by more than a
+    /// thousand lines. Left where it was scrolled to, the view would be showing other files. Held inside
+    /// the grid, so near either end the row moves by as little as that takes.
+    public func offset(
+        keeping row: Int,
+        from old: GridGeometry,
+        scrolledTo offset: CGFloat,
+        height: CGFloat
+    ) -> CGFloat {
+        let onScreen = old.frame(ofRow: row).minY - offset
+        let wanted = frame(ofRow: row).minY - onScreen
+        return min(max(wanted, 0), max(contentSize.height - height, 0))
+    }
+
     // MARK: - Arithmetic
 
     private var cellWidth: CGFloat { width / CGFloat(columns) }

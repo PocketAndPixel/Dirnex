@@ -9,11 +9,13 @@ import Foundation
 /// switch on to answer a question and are done with, while a tab restored into the wrong shape reads
 /// as data loss.
 ///
-/// `.tree` is accepted and round-trips through persistence from Slice 1 onward; nothing reads it
-/// yet, so a tab in it still renders as `.list` until Slice 4 lands.
+/// Saved as its raw value. A build that does not know the one it reads, as those before 2026-12-22 do
+/// not know `grid`, opens the tab as a list.
 enum PanelViewMode: String, CaseIterable {
     case list
     case tree
+    /// Tiles with a picture of each file (PLAN.md §M47).
+    case grid
 }
 
 /// One tab within a file pane: everything needed to restore its exact view when the

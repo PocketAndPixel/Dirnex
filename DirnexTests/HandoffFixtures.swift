@@ -114,7 +114,7 @@ enum Handoff {
 func hostedPane(
     showing entries: [FileEntry] = [],
     at directory: VFSPath = .local("/tmp"),
-    backend: Handoff.StubBackend = Handoff.StubBackend()
+    backend: any VFSBackend = Handoff.StubBackend()
 ) -> (PanelViewController, StubPanelHost) {
     let pane = PanelViewController(
         backend: backend,
@@ -144,7 +144,7 @@ func hostedPane(
 func windowedPane(
     showing entries: [FileEntry] = [],
     at directory: VFSPath = .local("/tmp"),
-    backend: Handoff.StubBackend = Handoff.StubBackend()
+    backend: any VFSBackend = Handoff.StubBackend()
 ) -> WindowedPane {
     let window = QuietWindow(
         contentRect: NSRect(x: 0, y: 0, width: 480, height: 320),

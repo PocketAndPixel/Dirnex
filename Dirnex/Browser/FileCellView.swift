@@ -386,14 +386,7 @@ final class FileCellView: NSTableCellView {
         // because the expansion tooltip needs exactly this value: its floated panel is filled with
         // `.textBackgroundColor` and knows nothing of the cursor's fill, so the cursor-derived ink
         // is illegible there (`ExpandingLabel` carries the measurement).
-        let resting: NSColor
-        if marked {
-            resting = palette.resolvedMark
-        } else if let typeColor {
-            resting = typeColor
-        } else {
-            resting = .labelColor
-        }
+        let resting = palette.restingInk(isMarked: marked, typeColor: typeColor)
         // Pushed down every time the style is applied, not once at build time: this cell comes out
         // of a reuse pool, so a stale ink would float the *previous* row's color over this name.
         (textField.cell as? ExpandingLabelCell)?.expansionInk = resting

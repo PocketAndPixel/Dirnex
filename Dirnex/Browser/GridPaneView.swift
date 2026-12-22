@@ -1,0 +1,247 @@
+import AppKit
+import DirnexCore
+
+/// The view that draws a file pane as a grid of tiles (PLAN.md §M47 Slice 4), over the same row numbers
+/// the list uses, `..` first. What a pane asks of it is `PaneSurface` (`GridPaneView+Surface`), and the
+/// keys and presses it shares with the list are `PaneSurface+Keys`. Its own are the arrows, which move
+/// by a tile and by a line (`GridGeometry`).
+///
+/// **The cursor is this view's and not the collection view's selection.** The pane has one cursor and
+/// any number of marks, neither of which is what `NSCollectionView` calls selected: a click there clears
+/// the selection on empty space, and ⌘ and ⇧ extend it, while `reloadData` drops it. With selection off
+/// nothing here has to undo that, and the marks stay where they are for the list, in `Panel`.
+final class GridPaneView: NSCollectionView {
+    weak var inputDelegate: PaneSurfaceInput?
+
+    /// The press in progress, read for a Force Click.
+    var forceClick = ForceClickRecognizer()
+
+    /// The tile drawn as the cursor, or `-1` for none.
+    private(set) var cursorRow = -1
+
+    /// Whether the pane has the keyboard, which is what gives the cursor its color. Kept rather than
+    /// asked, because the window still names this view its first responder while it resigns.
+    private var hasFocus = false
+
+    /// The row whose second click is still down. It opens when that is let go, as a row in the list does.
+    private var pressToOpen: Int?
+
+    init() {
+        super.init(frame: .zero)
+        collectionViewLayout = GridPaneLayout()
+        register(FileTileItem.self, forItemWithIdentifier: FileTileItem.identifier)
+        isSelectable = false
+        focusRingType = .none
+        backgroundColors = [.controlBackgroundColor]
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    /// The grid as it is now. Worked out on each asking and not read from the layout, which learns of a
+    /// reload or a new width a pass later, when a key may already have asked.
+    var geometry: GridGeometry {
+        GridPaneLayout.geometry(rowCount: rowCount, width: GridPaneLayout.width(for: self))
+    }
+
+    // MARK: - The cursor
+
+    /// Move the cursor and draw it, reporting the move.
+    func setCursorRow(_ row: Int) {
+        guard row != cursorRow else { return }
+        let previous = cursorRow
+        cursorRow = row
+        drawCursor(onRow: previous)
+        drawCursor(onRow: row)
+        NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
+        inputDelegate?.paneSurfaceCursorDidMove(self)
+    }
+
+    /// Forget the cursor without a word, as a reload of the list does.
+    func dropCursor() {
+        cursorRow = -1
+    }
+
+    /// How the cursor looks on `row`'s tile: in the pane's color, in gray, or not there.
+    func cursorLook(forRow row: Int) -> FileTileView.Cursor {
+        guard row == cursorRow else { return .none }
+        return hasFocus && window?.isKeyWindow == true ? .focused : .unfocused
+    }
+
+    private func drawCursor(onRow row: Int) {
+        tile(atRow: row)?.cursor = cursorLook(forRow: row)
+    }
+
+    /// `row`'s tile, or `nil` for a row with no view, as one off screen has none.
+    func tile(atRow row: Int) -> FileTileView? {
+        guard row >= 0, row < rowCount else { return nil }
+        return (item(at: IndexPath(item: row, section: 0)) as? FileTileItem)?.tile
+    }
+
+    // MARK: - Focus
+
+    /// A collection view with selection off refuses the keyboard.
+    override var acceptsFirstResponder: Bool { true }
+
+    override func becomeFirstResponder() -> Bool {
+        let didBecome = super.becomeFirstResponder()
+        if didBecome {
+            hasFocus = true
+            drawCursor(onRow: cursorRow)
+            inputDelegate?.paneSurfaceDidBecomeFirstResponder(self)
+        }
+        return didBecome
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let didResign = super.resignFirstResponder()
+        if didResign {
+            hasFocus = false
+            drawCursor(onRow: cursorRow)
+        }
+        return didResign
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        let center = NotificationCenter.default
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            center.removeObserver(self, name: name, object: nil)
+            guard let window else { continue }
+            center.addObserver(
+                self,
+                selector: #selector(windowKeyDidChange),
+                name: name,
+                object: window
+            )
+        }
+        // What a hover floating a long name listens for (`HoverExpansion`). The list asks for them too,
+        // and is in no window while the grid is up.
+        window?.acceptsMouseMovedEvents = true
+    }
+
+    @objc private func windowKeyDidChange() {
+        drawCursor(onRow: cursorRow)
+    }
+
+    // MARK: - Actions
+
+    /// Escape, which AppKit sends as this action (`FileTableView.cancelOperation`).
+    override func cancelOperation(_ sender: Any?) {
+        inputDelegate?.paneSurfaceCancel(self)
+    }
+
+    /// ⌘A marks everything, and through the action rather than a key for the reason
+    /// `FileTableView.selectAll` gives.
+    override func selectAll(_ sender: Any?) {
+        inputDelegate?.paneSurfaceMarkAll(self)
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        inputDelegate?.paneSurface(self, menuForRow: row(at: event))
+    }
+
+    // MARK: - Keys
+
+    override func keyDown(with event: NSEvent) {
+        if takesKey(event) || takesArrow(event) { return }
+        super.keyDown(with: event)
+    }
+
+    /// The arrows every pane leaves to the view: one tile along, or one line up or down. With ⇧ they do
+    /// the same, as ⇧↑ and ⇧↓ do in the list. A chord is left alone.
+    private func takesArrow(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .option, .control])
+        guard flags.isEmpty, let move = GridGeometry.Move(keyCode: event.keyCode) else { return false }
+        if let target = geometry.row(move, from: cursorRow) { moveCursor(by: target - cursorRow) }
+        return true
+    }
+
+    // MARK: - Presses
+
+    /// Every press in the grid is the grid's. A tile has nothing to press of its own.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        super.hitTest(point) == nil ? nil : self
+    }
+
+    /// What a press means in any file pane first (`takesPress`), and a plain click on a tile moves the
+    /// cursor there, without scrolling: the tile is under the pointer, and should stay there.
+    override func mouseDown(with event: NSEvent) {
+        pressToOpen = nil
+        let row = row(at: event)
+        if takesPress(event, onRow: row) { return }
+        window?.makeFirstResponder(self)
+        placeCursor(onRow: row)
+        if event.clickCount == 2 { pressToOpen = row }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard let row = pressToOpen else { return }
+        pressToOpen = nil
+        if self.row(at: event) == row { inputDelegate?.paneSurface(self, didDoubleClickRow: row) }
+    }
+
+    /// The row whose tile is under the pointer, or `-1` for the space between tiles.
+    private func row(at event: NSEvent) -> Int {
+        geometry.row(at: convert(event.locationInWindow, from: nil)) ?? -1
+    }
+
+    /// The name on the tile at `point`, for a hover to float whole.
+    func nameLabel(atWindowPoint point: NSPoint) -> NSTextField? {
+        geometry.row(at: convert(point, from: nil)).flatMap { tile(atRow: $0)?.nameLabel }
+    }
+
+    // MARK: - Staying in place
+
+    /// Where to be scrolled to once the tiles are laid out for a new number of columns.
+    private var offsetAfterLayout: CGFloat?
+
+    /// The columns are about to change from those of `old`: keep the cursor's line where it is on
+    /// screen, or the first line there when the cursor is not on it (`GridGeometry.offset`).
+    func columnsWillChange(from old: GridGeometry, to new: GridGeometry) {
+        guard let clip = enclosingScrollView?.contentView, old.rowCount == new.rowCount else { return }
+        let onScreen = old.rows(touching: clip.bounds)
+        guard let anchor = onScreen.contains(cursorRow) ? cursorRow : onScreen.first else { return }
+        offsetAfterLayout = new.offset(
+            keeping: anchor, from: old, scrolledTo: clip.bounds.minY, height: clip.bounds.height
+        )
+    }
+
+    override func layout() {
+        super.layout()
+        guard let offset = offsetAfterLayout, let scrollView = enclosingScrollView else { return }
+        offsetAfterLayout = nil
+        scrollView.contentView.scroll(to: NSPoint(x: 0, y: offset))
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+    }
+
+    // MARK: - Accessibility
+
+    /// The cursor, which the list reports as its selected row.
+    override func accessibilitySelectedChildren() -> [Any]? {
+        tile(atRow: cursorRow).map { [$0] } ?? []
+    }
+}
+
+// MARK: - Select All
+
+extension GridPaneView: NSUserInterfaceValidations {
+    /// Select All is live though nothing here can be selected, because it marks the pane.
+    func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        item.action == #selector(selectAll(_:)) ? rowCount > 0 : true
+    }
+}
+
+private extension GridGeometry.Move {
+    init?(keyCode: UInt16) {
+        switch keyCode {
+        case 123: self = .left
+        case 124: self = .right
+        case 125: self = .down
+        case 126: self = .up
+        default: return nil
+        }
+    }
+}

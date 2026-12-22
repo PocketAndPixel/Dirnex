@@ -58,6 +58,12 @@ struct PanelPalette: Equatable {
         accent.map(Self.foreground(on:)) ?? .alternateSelectedControlTextColor
     }
 
+    /// What a file's name draws in where the cursor is not: the mark, then a file-type rule, then the
+    /// ordinary label color. One rule for a row (`FileCellView`) and for a tile (`FileTileView`).
+    func restingInk(isMarked: Bool, typeColor: NSColor?) -> NSColor {
+        isMarked ? resolvedMark : typeColor ?? .labelColor
+    }
+
     // MARK: - The derived foreground
 
     /// White or black on `background`, whichever the user can actually read.

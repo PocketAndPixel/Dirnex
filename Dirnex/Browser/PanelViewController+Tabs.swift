@@ -55,7 +55,10 @@ extension PanelViewController {
             // itself, empty, until then. Not when the table already shows its folder, as after ⌘T,
             // where the same rows are right and an empty pane would only flash, and not at the
             // pane's first activation, when nothing has been drawn that could be stale.
-            if let renderedPath, renderedPath != panel.path { reloadEverything() }
+            // A tab of the other shape draws itself either way, since its view shows no rows of this
+            // folder yet.
+            let hasNewSurface = installSurface()
+            if let renderedPath, hasNewSurface || renderedPath != panel.path { reloadEverything() }
             navigate(to: panel.path, unasked: unasked)
         }
         // Re-point the remote poll at whichever tab is now on screen. It cannot ride

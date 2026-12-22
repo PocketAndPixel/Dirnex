@@ -57,6 +57,16 @@ extension CommandCatalog {
             // anyone who wants a key. The tree's own keys (→ / ←) live on the rows once it is on.
         ),
         Command(
+            id: "view.gridView",
+            title: "Grid View",
+            category: .view,
+            keywords: [
+                "grid", "thumbnails", "thumbnail", "icons", "icon view", "pictures", "photos",
+                "gallery", "tiles", "large icons", "preview"
+            ]
+            // No shortcut, for Tree View's reason: a shape is picked now and then, not by gesture.
+        ),
+        Command(
             id: "view.toggleTags",
             title: "Show Tags",
             category: .view,

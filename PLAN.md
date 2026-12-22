@@ -39,7 +39,7 @@ Log: [docs/HISTORY.md](docs/HISTORY.md) · What works where:
 | Decision | Choice | Rationale |
 |---|---|---|
 | Language | Swift 6, strict concurrency | Native perf, actors fit the operation engine |
-| File panes | AppKit `NSTableView` | 100k rows, total keyboard control; SwiftUI still weak here |
+| File panes | AppKit `NSTableView`, and `NSCollectionView` for the thumbnail grid (§M47), both behind `PaneSurface` | 100k rows, total keyboard control; SwiftUI still weak here |
 | Secondary UI | SwiftUI (settings, palette, dialogs, onboarding) | Velocity where perf doesn't matter |
 | Core logic | `DirnexCore` — local SwiftPM package, zero AppKit imports | Testable headless; UI is a thin client |
 | VFS | Protocol-based virtual filesystem from day one | Archives/SFTP become "just another backend"; retrofitting is painful |
@@ -157,12 +157,12 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 ### Next
 
-**M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with Slice 1 (the surface),
-Slice 2 (sort in the View menu) and Slice 3 (geometry and pictures) landed the same day and Slice 4
-(the grid on screen) next. It is §M47 below. M46 (What a film, a song or a
-photo holds, in Get Info, and editing it), asked 2026-12-15, closed 2026-12-19, is archived in
-[docs/HISTORY.md](docs/HISTORY.md), as are M36–M45 and the 2026-11-24 pass over what the update to
-macOS 27.2 broke.
+**M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with Slice 1 (the surface), Slice
+2 (sort in the View menu), Slice 3 (geometry and pictures) and Slice 4 (the grid on screen) landed
+the same day and Slice 5 (the rest of the contract: drag, drop, F2, menus) next. It is §M47 below.
+M46 (What a film, a song or a photo holds, in Get Info, and editing it), asked 2026-12-15, closed
+2026-12-19, is archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M45 and the 2026-11-24 pass
+over what the update to macOS 27.2 broke.
 
 The app's share of selling Dirnex (the private companion repo `dirnex-home`, milestones C1–C15) was
 two milestones, **M29** (a license, and the reminder it removes) and **M30** (Report a Bug), both
@@ -406,6 +406,63 @@ told the side of the square a picture is for, and from 64 pt every file is asked
   tests and the walk above cover it. View ▸ Show Icon Previews off, and an evicted cloud file, which tests
   cover.
 - **Next:** Slice 4, the grid on screen.
+
+**Slice 4, core and app (2026-12-22).** View ▸ Grid View turns a tab into tiles and back. `GridPaneView`, an
+`NSCollectionView` over the list's own row numbers, is the second view to answer `PaneSurface`, and
+`FileTileView` is a tile. The core gained one function, `GridGeometry.offset(keeping:…)`, and the command. The
+title and its search words are in all 14 languages.
+
+- **The exit criterion, run live**, in `build/live-copy`: F3, F5, F6 and F8 on two and three marked tiles, in
+  a folder of 40 Nikon RAW files and in one of 100 000 empty files, with the copies, moves and deletes checked
+  on disk and both deletes undone. The cursor and the marks were moved by keys. The four F-keys were pressed
+  as the function bar's buttons or as commands, since a background app is sent no F-key.
+- **The keys, the marks and the commands are the pane's.** The grid adds the arrows. Beside the two commands
+  and what swaps the views, one file asks whether the pane is a grid: the size bars, which a grid does not
+  draw. `PaneSurfaceRuleTests` holds the grid to the rule it holds the table to.
+- **Decided on the way, and cheap to reverse:**
+  - *The cursor is the view's own and not the collection view's selection*, which a click on empty space
+    clears and a reload drops.
+  - *One tile size for now*, a picture of 128 pt in a tile of 144 × 180. Slice 6 adds the steps.
+  - *The badges sit at the end of the name's first line*, in a row's order. A file without any has the tile's
+    whole width for its name.
+  - *A click scrolls nothing*, so the tile stays under the pointer.
+  - *A new number of columns keeps the cursor's line where it was on screen*, or the first line there when the
+    cursor is out of view. Left to itself the view showed other files, a thousand lines away in a large
+    folder.
+  - *A picture that fills its corners gets a hairline in the light appearance* (`PictureEdge`). Without it a
+    text file was its first lines loose on a white pane, and an empty one was nothing but a name. A logo with
+    a shape of its own gets none, and neither does a row.
+- **Found on the way, and fixed here:**
+  - A scroll right after a reload stopped at the last folder's height.
+  - F2 on a tile left a rename open that no field could end, which would have held back every refresh of the
+    pane. It does nothing until Slice 5.
+  - A tab not listed yet, on the folder already on screen but in the other shape, showed the rows that view
+    had last drawn.
+  - An icon standing in for a picture was drawn at 32 pt in a square of 128.
+- **Negative controls:** twenty-five faults in the app and three in the core. All but two failed a test meant
+  for them. One was the unlisted tab above, which has its own test now. The other showed that a line was not
+  needed: AppKit ends an open rename, keeping the name typed, when the list leaves the window. The line is
+  gone, and the test types a name.
+- **Measured** with 100 000 files in the Debug build: the main thread's longest stall over Home, End, Page Up
+  and two marks was 168 ms in the grid and 146 ms in the list.
+- **Known limits:** a tile does not show an SMB share's comment, which a row does.
+- **Found, and left alone:**
+  - A tab that was restored and never opened is saved again without its cursor and marks, in any shape.
+  - `HoverExpansionTests` fails when its suite is run alone and passes in the full run, on the commit before
+    this slice too. The cause was not looked for.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6936 tests in 730 suites; app 3199 tests in 504 suites,
+  without the live suites, since no remote code changed. The app run before that one failed five of Slice 3's
+  tests, four of them on a cache of their own that had lost its entries. Nothing in this slice touches that
+  cache. The test process had been sent a memory-pressure warning during that run, and none came during the
+  green one. That is the likely cause, not a proven one (NOTES.md ▸ Testing).
+- **Run live** as well: the tabs, their marks and the cursor back after a relaunch, Return into a folder and ⌫
+  out, typing to filter and Backspace, hidden files, Quick View beside the grid, a click, a double-click, the
+  tree and the grid turning each other off from the menu, and the light and the dark appearance.
+- **Not run live:** ⌘-click and ⇧-click, ⌘A, Escape, a window resized with the cursor deep in a folder, the
+  hover over a cut name, the badges' tooltips, tag dots and the cloud badge on real files, a server, an
+  archive and Photos as a grid, VoiceOver, and the menu in another language. Tests cover the clicks, ⌘A,
+  Escape, the resize and the hover.
+- **Next:** Slice 5, the rest of the contract.
 
 ### Still open
 

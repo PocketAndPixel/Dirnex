@@ -124,7 +124,9 @@ extension PanelViewController {
         // the reload because `renamingEntryID` now matches this entry.
         surface.reloadRow(row)
         surface.scrollRowToVisible(row)
-        guard let field = surface.nameField(atRow: row, makeIfNecessary: true) else {
+        // A tile's name does not open for editing yet (PLAN.md §M47 Slice 5). Left set, the name being
+        // edited would hold back every refresh of the pane for good.
+        guard let field = surface.nameField(atRow: row, makeIfNecessary: true), field.isEditable else {
             renamingEntryID = nil
             return
         }

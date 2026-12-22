@@ -74,7 +74,7 @@ public extension RowIcon {
     /// The side from which every file is asked for a picture. Smaller than this a page is a white
     /// square with grey lines; from here its lines can be told apart (looked at from 16 to 96 pt,
     /// 2026-12-22).
-    static let pageSide: CGFloat = 64
+    public static let pageSide: CGFloat = 64
 
     /// The most bytes a web page or an XML file may have to be asked for a picture. Quick Look loads
     /// the whole of one before it draws the top: 0.6 s for 1 MB, 1.9 s for 4 MB, 11.7 s for 16 MB, and

@@ -125,6 +125,7 @@ slash, so a folder there costs one request more per delete, move or stat (PLAN.m
 | Sort, column layout, hidden files | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | Type-to-filter, marks, `⌘A`, invert | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | Tree view (`→` to expand) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| Grid view (View ▸ Grid View)<sup>abk</sup> | yes | yes, limited<sup>abk</sup> | yes, limited<sup>abk</sup> | yes, limited<sup>abk</sup> | yes, limited<sup>abk</sup> | yes, limited<sup>abk</sup> | yes, limited<sup>abk</sup> | yes, limited<sup>abk</sup> | yes, limited<sup>abk</sup> | yes | yes |
 | Live auto-refresh when it changes elsewhere | yes | yes | yes<sup>d</sup> | yes, limited<sup>f</sup> | yes, limited<sup>f</sup> | yes, limited<sup>f</sup> | yes, limited<sup>f</sup> | yes, limited<sup>f</sup> | yes<sup>ggg</sup> | n/a | yes |
 | Folder size on `Space` / `⌥⇧⏎` | yes | yes | yes | yes, limited<sup>e</sup> | yes, limited<sup>e</sup> | yes, limited<sup>e</sup> | yes, limited<sup>e</sup> | n/a | yes<sup>hhh</sup> | yes | yes |
 | Size visualization bars (`⌃B`) | yes | yes | yes | yes<sup>nn</sup> | yes<sup>nn</sup> | yes<sup>nn</sup> | yes<sup>nn</sup> | yes<sup>nn</sup> | yes<sup>hhh</sup> | n/a<sup>nn</sup> | n/a<sup>nn</sup> |
@@ -308,6 +309,13 @@ package there keeps its type, so an application on a server is drawn as one rath
 **Photos** could draw PhotoKit's own thumbnails and does not yet. Exercised live on local folders, Home
 and `/Applications`, in the dark and the light appearance (2026-11-11); the other columns are pinned by
 tests (`RowIconTests`) and not exercised live.
+
+<sup>abk</sup> Since 2026-12-22 (PLAN.md §M47 Slice 4). The same listing as tiles, per tab, with the list's
+keys, marks and commands. What a tile draws follows the row's rule (<sup>aao</sup>), and is **limited** where
+that rule reads no bytes: a server's files, an archive's members and Photos show type icons, as do files on a
+mounted share and cloud files not downloaded. At a tile's size every other file is asked for a picture, text
+and documents included. F2 in a tile, dragging, dropping and marking with a rectangle come with
+Slice 5. Exercised live on local folders only.
 
 ## 2. File operations
 

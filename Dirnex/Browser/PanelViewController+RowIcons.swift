@@ -21,7 +21,7 @@ extension PanelViewController {
             mounts: MountTable.current(),
             pictureSide: AppPreferences.shared.showIconPreviews ? surface.iconSize : nil
         )
-        let placeholder = FileIconProvider.placeholder(for: icon)
+        let placeholder = FileIconProvider.placeholder(for: icon, side: surface.iconSize)
         let kind: RowIconLoader.Kind
         switch icon {
         case .item: kind = .item

@@ -235,7 +235,10 @@ final class RowIconLoader {
         case .item:
             await Task.detached(priority: .userInitiated) { drawItemIcon(key) }.value
         case .thumbnail:
-            await thumbnail(key)
+            await thumbnail(key).map { picture in
+                PictureEdge.isDrawn(pictureSide: key.pointSize, inAppearance: key.appearance)
+                    ? PictureEdge.added(to: picture) : picture
+            }
         }
     }
 

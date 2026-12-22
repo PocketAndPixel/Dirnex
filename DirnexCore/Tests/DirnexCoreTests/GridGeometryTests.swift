@@ -174,4 +174,49 @@ struct GridGeometryTests {
         #expect(grid.pageStep(height: 80) == 3)
         #expect(grid.pageStep(height: .infinity) == 99)
     }
+
+    // MARK: - Scrolling
+
+    @Test("a new width keeps a row where it was on screen")
+    func aNewWidthKeepsTheRow() {
+        let wide = Self.grid(rows: 3000, width: 770)
+        let narrow = Self.grid(rows: 3000, width: 660)
+        #expect(wide.columns == 7)
+        #expect(narrow.columns == 6)
+        // Row 1500 is on line 214 of the wide grid, 40 points down the screen, and on line 250 of the
+        // narrow one.
+        let scrolled = wide.frame(ofRow: 1500).minY - 40
+        let offset = narrow.offset(keeping: 1500, from: wide, scrolledTo: scrolled, height: 600)
+        #expect(narrow.frame(ofRow: 1500).minY - offset == 40)
+        #expect(offset - scrolled == CGFloat(36 * 130))
+        // And back again.
+        #expect(
+            wide.offset(keeping: 1500, from: narrow, scrolledTo: offset, height: 600) == scrolled
+        )
+    }
+
+    @Test("a width with the same columns scrolls nowhere")
+    func theSameColumnsStayPut() {
+        let old = Self.grid(rows: 3000, width: 660)
+        let new = Self.grid(rows: 3000, width: 700)
+        #expect(old.columns == new.columns)
+        #expect(new.offset(keeping: 1500, from: old, scrolledTo: 1234, height: 600) == 1234)
+    }
+
+    @Test("near either end the grid stops at its own edge")
+    func theEndsHold() {
+        let wide = Self.grid(rows: 70, width: 770)
+        let narrow = Self.grid(rows: 70, width: 110)
+        // The last line of ten, at the bottom of a 600-point view.
+        let end = wide.contentSize.height - 600
+        #expect(
+            wide.offset(keeping: 69, from: narrow, scrolledTo: 69 * 130 - 40, height: 600) == end
+        )
+        // The first line, scrolled so far that the new grid would have to start above its top.
+        #expect(narrow.offset(keeping: 0, from: wide, scrolledTo: -30, height: 600) == 0)
+        // Everything fits, so there is nothing to scroll.
+        #expect(
+            Self.grid(rows: 3).offset(keeping: 2, from: narrow, scrolledTo: 260, height: 600) == 0
+        )
+    }
 }

@@ -4,9 +4,9 @@ import Testing
 
 @testable import Dirnex
 
-/// A tab's *shape* is per-tab and persisted (PLAN.md §M15 Slice 1). Nothing renders `.tree` yet —
-/// that is Slice 4 — so what these pin is the round trip and, more importantly, the two ways it
-/// could fail quietly on someone's real session.
+/// A tab's *shape* is per-tab and persisted (PLAN.md §M15 Slice 1). What these pin is the round trip
+/// and, more importantly, the two ways it could fail quietly on someone's real session. What each shape
+/// draws is `PanelTreeReachTests` and `PaneGridTests`.
 @Suite("Panel view mode persistence")
 @MainActor
 struct PanelViewModePersistenceTests {
@@ -19,17 +19,17 @@ struct PanelViewModePersistenceTests {
         )
     }
 
-    @Test("a tree tab comes back a tree, through JSON and through restoredTabs")
-    func treeSurvivesRelaunch() throws {
-        let pane = PersistedPane(tabs: [Self.tab(viewMode: .tree)], activeIndex: 0)
+    @Test("a tree tab comes back a tree, and a grid a grid", arguments: [PanelViewMode.tree, .grid])
+    func shapeSurvivesRelaunch(mode: PanelViewMode) throws {
+        let pane = PersistedPane(tabs: [Self.tab(viewMode: mode)], activeIndex: 0)
         // Through the real encoder/decoder, not just the struct — persistence is JSON on disk.
         let data = try JSONEncoder().encode(pane)
         let decoded = try JSONDecoder().decode(PersistedPane.self, from: data)
-        #expect(decoded.tabs[0].panelViewMode == .tree)
+        #expect(decoded.tabs[0].panelViewMode == mode)
 
         let restored = PanelViewController.restoredTabs(from: decoded)
         #expect(restored.count == 1)
-        #expect(restored[0].viewMode == .tree)
+        #expect(restored[0].viewMode == mode)
     }
 
     @Test("a list tab stays a list — the default path is untouched")

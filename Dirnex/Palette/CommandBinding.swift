@@ -72,6 +72,7 @@ enum CommandBinding {
         // The focused pane, not the app: the tree shape is per tab (PLAN.md §M15), so it lands
         // wherever the responder chain does — like size visualization above.
         "view.treeView": #selector(PanelViewController.toggleTreeView(_:)),
+        "view.gridView": #selector(PanelViewController.toggleGridView(_:)),
         "view.sortByName": #selector(PanelViewController.sortByName(_:)),
         "view.sortByExtension": #selector(PanelViewController.sortByExtension(_:)),
         "view.sortBySize": #selector(PanelViewController.sortBySize(_:)),

@@ -848,6 +848,9 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
 - **F-keys cannot be sent to a background app, and the function bar can be clicked instead.** `app_key
   f5` was refused outright (2026-10-23), while the bar's "F5 Copy" button took an `AXPress` and ran
   the shipped copy with no sheet. Put the cursor on the row with a click first.
+  - **Quick Look's panel, opened by F3, lies over the function bar.** Seen 2026-12-22: close it with `run
+    operation "view.quickLook"` before the next press on the bar. `run operation "file.move"` moved the
+    marked files with no sheet.
 - **Text typed into a document app from the background is not an edit to its document.** Seen
   2026-10-26 in TextEdit: `app_type` set the text through `AXSelectedText`, and the window showed it,
   but the title had no "— Edited" and Edit ▸ Undo was empty. A coordinated write then reverted the

@@ -119,7 +119,8 @@ enum MainMenuBuilder {
         MenuSpec(category: .view, items: [
             .command("view.commandPalette"), .separator,
             .command("view.toggleSidebar"), .command("view.focusSidebar"),
-            .command("view.toggleHidden"), .command("view.treeView"), .sortSubmenu,
+            .command("view.toggleHidden"), .command("view.treeView"), .command("view.gridView"),
+            .sortSubmenu,
             .command("view.toggleTags"), .command("view.toggleSyncStatus"),
             .command("view.toggleIconPreviews"), .command("view.functionBar"),
             .command("view.sizeVisualization"), .subcommand("view.gitAwareSizes"), .separator,

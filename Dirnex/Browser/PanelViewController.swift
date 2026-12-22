@@ -1,7 +1,7 @@
 import AppKit
 import DirnexCore
 
-/// One file pane: a path bar, an `NSTableView` of the current directory, and a status
+/// One file pane: a path bar, a list or a grid of the current directory, and a status
 /// line. A thin renderer over a `DirnexCore.Panel` value (PLAN.md §2 "UI is a thin
 /// client") — every navigation/selection decision lives in `Panel`; this class only
 /// mirrors that state into AppKit and pushes user input back into it.
@@ -42,8 +42,15 @@ final class PanelViewController: NSViewController {
     /// `PaneSurfaceRuleTests` holds the list.
     let tableView = FileTableView()
 
+    /// The tiles that draw the grid, made the first time a tab is one.
+    private(set) lazy var gridView = makeGridView()
+
+    /// Whether the grid is what the scroll view holds. Set by `installSurface` and nowhere else after
+    /// the pane is built, so it can be behind the active tab's `viewMode` until that has run.
+    var isGridInstalled = false
+
     /// The view drawing this pane's rows, which is what everything else asks (PLAN.md §M47).
-    var surface: any PaneSurface { tableView }
+    var surface: any PaneSurface { isGridInstalled ? gridView : tableView }
 
     // Internal so the Quick View extension can pin its preview overlay over the file list.
     let scrollView = NSScrollView()
@@ -217,6 +224,7 @@ final class PanelViewController: NSViewController {
     override func loadView() {
         configureTable()
 
+        isGridInstalled = viewMode == .grid
         scrollView.documentView = surface
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true

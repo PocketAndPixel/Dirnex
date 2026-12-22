@@ -125,11 +125,20 @@ struct PaneSurfaceRuleTests {
                 // Where the table is made, and where it is handed out as the surface.
                 #expect(named == [
                     "let tableView = FileTableView()",
-                    "var surface: any PaneSurface { tableView }"
+                    "var surface: any PaneSurface { isGridInstalled ? gridView : tableView }"
                 ])
             } else {
                 #expect(named.isEmpty, "\(file.lastPathComponent) names the table")
             }
+        }
+        // The grid the same way: made and handed out in one place, set up and filled in another.
+        for file in files where file.lastPathComponent != "PanelViewController+Grid.swift" {
+            let named = try Self.lines(of: file, naming: ["gridView", "GridPaneView"])
+                .filter { !$0.contains("toggleGridView") }
+            #expect(named == (file.lastPathComponent == "PanelViewController.swift" ? [
+                "private(set) lazy var gridView = makeGridView()",
+                "var surface: any PaneSurface { isGridInstalled ? gridView : tableView }"
+            ] : []), "\(file.lastPathComponent) names the grid")
         }
     }
 

@@ -82,10 +82,16 @@ extension PanelViewController {
     /// stays a list — the dual-pane payoff of comparing two shapes at once. Drives the tab directly.
     @objc func toggleTreeView(_ sender: Any?) {
         guard canUseTreeMode else { return }
+        toggleViewMode(.tree)
+    }
+
+    /// Give the active tab the shape `mode`, or the list's when it has that shape already. One way for
+    /// both commands, so that either shape turns the other off.
+    func toggleViewMode(_ mode: PanelViewMode) {
         // The table's selection is the live cursor until its change notification fires a runloop pass
         // later; reconcile first so entering/leaving the tree anchors on the row the user is on.
         reconcileCursorFromTable()
-        viewMode = (viewMode == .tree) ? .list : .tree
+        viewMode = (viewMode == mode) ? .list : mode
         applyViewMode()
         // Size bars carry into a tree, re-scoped per level (`SizeVisualization(tree:)`); this keeps
         // the column, projection and scan queue in step with the new shape, installing the column if
@@ -102,12 +108,16 @@ extension PanelViewController {
     /// while already a tree is untouched. Called on the toggle and after every navigation; a
     /// navigation into an archive or a remote volume leaves tree mode without forgetting the
     /// preference, so walking back out to a local folder re-enters it.
+    ///
+    /// The view that draws the shape comes with it (`installSurface`), so each caller draws the rows
+    /// again afterwards.
     func applyViewMode() {
         if viewMode == .tree, canUseTreeMode {
             panel.enterTreeMode()
         } else {
             panel.exitTreeMode()
         }
+        installSurface()
     }
 
     // MARK: - Rendering one row's tree structure

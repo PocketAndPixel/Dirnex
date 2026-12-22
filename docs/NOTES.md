@@ -1411,6 +1411,17 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   every pixel, and the control then failed it. When a control passes, ask what the fixture would look
   like if the code were broken before blaming the control.
 
+### A cache test and memory pressure
+
+- **`RowIconCacheTests` can fail with the cache emptied, and a memory-pressure event is the likely reason.**
+  Seen 2026-12-22 in a full app run, with the core suite started beside it: all four tests of a cache of
+  their own had lost entries, and `binaryIsNotDrawnAsText` waited 60 s for a result the shared cache no longer
+  had. The log shows WebKit in the test host receiving a warning event in that run, 6 s in, and the tests
+  failed at 82 s, so the two were not tied together. **The level alone does nothing:** at
+  `kern.memorystatus_vm_pressure_level` 2 a probe's `NSCache` kept all 4 000 entries 3 630 times, and the same
+  tests passed alone and in the next full run. Before looking for a bug in the cache, look for the event:
+  `log show --predicate 'eventMessage CONTAINS[c] "memory pressure"'`, and rerun with nothing beside it.
+
 ### Runs and assertions that prove nothing
 
 - **A sheet gone is not its answer handled.** `endSheet` and a wait for `attachedSheet == nil`
@@ -3521,6 +3532,28 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     It survived, so both agree. Worth reaching for whenever the thing to verify is "what is
     selected" — `screencapture` needs a permission the shell tool does not have.
 
+### Collection views
+
+Measured 2026-12-22 on macOS 27.2 for the thumbnail grid (PLAN.md §M47 Slice 4), an `NSCollectionView` with a
+layout of our own as the document view of the pane's scroll view.
+
+- **One that is in no window lays its items out and never takes their size.** The layout answered 188 000 pt
+  and the view stayed as tall as its scroll view, so nothing scrolled. In a window, on screen or not, it
+  grows at the next layout. A test of anything that scrolls needs the window.
+- **It holds its data source weakly, and a layout after that has gone raises from inside AppKit.**
+  `indexPath (0,1494) out of bounds`, thrown in a display cycle, so the test that failed was whichever ran by
+  then. Swift Testing restarted the process and printed "23 tests passed" at the end, and only the exit status
+  and `Restarting after unexpected exit` said otherwise. A fixture has to outlive its window.
+- **Its width follows what the layout answers, not the clip view.** A layout that computes columns from the
+  collection view's own width keeps the old one after the pane is resized. Read the clip view's.
+- **`scrollToVisible` straight after `reloadData` stops at the old height.** Call `layoutSubtreeIfNeeded()`
+  first. For 100 000 items the reload and that layout took 1.1 ms together and made 12 views.
+- **`isSelectable = false` also makes `acceptsFirstResponder` false**, so a view that keeps a cursor of its own
+  has to override it. Swapping a scroll view's `documentView` drops the first responder to the window as well.
+- **VoiceOver's children are the items on screen**, so 100 000 of them cost it nothing.
+- **Taking a list out of its window ends an open name field and keeps what was typed.** AppKit sends
+  `controlTextDidEndEditing` during the swap, so the rename is made without resigning the field first.
+
 ### Text fields and text views
 
 - **A view laid over an `NSTextView` does not get its cursor where the two overlap: the text view
@@ -3815,6 +3848,13 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   and real clicks from Finder put a letter meant for Steps onto the end of the email address.
   `MultiLineTextView` answers `true`, so a `MultiLineField` takes the click as the field it imitates
   does.
+
+- **`NSTextFieldCell.expansionFrame(withFrame:in:)` answers `.zero` for every label that wraps**, cut short or
+  not, so the hover that shows a whole name found nothing in a tile. Measured 2026-12-22 on a two-line label.
+  `ExpandingLabel` measures the text itself when its cell wraps.
+- **Two centered lines cut at the end need `.byWordWrapping` and `truncatesLastVisibleLine`.** Character
+  wrapping breaks words that would have fitted on the next line. A long name with no space in it is broken by
+  character either way.
 
 ### Views, layout and hit testing
 
@@ -4992,6 +5032,12 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     text drawn inside a form: 2 files read as having none where PDFKit's `PDFPage.string` found text.
     Whether the page's resources, its forms' included, name a font agreed with PDFKit on all 124, and
     cost 67 ms over a 959-page scan's every page.
+
+- **A Quick Look picture of a page has no edge of its own.** Seen 2026-12-22 at tile size in the light
+  appearance: a white page on a white pane is loose lines, and an empty `.txt` is a blank white square, which
+  is nothing at all. `PictureEdge` draws a hairline where the corners are opaque.
+- **`NSBitmapImageRep.colorAt(x:y:)` converted to sRGB is not the byte that is stored.** Seen 2026-12-22: 204
+  of 255 read back as 0.84 instead of 0.80. Read the image's own bytes when a test names a value.
 
 ### Previews: web views
 
