@@ -157,9 +157,9 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 ### Next
 
-**M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with Slice 1 (the surface) and
-Slice 2 (sort in the View menu) landed the same day and Slice 3 (geometry and pictures) next. It is
-§M47 below. M46 (What a film, a song or a
+**M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with Slice 1 (the surface),
+Slice 2 (sort in the View menu) and Slice 3 (geometry and pictures) landed the same day and Slice 4
+(the grid on screen) next. It is §M47 below. M46 (What a film, a song or a
 photo holds, in Get Info, and editing it), asked 2026-12-15, closed 2026-12-19, is archived in
 [docs/HISTORY.md](docs/HISTORY.md), as are M36–M45 and the 2026-11-24 pass over what the update to
 macOS 27.2 broke.
@@ -261,7 +261,7 @@ files of the home folder outside its protected folders:
      direction, as commands, so ⌘K and Settings ▸ Shortcuts have them too. *Exit:* each sorts the
      list from the menu and from ⌘K, the header's arrow follows, and the tab comes back in it.
   3. **Geometry and pictures** (core, then the loader). `GridGeometry` with its tests, `RowIcon` told the
-     size it is for (text and sound in, `.ts` out), and the loader's cache counted in bytes. *Exit:* a
+     size it is for (text and sound in; `.ts` out, which the slice turned down), and the loader's cache counted in bytes. *Exit:* a
      walk through 4 000 pictures at 256 pt stays under the budget.
   4. **The grid on screen** (app). View ▸ Grid beside Tree View, either one turning the other off, the
      tiles, the cursor, the marks, every key and click, per tab and restored at launch. *Exit:* F3, F5,
@@ -363,6 +363,49 @@ have them too. A header's click and a command are one path, `sortRows(by:)` in
   a key given in Settings; the menu in another language; and a
   folder of 100 000 files in the app.
 - **Next:** Slice 3, geometry and pictures.
+
+**Slice 3, core and app (2026-12-22).** `GridGeometry` (core) turns a width and a tile into columns, a
+row into its rectangle, a rectangle or a point into rows, and an arrow into the next cursor. `RowIcon` is
+told the side of the square a picture is for, and from 64 pt every file is asked for one. `RowIconCache`
+(app) holds the loader's images to 128 MB. The grid is not on screen yet, so the list is all that shows.
+
+- **The exit criterion, measured and pinned.** The shipped loader walked 4 000 different JPEGs at 256 pt
+  on a 2× screen, 12 at a time: the process peaked at 146 MB, with the last 191 pictures (127 MB) kept.
+  At 128 pt it was 146 MB and 762. `RowIconCacheTests` holds the same walk with made-up pictures.
+- **Decided on the way, and cheap to reverse:**
+  - *Every file is asked from 64 pt, not only text and sound.* Quick Look draws a README, which has no
+    type, a Word document's first page and a font too, and says no in a millisecond or two. Below 64 pt a
+    page is grey lines (looked at from 16 to 96 pt).
+  - *`.ts` stays in*, against the plan. A real recording gets a picture and has one in the list today. P0
+    had only met TypeScript, which costs 5 ms to be told no.
+  - *A text file macOS has no picture for is asked again as plain text*, once its first 8 KB read as text:
+    TypeScript, `.css`, `.yml`, `.toml`, `.ini`, Go, Rust, Kotlin. Without it half of a source folder
+    would be pages and half icons.
+  - *HTML, XML and web archives over 2 MB keep their type icon.* Quick Look loads the whole file: 1.9 s
+    for 4 MB, 11.7 s for 16 MB, 36 s and 7 GB of memory for 305 MB.
+  - *A picture smaller than asked is drawn a pixel to a point.* One that is not an image and would not
+    fill half the square, a song's small cover above all, keeps its type icon.
+  - *↓ over a last line too short to have a tile below goes to its last tile*, and ← and → run on from
+    one line to the next.
+- **Found, and fixed here:** the list drew a 16-pixel image at 8 points on a Retina screen.
+- **`NSCache` stayed.** Its limit is documented as not strict, and over 4 000 pictures it never went past
+  it and dropped the least recently used first (NOTES.md ▸ Previews: Quick Look, PDF and images).
+- **A page's picture asks the network for nothing**: HTML, XHTML, SVG, Markdown and a web archive naming
+  images on a local server made no request to it.
+- **Negative controls:** eighteen faults in the core and five in the app, over two builds each. All failed
+  a test meant for them, but the budget test failed only on its precondition, since it priced the pictures
+  with the cache's own arithmetic. It counts the bytes itself now, and fails on the budget.
+- **Known limits:** a sound without a cover is Quick Look's grey note, and so is a FLAC with one, which
+  macOS does not read. A long Word document is slow, 3.7 s for a 93 KB one that unpacks to 3 MB. ↓ and
+  then ↑ over a short last line does not come back to the column it left.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6933 tests in 730 suites; app 3160 tests in 499
+  suites, without the live suites, since no remote code changed.
+- **Run live**, in `build/live-copy`: the list over small and large images, films, a `.ts` recording beside
+  a TypeScript file, text and sound; and 4 000 photographs scrolled to the end.
+- **Not run live:** anything at a tile's size, which nothing on screen asks for until Slice 4; the loader's
+  tests and the walk above cover it. View ▸ Show Icon Previews off, and an evicted cloud file, which tests
+  cover.
+- **Next:** Slice 4, the grid on screen.
 
 ### Still open
 

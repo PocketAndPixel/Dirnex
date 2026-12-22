@@ -138,7 +138,7 @@ enum FileIconProvider {
     /// The icon `entry`'s name and kind give it, with nothing read: a server's row, or a panel about
     /// one. A package keeps its type, so an application on a server is drawn as one.
     static func icon(for entry: FileEntry) -> NSImage {
-        placeholder(for: RowIcon.of(entry, mounts: [], showsPreviews: false))
+        placeholder(for: RowIcon.of(entry, mounts: [], pictureSide: nil))
     }
 
     /// What a row draws for `icon` without reading the item, and until a read has landed.

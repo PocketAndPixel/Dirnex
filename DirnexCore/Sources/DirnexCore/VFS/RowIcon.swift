@@ -1,8 +1,9 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// What the name column draws as a row's icon (2026-11-11). Decided from what the listing already
-/// knows, with no I/O; the app turns the answer into an image.
+/// What the name column draws as a row's icon (2026-11-11), and a tile of the grid as its picture
+/// (PLAN.md §M47). Decided from what the listing already knows, with no I/O; the app turns the answer
+/// into an image.
 ///
 /// Two measurements on this Mac (macOS 26) shaped it. A **file's** own icon is the same picture as
 /// its type's: `NSWorkspace.icon(forFile:)` and `icon(for: UTType)` matched pixel for pixel on 47 of
@@ -41,7 +42,14 @@ public extension RowIcon {
     ///
     /// `mounts` is ``MountTable/current()``, read once by the caller for many rows. A path no mount
     /// contains means the table could not be read, and is treated as a share: unknown is not local.
-    static func of(_ entry: FileEntry, mounts: [MountTableEntry], showsPreviews: Bool) -> RowIcon {
+    ///
+    /// `pictureSide` is the side in points of the square a picture would be drawn in, which decides
+    /// what is worth one (``isPreviewed(_:byteSize:pictureSide:)``), or `nil` for no pictures at all.
+    static func of(
+        _ entry: FileEntry,
+        mounts: [MountTableEntry],
+        pictureSide: CGFloat?
+    ) -> RowIcon {
         let isHere = isOnThisMac(entry, mounts: mounts)
         switch entry.kind {
         case .directory:
@@ -53,21 +61,85 @@ public extension RowIcon {
             return .folder
         case .file:
             let type = fileType(of: entry.name)
-            if showsPreviews, isHere, isPreviewed(type) { return .thumbnail(fallback: type) }
+            if let pictureSide, isHere,
+               isPreviewed(type, byteSize: entry.byteSize, pictureSide: pictureSide) {
+                return .thumbnail(fallback: type)
+            }
             return .type(type)
         case .symlink, .other:
             return .type(fileType(of: entry.name))
         }
     }
 
-    /// Whether Quick Look's picture of a file of this type says more than its type icon at row size:
-    /// images, video and PDFs.
+    /// The side from which every file is asked for a picture. Smaller than this a page is a white
+    /// square with grey lines; from here its lines can be told apart (looked at from 16 to 96 pt,
+    /// 2026-12-22).
+    static let pageSide: CGFloat = 64
+
+    /// The most bytes a web page or an XML file may have to be asked for a picture. Quick Look loads
+    /// the whole of one before it draws the top: 0.6 s for 1 MB, 1.9 s for 4 MB, 11.7 s for 16 MB, and
+    /// 36 s with 7 GB of memory for 305 MB (measured 2026-12-22). Plain text and JSON are read only as
+    /// far as they are drawn, 20 to 60 ms at half a gigabyte and more.
+    static let markupByteLimit: Int64 = 2 * 1024 * 1024
+
+    /// Whether to ask Quick Look for a picture of a file of this type, drawn in a square of
+    /// `pictureSide` points.
     ///
-    /// Not text, though Finder draws that too. At 16 pt a page of text is a white square with grey
-    /// lines (seen 2026-11-11 for `.js`, `.json`, `.txt` and `.md` alike), which says less than the
-    /// type icon it would replace. Not audio, whose picture is a note on a blank page.
-    static func isPreviewed(_ type: UTType) -> Bool {
-        type.conforms(to: .image) || type.conforms(to: .movie) || type.conforms(to: .pdf)
+    /// Images, video and PDFs at any size. Everything else from ``pageSide`` up, where Quick Look
+    /// decides: it draws text, a README with no type, sound's covers, documents and fonts, and answers
+    /// in a millisecond or two when it has nothing. In a row it is not asked, though Finder draws those
+    /// too. At 16 pt a page of text is a white square with grey lines (seen 2026-11-11 for `.js`,
+    /// `.json`, `.txt` and `.md` alike), which says less than the type icon it would replace, and
+    /// sound without a cover is a note on a blank page.
+    ///
+    /// A `.ts` file is a movie here, because macOS says so, and nearly every one is TypeScript. It is
+    /// asked all the same: a recording gets its picture, and the source file costs 5 ms to be told no.
+    static func isPreviewed(_ type: UTType, byteSize: Int64, pictureSide: CGFloat) -> Bool {
+        if type.conforms(to: .image) || type.conforms(to: .movie) || type.conforms(to: .pdf) {
+            return true
+        }
+        guard pictureSide >= pageSide else { return false }
+        let isMarkup = type.conforms(to: .html) || type.conforms(to: .xml)
+            || type.conforms(to: .webArchive)
+        return !isMarkup || byteSize <= markupByteLimit
+    }
+
+    /// Whether a file of this name, for which Quick Look had nothing, is worth asking about once more
+    /// as plain text.
+    ///
+    /// macOS draws no picture of `.css`, `.yml`, `.toml` or `.ini`, of a language it has no type for
+    /// (Go, Rust, Kotlin), or of a TypeScript file, which it takes for a video. Told that the same file
+    /// is plain text, it draws it (probed 2026-12-22). It then draws anything, a program included, so
+    /// the caller looks at the bytes first (``TextPreview/read(contentsOf:byteLimit:)``).
+    static func mayBeDrawnAsText(_ name: String, pictureSide: CGFloat) -> Bool {
+        let type = fileType(of: name)
+        guard pictureSide >= pageSide, !type.conforms(to: .image) else { return false }
+        return type.conforms(to: .text) || SyntaxLanguage.forFile(named: name) != nil
+    }
+
+    /// The size in points to draw a picture of `pixels`, asked for at `pictureSide` points and
+    /// `scale`, or `nil` when the type icon says more.
+    ///
+    /// Quick Look never enlarges: a picture whose original is smaller than what was asked comes back
+    /// at the original's own pixels. Such a one is drawn a pixel to a point, as the image itself opens,
+    /// and no larger than the square. Drawn at the screen's scale it would be half that size on a
+    /// Retina display, which is how the list drew a 16-pixel icon at 8 points until 2026-12-22.
+    ///
+    /// An image is drawn however small it is, since that is what it looks like. Anything else, a
+    /// song's cover above all, keeps its type icon when its picture would not fill half the square.
+    static func pictureSize(
+        pixels: CGSize,
+        ofFileNamed name: String,
+        pictureSide: CGFloat,
+        scale: CGFloat
+    ) -> CGSize? {
+        let longest = max(pixels.width, pixels.height)
+        guard longest > 0, scale > 0 else { return nil }
+        let side = min(longest, pictureSide)
+        guard side >= pictureSide / 2 || fileType(of: name).conforms(to: .image) else { return nil }
+        // At the size asked for, or a pixel off it by rounding, this is the screen's own scale.
+        let ratio = longest >= pictureSide * scale - 1 ? 1 / scale : side / longest
+        return CGSize(width: pixels.width * ratio, height: pixels.height * ratio)
     }
 
     /// The type a file of this name is, by its extension. Lowercased, as the icon cache has always

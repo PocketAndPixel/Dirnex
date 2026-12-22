@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 @testable import DirnexCore
 
-/// Which icon a row gets (``RowIcon/of(_:mounts:showsPreviews:)``): the item's own and a picture of
+/// Which icon a row gets (``RowIcon/of(_:mounts:pictureSide:)``): the item's own and a picture of
 /// the content only for an item on this Mac's storage with its bytes here, the type icon otherwise.
 @Suite("Row icon")
 struct RowIconTests {
@@ -21,13 +21,14 @@ struct RowIconTests {
         kind: FileEntry.Kind = .file,
         target: FileEntry.Kind? = nil,
         dataless: Bool = false,
-        backend: VFSBackendID = .local
+        backend: VFSBackendID = .local,
+        bytes: Int64 = 1
     ) -> FileEntry {
         FileEntry(
             path: VFSPath(backend: backend, path: path),
             name: (path as NSString).lastPathComponent,
             kind: kind,
-            byteSize: 1,
+            byteSize: bytes,
             modificationDate: Date(timeIntervalSince1970: 0),
             creationDate: Date(timeIntervalSince1970: 0),
             isHidden: false,
@@ -38,8 +39,9 @@ struct RowIconTests {
         )
     }
 
-    private static func icon(_ entry: FileEntry, previews: Bool = true) -> RowIcon {
-        RowIcon.of(entry, mounts: mounts, showsPreviews: previews)
+    /// The icon at a row's size, or at `side` points.
+    private static func icon(_ entry: FileEntry, previews: Bool = true, side: CGFloat = 16) -> RowIcon {
+        RowIcon.of(entry, mounts: mounts, pictureSide: previews ? side : nil)
     }
 
     private static let sftp = VFSBackendID("sftp://probe@example.com:22")
@@ -147,8 +149,131 @@ struct RowIconTests {
     @Test("an unreadable mount table is treated as a share")
     func noMounts() {
         let entry = Self.entry("/Users/probe/a.png")
-        #expect(RowIcon.of(entry, mounts: [], showsPreviews: true) == .type(.png))
+        #expect(RowIcon.of(entry, mounts: [], pictureSide: 16) == .type(.png))
         let folder = Self.entry("/Users/probe/Music", kind: .directory)
-        #expect(RowIcon.of(folder, mounts: [], showsPreviews: true) == .folder)
+        #expect(RowIcon.of(folder, mounts: [], pictureSide: 16) == .folder)
+    }
+
+    // MARK: - At a tile's size
+
+    @Test(
+        "from the size a page can be read at, text, sound, documents and a README are asked for too"
+    )
+    func tilesAskForEverything() {
+        for name in [
+            "notes.txt",
+            "data.json",
+            "song.mp3",
+            "letter.docx",
+            "Geneva.ttf",
+            "README",
+            "a.zip"
+        ] {
+            let entry = Self.entry("/Users/probe/\(name)")
+            let type = RowIcon.fileType(of: name)
+            #expect(Self.icon(entry, side: 20) == .type(type), "\(name)")
+            #expect(Self.icon(entry, side: RowIcon.pageSide - 1) == .type(type), "\(name)")
+            #expect(
+                Self.icon(entry, side: RowIcon.pageSide) == .thumbnail(fallback: type),
+                "\(name)"
+            )
+        }
+    }
+
+    @Test("a tile reads no more places than a row does")
+    func tilesKeepTheLimits() {
+        let side: CGFloat = 128
+        #expect(Self.icon(Self.entry("/Volumes/NAS/a.txt"), side: side) == .type(.plainText))
+        #expect(
+            Self.icon(Self.entry("/home/a.txt", backend: Self.sftp), side: side) == .type(.plainText)
+        )
+        let dataless = Self.entry("/Users/probe/a.txt", dataless: true)
+        #expect(Self.icon(dataless, side: side) == .type(.plainText))
+        #expect(Self.icon(Self.entry("/Users/probe/a.txt"), previews: false) == .type(.plainText))
+        let link = Self.entry("/Users/probe/a.txt", kind: .symlink, target: .file)
+        #expect(Self.icon(link, side: side) == .type(.plainText))
+    }
+
+    @Test("a large web page or XML file keeps its type icon, and large text and images do not")
+    func largeMarkup() {
+        let limit = RowIcon.markupByteLimit
+        for name in ["page.html", "page.xhtml", "feed.xml", "page.webarchive"] {
+            let type = RowIcon.fileType(of: name)
+            let atLimit = Self.entry("/Users/probe/\(name)", bytes: limit)
+            #expect(Self.icon(atLimit, side: 128) == .thumbnail(fallback: type), "\(name)")
+            let over = Self.entry("/Users/probe/\(name)", bytes: limit + 1)
+            #expect(Self.icon(over, side: 128) == .type(type), "\(name)")
+        }
+        // An SVG is XML too, and an image first.
+        for name in ["huge.log", "huge.json", "huge.svg", "huge.png"] {
+            let entry = Self.entry("/Users/probe/\(name)", bytes: limit * 100)
+            let type = RowIcon.fileType(of: name)
+            #expect(Self.icon(entry, side: 128) == .thumbnail(fallback: type), "\(name)")
+        }
+    }
+
+    @Test("a .ts file is asked at every size, since a recording has a picture")
+    func transportStream() throws {
+        let type = RowIcon.fileType(of: "a.ts")
+        // The premise: macOS takes it for a video. If this fails, the comments about it are out of date.
+        try #require(type.conforms(to: .movie))
+        #expect(Self.icon(Self.entry("/Users/probe/a.ts")) == .thumbnail(fallback: type))
+        #expect(Self.icon(Self.entry("/Users/probe/a.ts"), side: 128) == .thumbnail(fallback: type))
+    }
+
+    @Test("text by its type or by its name may be drawn as text, at a tile's size alone")
+    func drawnAsText() {
+        for name in ["a.css", "a.yml", "main.go", "main.rs", "index.ts", "index.mts", "Makefile"] {
+            #expect(RowIcon.mayBeDrawnAsText(name, pictureSide: 128), "\(name)")
+            #expect(!RowIcon.mayBeDrawnAsText(name, pictureSide: 20), "\(name)")
+        }
+        for name in ["a.zip", "a.png", "broken.svg", "clip.mkv", "tool", "a.unknownext"] {
+            #expect(!RowIcon.mayBeDrawnAsText(name, pictureSide: 128), "\(name)")
+        }
+    }
+
+    // MARK: - The size of a picture
+
+    private static func size(
+        _ width: CGFloat,
+        _ height: CGFloat,
+        _ name: String = "a.png",
+        side: CGFloat = 128,
+        scale: CGFloat = 2
+    ) -> CGSize? {
+        RowIcon.pictureSize(
+            pixels: CGSize(width: width, height: height),
+            ofFileNamed: name,
+            pictureSide: side,
+            scale: scale
+        )
+    }
+
+    @Test("a picture as large as was asked for fills the square at the screen's scale")
+    func fullSizePicture() {
+        #expect(Self.size(256, 171) == CGSize(width: 128, height: 85.5))
+        #expect(Self.size(171, 256) == CGSize(width: 85.5, height: 128))
+        #expect(Self.size(128, 85, scale: 1) == CGSize(width: 128, height: 85))
+        // Quick Look answered 255 for a font asked at 256: not a small picture.
+        #expect(Self.size(255, 160) == CGSize(width: 127.5, height: 80))
+    }
+
+    @Test("a smaller image is drawn a pixel to a point, and never over the square")
+    func smallImage() {
+        #expect(Self.size(16, 16) == CGSize(width: 16, height: 16))
+        #expect(Self.size(100, 50) == CGSize(width: 100, height: 50))
+        #expect(Self.size(200, 100) == CGSize(width: 128, height: 64))
+        // In a row, where the same icon was drawn at half its size.
+        #expect(Self.size(16, 16, side: 16) == CGSize(width: 16, height: 16))
+    }
+
+    @Test("a cover or a frame that would not fill half the square leaves the type icon")
+    func smallCover() {
+        #expect(Self.size(16, 16, "song.m4a") == nil)
+        #expect(Self.size(63, 63, "song.m4a") == nil)
+        #expect(Self.size(64, 64, "song.m4a") == CGSize(width: 64, height: 64))
+        #expect(Self.size(300, 300, "song.mp3", side: 256) == CGSize(width: 256, height: 256))
+        #expect(Self.size(64, 48, "clip.mp4") == CGSize(width: 64, height: 48))
+        #expect(Self.size(0, 0) == nil)
     }
 }

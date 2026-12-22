@@ -3309,7 +3309,8 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     substitute: 308 ms against 56 for the same items, and three applications drawn differently.
   - **Quick Look's picture of text says less than the type icon at row size**: at 16 pt a `.js`, `.json`,
     `.txt` or `.md` is a white square with grey lines, and audio is a note on a blank page. Images, movies
-    and PDFs are the ones worth a thumbnail (`RowIcon.isPreviewed`).
+    and PDFs are the ones worth a thumbnail in a row, and from 64 pt every file is
+    (`RowIcon.isPreviewed`; what Quick Look answers per type is under Previews: Quick Look, PDF and images).
 - **Work that runs when a load lands must not be able to start a load, or a cache that lets go under memory
   pressure turns it into a loop.** Seen 2026-11-17 as row icons blinking several times a second:
   `RowIconLoader` kept images only in an `NSCache`, and each arrival made every pane ask again for its rows,
@@ -4415,6 +4416,30 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     the pane's own directory must still appear) — without it, "never reload" would pass.
 
 ### Previews: Quick Look, PDF and images
+
+- **What `QLThumbnailGenerator` answers at tile size**, asked with `.thumbnail` alone over 80 made-up files on
+  macOS 27.2 (2026-12-22, PLAN.md §M47 Slice 3). Another Mac's installed apps may add types.
+  - **It draws nothing for much of what is text**: `.css`, `.yml`, `.toml`, `.ini`, and every extension macOS
+    has no type for (`.go`, `.rs`, `.kt`, `.vue`, `.gitignore`), while a `README` or `Makefile` with no
+    extension it draws. Setting the request's `contentType` to `.plainText` draws all of them. It then draws
+    a program or a zip as text as well, so check the bytes first (`RowIconLoader.thumbnail`).
+  - **`.ts` depends on the file.** A real transport stream gets its frame, H.264 or MPEG-2, and TypeScript gets
+    nothing. An `.mts` or `.m2ts` gets nothing either way.
+  - **HTML and XML are loaded whole before the top is drawn**: 0.6 s for 1 MB of HTML, 1.9 s for 4, 11.7 s for
+    16, and 36 s with 7 GB in a WebContent process for 305 MB. Plain text, JSON and logs of 0.5 to 1.8 GB took
+    20 to 60 ms, and a CSV 350 ms at any size.
+  - **None of them reached the network.** HTML, XHTML, SVG, Markdown and a web archive naming images, a style
+    sheet and a script on a local server made no request, where a `curl` afterwards showed in its log.
+  - **It never enlarges.** A 16-pixel image comes back 16 pixels wide at any size asked, so dividing by the
+    screen's scale draws it at 8 points (`RowIcon.pictureSize`). An SVG and a page of text fill what is asked.
+- **`NSCache` keeps to `totalCostLimit`, though its documentation says the limit is not strict.** Measured
+  2026-12-22 on macOS 27.2 with 4 000 pictures of 0.7 MB and a limit of 128 MB: never over it, the last 192
+  kept, one read at every step kept as well, and an entry larger than the limit not kept at all. Give an entry
+  with nothing in it a cost too, or a folder of misses grows without end (`RowIconCache`).
+  - **`phys_footprint` does not see a `CGImage` until something draws it.** The same run read 7 MB with 128 MB
+    held in images straight from `makeImage()`. Draw each picture before believing a small footprint.
+  - **A test of a budget has to count the bytes itself.** The first one priced the pictures with the cache's own
+    function, so with the pixels left out of the price it still found the cache under its limit.
 
 - **The shared `QLPreviewPanel` (⌘Y) is key while open**, so arrows navigate its preview items,
   not the table. `QLPreviewView` is not opaque and `init(frame:style:)` is failable — an

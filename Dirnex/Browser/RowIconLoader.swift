@@ -1,6 +1,7 @@
 import AppKit
 import DirnexCore
 import QuickLookThumbnailing
+import UniformTypeIdentifiers
 
 /// The row icons that need a read of the item (2026-11-11): a folder's own icon and a Quick Look
 /// picture of a file's content. Both are loaded off the main thread, kept, and handed out by key.
@@ -17,10 +18,10 @@ import QuickLookThumbnailing
 /// listens for ``didLoadNotification``, which carries the images that arrived, puts each in the row
 /// that asked for it, and asks again for the rest of its rows on screen.
 ///
-/// Both are about the cache being an `NSCache`, which lets go of entries while the system is under
-/// memory pressure (2026-11-17). When each arrival only made every pane ask again for all its rows, a
-/// row the cache had let go of got its placeholder back and another load, whose arrival asked again,
-/// and so on. Seen by Oleg as thumbnails and My Drive's icon blinking several times a second: the log
+/// Both are about the cache being an `NSCache` (`RowIconCache`), which lets go of entries while the
+/// system is under memory pressure (2026-11-17). When each arrival only made every pane ask again for
+/// all its rows, a row the cache had let go of got its placeholder back and another load, whose arrival
+/// asked again, and so on. Seen by Oleg as thumbnails and My Drive's icon blinking several times a second: the log
 /// held the same four custom-icon folders loaded about eight times a second each for 3½ minutes, at a
 /// warning pressure level that lasted all night, and the same build never did it once the pressure was
 /// back to normal (docs/NOTES.md ▸ Drawing rows and cells). So an arrival carries its images rather
@@ -71,7 +72,7 @@ final class RowIconLoader {
     private static let maxWaiting = 256
     private static let notifyDelay: Duration = .milliseconds(50)
 
-    private let cache = NSCache<CacheKey, Loaded>()
+    private let cache = RowIconCache()
     private var waiting: [Key] = []
     private var running: Set<Key> = []
     /// The images that arrived since the last ``didLoadNotification``, posted with the next one. The
@@ -96,11 +97,7 @@ final class RowIconLoader {
         didSet { if !holdsLoads { startWaiting() } }
     }
 
-    private init() {
-        // About 16 MB at the largest row's 40 px; a folder of more pictures than this reloads the
-        // ones scrolled furthest away.
-        cache.countLimit = 4000
-    }
+    private init() {}
 
     /// The key `entry`'s image is kept under, for a row drawn at `pointSize` and `scale` in
     /// `appearance`.
@@ -127,10 +124,16 @@ final class RowIconLoader {
     /// which case the row keeps its placeholder. A miss starts the load, unless a row is still
     /// drawing the image, which is answered without one.
     func image(for key: Key) -> NSImage? {
-        if let loaded = cache.object(forKey: CacheKey(key)) { return loaded.image }
+        if let loaded = cache.result(for: key) { return loaded }
         if let image = drawn[key]?.image { return image }
         enqueue(key)
         return nil
+    }
+
+    /// Whether `key`'s load has landed, with an image or without one. For tests, since ``image(for:)``
+    /// answers `nil` for a file that is still loading and for one that has no picture.
+    func hasResult(for key: Key) -> Bool {
+        cache.result(for: key) != nil
     }
 
     /// The images a ``didLoadNotification`` brought, by key.
@@ -142,7 +145,7 @@ final class RowIconLoader {
     /// other way to make it.
     func forget(_ keys: some Sequence<Key>) {
         for key in keys {
-            cache.removeObject(forKey: CacheKey(key))
+            cache.forget(key)
         }
     }
 
@@ -171,17 +174,9 @@ final class RowIconLoader {
 
     private func finish(_ key: Key, image: CGImage?) {
         running.remove(key)
-        let loaded = image.map {
-            NSImage(
-                cgImage: $0,
-                size: NSSize(
-                    width: CGFloat($0.width) / key.scale,
-                    height: CGFloat($0.height) / key.scale
-                )
-            )
-        }
+        let loaded = image.flatMap { Self.drawable($0, for: key) }
         // A miss is kept too, so a file Quick Look has nothing for is not asked again on every render.
-        cache.setObject(Loaded(loaded), forKey: CacheKey(key))
+        cache.store(loaded, pixels: loaded == nil ? nil : image, for: key)
         didStore?(key)
         if let loaded {
             remember(loaded, for: key)
@@ -244,13 +239,45 @@ final class RowIconLoader {
         }
     }
 
+    /// `image` at the size it is drawn, or `nil` for a picture too small to say more than the type icon.
+    private static func drawable(_ image: CGImage, for key: Key) -> NSImage? {
+        let pixels = NSSize(width: image.width, height: image.height)
+        let size: NSSize? = switch key.kind {
+        case .item:
+            NSSize(width: pixels.width / key.scale, height: pixels.height / key.scale)
+        case .thumbnail:
+            RowIcon.pictureSize(
+                pixels: pixels,
+                ofFileNamed: (key.path as NSString).lastPathComponent,
+                pictureSide: key.pointSize,
+                scale: key.scale
+            )
+        }
+        return size.map { NSImage(cgImage: image, size: $0) }
+    }
+
+    /// Quick Look's picture of the file, and where it has none for a file that is text by its name and
+    /// by its bytes, its picture of the same file as plain text (`RowIcon.mayBeDrawnAsText`).
     private nonisolated static func thumbnail(_ key: Key) async -> CGImage? {
+        if let picture = await quickLookPicture(key, as: nil) { return picture }
+        let name = (key.path as NSString).lastPathComponent
+        guard RowIcon.mayBeDrawnAsText(name, pictureSide: key.pointSize) else { return nil }
+        let isText = await Task.detached(priority: .userInitiated) {
+            let file = URL(fileURLWithPath: key.path)
+            return TextPreview.read(contentsOf: file, byteLimit: TextPreview.sniffLength) != nil
+        }.value
+        return isText ? await quickLookPicture(key, as: .plainText) : nil
+    }
+
+    /// `type` stands in for the one macOS gives the file, `nil` leaving it as it is.
+    private nonisolated static func quickLookPicture(_ key: Key, as type: UTType?) async -> CGImage? {
         let request = QLThumbnailGenerator.Request(
             fileAt: URL(fileURLWithPath: key.path),
             size: CGSize(width: key.pointSize, height: key.pointSize),
             scale: key.scale,
             representationTypes: .thumbnail
         )
+        if let type { request.contentType = type }
         return try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).cgImage
     }
 
@@ -289,31 +316,7 @@ final class RowIconLoader {
     }
 }
 
-/// `NSCache` wants an object for a key.
-private final class CacheKey: NSObject {
-    let key: RowIconLoader.Key
-
-    init(_ key: RowIconLoader.Key) {
-        self.key = key
-    }
-
-    override var hash: Int { key.hashValue }
-
-    override func isEqual(_ object: Any?) -> Bool {
-        (object as? CacheKey)?.key == key
-    }
-}
-
 /// An image some row may still be drawing, not kept alive for it.
 private struct WeakImage {
     weak var image: NSImage?
-}
-
-/// What a load gave, `nil` included: a file with no thumbnail is remembered as having none.
-private final class Loaded {
-    let image: NSImage?
-
-    init(_ image: NSImage?) {
-        self.image = image
-    }
 }

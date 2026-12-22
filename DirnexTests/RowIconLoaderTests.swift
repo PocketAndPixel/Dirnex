@@ -93,16 +93,91 @@ struct RowIconLoaderTests {
         #expect(center[3] > 200)
     }
 
+    @Test(
+        "a small image is drawn a pixel to a point, in a row and in a tile",
+        arguments: [16.0, 128]
+    )
+    func smallImageKeepsItsSize(side: CGFloat) async throws {
+        let folder = try Self.scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("icon.png")
+        try Self.redSquarePNG(side: 16).write(to: file)
+        let appearance = try #require(NSAppearance(named: .aqua))
+        let image = await Self.load(
+            Self.entry(file.path),
+            kind: .thumbnail,
+            pointSize: side,
+            appearance: appearance
+        )
+        #expect(image?.size == NSSize(width: 16, height: 16))
+    }
+
+    /// macOS has no picture of either under its own type, the first because it takes TypeScript for a
+    /// video, and draws both once told that they are text.
+    @Test(
+        "a source file macOS draws nothing for is drawn as text in a tile",
+        arguments: ["a.ts", "a.css"]
+    )
+    func sourceIsDrawnAsText(name: String) async throws {
+        let folder = try Self.scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent(name)
+        try Data(String(repeating: "a { color: red }\n", count: 40).utf8).write(to: file)
+        let appearance = try #require(NSAppearance(named: .aqua))
+        let image = await Self.load(
+            Self.entry(file.path),
+            kind: .thumbnail,
+            pointSize: 128,
+            appearance: appearance
+        )
+        #expect(image?.size == NSSize(width: 128, height: 128))
+    }
+
+    /// Told that a file is text, macOS draws whatever is in it, so the bytes have to be asked first.
+    @Test("a binary under a source file's name keeps its type icon")
+    func binaryIsNotDrawnAsText() async throws {
+        let folder = try Self.scratchFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("a.mts")
+        // How a transport stream opens: a sync byte, and a zero by the third.
+        try Data([0x47, 0x40, 0x00, 0x10, 0x00] + (0..<2000).map { UInt8($0 % 251) }).write(to: file)
+        let appearance = try #require(NSAppearance(named: .aqua))
+        let key = RowIconLoader.shared.key(
+            for: Self.entry(file.path),
+            kind: .thumbnail,
+            pointSize: 128,
+            scale: 2,
+            appearance: appearance
+        )
+        #expect(RowIconLoader.shared.image(for: key) == nil)
+        try await settleUntil(within: .seconds(60)) { RowIconLoader.shared.hasResult(for: key) }
+        #expect(RowIconLoader.shared.image(for: key) == nil)
+    }
+
     // MARK: - Helpers
+
+    private static func scratchFolder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RowIconLoaderTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
 
     /// Ask until the loader has the image, as a pane does on each `didLoadNotification`.
     private static func load(
         _ entry: FileEntry,
         kind: RowIconLoader.Kind,
+        pointSize: CGFloat = 16,
         appearance: NSAppearance
     ) async -> NSImage? {
         let loader = RowIconLoader.shared
-        let key = loader.key(for: entry, kind: kind, pointSize: 16, scale: 2, appearance: appearance)
+        let key = loader.key(
+            for: entry,
+            kind: kind,
+            pointSize: pointSize,
+            scale: 2,
+            appearance: appearance
+        )
         let ask = { loader.image(for: key) }
         let deadline = ContinuousClock.now + .seconds(30)
         while ContinuousClock.now < deadline {
@@ -130,11 +205,11 @@ struct RowIconLoaderTests {
         )
     }
 
-    /// A 64-pixel opaque red square, as PNG.
-    private static func redSquarePNG() throws -> Data {
-        let context = try #require(sRGBContext(side: 64))
+    /// An opaque red square, as PNG.
+    private static func redSquarePNG(side: Int = 64) throws -> Data {
+        let context = try #require(sRGBContext(side: side))
         context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
         let image = try #require(context.makeImage())
         return try #require(
             NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])

@@ -1,0 +1,177 @@
+import Foundation
+import Testing
+
+@testable import DirnexCore
+
+/// Where a grid's tiles go, which a rectangle covers and where the arrows lead (PLAN.md §M47 Slice 3).
+@Suite("Grid geometry")
+struct GridGeometryTests {
+    /// Tiles of 100 × 120 with 10 between them, so a cell needs 110 and a line takes 130.
+    private static func grid(rows: Int, width: CGFloat = 330) -> GridGeometry {
+        GridGeometry(
+            rowCount: rows,
+            width: width,
+            tile: CGSize(width: 100, height: 120),
+            spacing: 10
+        )
+    }
+
+    /// Widths either side of a column's worth, and row counts either side of a full line.
+    private static let grids: [GridGeometry] = [60, 110, 219, 220, 330, 451.5, 1000].flatMap { width in
+        [0, 1, 2, 3, 7, 24, 25].map { grid(rows: $0, width: width) }
+    }
+
+    // MARK: - Layout
+
+    @Test("as many columns as fit, and one where none does", arguments: [
+        (width: 60.0, columns: 1), (109, 1), (110, 1), (219, 1), (220, 2), (329, 2), (330, 3),
+        (1100, 10)
+    ])
+    func columnsFit(width: Double, columns: Int) {
+        #expect(Self.grid(rows: 50, width: width).columns == columns)
+    }
+
+    @Test("the columns do not depend on how many rows there are")
+    func fewRowsKeepTheirPlaces() {
+        let few = Self.grid(rows: 2, width: 700)
+        let many = Self.grid(rows: 200, width: 700)
+        #expect(few.columns == many.columns)
+        #expect((0..<2).map(few.frame(ofRow:)) == (0..<2).map(many.frame(ofRow:)))
+    }
+
+    @Test("rows fill a line from the left, and lines go down")
+    func readingOrder() {
+        let grid = Self.grid(rows: 7)
+        #expect(grid.lineCount == 3)
+        #expect(grid.contentSize == CGSize(width: 330, height: 390))
+        #expect(grid.frame(ofRow: 0) == CGRect(x: 5, y: 5, width: 100, height: 120))
+        #expect(grid.frame(ofRow: 2) == CGRect(x: 225, y: 5, width: 100, height: 120))
+        #expect(grid.frame(ofRow: 3) == CGRect(x: 5, y: 135, width: 100, height: 120))
+        #expect(grid.frame(ofRow: 6) == CGRect(x: 5, y: 265, width: 100, height: 120))
+    }
+
+    @Test("tiles stay inside the width, on whole points, with the spacing between them")
+    func tilesDoNotCrowd() {
+        for grid in Self.grids where grid.width >= 110 {
+            let bounds = CGRect(origin: .zero, size: grid.contentSize)
+            let frames = (0..<grid.rowCount).map(grid.frame(ofRow:))
+            for (row, frame) in frames.enumerated() {
+                #expect(bounds.contains(frame))
+                #expect(frame.minX == frame.minX.rounded())
+                guard row > 0, row % grid.columns != 0 else { continue }
+                // Rounding down may take up to a point off a gap.
+                #expect(frame.minX - frames[row - 1].maxX > grid.spacing - 1)
+            }
+        }
+    }
+
+    @Test("a pane narrower than a tile draws it from the left edge")
+    func narrowPane() {
+        #expect(Self.grid(rows: 3, width: 60).frame(ofRow: 1).origin == CGPoint(x: 0, y: 135))
+    }
+
+    @Test("a row that is not there has no frame")
+    func missingRow() {
+        #expect(Self.grid(rows: 7).frame(ofRow: 7) == .zero)
+        #expect(Self.grid(rows: 7).frame(ofRow: -1) == .zero)
+        #expect(Self.grid(rows: 0).contentSize.height == 0)
+    }
+
+    // MARK: - Rectangles and points
+
+    /// The arithmetic against the plain question, asked of every tile.
+    @Test("a rectangle covers exactly the tiles it reaches into")
+    func rowsTouching() {
+        var random = SeededGenerator(seed: 47)
+        for grid in Self.grids {
+            let size = grid.contentSize
+            for _ in 0..<200 {
+                let rect = CGRect(
+                    x: CGFloat(Int.random(in: -60...Int(size.width) + 60, using: &random)),
+                    y: CGFloat(Int.random(in: -60...Int(size.height) + 60, using: &random)),
+                    width: CGFloat(Int.random(in: 0...300, using: &random)),
+                    height: CGFloat(Int.random(in: 0...300, using: &random))
+                )
+                let expected = (0..<grid.rowCount).filter { row in
+                    let frame = grid.frame(ofRow: row)
+                    return frame.minX < rect.maxX && frame.maxX > rect.minX
+                        && frame.minY < rect.maxY && frame.maxY > rect.minY
+                }
+                #expect(Array(grid.rows(touching: rect)) == expected, "\(rect) in \(grid)")
+            }
+        }
+    }
+
+    @Test("the space between tiles covers nothing, and a rectangle with no end covers everything")
+    func gapsAndInfinity() {
+        let grid = Self.grid(rows: 7)
+        #expect(grid.rows(touching: CGRect(x: 105, y: 0, width: 10, height: 390)).isEmpty)
+        #expect(grid.rows(touching: CGRect(x: 0, y: 125, width: 330, height: 10)).isEmpty)
+        #expect(grid.rows(touching: .infinite) == IndexSet(0..<7))
+        #expect(grid.rows(touching: .null).isEmpty)
+    }
+
+    @Test("a point is on the tile drawn there, or on none")
+    func rowAtPoint() {
+        for grid in Self.grids {
+            for x in stride(from: -5, through: grid.width + 5, by: 7) {
+                for y in stride(from: -5, through: grid.contentSize.height + 5, by: 11) {
+                    let point = CGPoint(x: x, y: y)
+                    let expected = (0..<grid.rowCount).first { grid.frame(ofRow: $0).contains(point) }
+                    // Past the right edge of a pane narrower than its tile there is nothing to press.
+                    #expect(
+                        grid.row(at: point) == (x < grid.width ? expected : nil),
+                        "\(point) in \(grid)"
+                    )
+                }
+            }
+        }
+    }
+
+    // MARK: - Keys
+
+    @Test("← and → go one row and on to the next line, ↑ and ↓ one line in the same column")
+    func arrows() {
+        let grid = Self.grid(rows: 9)
+        #expect(grid.row(.right, from: 2) == 3)
+        #expect(grid.row(.left, from: 3) == 2)
+        #expect(grid.row(.down, from: 1) == 4)
+        #expect(grid.row(.up, from: 7) == 4)
+    }
+
+    @Test("at the ends the cursor stays where it is")
+    func arrowsAtTheEnds() {
+        let grid = Self.grid(rows: 9)
+        #expect(grid.row(.left, from: 0) == 0)
+        #expect(grid.row(.right, from: 8) == 8)
+        #expect(grid.row(.up, from: 2) == 2)
+        #expect(grid.row(.down, from: 6) == 6)
+    }
+
+    @Test("↓ over a short last line goes to its last tile, and stays once on it")
+    func shortLastLine() {
+        let grid = Self.grid(rows: 7)
+        #expect(grid.row(.down, from: 3) == 6)
+        #expect(grid.row(.down, from: 5) == 6)
+        #expect(grid.row(.down, from: 6) == 6)
+    }
+
+    @Test("from no row an arrow goes to the first, and with no rows nowhere")
+    func arrowsWithoutACursor() {
+        for move in GridGeometry.Move.allCases {
+            #expect(Self.grid(rows: 7).row(move, from: -1) == 0)
+            #expect(Self.grid(rows: 7).row(move, from: 7) == 0)
+            #expect(Self.grid(rows: 0).row(move, from: 0) == nil)
+        }
+    }
+
+    @Test("a page is the whole lines on screen less one, and never less than a line")
+    func pages() {
+        let grid = Self.grid(rows: 100)
+        #expect(grid.pageStep(height: 520) == 9)
+        #expect(grid.pageStep(height: 649) == 9)
+        #expect(grid.pageStep(height: 260) == 3)
+        #expect(grid.pageStep(height: 80) == 3)
+        #expect(grid.pageStep(height: .infinity) == 99)
+    }
+}
