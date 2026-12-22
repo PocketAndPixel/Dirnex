@@ -4,7 +4,7 @@ A dual-pane, keyboard-first file manager for macOS in the spirit of Total Comman
 built native (Swift), with macOS-only superpowers TC never had: Quick Look, Spotlight
 search, APFS clones, Finder tags, a command palette, and universal undo.
 
-Status: **M0–M46 shipped** (14 languages; M29's licensing is on in betas, off in stable until the
+Status: **M0–M46 shipped, M47 open** (14 languages; M29's licensing is on in betas, off in stable until the
 store opens; M30's Report a Bug is in every release built while `DIRNEX_BUG_REPORT_URL` is set) ·
 Created: 2026-07-05 ·
 Log: [docs/HISTORY.md](docs/HISTORY.md) · What works where:
@@ -157,9 +157,10 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 ### Next
 
-**No milestone is open.** M46 (What a film, a song or a photo holds, in Get Info, and editing it), asked
-2026-12-15, closed 2026-12-19. It is archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M45 and
-the 2026-11-24 pass over what the update to macOS 27.2 broke.
+**M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with no slice landed yet. It is
+[below](#m47--the-thumbnail-grid-l). M46 (What a film, a song or a photo holds, in Get Info, and editing
+it), asked 2026-12-15, closed 2026-12-19, is archived in [docs/HISTORY.md](docs/HISTORY.md), as are
+M36–M45 and the 2026-11-24 pass over what the update to macOS 27.2 broke.
 
 The app's share of selling Dirnex (the private companion repo `dirnex-home`, milestones C1–C15) was
 two milestones, **M29** (a license, and the reminder it removes) and **M30** (Report a Bug), both
@@ -168,6 +169,118 @@ stays open source, fully usable without paying, and it never asks a server wheth
 real. Before the store opens (the private repo's C12), the licensing switch goes on for stable, and
 two small changes are proposed: Help ▸ Release Notes opening the website's changelog, and a "Lost
 your key?" link in Settings ▸ License.
+
+### M47 — The thumbnail grid (L)
+
+**Asked 2026-12-22 (Oleg):** the thumbnail grid, M15's cut, as a milestone of its own. A folder of
+pictures reads as a column of names: since 2026-11-11 a row draws a picture of its content, at 16 pt.
+The grid is a third shape for a pane, beside the list and the tree.
+
+**What there is today.**
+
+- **A tab already has a shape.** `PanelViewMode` (`.list`, `.tree`) is per tab, persisted as a raw
+  string, inherited by a new tab, and read back as `.list` where a build does not know it. So `.grid`
+  is a new case, and an older build opens such a tab as a list.
+- **`Panel` needs nothing.** Cursor, marks, filter and ranges are indexes into `displayedEntries`, and
+  every row goes through `entryIndex(forRow:)` and `row(forEntryIndex:)`, with `..` as row 0. A tile's
+  index can be the row's.
+- **The pictures are half there.** `RowIcon` (core) decides what may be read: an item on this Mac's
+  storage, with its bytes here, never a share, a server, an archive's member or a cloud placeholder.
+  `RowIconLoader` (app) loads six at a time, newest first. Its key holds the size.
+- **What is missing is the surface.** `FileTableViewInput` has grown from M15's 25 methods to 32, each
+  taking a `FileTableView`, and 149 lines in 24 of the pane's files name `tableView`. The keys are
+  decoded inside `FileTableView.keyDown`.
+- **Sort has no home but the column header**, and a grid has none. `FileSort.Key.fileExtension` has
+  been in the core all along, and nothing on screen reaches it.
+
+**Probed 2026-12-22** (P0, nothing shipped), with scratch programs on macOS 27.2, over system files and
+files of the home folder outside its protected folders:
+
+- **`NSCollectionView` holds 100 000 items.** Laid out in a window that was never on screen, so this is
+  layout and not drawing: 7.8 ms for the first layout, 2 ms for a reload, 0.2–0.3 ms a scroll step
+  (0.44 at worst), 1 ms to jump to the end, 1–2 ms for a new width, with 34 item views made. 1 000 items
+  cost the same. A layout of plain arithmetic was no faster than the flow layout in any way that
+  matters, so neither is chosen for speed.
+- **Quick Look's thumbnails are fast enough at tile size.** Six at a time, at 128 pt on a 2× screen,
+  median for each: PNG 16 ms, JPEG 21, PDF 27, MP4 27, Swift source 49, a Nikon RAW 106, the system's
+  HEIC wallpapers 316. Forty RAW files took 0.74 s in all, so a pane of about 30 tiles fills in half a
+  second to a second at worst.
+- **Quick Look remembers a picture for the size it was asked at.** The same size again took 1–6 ms;
+  another size, smaller or larger, cost about what the first had for nearly every type. So the tile has a
+  few fixed sizes and not a free slider, or every point of a drag would load the folder again.
+- **`RowIconLoader`'s cache would take gigabytes.** It counts images, 4 000 of them, which is 16 MB at a
+  row's size. At 128 pt a picture averages 116–374 KB by type, and at 256 pt 0.4–1.5 MB, so the same
+  4 000 are 0.5–1.5 GB and 1.5–6 GB. It has to count bytes.
+- **What deserves a picture depends on the size.** At row size a page of text is grey lines, which is why
+  `RowIcon.isPreviewed` leaves text out. At 128 pt the first 25 lines of a source file or a README can be
+  read. FLAC and MP3 files gave a picture as well.
+- **A picture can come back smaller than asked.** Both M4A files answered with 16 px. Scaled up to a
+  tile that is a blur, so such a file keeps its type icon.
+- **Quick Look has nothing for Matroska** (0 of 3; there are 141 here), **and nothing for `.ts`** (0 of 40).
+  macOS reads `.ts` as an MPEG transport stream, a movie, so today's list already asks about every
+  TypeScript file on screen, at 12 ms each, and gets nothing.
+- **What the home folder holds**, outside code and `~/Library`: 2 216 pictures, films and PDFs in 145
+  folders, 64 of them with ten or more and the largest with 148. 1 265 are Nikon RAW and 612 JPEG.
+- **Not probed:** the drawing on screen, drag and drop in a collection view, VoiceOver, and PhotoKit's
+  thumbnails, which needs the Photos grant.
+
+**Proposed:**
+
+- **One contract, two views.** `PaneSurface` is what the pane asks of whatever draws its rows: the
+  cursor's row, scroll to a row, reload all or one, the rows on screen, a row's rectangle, its name field
+  and its picture, the drop highlight. `FileTableView` answers it first and the grid second. The keys are
+  decoded in one place both views call, so there is one definition of what a key does. What is about
+  columns (widths, header, size bars, the tree's guides) stays the table's own.
+- **The grid is an `NSCollectionView`**, in the same scroll view's place, over the same row numbers, `..`
+  first. §2 names `NSTableView` for the panes, and its reasons (100k rows, full control of the keyboard)
+  were the ones checked above. Slice 4 adds the grid to that row of the table.
+- **Where a key goes is the core's.** `GridGeometry` turns a width and a tile size into columns, a
+  rectangle into row numbers and a key into the next cursor, with no AppKit in it.
+- **The keys:** ← and → move one tile, ↑ and ↓ one line, Home, End and Page Up/Down as in the list.
+  Everything else is unchanged: Space marks, typing filters, Return opens, F-keys act. Under a full-size
+  Quick View an arrow still steps one file.
+- **A tile** shows the picture, the name on up to two lines, and what a row shows: the mark, the cursor's
+  color, the file color, a hidden file's dim, tag dots, the cloud badge and Git's letter. Size and date
+  stay in the list.
+- **A plain click never marks**, as in the list. A drag that starts between tiles draws a rectangle and
+  marks what it covers, as one undo step.
+- **The size of a tile is app-wide**, like Row height, in a few steps. ⌘+, ⌘− and ⌘0 change it while the
+  grid has the focus and no preview is up; with one up they zoom the preview, as now.
+- **View ▸ Show Icon Previews rules both shapes**, and `RowIcon`'s limits on what may be read stay as they
+  are. A grid over a server, a share, an archive or files not downloaded shows type icons.
+- **Out of scope:** size bars, folder grouping, columns under a tile, a picture for a file on a server or
+  a share, a frame from a Matroska film (Quick View's decoders could draw one, a pass of its own), and
+  the filmstrip in Quick View, which stays under *Still open*.
+- **Slices:**
+  1. **The surface** (app). `PaneSurface`, the keys decoded once, and the pane talking to the surface
+     instead of the table. Nothing changes on screen. *Exit:* outside the table's own files no pane file
+     names `tableView`, and the app suite passes with its tests unchanged but for renames.
+  2. **Sort in the View menu** (core, then app). Sort By ▸ Name, Extension, Size, Date, and the
+     direction, as commands, so ⌘K and Settings ▸ Shortcuts have them too. *Exit:* each sorts the
+     list from the menu and from ⌘K, the header's arrow follows, and the tab comes back in it.
+  3. **Geometry and pictures** (core, then the loader). `GridGeometry` with its tests, `RowIcon` told the
+     size it is for (text and sound in, `.ts` out), and the loader's cache counted in bytes. *Exit:* a
+     walk through 4 000 pictures at 256 pt stays under the budget.
+  4. **The grid on screen** (app). View ▸ Grid beside Tree View, either one turning the other off, the
+     tiles, the cursor, the marks, every key and click, per tab and restored at launch. *Exit:* F3, F5,
+     F6 and F8 on marked tiles, in a folder of RAW files and in one of 100 000 files, with no mouse.
+  5. **The rest of the contract** (app). Drag out, drop on a folder's tile and on the pane, F2 in the
+     tile, the context menu, Force Click, the tag and Open With menus at the tile, Quick Look's zoom, and
+     the marking rectangle. *Exit:* each works on a tile as on a row.
+  6. **The size of a tile** (core, then app). The steps, the three keys and Settings ▸ Panels.
+  7. **Photos** (probe, then app). PhotoKit's own thumbnails, which would also give the list its pictures
+     there. The probe first: whether a thumbnail comes with the network refused, so that scrolling never
+     downloads an original.
+  8. **Brief view** (core, then app). Names in columns, filled downwards and scrolled sideways, Total
+     Commander's other shape. It needs the surface and a second geometry, and little more.
+
+**Decided here, and cheap to reverse:** tile size app-wide and not per tab; no key for the grid itself,
+as Tree View has none, since Settings ▸ Shortcuts can give either one.
+
+**Decided (Oleg), 2026-12-22:** **Brief view stays in this milestone, as its last slice.** The ask named
+the grid alone, while M15 called the two and the surface one unit. The surface is the cost, and Slice 1
+pays it either way. So Slice 1 shapes `PaneSurface` for a view that fills downwards and scrolls sideways
+too, and not for the grid alone.
 
 ### Still open
 
@@ -178,13 +291,10 @@ it (HISTORY.md ▸ the follow-on log). M36–M40 took up the items in the table'
 were left by choice; what is still open, rather than merely imaginable, is the list below. The column
 itself stays as each milestone's record.
 
-- **The thumbnail grid, brief view and the `PaneSurface` extraction** — M15's cut, and one unit
-  rather than three items, argued in HISTORY.md §M15. Any future grid inherits two constraints from
-  it: skip `FileEntry.isDataless` rows, and move sort off the column header first. The list's own
-  rows have drawn a picture of an image, a movie or a PDF since 2026-11-11 (View ▸ Show Icon
-  Previews, HISTORY.md after §M38), and a grid would take its thumbnails from the same `RowIcon`
-  rule and `RowIconLoader`. M39 left its thumbnail filmstrip here too, since a filmstrip is a second
-  file list.
+- **A thumbnail filmstrip in Quick View** — M39's cut, left here because it is a second file list. The
+  first of its two halves is M47's: once a pane's rows are drawn through `PaneSurface`, a strip of
+  one line is another geometry over the same listing. What it adds of its own is a second list on
+  screen at once with the same cursor, which nothing in M47 needs.
 
 ## 5. Cross-cutting: testing strategy
 
@@ -226,9 +336,12 @@ plan keeps the strategy, which is a rule that outlives any one pass.
 | M32's WebDAV backend is fitted to one server. The NAS and the throwaway `httpd` are both Apache `mod_dav`, so every fixture, every live run and every probe agree with Apache, and a parser can pass all of them while reading Apache's spelling rather than the protocol | The parser matches elements by namespace URI and reads only what RFC 4918 promises, so `lp1:` and `D:` are one case rather than two. The fixtures are captured bytes, and the corpus gets a second implementation family (Nextcloud's sabre/dav, in a container) before the milestone closes. The tell is a branch keyed on a prefix, on the `Server` header or on a slash at the end of an href. A capability only Apache has, such as the offset PUT, stays unused until a second server answers it the same way. **Held (closed 2026-10-24).** Nextcloud 34's sabre/dav ran every probe and the whole live suite: its `d:` prefix, with `oc:` and `nc:` beside it, parsed unchanged, and no branch keys on a prefix, a header or a slash. What differed was behaviour, each now a claim in the endpoint's config or a rule with its fixture: names stored composed, a lock that guards only the file, a strong tag shared by every write in one second, `creationdate` at the epoch, a 404 for a PUT into a missing folder, and `X-OC-Mtime` honoured, which is the one capability Dirnex now uses there and asks of every server, believing only an answer that says so. The offset PUT stays unused |
 | M33 grows the compare window into the text editor M11 refused, one reasonable step at a time: copy a block, then fix one character, then type. And a save can write bytes nobody chose: an encoding, a byte-order mark or line endings the file did not have | M31's row named a Save command appearing *before the decision* as its tell, and M33 is that decision, taken for line operations only. The panes stay `isEditable = false` and an edit is a `LineEdit` on the core model, so the tell is now a keystroke reaching a pane's text storage, or find and replace appearing. Hand edits go to the user's own editor, which the window watches. Against the quiet error: an unedited side must encode back byte-identical over the repository's history, a side that does not opens read-only with the reason named, and a character the encoding cannot hold is refused rather than substituted. **Held (closed 2026-10-26).** The panes are still `isEditable = false`, every edit is a `LineEdit` on `ComparedDocument`, and no find or replace arrived; a hand edit goes to the user's editor, which the window watches. An unedited side came back byte-identical for all 7 449 text versions in this repository's history and all 555 676 text files measured on the development Mac. The two hand-made files that did not come back open read-only, with the reason in the banner. A character the encoding cannot hold is refused with its line, and copied lines take the line ending of the file they land in |
 | M34's merge is wrong in the quiet direction: a region read as changed on one side when both sides changed it drops an edit, and nothing on screen shows what went missing. A stale base does the same | git is the oracle in two styles, `--diff3` for the regions and `--zdiff3` for the trimming, and the properties that need no git (a text merged with itself comes back, a side equal to the base yields the other, every one-sided change survives) run over random texts. No ignore option reaches a merge, the uploaded bytes replace the base after every upload, and Save is refused while a conflict is open. The tell is a merge offered without a real base, such as the server's copy standing in for one, or an ignore option reaching `ThreeWayMerge`. **Held (closed 2026-10-27).** git agreed in both styles on every corpus triple apart from 113 named ties, and the three properties ran over random texts. No ignore option reaches `ThreeWayMerge`. Merge… is offered only with a base that was the server's own bytes: taken when the edit's watch starts on a copy nothing has written, replaced by each upload's sent duplicate, forgotten with a record whose upload outcome is unknown, and never the server's copy standing in. Save is refused while a conflict is open, and no marker is written. The quiet failure the row names turned up once, in the check rather than the merge: over SFTP a same-size write in the minute of the last upload went unseen and was overwritten, and the save now compares the server's bytes with the base. **Held again through M37 (closed 2026-11-09)**, which added four more ways into the window: no ignore option reaches `ThreeWayMerge`, whose options carry only `isMinimal`, and a conflict that whitespace explains is labelled instead. A sync's base is a version both sides were found holding byte for byte, an archive member's is the member as extracted, and git's is git's own |
+| M47: the grid becomes a second pane. A key, a refresh or a drop gets handled in one view and not the other, and the two drift apart, which is what M15 cut the grid to avoid | `PaneSurface` lands first, alone, with nothing new on screen, so the list's own tests are its oracle. The rows keep one index space, and the keys are decoded once. The tell in Slice 1 is a test changed by more than a rename; after it, a branch on the grid in a pane file that is not the grid's |
+| M47: scrolling a grid reads what nobody asked to read: a cloud drive downloaded a tile at a time, a RAW file fetched off a share, a photo's original out of iCloud | `RowIcon` stays the one rule for what may be read, and a tile's size widens only which types get a picture, never where from. Slice 7 starts by proving a thumbnail comes with the network refused. The tell is a new caller of `QLThumbnailGenerator`, or a dataless file whose blocks appear after a scroll |
 
 ## 7. Open questions
 
-**None open.** M25's was the last, and it closed on 2026-08-29. Every question this plan asked since
-M0, and how each one closed, is in [docs/HISTORY.md](docs/HISTORY.md) ▸ **The questions the plan
-asked**.
+**None open.** M47's, whether Brief view belongs in it, was answered the day it was asked, 2026-12-22
+([the milestone](#m47--the-thumbnail-grid-l)). Before it, M25's was the last, and it closed on
+2026-08-29. Every question this plan asked since M0, and how each one closed, is in
+[docs/HISTORY.md](docs/HISTORY.md) ▸ **The questions the plan asked**.
