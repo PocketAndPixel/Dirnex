@@ -1413,14 +1413,21 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
 
 ### A cache test and memory pressure
 
-- **`RowIconCacheTests` can fail with the cache emptied, and a memory-pressure event is the likely reason.**
-  Seen 2026-12-22 in a full app run, with the core suite started beside it: all four tests of a cache of
-  their own had lost entries, and `binaryIsNotDrawnAsText` waited 60 s for a result the shared cache no longer
-  had. The log shows WebKit in the test host receiving a warning event in that run, 6 s in, and the tests
-  failed at 82 s, so the two were not tied together. **The level alone does nothing:** at
-  `kern.memorystatus_vm_pressure_level` 2 a probe's `NSCache` kept all 4 000 entries 3 630 times, and the same
-  tests passed alone and in the next full run. Before looking for a bug in the cache, look for the event:
-  `log show --predicate 'eventMessage CONTAINS[c] "memory pressure"'`, and rerun with nothing beside it.
+- **From a low-memory warning until macOS says memory is fine again, an `NSCache` keeps nothing it is given.**
+  Measured 2026-12-22 on macOS 27.2, in a process of its own: 0 of 4 000 entries that fit, where 4 000 were kept
+  before it. What it already held stayed at a warning and went at the critical level. So one warning early in
+  a run breaks every later test of what a cache keeps, a minute on: four `RowIconCacheTests` failed that way,
+  and `binaryIsNotDrawnAsText` waited 60 s for a result the shared cache would not hold. A rerun inside the same
+  process cannot help.
+  - **The level says nothing about a process.** At `kern.memorystatus_vm_pressure_level` 2 a probe's cache kept
+    everything, because it had started after the warning and was never sent one. Look for the event instead:
+    `log show --predicate 'eventMessage CONTAINS[c] "memory pressure event"'`.
+  - **A process can warn its own caches.** libcache exports `cache_simulate_memory_warning_event(UInt64)`, with
+    1 for normal, 2 for a warning and 4 for critical, and no header declares it. `MemoryWarning` in the app tests
+    wraps it. `RowIconCacheTests` says memory is fine before each test, and sent as the test host starts, a
+    warning gave the five failures again exactly.
+  - **Wait for a load to land, not for a cache to have it.** `RowIconLoaderTests` has a loader of its own and is
+    told each result (`didStore`).
 
 ### Runs and assertions that prove nothing
 
@@ -3342,9 +3349,10 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     Home's folders logged one (both custom-icon My Drive folders, Desktop and `Applications (Parallels)`),
     none of Documents' folders did, and thumbnails of a PNG and a PDF did not. So a loop over icons can be
     counted from the unified log after the fact, but only for those rows.
-  - **A test cannot raise memory pressure**: `__NSFakeMemoryPressureNotification` posted on the
-    distributed center left an `NSCache` untouched. `memory_pressure -S` was not tried, since it sets the
-    level for every app on the Mac. Make the cache forget instead (`RowIconLoader.forget`, `didStore`).
+  - **A test can raise memory pressure for its own process** (Testing ▸ A cache test and memory pressure).
+    `__NSFakeMemoryPressureNotification` posted on the distributed center left an `NSCache` untouched, and
+    `memory_pressure -S` was not tried, since it sets the level for every app on the Mac. For a few keys, make
+    the cache forget them instead (`RowIconLoader.forget`, `didStore`).
 - **A badge on a template glyph stays a template if it is cut out rather than painted over.** Built
   2026-11-17 for the Favorites marks (`BadgedGlyph`). Drawing the mark with `.destinationOut` sixteen
   times around a 1.2 pt circle, then once normally, leaves a ring of clear pixels that follows its outline,

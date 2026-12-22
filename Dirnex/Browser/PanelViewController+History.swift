@@ -107,13 +107,18 @@ extension PanelViewController {
     /// Decide what the listing landing on `path` re-applies, through the pending state a relaunched
     /// tab's own restore uses (`applyPendingRestore`, `restorePendingTreeExpansion`). A walk along the
     /// trail puts back the spot its entry was left at. A restored tab's first listing keeps what the
-    /// relaunch seeded. Any other listing starts clean, so nothing an earlier landing left unanchored
-    /// lands on a row of a folder it was never about.
+    /// relaunch seeded, when it is of the folder the tab was restored at. Any other listing starts
+    /// clean, so nothing an earlier landing left unanchored lands on a row of a folder it was never
+    /// about.
+    ///
+    /// `departed` is the folder the tab was at before, which for a tab that has not listed is the one it
+    /// was restored at. Until 2026-12-22 its first listing kept the seed whichever folder it was of, so
+    /// a tab whose own folder would not list, taken to another one, marked files of the same names there.
     ///
     /// Each landing opens a restore window of its own, so the count of tree listings still to come
     /// starts again at zero: the ones an earlier landing started are stale now, and no longer count
     /// towards closing this one (`performTreeChildLoad`).
-    func preparePendingRestore(landingOn path: VFSPath, inTab index: Int) {
+    func preparePendingRestore(landingOn path: VFSPath, leaving departed: VFSPath, inTab index: Int) {
         let tab = tabs[index]
         tab.pendingRestoreTreeLoads = 0
         tab.pendingShareExpansions = [:]
@@ -122,7 +127,7 @@ extension PanelViewController {
             tab.pendingCursorOnParent = spot.cursorOnParent
             tab.pendingExpandedPaths = spot.expanded.isEmpty ? nil : spot.expanded
             tab.pendingMarkPaths = nil
-        } else if tab.hasLoaded {
+        } else if tab.hasLoaded || path != departed {
             tab.pendingExpandedPaths = nil
             tab.clearPendingRestore()
         }

@@ -58,7 +58,7 @@ struct RowIconLoaderTests {
     func itemIconLoads() async throws {
         let preview = Self.entry("/System/Applications/Preview.app", kind: .directory)
         let appearance = try #require(NSAppearance(named: .darkAqua))
-        let image = await Self.load(preview, kind: .item, appearance: appearance)
+        let image = try await Self.load(preview, kind: .item, appearance: appearance)
         let loaded = try #require(image)
         #expect(loaded.size == NSSize(width: 16, height: 16))
         // The control: Preview's icon is not the generic folder the row drew before.
@@ -83,7 +83,7 @@ struct RowIconLoaderTests {
 
         let entry = Self.entry(file.path)
         let appearance = try #require(NSAppearance(named: .aqua))
-        let image = await Self.load(entry, kind: .thumbnail, appearance: appearance)
+        let image = try await Self.load(entry, kind: .thumbnail, appearance: appearance)
         let loaded = try #require(image)
         let cgImage = try #require(loaded.cgImage(forProposedRect: nil, context: nil, hints: nil))
         let center = try #require(Self.centerRGBA(of: cgImage))
@@ -103,7 +103,7 @@ struct RowIconLoaderTests {
         let file = folder.appendingPathComponent("icon.png")
         try Self.redSquarePNG(side: 16).write(to: file)
         let appearance = try #require(NSAppearance(named: .aqua))
-        let image = await Self.load(
+        let image = try await Self.load(
             Self.entry(file.path),
             kind: .thumbnail,
             pointSize: side,
@@ -124,7 +124,7 @@ struct RowIconLoaderTests {
         let file = folder.appendingPathComponent(name)
         try Data(String(repeating: "a { color: red }\n", count: 40).utf8).write(to: file)
         let appearance = try #require(NSAppearance(named: .aqua))
-        let image = await Self.load(
+        let image = try await Self.load(
             Self.entry(file.path),
             kind: .thumbnail,
             pointSize: 128,
@@ -142,16 +142,13 @@ struct RowIconLoaderTests {
         // How a transport stream opens: a sync byte, and a zero by the third.
         try Data([0x47, 0x40, 0x00, 0x10, 0x00] + (0..<2000).map { UInt8($0 % 251) }).write(to: file)
         let appearance = try #require(NSAppearance(named: .aqua))
-        let key = RowIconLoader.shared.key(
-            for: Self.entry(file.path),
+        let image = try await Self.load(
+            Self.entry(file.path),
             kind: .thumbnail,
             pointSize: 128,
-            scale: 2,
             appearance: appearance
         )
-        #expect(RowIconLoader.shared.image(for: key) == nil)
-        try await settleUntil(within: .seconds(60)) { RowIconLoader.shared.hasResult(for: key) }
-        #expect(RowIconLoader.shared.image(for: key) == nil)
+        #expect(image == nil)
     }
 
     // MARK: - Helpers
@@ -163,14 +160,18 @@ struct RowIconLoaderTests {
         return folder
     }
 
-    /// Ask until the loader has the image, as a pane does on each `didLoadNotification`.
+    /// What the loader gives for `entry`, `nil` being a file with no picture and a load that never lands
+    /// a failure.
+    ///
+    /// A loader of its own, told what each load gave as it lands. Reading that back from the cache would
+    /// find nothing while macOS is low on memory (`MemoryWarning`).
     private static func load(
         _ entry: FileEntry,
         kind: RowIconLoader.Kind,
         pointSize: CGFloat = 16,
         appearance: NSAppearance
-    ) async -> NSImage? {
-        let loader = RowIconLoader.shared
+    ) async throws -> NSImage? {
+        let loader = RowIconLoader()
         let key = loader.key(
             for: entry,
             kind: kind,
@@ -178,13 +179,14 @@ struct RowIconLoaderTests {
             scale: 2,
             appearance: appearance
         )
-        let ask = { loader.image(for: key) }
-        let deadline = ContinuousClock.now + .seconds(30)
-        while ContinuousClock.now < deadline {
-            if let image = ask() { return image }
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return ask()
+        var results: [NSImage?] = []
+        loader.didStore = { _, image in results.append(image) }
+        #expect(loader.image(for: key) == nil)
+        try await settleUntil(within: .seconds(60)) { !results.isEmpty }
+        let image = try #require(results.first)
+        // And a row that asks now is given it.
+        if let image { #expect(loader.image(for: key) === image) }
+        return image
     }
 
     private static func entry(

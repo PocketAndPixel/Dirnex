@@ -75,6 +75,7 @@ extension PanelViewController {
             // listing for nothing. The status line says why, and the trail goes back to it.
             if tabs[activeTabIndex].history.walk != nil {
                 loadToken += 1
+                resumeDroppedTreeLoads()
                 showTransientStatus(Self.sentence(for: reason))
                 return false
             }

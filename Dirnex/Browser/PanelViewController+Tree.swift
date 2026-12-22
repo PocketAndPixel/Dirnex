@@ -24,6 +24,12 @@ enum TreeChildListing {
     }
 }
 
+/// Rows that arrived for a tree folder while an inline rename was open, with the load they came from.
+struct HeldTreeListing {
+    let listing: TreeChildListing
+    let plan: TreeChildLoadPlan
+}
+
 /// What a tree folder's lazy load did with its listing, returned so a test can tell a silent fold
 /// from a reported one without a window to raise the sheet in.
 enum TreeChildLoadOutcome: Equatable {
@@ -32,7 +38,9 @@ enum TreeChildLoadOutcome: Equatable {
     /// The listing failed and the row closed again; `reported` says whether the failure sheet was
     /// asked for.
     case collapsed(reported: Bool)
-    /// Nothing changed: the pane moved on, the row was already closed, or a rename held the landing.
+    /// An open rename holds the rows, which land when it ends.
+    case held
+    /// Nothing changed: the pane moved on, or the row was already closed.
     case dropped
 }
 
@@ -288,13 +296,28 @@ extension PanelViewController {
     /// expansions still listing, would drop a cursor waiting inside the second one's.
     @discardableResult
     func performTreeChildLoad(_ plan: TreeChildLoadPlan) async -> TreeChildLoadOutcome {
-        defer {
-            if plan.duringRestore, plan.token == loadToken {
-                finishRestoreTreeLoad(inTab: plan.tabIndex)
-            }
+        await landTreeChild(treeChildListing(at: plan.path), plan)
+    }
+
+    /// Put a folder's listing in the tree, now or, for rows that arrive under an open rename, once it
+    /// ends (`catchUpAfterRename`).
+    ///
+    /// Drawing rows takes the name field away and what was typed in it. Until 2026-12-22 the rows were
+    /// thrown away instead, and the folder stayed open with nothing beneath it, since the refresh a
+    /// rename owes re-reads only the folders that have listed. A restore goes on waiting for the marks
+    /// in them, but not for the cursor: somebody is renaming the row it is on.
+    @discardableResult
+    func landTreeChild(_ listing: TreeChildListing, _ plan: TreeChildLoadPlan) -> TreeChildLoadOutcome {
+        guard plan.token == loadToken else { return .dropped }
+        if case .listed = listing, deferRefreshIfRenaming() {
+            treeListingsHeldByRename.append(HeldTreeListing(listing: listing, plan: plan))
+            tabs[activeTabIndex].dropPendingCursor()
+            return .held
         }
-        let listing = await treeChildListing(at: plan.path)
-        guard plan.token == loadToken, panel.isTree, panel.path == plan.root else { return .dropped }
+        defer {
+            if plan.duringRestore { finishRestoreTreeLoad(inTab: plan.tabIndex) }
+        }
+        guard panel.isTree, panel.path == plan.root else { return .dropped }
         let outcome = switch listing {
         case let .listed(entries): installTreeChild(entries, plan)
         case let .failed(error): foldBackUnlistedTreeChild(plan, error: error)
@@ -307,7 +330,6 @@ extension PanelViewController {
     }
 
     private func installTreeChild(_ entries: [FileEntry], _ plan: TreeChildLoadPlan) -> TreeChildLoadOutcome {
-        if deferRefreshIfRenaming() { return .dropped }
         reconcileCursorFromTable()
         panel.setTreeChildListing(plan.path, entries: entries)
         var anchoredCursor = false
@@ -382,11 +404,15 @@ extension PanelViewController {
     /// list mode or an all-collapsed tree, so the common case stays out of the JSON. Directory-
     /// relative and sorted for a stable on-disk form, the same anchoring the cursor and marks use.
     /// Takes the tab (not the active `panel`) so `persistState` can capture every tab, active or not.
+    ///
+    /// Folders a restored tab has still to open count as open: all of them until it lists, and after
+    /// that the ones inside a share that has not mounted yet.
     func persistedExpandedPaths(for tab: PanelTab) -> [String]? {
-        guard let expanded = tab.panel.tree?.expanded, !expanded.isEmpty else { return nil }
         let root = tab.panel.path
-        let relative = expanded.compactMap { rootRelativePath($0, under: root) }.sorted()
-        return relative.isEmpty ? nil : relative
+        let open = (tab.panel.tree?.expanded ?? []).compactMap { rootRelativePath($0, under: root) }
+        let waiting = (tab.pendingExpandedPaths ?? []) + tab.pendingShareExpansions.values.joined()
+        let relative = Set(open + waiting)
+        return relative.isEmpty ? nil : relative.sorted()
     }
 
     /// Re-expand and lazily re-list the folders a restored tree had open (PLAN.md §M15 "relaunch

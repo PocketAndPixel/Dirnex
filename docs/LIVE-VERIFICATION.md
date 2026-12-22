@@ -105,6 +105,11 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
         104 files, all `report.pdf` and `a.txt` in folders dated during that day's test runs, and
         the copy's launch emptied it. `ditto` the folder aside before the launch and back after it
         costs nothing whoever wrote them.
+      - **`TMPDIR` in the copy's environment does not move it.** Seen 2026-12-22: launched with `open --env
+        TMPDIR=<scratch>`, the copy still removed the real `DirnexRemote`, since `NSTemporaryDirectory()`
+        ignores the variable (a six-line `swiftc` program answers the same). `CFFIXED_USER_HOME` did move
+        Application Support, and not the defaults, which stay in the copy's own domain. So gate the purges
+        in `AppDelegate`, or `ditto` the folder aside.
   - **Its first launch asks macOS about every cloud provider, on Oleg's screen.** Seen 2026-11-10: the
     copy showed no window, its main thread sat in `open` under `CloudStorageMounts.entryDirectory`, and
     he got "“Dirnex.app” wants to access files managed by “Box”", one per provider, which screenshots

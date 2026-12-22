@@ -286,12 +286,32 @@ extension PanelViewController: NSTextFieldDelegate {
 
         guard !canceled else {
             focusTable()
-            if owedRefresh { refreshCurrentDirectory() }
+            if owedRefresh { catchUpAfterRename() }
             landRequestedSort()
             return
         }
         performRename(source: entryID, oldName: entryID.lastComponent, to: newName)
-        if owedRefresh { refreshCurrentDirectory() }
+        if owedRefresh { catchUpAfterRename() }
         landRequestedSort()
+    }
+
+    /// Do what the open rename held back: land the tree rows that arrived under it, and refresh.
+    ///
+    /// The rows land a hop later, since an edit can end inside a reload of the table. The refresh then
+    /// goes after them, so it re-reads their folders too: a name can stay open for minutes. Rows the pane
+    /// has moved on from are nobody's (`resumeDroppedTreeLoads` asks again), and so is the refresh once
+    /// it has: it would abandon the load bringing in the next folder.
+    private func catchUpAfterRename() {
+        let token = loadToken
+        let held = treeListingsHeldByRename.filter { $0.plan.token == token }
+        treeListingsHeldByRename = []
+        guard !held.isEmpty else {
+            refreshCurrentDirectory()
+            return
+        }
+        Task {
+            for rows in held { landTreeChild(rows.listing, rows.plan) }
+            if token == loadToken { refreshCurrentDirectory() }
+        }
     }
 }

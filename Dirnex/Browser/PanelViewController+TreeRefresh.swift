@@ -115,6 +115,36 @@ extension PanelViewController {
         Task { await performTreeRefresh(plan, selecting: target, wake: .filesystemEvent) }
     }
 
+    /// List again every open folder that has no rows because its listing was dropped, and carry on with
+    /// whatever a restore had waiting for them.
+    ///
+    /// A folder opens at once and lists off the main thread under `loadToken`. A tab switched away from
+    /// and back, or a navigation that failed, moves the token and leaves the tree where it was, and
+    /// until 2026-12-22 nothing asked again: `refreshTree` re-reads the folders that *have* listed. The
+    /// folder stayed open with nothing beneath it, which is how an empty one looks.
+    ///
+    /// These go as restore loads, whoever opened the folder: nobody is waiting for the answer any more,
+    /// so one that will not list closes without a sheet. A cursor somebody has moved since stays where
+    /// they put it. Call it only once the token has moved, or a folder still listing is listed twice.
+    func resumeDroppedTreeLoads() {
+        let tab = tabs[activeTabIndex]
+        // A tab that has not listed keeps what it was restored with for the listing that will.
+        guard tab.hasLoaded else { return }
+        let tree = panel.tree
+        let unlisted = (tree?.expanded ?? []).filter { tree?.hasListing(for: $0) == false }
+        // Folders inside a share follow the share's own row, which mounts it, so they wait only while
+        // that row is one of these.
+        let shares = Set(unlisted.filter(\.isSMBShareRow).map(\.lastComponent))
+        tab.pendingShareExpansions = tab.pendingShareExpansions.filter { shares.contains($0.key) }
+        tab.pendingRestoreTreeLoads = unlisted.count + tab.pendingShareExpansions.values.joined().count
+        guard !unlisted.isEmpty else {
+            tab.clearPendingRestore()
+            return
+        }
+        if panel.cursor != 0 || cursorOnParentRow { tab.dropPendingCursor() }
+        for path in unlisted { loadTreeChild(path, duringRestore: true) }
+    }
+
     /// What a tree refresh was asked to do, as of the moment it was asked.
     ///
     /// Captured **synchronously by the caller**, which is not incidental: these three are the

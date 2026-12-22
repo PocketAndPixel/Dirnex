@@ -225,11 +225,25 @@ final class PanelTab {
         pendingCursorPath != nil || pendingCursorOnParent || pendingMarkPaths != nil
     }
 
+    /// Whether what this tab was restored with still speaks for it, so that it is what gets written
+    /// down (`PanelViewController.persistState`): the tab has not listed, or its tree's open folders
+    /// are still listing. A tab that has not listed can hold rows all the same, brought in by a refresh
+    /// after its first listing failed. Those speak for it once somebody has moved or marked in them.
+    var isAwaitingRestore: Bool {
+        if hasLoaded { return pendingRestoreTreeLoads > 0 }
+        return panel.cursor == 0 && panel.selection.isEmpty
+    }
+
+    /// Give up the cursor still waiting to land, because somebody has put it on a row of their own.
+    func dropPendingCursor() {
+        pendingCursorPath = nil
+        pendingCursorOnParent = false
+    }
+
     /// Drop whatever never resolved — a file deleted since quit, or one inside a folder that failed
     /// to list — so a later navigation in this tab starts clean.
     func clearPendingRestore() {
-        pendingCursorPath = nil
-        pendingCursorOnParent = false
+        dropPendingCursor()
         pendingMarkPaths = nil
         pendingShareExpansions = [:]
     }

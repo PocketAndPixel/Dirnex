@@ -109,6 +109,9 @@ final class PanelViewController: NSViewController {
     /// The end-editing handler replays it so the pane catches up on the change it skipped.
     /// Internal for `+Rename`.
     var renamePendingRefresh = false
+    /// The tree rows that arrived while an inline rename was open, waiting for it to end
+    /// (`landTreeChild`). Internal for `+Rename`, which lands them.
+    var treeListingsHeldByRename: [HeldTreeListing] = []
     /// Bumped on every navigation so a slow listing that resolves after the user has
     /// already moved on is discarded instead of clobbering the current directory.
     /// Internal so `PanelViewController+Tabs` can discard a stale load on tab switch.

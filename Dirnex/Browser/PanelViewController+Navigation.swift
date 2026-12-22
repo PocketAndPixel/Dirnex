@@ -358,7 +358,7 @@ extension PanelViewController {
                 cursorOnParentRow = panel.isEmpty && canGoToParent
                 // A walk back or forward puts the pane where it was left in this folder, through the
                 // same two steps as a restored tab's first listing.
-                preparePendingRestore(landingOn: path, inTab: tabIndex)
+                preparePendingRestore(landingOn: path, leaving: departed, inTab: tabIndex)
                 // A restored tab's first listing, or a walk: re-open the folders that were expanded,
                 // listing each lazily…
                 restorePendingTreeExpansion()
@@ -397,7 +397,11 @@ extension PanelViewController {
                 guard token == loadToken else { return }
                 endOpening(opening)
                 // A walk along the trail settles first: a folder that is gone is skipped silently.
-                if settleFailedWalk(after: error, inTab: tabIndex) { return }
+                let isSettled = settleFailedWalk(after: error, inTab: tabIndex)
+                // Unless that went on to another folder, the pane stays where it was, and a tree there
+                // still wants the listings this load dropped.
+                if token == loadToken { resumeDroppedTreeLoads() }
+                if isSettled { return }
                 // An unasked load is a restore, and a restore has nobody waiting for its answer —
                 // so it reports on the pane rather than over a window that may still be coming up.
                 if unasked {

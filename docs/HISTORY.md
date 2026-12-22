@@ -27684,7 +27684,92 @@ The gap a bug report opened on **2026-09-04**, Dirnex's own SMB share picker, cl
 2026-11-05, and §M35 quotes the item as the plan carried it. The same day, F7, ⇧F4 and ⇧F2 inside a
 browsed archive closed the three plain "no" cells in LOCATION-SUPPORT.md's archive column (§M35 ▸
 Progress). What the list still holds is M15's own cut. This summary moved out of the plan on
-2026-11-05.
+2026-11-05. Three passes of 2026-12-22 were added later, at the top.
+
+**2026-12-22 — The icon tests pass while the Mac is low on memory.** Five had failed in a full run of the pass
+below, on code that passed before and after it.
+
+- **Cause:** once macOS has warned a process that memory is low, an `NSCache` keeps nothing it is given until it is
+  told that memory is fine. One warning, 17 s into the run, failed the tests a minute later. A single simulated
+  warning at the start of the test host gave the same five failures and the same six issues.
+- **`RowIconCacheTests`** says memory is fine before each test (`MemoryWarning`), so they see the cache's limit and
+  not the Mac's memory. A fifth test there, the control, warns the process and checks that this ends it.
+- **`RowIconLoaderTests`** waited for the shared cache to hold a result. Each test has a loader of its own now and
+  is told the result as it lands, so `hasResult`, which only it used, is gone. `didStore` carries the image.
+- **The app behaves as before,** with only test hooks changed in it. `RowIconArrivalTests`, on rows keeping their icons, passed under a warning too.
+- **Checks:** with the limit taken off, the limit cut to a hundredth, and a binary drawn as text, each of the five
+  failed at least once. The rest of the app suite passed with the warning sent again four times a second (3 222),
+  and the whole suite without one (3 227, one known issue). `swift test` passed (6 936). Both linters are clean.
+
+**2026-12-22 — A restore that was interrupted marked files in another folder, or left folders open and empty.**
+Both found on the pass below, and both older than it.
+
+- **Marks on another folder's files.** A restored tab whose own folder would not list, taken to another one, put
+  its cursor and marks on the files of the same names there, and a tree opened the folders of the same names.
+  `preparePendingRestore` kept what the relaunch seeded for the tab's first listing, whichever folder that was of.
+  It asks now whether the listing is of the folder the tab was at. One that lists at the second try still gets
+  its cursor and marks back.
+- **A share can mount under another name.** macOS uses `/Volumes/media-1` when `/Volumes/media` is taken, so a
+  tab's own folder can be spelled differently by the time it lists, and the new question would have thrown its
+  marks away. The tab is pointed at the new mount as soon as there is one (`mountAwaitedShare`), shown or not.
+- **Folders open with nothing beneath them.** A tree folder opens at once and lists under `loadToken`. Leaving the
+  tab dropped that listing, and coming back re-read only the folders that *had* listed. So a folder still listing
+  stayed open and looked empty, whether a restore or → had opened it. `resumeDroppedTreeLoads` lists those again,
+  and the restore goes on from where it was: the cursor and marks waiting inside land, unless the cursor has been
+  moved since. A folder that is gone closes without a sheet.
+- **Three ways to drop a listing with the tree still on screen,** and each resumes it: showing the tab again (which
+  closing another tab does as well), a navigation that fails, and a walk back to a server that is refused.
+- **An open rename threw rows away,** the same day's third way to an open, empty folder. Drawing rows takes the
+  name field away, so `installTreeChild` dropped a listing that arrived under one, and the refresh a rename owes
+  re-reads only the folders that have listed. `landTreeChild` holds the rows now, and `catchUpAfterRename` lands
+  them once the edit is over, then refreshes, so a folder that changed under a name left open for minutes is
+  current. A restore's marks wait with them. Its cursor does not: somebody is renaming the row it is on.
+- **Tests:** eleven in `InterruptedRestoreTests`, two in `SMBTreeRestoreTests`, one in `ShareTabRestoreTests`.
+  Seven failed before the fix, as did the one rewritten in `UnopenedTabPersistenceTests`. Four more fail with
+  their own line of the fix taken out. The last three are guards that were never seen failing. The rename has
+  three more, over a real name field in a window, with four earlier drafts of them seen failing first.
+- **Live, in `build/live-copy`,** over a scratch home. A tab restored at a folder with no read permission, taken to
+  another with `reveal`, was saved there on the revealed file with nothing marked. A tree tab was left while its
+  open folder was still listing, a listing slowed to 4 s by a temporary probe, and shown again. The probe's log read
+  start, dropped, start, listed, and the tab was saved on its cursor inside that folder. A marked file deleted
+  meanwhile was gone from the marks, which only a listing that landed can tell. With `file.rename` run while the
+  folder was listing, the rows were held under the open field and landed when the focus left it. **Not seen:** a
+  real server or an SMB share.
+- **Checks:** `swift test` passed (6 936), and `xcodebuild test` passed whole (3 226, one known issue), without
+  the live servers. The run before it, on the same code, failed four `RowIconCacheTests` and one
+  `RowIconLoaderTests`, after a low-memory warning (the entry above).
+  Both linters are clean.
+
+**2026-12-22 — A tab nobody opened lost its cursor and marks on the second quit.** Found while live-checking
+the thumbnail grid (PLAN.md §M47 Slice 4), and older than it. Three saved tabs, one with a cursor and one with a
+cursor and four marks: after a launch in which only the active tab was looked at, the other two were written
+back with neither, and the launch after that opened them on the first file with nothing marked.
+
+`persistState` read the cursor and marks from the tab's own `Panel`, which is empty until the tab has listed.
+What was restored waits on `PanelTab` (`pendingCursorPath`, `pendingCursorOnParent`, `pendingMarkPaths`) and was
+not asked. The endpoint already had this fallback, for the same second quit (`reconnectEndpoint`).
+
+- **What is still to land is what gets written.** `PanelTab.isAwaitingRestore` says when: the tab has not listed,
+  or its tree's open folders are still listing. So the same loss is closed for a tab whose folder would not list,
+  one still loading at quit, and a server tab left disconnected. An empty pane's cursor is not an answer either:
+  drawing one parks it on `..`, so those tabs were written as left on `..`.
+- **The tree's open folders had it too** (`persistedExpandedPaths`): all of them in a tab nobody opened, and in a
+  listed one the folders inside an SMB share that had not mounted yet.
+- **A tab somebody has used is written as it stands.** A cursor moved off the first row wins over the one still
+  waiting.
+- **One thing the fix would have broken:** a background tab sent Home because its volume went kept what it was
+  restored with. That was harmless while nothing wrote it down. `reset` clears it now, so Home is not saved with
+  another folder's marks.
+- **Tests:** `UnopenedTabPersistenceTests`, three launches in a row among them. Nine of the eleven first written
+  failed before the fix. The other two held what already worked: a cursor moved mid-restore, and a failed
+  navigation. The entry above rewrote the two about a tree left halfway.
+- **Live, in `build/live-copy`,** over a scratch home: a flat tab with a cursor and four marks and a tree tab with a
+  cursor and a mark inside an open folder came through three launches unopened with all of it unchanged. On the
+  fourth, with one marked file deleted meanwhile, the tree tab was opened and written back on its cursor with the
+  other mark, so what was kept is also what a tab opens with. **Not seen:** a real server or an SMB share.
+- **Found on the way:** the two faults in the entry above, each reproduced with a throwaway test.
+- **Checks:** `swift test` passed (6 936), and `xcodebuild test` passed whole (3 210, one known issue), without
+  the live servers. Both linters are clean, and the defaults domain was unchanged by content afterwards.
 
 **2026-09-21 — A Windows self-extractor browses as an archive, and can never be rewritten.
 VERIFIED against the reported file, headlessly; the GUI pass is still owed.** Reported with a

@@ -8,6 +8,7 @@ import AppKit
 /// An `NSCache`, for letting go under memory pressure by itself. Its documentation calls a cost limit
 /// "not strict". Measured 2026-12-22 on macOS 27.2 it was: over 4 000 pictures it never held more than
 /// the limit, it dropped the least recently used first, and it kept no entry larger than the limit.
+/// Once macOS has warned that memory is low, it keeps nothing it is given until macOS says otherwise.
 @MainActor
 final class RowIconCache {
     /// About 190 photographs at the largest tile and 750 at half that, which is several screenfuls in

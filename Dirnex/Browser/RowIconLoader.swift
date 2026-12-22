@@ -18,7 +18,7 @@ import UniformTypeIdentifiers
 /// listens for ``didLoadNotification``, which carries the images that arrived, puts each in the row
 /// that asked for it, and asks again for the rest of its rows on screen.
 ///
-/// Both are about the cache being an `NSCache` (`RowIconCache`), which lets go of entries while the
+/// Both are about the cache being an `NSCache` (`RowIconCache`), which keeps nothing new while the
 /// system is under memory pressure (2026-11-17). When each arrival only made every pane ask again for
 /// all its rows, a row the cache had let go of got its placeholder back and another load, whose arrival
 /// asked again, and so on. Seen by Oleg as thumbnails and My Drive's icon blinking several times a second: the log
@@ -90,14 +90,15 @@ final class RowIconLoader {
 
     /// Tests only: told of every load as it starts, and of every result as it is stored.
     var didStartLoad: ((Key) -> Void)?
-    var didStore: ((Key) -> Void)?
+    var didStore: ((Key, NSImage?) -> Void)?
     /// Tests only: while set, nothing starts loading, so requests wait and the oldest are dropped past
     /// ``maxWaiting``, as behind a long scroll.
     var holdsLoads = false {
         didSet { if !holdsLoads { startWaiting() } }
     }
 
-    private init() {}
+    /// The app has the one, ``shared``. A test can have its own, to be told of its own loads only.
+    init() {}
 
     /// The key `entry`'s image is kept under, for a row drawn at `pointSize` and `scale` in
     /// `appearance`.
@@ -130,19 +131,13 @@ final class RowIconLoader {
         return nil
     }
 
-    /// Whether `key`'s load has landed, with an image or without one. For tests, since ``image(for:)``
-    /// answers `nil` for a file that is still loading and for one that has no picture.
-    func hasResult(for key: Key) -> Bool {
-        cache.result(for: key) != nil
-    }
-
     /// The images a ``didLoadNotification`` brought, by key.
     static func arrivals(in notification: Notification) -> [Key: NSImage] {
         notification.userInfo?[arrivalsKey] as? [Key: NSImage] ?? [:]
     }
 
-    /// Let go of `keys`, as `NSCache` does on its own under memory pressure. For tests, which have no
-    /// other way to make it.
+    /// Let go of `keys`, as `NSCache` does on its own under memory pressure. For tests: a warning would
+    /// stop every cache in the process, for as long as it stood.
     func forget(_ keys: some Sequence<Key>) {
         for key in keys {
             cache.forget(key)
@@ -177,7 +172,7 @@ final class RowIconLoader {
         let loaded = image.flatMap { Self.drawable($0, for: key) }
         // A miss is kept too, so a file Quick Look has nothing for is not asked again on every render.
         cache.store(loaded, pixels: loaded == nil ? nil : image, for: key)
-        didStore?(key)
+        didStore?(key, loaded)
         if let loaded {
             remember(loaded, for: key)
             arrived[key] = loaded

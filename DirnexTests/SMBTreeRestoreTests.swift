@@ -177,6 +177,42 @@ struct SMBTreeRestoreTests {
         #expect(tab.pendingCursorPath == nil)
     }
 
+    /// The tab was left while the share was mounting, which drops the listing its row was waiting for.
+    @Test("a share asked for again keeps what waits inside it, and closes the restore if it fails")
+    func resumedShareClosesTheRestore() async throws {
+        let pane = try await Self.loadedTreePane()
+        let tab = pane.tabs[0]
+        tab.pendingExpandedPaths = ["media", "media/Movies"]
+        tab.pendingCursorPath = "media/Movies/Hobbit.mkv"
+        pane.restorePendingTreeExpansion()
+
+        pane.loadToken += 1
+        pane.resumeDroppedTreeLoads()
+        #expect(tab.pendingShareExpansions == ["media": ["media/Movies"]])
+        #expect(tab.pendingRestoreTreeLoads == 2)
+        #expect(tab.pendingCursorPath == "media/Movies/Hobbit.mkv")
+
+        try await settleUntil { tab.pendingRestoreTreeLoads == 0 }
+        #expect(tab.pendingShareExpansions.isEmpty)
+        #expect(tab.pendingCursorPath == nil)
+    }
+
+    @Test("a share closed before the tab was left is not waited for when it is shown again")
+    func closedShareIsNotWaitedFor() async throws {
+        let pane = try await Self.loadedTreePane()
+        let tab = pane.tabs[0]
+        tab.pendingExpandedPaths = ["media", "media/Movies"]
+        tab.pendingCursorPath = "media/Movies/Hobbit.mkv"
+        pane.restorePendingTreeExpansion()
+
+        pane.panel.collapse(Self.mediaRow)
+        pane.loadToken += 1
+        pane.resumeDroppedTreeLoads()
+        #expect(tab.pendingRestoreTreeLoads == 0)
+        #expect(tab.pendingShareExpansions.isEmpty)
+        #expect(!tab.hasPendingRestore)
+    }
+
     @Test("a folder two levels into a share is not taken for a share of its own")
     func shareRowsAreOneLevelDeep() {
         #expect(Self.mediaRow.isSMBShareRow)

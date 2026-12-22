@@ -9,6 +9,27 @@ import Testing
 @MainActor
 @Suite("Row icon cache")
 struct RowIconCacheTests {
+    /// Before every test here: what a cache keeps can only be seen while macOS is not short of memory.
+    init() {
+        MemoryWarning.simulate(.none)
+    }
+
+    /// The control for `init`. If this fails, the other tests here fail whenever the Mac is low on memory.
+    @Test("a low-memory warning stops the cache keeping anything, and the tests can end it")
+    func warningCanBeEnded() throws {
+        let kept = {
+            let cache = RowIconCache()
+            let key = Self.key("/list/a.png", pointSize: 20)
+            cache.store(nil, pixels: nil, for: key)
+            return cache.result(for: key) != nil
+        }
+        defer { MemoryWarning.simulate(.none) }
+        try #require(MemoryWarning.simulate(.low))
+        #expect(!kept())
+        MemoryWarning.simulate(.none)
+        #expect(kept())
+    }
+
     /// The slice's exit criterion. A photograph at 256 points on a Retina screen, 4 000 times, is 2.7 GB.
     @Test("4 000 pictures at the largest tile stay under the budget, and the last seen are kept")
     func walkStaysUnderBudget() throws {

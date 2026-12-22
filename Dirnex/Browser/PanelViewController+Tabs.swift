@@ -38,6 +38,9 @@ extension PanelViewController {
             applyViewMode()
             reloadEverything()
             refreshActiveDirectory()
+            // That re-reads the folders a tree has listed. The ones still listing when the tab was left
+            // lost their listing with its token, and are asked for again.
+            resumeDroppedTreeLoads()
             // The tab renders its own stored Git state immediately (it is per-tab, like the cursor);
             // this re-points the pane's single repository watcher at it and refreshes what may have
             // gone stale while the tab was inactive. A fresh tab gets both from `navigate`.
@@ -300,6 +303,11 @@ extension PanelViewController {
         tab.hasLoaded = false
         tab.cursorOnParentRow = false
         tab.clearResultsIdentity()
+        // What it was restored with was about the folder that has gone, and would be written down
+        // against this one, and opened, marked and landed on here.
+        tab.pendingRestoreTreeLoads = 0
+        tab.pendingExpandedPaths = nil
+        tab.clearPendingRestore()
     }
 
     /// Close the tab at `index`. The last tab is never closed here (the caller closes the
