@@ -334,6 +334,8 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
 - **A check in the light appearance needs no change to the system.** Seen 2026-11-09: `open <app> --args
   -NSRequiresAquaSystemAppearance YES` drew the whole app light with the Mac still dark, and
   `-AppleLanguages '(de)'` beside it set the language for that launch.
+  - **`-AppleShowScrollBars Always` gives one launch scroll bars that take room,** and `WhenScrolling` floating ones,
+    whatever the Mac is set to (2026-12-24).
   - **There is no such argument for dark.** Seen 2026-12-13 with the Mac light: `-AppleInterfaceStyle Dark`
     left the app light. A temporary env-gated `NSApp.appearance = NSAppearance(named: .darkAqua)` did it.
 

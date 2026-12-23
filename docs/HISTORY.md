@@ -28222,6 +28222,28 @@ browsed archive closed the three plain "no" cells in LOCATION-SUPPORT.md's archi
 Progress). What the list still holds is M15's own cut. This summary moved out of the plan on
 2026-11-05. Three passes of 2026-12-22 were added later, at the top.
 
+**2026-12-24 — Get Info's rows stand clear of a scroll bar that takes room.** With scroll bars always shown, the
+right edge of fields, tables and separators was behind the bar, on every tab with a pane and in a server file's
+panel. Seen during the rounded rows pass below.
+
+- **Cause, measured on macOS 27.2.1:** a tab shows 574 pt, and 557 beside the bar. The rows end at 564, and at 580 on
+  Sharing, whose margin was set twice.
+- **Fix, in `AttributeRow.pane`:** beside such a bar the rows slide left until they end 4 pt short of it. They keep
+  their 548 pt, so no label measured against that width in any language wraps anew. `FocusFollowingScrollView` changes
+  over when AppKit sets its `scrollerStyle`, which it also does with the window open.
+- **A second cut inside the Audio tab:** the values in *Other tags* ended 18 pt behind that table's own bar, the "…"
+  of a long one with them. `TagTableScrollView` takes the bar's width off the column.
+- **Under a floating bar nothing in sight moved:** the frames of the controls for a song, a film, a folder, four marked
+  files and a server file were compared with the old code's. So Sharing still loses the last 6 pt of its table there,
+  as it did before.
+- **Negative control:** in `AttributesScrollBarLayoutTests`, the five tests with the bar beside the rows failed on the
+  old code, and the one that pins the floating layout passed.
+- **Checks:** core 6,973 tests, app 3,365 with the 1 known issue, both linters clean. The live suites were not run,
+  since no server was up.
+- **Run live** in `build/live-copy` on macOS 27.2.1, started with `-AppleShowScrollBars Always`: every tab of a song, a
+  film's Video tab and every tab of four marked files. Then Sharing and Audio with floating bars. The server file's
+  panel, a photo's Image tab, the PDF and App tabs and a switch with the window open were not seen live.
+
 **2026-12-24 — The + menu in Scripts adds scripts again.** Every item in it was greyed out, *Blank Script* and the
 five templates alike, so the window could not add a script at all. Found during the pass below.
 

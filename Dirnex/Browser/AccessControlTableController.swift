@@ -110,12 +110,6 @@ final class AccessControlTableController: NSObject {
             comment: "ACL table footnote explaining that entry order is meaningful."
         )))
 
-        let stack = NSStackView(views: rows)
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 8
-        stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
-        stack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.widthAnchor.constraint(equalToConstant: width - 32).isActive = true
         scrollView.heightAnchor.constraint(
             equalToConstant: AttributesControllerLayout.aclTableHeight
@@ -128,7 +122,11 @@ final class AccessControlTableController: NSObject {
         // arranged views *compresses* them rather than overflowing, which crushed a whole row out of
         // the Permissions tab once already (docs/NOTES.md). The list, its buttons and a 13-checkbox
         // matrix are more content than a fixed tab, in English before any translation.
-        return AttributeRow.pane([stack], width: width)
+        return AttributeRow.pane(
+            rows,
+            width: width,
+            inset: 2 * AttributesControllerLayout.paneInset
+        )
     }
 
     /// Add / remove / reorder, as a compact row of square buttons under the list.

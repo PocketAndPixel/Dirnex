@@ -37,7 +37,7 @@ final class MediaTagTableController: NSObject {
         tableView.dataSource = self
         tableView.delegate = self
 
-        let scrollView = NSScrollView()
+        let scrollView = TagTableScrollView()
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
         scrollView.borderType = .bezelBorder

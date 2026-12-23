@@ -4177,6 +4177,14 @@ layout of our own as the document view of the pane's scroll view.
   equals the initial `nil`, so the strip kept the state it was built in: every style button visible
   with AppKit's own title, "Button". Put a view into its empty state in `init` (2026-11-20).
 
+- **Content of a fixed width in a scroll view ends up behind a scroll bar that takes room.** Such a bar is 17 pt wide
+  and comes out of the clip view, and no Mac with a trackpad shows it by default. Set `scrollView.scrollerStyle =
+  .legacy` in a test and measure against the clip view's width (`AttributesScrollBarLayoutTests`, 2026-12-24). AppKit
+  goes through the same setter when the preference changes, so an override with `didSet` hears a mouse plugged in.
+  - **A table a few points wider than its clip view is not refitted when the bar comes,** where one no wider is.
+  - **Content held back from the clip view's trailing edge can widen the scroll view instead of moving.** In a pane
+    sized by constraints, a leading pin at 750 did that by 5 pt. At 100 the content moved.
+
 ### Mouse, trackpad and animation
 
 - **`layer.presentation()` still shows the *previous* position for a frame after you set a

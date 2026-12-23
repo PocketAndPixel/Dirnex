@@ -23,6 +23,13 @@ final class FocusFollowingScrollView: NSScrollView {
 
     private var responderObservation: NSKeyValueObservation?
 
+    private var underFloatingBar: [NSLayoutConstraint] = []
+    private var besideBar: [NSLayoutConstraint] = []
+
+    override var scrollerStyle: NSScroller.Style {
+        didSet { followScrollerStyle() }
+    }
+
     override init(frame: NSRect) {
         super.init(frame: frame)
         contentView = UprightClipView()
@@ -38,6 +45,22 @@ final class FocusFollowingScrollView: NSScrollView {
         responderObservation = window?.observe(\.firstResponder) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.revealFocus() }
         }
+    }
+
+    /// Lays the document out by the first set while the scroll bar floats over it, and by the second beside
+    /// one that takes room. The style can change with the pane on screen, when a mouse is plugged in or the
+    /// setting is changed, and AppKit then sets ``scrollerStyle``.
+    func constrain(underFloatingBar: [NSLayoutConstraint], besideBar: [NSLayoutConstraint]) {
+        NSLayoutConstraint.deactivate(self.underFloatingBar + self.besideBar)
+        self.underFloatingBar = underFloatingBar
+        self.besideBar = besideBar
+        followScrollerStyle()
+    }
+
+    private func followScrollerStyle() {
+        let takesRoom = scrollerStyle == .legacy
+        NSLayoutConstraint.deactivate(takesRoom ? underFloatingBar : besideBar)
+        NSLayoutConstraint.activate(takesRoom ? besideBar : underFloatingBar)
     }
 
     /// Scroll the focused view into sight, if it lives in this scroll view's document.
