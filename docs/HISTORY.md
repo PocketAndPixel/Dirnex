@@ -28222,6 +28222,25 @@ browsed archive closed the three plain "no" cells in LOCATION-SUPPORT.md's archi
 Progress). What the list still holds is M15's own cut. This summary moved out of the plan on
 2026-11-05. Three passes of 2026-12-22 were added later, at the top.
 
+**2026-12-24 — The + menu in Scripts adds scripts again.** Every item in it was greyed out, *Blank Script* and the
+five templates alike, so the window could not add a script at all. Found during the pass below.
+
+- **Since when:** 2026-08-04, when the dialogs stopped being sheets (`554c5be2`). The menu was checked live in July,
+  as a sheet, and a sheet is not app-modal.
+- **Cause:** while a window is app-modal, AppKit refuses a popped-up menu's items if they have a target. It greys them
+  out, and it also drops their actions (docs/NOTES.md ▸ Key equivalents, key monitors and menus).
+- **The first fix was wrong.** `autoenablesItems = false` made the items black and passed a test that read
+  `isEnabled`. In the running app, choosing one still added nothing.
+- **Fix:** the items have no target, so their actions go up the responder chain to the window's controller.
+- **The other `popUp` menus need no change.** The pane's, the tab bar's and Quick View's belong to the browser window,
+  which takes no input while a dialog is up. The S3 bucket picker's opens over a sheet. Synchronize's row menu is a
+  context menu, which AppKit lets through: choosing *Delete from L* changed the row.
+- **Test:** `ScriptsAddMenuTests` chooses every item in a modal session and reads what was saved. It failed with the
+  targets put back. The organizer got a `saveScripts` property, so the test does not write to the user's own list.
+- **Checks:** core 6,973 tests, app 3,359 with the 1 known issue, both linters clean, the defaults unchanged. The live
+  suites were not run. In a macOS 26.6.2 VM, *Blank Script* was added with Down and Return, and *Archive to Other
+  Panel* with a click. On macOS 27.2.1, in `build/live-copy`, all six items were enabled, and *Blank Script* and
+  *Convert Images to JPEG* were each added by pressing the item. The arrow keys were not tried there.
 **2026-12-24 — Rounded rows in the list, the tree and every other table.** Oleg asked for the cursor's rounded
 corners, which the grid and Brief view had, in the other two views, and for the same corners on the gray of every
 other row. Then for the tables in Quick View, Get Info and the dialogs too.

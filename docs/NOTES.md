@@ -3081,6 +3081,19 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   ⇧⌘M (characters `M`) matched nothing. The shipped menu does neither, so in that process shift
   matching is not evidence in either direction. Settle a ⇧ chord inside the app's test target, or by
   analogy with one that already ships, and keep a bare-chord item in the probe as the control.
+- **While a window is app-modal, a menu shown with `popUp(positioning:at:in:)` refuses every item that has a
+  target, and it refuses twice.** Probed 2026-12-24 on macOS 27.2.1 with a controller up through
+  `presentAsModalWindow`. Automatic enabling greys the item out, and `NSApp.sendAction` from it returns
+  `false`, so with `autoenablesItems = false` the item looks fine and does nothing. Seen on the Scripts
+  window's **+** menu, on macOS 26.6.2 as well: choosing an item closed the menu and added no script.
+  - **Leave the target `nil`.** The action then goes up the modal window's responder chain and reaches its
+    controller, with the focus in a field or on the window itself. A target that answers `worksWhenModal` with
+    `true` gets through too, but the SDK's headers declare that only for windows and panels.
+  - **These are let through with a target:** a context menu (`popUpContextMenu`, or a table's `menu`), an
+    `NSPopUpButton`, pull-down or not, and any menu over a *sheet*, since `NSApp.modalWindow` is `nil` under one.
+    So a menu that worked in a sheet breaks when the sheet becomes a window (`DialogWindow.swift`).
+  - **A test has to choose the item, not only read `isEnabled`:** `NSMenu.performActionForItem(at:)` inside
+    `NSApp.beginModalSession(for:)` goes through the same refusal (`ScriptsAddMenuTests`).
 - **An open `NSMenu` runs its own event loop, and a local event monitor sees none of it.** Measured
   2026-10-25 with a logging monitor: ↓ and Escape pressed in a popped context menu never reached it,
   as `addLocalMonitorForEvents`' documentation says of menu tracking. That has two consequences.

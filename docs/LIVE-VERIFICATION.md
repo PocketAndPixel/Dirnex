@@ -829,6 +829,11 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     came back `AXError: cannotComplete`, and the next screenshot showed the menu up, with `lsappinfo
     front` naming the copy. Its items were in the capture, and one pressed by element index chose it
     and closed the menu. Choose at once, then put Oleg's app back.
+    - **Items that hang outside the window are out of reach.** Seen 2026-12-24 on the Scripts window's + menu:
+      only the item inside the window's own frame was listed, and `app_key down` was refused as "a different
+      process". With the window at the bottom of the screen the menu opened over it, and every item could be
+      pressed. A dialog's saved frame can be given for one launch, with nothing written: `open <app> --args
+      '-NSWindow Frame Dialog.<Controller>' '544 0 640 492 0 0 1728 1084 '`. A data value goes in as `<hex>`.
 - **A key a window takes with a local key monitor cannot be sent from the background.** Seen
   2026-10-25 on the compare window's ⌥⌘→: `app_key` reported the key delivered, and the probe in
   `handleKey` logged nothing. The monitor is installed in `windowDidBecomeKey` and removed when the
