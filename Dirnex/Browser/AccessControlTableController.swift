@@ -122,11 +122,7 @@ final class AccessControlTableController: NSObject {
         // arranged views *compresses* them rather than overflowing, which crushed a whole row out of
         // the Permissions tab once already (docs/NOTES.md). The list, its buttons and a 13-checkbox
         // matrix are more content than a fixed tab, in English before any translation.
-        return AttributeRow.pane(
-            rows,
-            width: width,
-            inset: 2 * AttributesControllerLayout.paneInset
-        )
+        return AttributeRow.pane(rows, width: width)
     }
 
     /// Add / remove / reorder, as a compact row of square buttons under the list.

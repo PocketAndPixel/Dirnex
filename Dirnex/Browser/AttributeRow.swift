@@ -138,25 +138,13 @@ enum AttributeRow {
     /// always shown, 17 pt of the pane is the bar's, and rows of a fixed width ran under it. Every row
     /// still fits beside the bar once it gives up most of its left margin, so its width, and every
     /// translation measured against that width, stays as it is.
-    ///
-    /// `inset` is the margin above, below and to the left of the rows, which are `width` less the
-    /// standard insets wide whatever it is.
-    static func pane(
-        _ rows: [NSView],
-        width: CGFloat,
-        inset: CGFloat = AttributesControllerLayout.paneInset
-    ) -> NSView {
-        let rowWidth = width - 2 * AttributesControllerLayout.paneInset
+    static func pane(_ rows: [NSView], width: CGFloat) -> NSView {
+        let inset = AttributesControllerLayout.paneInset
         let stack = NSStackView(views: rows)
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
-        stack.edgeInsets = NSEdgeInsets(
-            top: inset,
-            left: inset,
-            bottom: inset,
-            right: max(0, width - inset - rowWidth)
-        )
+        stack.edgeInsets = NSEdgeInsets(top: inset, left: inset, bottom: inset, right: inset)
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         // The document view takes its height from the stack, so the scroll view knows how much
@@ -196,7 +184,7 @@ enum AttributeRow {
                 leading,
                 stack.leadingAnchor.constraint(
                     lessThanOrEqualTo: scrollView.contentView.trailingAnchor,
-                    constant: -(inset + rowWidth + AttributesControllerLayout.scrollBarGap)
+                    constant: -(width - inset + AttributesControllerLayout.scrollBarGap)
                 )
             ]
         )

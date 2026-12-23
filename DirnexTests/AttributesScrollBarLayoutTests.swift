@@ -149,17 +149,20 @@ struct AttributesScrollBarLayoutTests {
         try expectClear(controller.view, tabs: 1)
     }
 
-    @Test("under a floating bar the rows keep the margins they had: 16 pt, and Sharing's 32")
+    /// Sharing's margin was once set twice, which put its rows 16 pt further in and the end of its table
+    /// out of sight.
+    @Test("under a floating bar every tab's rows have the same 16 pt margin, and end in sight")
     func floating() throws {
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "ScrollBarLayout-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let panes = try measure(InfoPanelProbe.controller(for: folder).view, .overlay)
-        #expect(panes.map(\.left) == [16, 16, 32, 16])
-        #expect(panes.map(\.top) == [16, 16, 32, 16])
+        #expect(panes.map(\.left) == [16, 16, 16, 16])
+        #expect(panes.map(\.top) == [16, 16, 16, 16])
         let width = AttributesControllerLayout.noteWidth
-        #expect(panes.map(\.right) == [16 + width, 16 + width, 32 + width, 16 + width])
+        #expect(panes.map(\.right) == [16 + width, 16 + width, 16 + width, 16 + width])
+        #expect(panes.allSatisfy { $0.right <= $0.visible })
     }
 
     @Test("a song's other tags that cannot be edited, in a table of their own")

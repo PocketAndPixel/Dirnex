@@ -28233,15 +28233,17 @@ panel. Seen during the rounded rows pass below.
   over when AppKit sets its `scrollerStyle`, which it also does with the window open.
 - **A second cut inside the Audio tab:** the values in *Other tags* ended 18 pt behind that table's own bar, the "…"
   of a long one with them. `TagTableScrollView` takes the bar's width off the column.
-- **Under a floating bar nothing in sight moved:** the frames of the controls for a song, a film, a folder, four marked
-  files and a server file were compared with the old code's. So Sharing still loses the last 6 pt of its table there,
-  as it did before.
+- **Under a floating bar nothing in sight moved,** but for Sharing: the frames of the controls for a song, a film, a
+  folder, four marked files and a server file were compared with the old code's.
+- **Sharing's margin is now the other tabs' 16 pt,** at Oleg's word, in a second change. At 32 the last 6 pt of its
+  table, the border with them, were out of sight under a floating bar too. Its content moved 16 pt left and up.
 - **Negative control:** in `AttributesScrollBarLayoutTests`, the five tests with the bar beside the rows failed on the
-  old code, and the one that pins the floating layout passed.
+  old code, and the one that pins the floating layout passed. That one now asks for the same margin on every tab.
 - **Checks:** core 6,973 tests, app 3,365 with the 1 known issue, both linters clean. The live suites were not run,
   since no server was up.
 - **Run live** in `build/live-copy` on macOS 27.2.1, started with `-AppleShowScrollBars Always`: every tab of a song, a
-  film's Video tab and every tab of four marked files. Then Sharing and Audio with floating bars. The server file's
+  film's Video tab and every tab of four marked files. Then Sharing and Audio with floating bars, and Sharing again
+  with its new margin, a file's with floating bars and a folder's with the bar always shown. The server file's
   panel, a photo's Image tab, the PDF and App tabs and a switch with the window open were not seen live.
 
 **2026-12-24 — The + menu in Scripts adds scripts again.** Every item in it was greyed out, *Blank Script* and the
