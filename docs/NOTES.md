@@ -10644,6 +10644,39 @@ during the session. This is the ground the Photos backend stands on (PLAN.md §M
     not stable, the cache would never hit and would say nothing about it, since a miss is also a
     correct answer.
 
+- **The library's own pictures come with the network refused, in about 2 ms, at any size a tile has.** Measured
+  2026-12-23 on macOS 27.2 over 25 photos, 2 of them edited and every original on this Mac, six requests at a
+  time, `PHImageManager.requestImage` with `isNetworkAccessAllowed` off and `.highQualityFormat`: a median of
+  1.7–2.1 ms at each of 128 to 512 pixels, all at the size asked for. Fetching one asset by its identifier first
+  costs 1.4 ms.
+  - **`targetSize` is in pixels, and 64 is the fewest there are.** Asked for 32, it gave 64, with
+    `resizeMode = .exact` as with `.fast`. So a picture can come back larger than it was asked for, which
+    Quick Look's never does.
+  - **`.fastFormat` gives those 64 pixels at every size**, in 0.2 ms. `.opportunistic` calls back twice.
+  - **`version` decides what it costs.** `.current` is the small copy Photos keeps, with the edits in it.
+    `.unadjusted` is the photo as taken, at a median of 8 ms, and `.original` gave the same picture for both
+    edited photos at 148 ms, so it presumably decodes the original.
+  - **An answer comes on the main queue unless `isSynchronous` is set**, when it comes once and on the calling
+    thread, before the call returns. A probe that blocked the main thread waiting for one waited for ever.
+  - **It answers in an `NSImage`, and without an `NSApplication` a command-line tool read no pixels out of
+    it.** With one, `cgImage(forProposedRect: nil, …)` is the picture pixel for pixel. The representation is no
+    guide: it said 384 × 512 for a picture of 192 × 256 on a 2× screen.
+  - **An original that is only in iCloud has its picture too, and asking leaves it in iCloud.** Measured the
+    same evening on the library's one video, whose original answered 3164 (network access required) before and
+    ten seconds after: a full-size picture at each of 128 to 512 pixels in 0.4–4.6 ms. Some came a little larger
+    than asked (139 for 128, 277 for 256, 553 for 512). `.unadjusted` gave the same as `.current`.
+  - **Photos fetches a new photo's original by itself, so one that is only in iCloud is hard to catch.**
+    `photolibraryd` logged it for two Live Photos just taken on an iPhone: "Starting automatic prefetch" of the
+    `JPEGThumbnail` resource, 23 s until it landed, then of the original and its movie, 22 s more. The video's
+    original was not in that list and stayed in iCloud. So an original that turns up on this Mac is no sign that
+    the app asked for it: read the log first (`process == "photolibraryd"`, "prefetch" and
+    "downloadDidFinish"). Its lines hold asset identifiers and paths, so cut them before keeping any.
+  - **An app started from Terminal has Terminal's grant, as a command-line tool does (below).** On 2026-12-23
+    `build/live-copy`'s executable, started by a `.command` file opened with `open -g -a Terminal`, read the
+    library with no prompt. To keep people's photos out of a session, the probe in it reported counts, sizes and
+    times, and saved its window only through `CIPixellate` at 28 pixels, which still shows whether the layout is
+    right.
+
 - **Under the hardened runtime, access needs an entitlement *and* a usage description, and each one
   missing fails differently.** Three throwaway bundles around the same binary, each ad-hoc signed
   with `--options runtime` and launched with `open` so each was its own TCC responsible process:

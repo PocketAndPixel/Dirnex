@@ -23,6 +23,10 @@ public enum RowIcon: Sendable, Hashable {
     /// A Quick Look picture of the content. Drawn as `.type(fallback)` until it arrives, and for good
     /// when Quick Look has none.
     case thumbnail(fallback: UTType)
+    /// The Photos library's own small picture of a photo or a video, which PhotoKit keeps on this Mac
+    /// beside the originals (PLAN.md §M47 Slice 7). Drawn as `.type(fallback)` until it arrives, and for
+    /// good when the library has none here.
+    case photo(fallback: UTType)
 }
 
 public extension RowIcon {
@@ -36,6 +40,9 @@ public extension RowIcon {
     ///   whose server has gone away would hold the request for as long as it is gone.
     /// - Not a dataless cloud item, which a read would download (HISTORY.md §M15 measured 1.1 s to
     ///   materialize 200 KB).
+    ///
+    /// The Photos library is the one place that has pictures of its own to give, without its originals
+    /// being read or even here, so each of its files is asked for as a ``photo(fallback:)``.
     ///
     /// Anything else gets the type icon, as every row did before. A package keeps its type there too,
     /// so an application on a server is drawn as an application rather than as a folder.
@@ -61,6 +68,7 @@ public extension RowIcon {
             return .folder
         case .file:
             let type = fileType(of: entry.name)
+            if pictureSide != nil, entry.path.backend.isPhotos { return .photo(fallback: type) }
             if let pictureSide, isHere,
                isPreviewed(type, byteSize: entry.byteSize, pictureSide: pictureSide) {
                 return .thumbnail(fallback: type)
@@ -125,6 +133,9 @@ public extension RowIcon {
     /// and no larger than the square. Drawn at the screen's scale it would be half that size on a
     /// Retina display, which is how the list drew a 16-pixel icon at 8 points until 2026-12-22.
     ///
+    /// One that came larger than asked is drawn as large as the square. PhotoKit's smallest picture is
+    /// 64 pixels, whatever was asked for, which is twice a row's icon (measured 2026-12-23).
+    ///
     /// An image is drawn however small it is, since that is what it looks like. Anything else, a
     /// song's cover above all, keeps its type icon when its picture would not fill half the square.
     static func pictureSize(
@@ -137,8 +148,10 @@ public extension RowIcon {
         guard longest > 0, scale > 0 else { return nil }
         let side = min(longest, pictureSide)
         guard side >= pictureSide / 2 || fileType(of: name).conforms(to: .image) else { return nil }
+        let asked = pictureSide * scale
         // At the size asked for, or a pixel off it by rounding, this is the screen's own scale.
-        let ratio = longest >= pictureSide * scale - 1 ? 1 / scale : side / longest
+        let isAsAsked = abs(longest - asked) <= 1
+        let ratio = isAsAsked ? 1 / scale : side / longest
         return CGSize(width: pixels.width * ratio, height: pixels.height * ratio)
     }
 

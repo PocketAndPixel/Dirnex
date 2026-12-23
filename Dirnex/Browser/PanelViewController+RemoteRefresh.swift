@@ -195,6 +195,9 @@ extension PanelViewController {
             finished: Date(),
             libraryGeneration: libraryGeneration
         )
+        // A photo that has just arrived from iCloud can be a row before the library has a picture of it,
+        // and the picture then comes with no change to the rows.
+        if wake == .libraryChange { refreshVisibleRowIcons() }
         return true
     }
 

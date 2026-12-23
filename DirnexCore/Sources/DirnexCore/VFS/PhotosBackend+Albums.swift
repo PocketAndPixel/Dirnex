@@ -101,7 +101,7 @@ extension PhotosBackend {
         inFolder identifier: String?,
         at path: VFSPath
     ) throws -> [PhotosNamedCollection] {
-        let token = transport.changeToken()
+        let token = readingToken()
         if let token, let cached = cache.collections(inFolder: identifier, token: token) { return cached }
         let named = try layout.named(
             mapping(path) { try transport.collections(inFolder: identifier) }
@@ -114,7 +114,7 @@ extension PhotosBackend {
     /// it is stored under the old token and the next caller reads again.
     private func albumContents(_ album: PhotosCollection, at path: VFSPath) throws -> PhotosFolderContents {
         let key = PhotosCacheKey.album(album.identifier)
-        let token = transport.changeToken()
+        let token = readingToken()
         if let token, let cached = cache.contents(of: key, token: token) { return cached }
         let members = try mapping(path) { try transport.assets(inAlbum: album.identifier) }
         let resources = members.isEmpty

@@ -130,7 +130,7 @@ slash, so a folder there costs one request more per delete, move or stat (PLAN.m
 | Folder size on `Space` / `⌥⇧⏎` | yes | yes | yes | yes, limited<sup>e</sup> | yes, limited<sup>e</sup> | yes, limited<sup>e</sup> | yes, limited<sup>e</sup> | n/a | yes<sup>hhh</sup> | yes | yes |
 | Size visualization bars (`⌃B`) | yes | yes | yes | yes<sup>nn</sup> | yes<sup>nn</sup> | yes<sup>nn</sup> | yes<sup>nn</sup> | yes<sup>nn</sup> | yes<sup>hhh</sup> | n/a<sup>nn</sup> | n/a<sup>nn</sup> |
 | Git status column, `.gitignore`-aware sizes | yes | yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| A folder's own icon, and a picture of an image, a movie or a PDF as its icon (View ▸ Show Icon Previews)<sup>aao</sup> | yes, partially<sup>aao</sup> | yes, limited<sup>aao</sup> | no<sup>aao</sup> | no<sup>aao</sup> | no<sup>aao</sup> | no<sup>aao</sup> | no<sup>aao</sup> | n/a | no<sup>aao</sup> | yes | yes |
+| A folder's own icon, and a picture of an image, a movie or a PDF as its icon (View ▸ Show Icon Previews)<sup>aao</sup> | yes, partially<sup>aao</sup> | yes, limited<sup>aao</sup> | no<sup>aao</sup> | no<sup>aao</sup> | no<sup>aao</sup> | no<sup>aao</sup> | no<sup>aao</sup> | n/a | yes, limited<sup>aao</sup> | yes | yes |
 | Appears in Recents | yes | yes | n/a<sup>oo</sup> | n/a<sup>oo</sup> | n/a<sup>oo</sup> | n/a<sup>oo</sup> | n/a<sup>oo</sup> | n/a<sup>oo</sup> | n/a<sup>oo</sup> | n/a | n/a |
 | Reopens at launch / in a saved workspace | yes | yes | yes | yes, limited<sup>ww</sup> | yes, limited<sup>ww</sup> | yes, limited<sup>ww</sup> | yes, limited<sup>ww</sup> | yes, limited<sup>ww</sup> | yes | n/a<sup>aal</sup> | n/a<sup>aal</sup> |
 | Back / forward history survives a relaunch<sup>aag</sup> | yes | yes | yes, limited<sup>aag</sup> | yes, limited<sup>aag</sup> | yes, limited<sup>aag</sup> | yes, limited<sup>aag</sup> | yes, limited<sup>aag</sup> | yes, limited<sup>aag</sup> | yes | n/a | n/a |
@@ -306,15 +306,20 @@ is left out by choice: a read there is a network round trip, and a server that h
 it. **Cloud mount** is limited because an item that is not downloaded would be downloaded by the read.
 On a server and inside an archive each picture would be a transfer, so none is drawn, by choice; a
 package there keeps its type, so an application on a server is drawn as one rather than as a folder.
-**Photos** could draw PhotoKit's own thumbnails and does not yet. Exercised live on local folders, Home
-and `/Applications`, in the dark and the light appearance (2026-11-11); the other columns are pinned by
-tests (`RowIconTests`) and not exercised live.
+**Photos** shows the library's own picture of each photo since 2026-12-23 (PLAN.md §M47 Slice 7), at a row's
+size and at a tile's. PhotoKit keeps those on this Mac beside the originals and is asked with the network
+refused, so none is downloaded. An edited photo is drawn as it was taken, since the row is the original. It is
+limited because a photo whose picture is not on this Mac yet, as while it syncs, keeps its type icon until the
+picture arrives. Exercised live on local folders,
+Home and `/Applications`, in the dark and the light appearance (2026-11-11), and on a month and an album of
+Photos, on photos arriving from an iPhone and on a video whose original is only in iCloud, in the dark one
+(2026-12-23); the other columns are pinned by tests (`RowIconTests`) and not exercised live.
 
 <sup>abk</sup> Since 2026-12-22 (PLAN.md §M47 Slice 4). The same listing as tiles, per tab, with the list's
 keys, marks and commands. What a tile draws follows the row's rule (<sup>aao</sup>), and is **limited** where
-that rule reads no bytes: a server's files, an archive's members and Photos show type icons, as do files on a
-mounted share and cloud files not downloaded. At a tile's size every other file is asked for a picture, text
-and documents included. Since Slice 5 (2026-12-23) F2, dragging, dropping, Force Click and the menus work on a
+that rule reads no bytes: a server's files and an archive's members show type icons, as do files on a mounted
+share, cloud files not downloaded, and a photo whose picture is not on this Mac. At a tile's size every other
+file is asked for a picture, text and documents included. Since Slice 5 (2026-12-23) F2, dragging, dropping, Force Click and the menus work on a
 tile as on a row, by the pane's own rules, so where a row cannot be renamed or dropped on, a tile cannot
 either. Marking with a rectangle is the grid's alone. Exercised live on local folders, and drags to and from a
 mounted SMB share.

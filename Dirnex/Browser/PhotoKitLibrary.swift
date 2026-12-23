@@ -262,7 +262,7 @@ struct PhotoKitLibrary: PhotosLibraryTransport {
     /// The library as its own Library view shows it: hidden assets out, a burst represented by its
     /// pick, shared albums and the Shared Library left out. One definition for every method, so a
     /// listing and the export that follows it cannot disagree about which assets exist.
-    private static func libraryOptions() -> PHFetchOptions {
+    static func libraryOptions() -> PHFetchOptions {
         let options = PHFetchOptions()
         options.includeHiddenAssets = false
         options.includeAllBurstAssets = false

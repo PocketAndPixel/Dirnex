@@ -159,8 +159,8 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 **M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with Slice 1 (the surface), Slice
 2 (sort in the View menu), Slice 3 (geometry and pictures) and Slice 4 (the grid on screen) landed
-the same day, Slice 5 (the rest of the contract: drag, drop, F2, menus) and Slice 6 (the tile's size) on
-2026-12-23, and Slice 7 (Photos) next. It is §M47 below.
+the same day, and Slice 5 (the rest of the contract: drag, drop, F2, menus), Slice 6 (the tile's size) and
+Slice 7 (Photos) on 2026-12-23. Slice 8 (Brief view) is next, and the last. It is §M47 below.
 M46 (What a film, a song or a photo holds, in Get Info, and editing it), asked 2026-12-15, closed
 2026-12-19, is archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M45 and the 2026-11-24 pass
 over what the update to macOS 27.2 broke.
@@ -549,6 +549,47 @@ tile out from its size. The new texts are in all 14 languages.
   stand-in during a step, too short for a screenshot; a size changed during a rename or a rectangle; and a
   folder of RAW files at 256 pt. Tests cover the keys' target, the stand-in, the rename and the rectangle.
 - **Next:** Slice 7, Photos, which opens with its probe: whether a thumbnail comes with the network refused.
+
+**Slice 7, core and app (2026-12-23).** A photo in the Photos library is drawn with the library's own picture of
+it, in a row and in a tile. `RowIcon.photo` (core) says which files, `PhotosBackend.assetIdentifier(at:)` which
+asset a row is, and `PhotoKitLibrary+Pictures` asks PhotoKit with the network refused. `RowIconLoader` keeps and
+hands them out as it does Quick Look's.
+
+- **Probed first**, over the 25 photos in the library, 2 of them edited (NOTES.md ▸ iCloud Photos):
+  - *A picture comes with the network refused, in about 2 ms at every size of tile*, where Quick Look takes 21 ms
+    for a JPEG.
+  - *PhotoKit gives no fewer than 64 pixels*, twice what a row asks for, so `RowIcon.pictureSize` fits a picture
+    that came larger than asked.
+  - *It comes for an original that is only in iCloud too, and leaves it there.* Probed that evening on a video
+    Oleg had just taken on an iPhone: a full-size picture at every size of tile, and ten seconds later the
+    original was still refused without the network. No still photo could be caught in that state, because Photos
+    fetches a new photo's original by itself within a minute (NOTES.md).
+- **Decided on the way, and cheap to reverse:**
+  - *An edited photo is drawn as it was taken.* The row is the original, which is what F3 shows and F5 copies.
+    The edited picture stands in if the library has only that one here.
+  - *A row's asset is read from the last listing and not from the library as it is now.* Otherwise every change
+    to the library would cost the folder's names again for each picture, and iCloud bringing in new photos is
+    one change after another. The pane lists again by itself after a change.
+  - *A photo with no picture is asked for again once the library has changed*, since a photo that is syncing can
+    be listed before its picture is here. Any other file's miss is kept for the session.
+  - *A Live Photo's movie has the photo's picture.* A folder and an album keep the plain folder.
+  - *The app has one Photos backend and not one a window*, so that the loader finds the listing a row came from.
+- **Negative controls:** six faults in the core over two builds and eight in the app over three. One in the app
+  passed at first: a photo with no picture asked for again at every drawing. The test had counted the questions
+  before any had been asked. It counts loads as they start now, and fails.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6959 tests in 734 suites; app 3295 tests in 513 suites,
+  without the live suites, since no server code changed. One test was made stricter after that app run, and its
+  suite passed again on its own.
+- **Run live**, in `build/live-copy` started from Terminal for its grant, with a probe that reported counts and
+  not pictures: two tabs restored on the library, then the largest month and an album, each as a grid beside a
+  list. All 8 originals and all 4 had their pictures, at the row's size and, for the month, at all five sizes of
+  tile. None was asked of Quick Look. A reported library change loaded none of them again.
+- **Seen by Oleg** the same evening in `build/debug-dd`, on photos and a video taken on an iPhone with the folder
+  open as a grid: each new tile came with its type icon and got its picture by itself about 5 seconds later.
+- **Not run live:** a still photo whose original is only in iCloud, a month with more photos than fit on screen,
+  the hairline in the light appearance, an edited photo looked at beside its edit, and a photo among a search's
+  results.
+- **Next:** Slice 8, Brief view.
 
 ### Still open
 

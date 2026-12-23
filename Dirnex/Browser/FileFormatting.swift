@@ -146,7 +146,9 @@ enum FileIconProvider {
         switch icon {
         case .folder: folderIcon
         case let .item(packageType): packageType.map(typeIcon) ?? folderIcon
-        case let .type(type), let .thumbnail(fallback: type): typeIcon(type)
+        case let .type(type), let .thumbnail(fallback: type), let .photo(fallback: type): typeIcon(
+                type
+            )
         }
     }
 

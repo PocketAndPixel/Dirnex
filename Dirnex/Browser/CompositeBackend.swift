@@ -18,9 +18,9 @@ import Foundation
 /// name — is caught by the `ArchiveIdentity` each mount is stamped with.
 final class CompositeBackend: VFSBackend, @unchecked Sendable {
     let local: LocalBackend
-    /// The system Photos library (PLAN.md §M28). One backend for the life of the window rather than a
-    /// connection to register: there is only one library, and nothing about reaching it can change
-    /// except the privacy grant, which `PhotoKitLibrary` reads on every call.
+    /// The system Photos library (PLAN.md §M28). One backend for the app rather than a connection to
+    /// register: there is only one library, and nothing about reaching it can change except the privacy
+    /// grant, which `PhotoKitLibrary` reads on every call.
     let photos: PhotosBackend
     /// Mounted archives keyed by their on-disk path, each stamped with the identity of the file it
     /// was read from so a path that has since been given a *different* archive re-reads instead of
@@ -85,14 +85,7 @@ final class CompositeBackend: VFSBackend, @unchecked Sendable {
     /// connection the pane never saw a form for. One memory, filled where the registration happens.
     var endpoints: [String: ServerEndpoint] = [:]
 
-    init(
-        local: LocalBackend,
-        photos: PhotosBackend = PhotosBackend(
-            transport: PhotoKitLibrary(),
-            undatedTitle: PhotosPresentation.undatedTitle,
-            albumsTitle: PhotosPresentation.albumsTitle
-        )
-    ) {
+    init(local: LocalBackend, photos: PhotosBackend = .system) {
         self.local = local
         self.photos = photos
     }

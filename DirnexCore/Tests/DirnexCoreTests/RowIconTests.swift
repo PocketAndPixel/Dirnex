@@ -154,6 +154,19 @@ struct RowIconTests {
         #expect(RowIcon.of(folder, mounts: [], pictureSide: 16) == .folder)
     }
 
+    /// The library keeps pictures of its own, so nothing here depends on where the original is.
+    @Test("the Photos library's files get the library's own picture, in a row and in a tile")
+    func photosLibrary() {
+        let photo = Self.entry("/2023/2023-04/IMG_0089.HEIC", backend: .photos)
+        let movie = Self.entry("/Albums/Trips/IMG_0089.MOV", backend: .photos)
+        for side in [16.0, 128] {
+            #expect(Self.icon(photo, side: side) == .photo(fallback: .heic))
+            #expect(Self.icon(movie, side: side) == .photo(fallback: .quickTimeMovie))
+        }
+        #expect(Self.icon(photo, previews: false) == .type(.heic))
+        #expect(Self.icon(Self.entry("/2023", kind: .directory, backend: .photos)) == .folder)
+    }
+
     // MARK: - At a tile's size
 
     @Test(
@@ -265,6 +278,14 @@ struct RowIconTests {
         #expect(Self.size(200, 100) == CGSize(width: 128, height: 64))
         // In a row, where the same icon was drawn at half its size.
         #expect(Self.size(16, 16, side: 16) == CGSize(width: 16, height: 16))
+    }
+
+    /// PhotoKit gives 64 pixels for a row's 32, and a picture a pixel off is one asked for at its size.
+    @Test("a picture larger than was asked for is drawn as large as the square")
+    func largePicture() {
+        #expect(Self.size(48, 64, side: 16) == CGSize(width: 12, height: 16))
+        #expect(Self.size(64, 48, side: 20) == CGSize(width: 20, height: 15))
+        #expect(Self.size(257, 128) == CGSize(width: 128.5, height: 64))
     }
 
     @Test("a cover or a frame that would not fill half the square leaves the type icon")

@@ -2,7 +2,8 @@ import AppKit
 import DirnexCore
 
 /// The name column's icons (2026-11-11): a folder's own icon, and with View ▸ Show Icon Previews a
-/// picture of an image's, a movie's or a PDF's content, the way Finder's list view draws them.
+/// picture of an image's, a movie's or a PDF's content, the way Finder's list view draws them, or the
+/// Photos library's own picture of one of its photos.
 /// `RowIcon` decides which a row gets; `RowIconLoader` loads the images off the main thread, and this
 /// pane draws a placeholder until then and swaps the image in on the rows that are on screen.
 ///
@@ -26,6 +27,7 @@ extension PanelViewController {
         switch icon {
         case .item: kind = .item
         case .thumbnail: kind = .thumbnail
+        case .photo: kind = .photo
         case .folder, .type: return (placeholder, nil)
         }
         let key = RowIconLoader.shared.key(

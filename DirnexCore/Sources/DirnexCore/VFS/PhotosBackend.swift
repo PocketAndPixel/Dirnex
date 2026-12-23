@@ -19,6 +19,8 @@ public struct PhotosBackend: ConnectionScopedBackend {
     let transport: any PhotosLibraryTransport
     public let layout: PhotosLayout
     let cache = PhotosFolderCache()
+    /// Whether what was read last is good enough, whatever has changed since (``asLastListed``).
+    var trustsLastListing = false
 
     /// What the undated folder's row is called. Its path stays `/Undated` whatever this says.
     public let undatedTitle: String
@@ -172,7 +174,7 @@ public struct PhotosBackend: ConnectionScopedBackend {
     // MARK: - Rows
 
     /// The original `path` names, wherever in the view it is listed.
-    private func original(at path: VFSPath) throws -> PhotosRow {
+    func original(at path: VFSPath) throws -> PhotosRow {
         switch layout.location(of: path) {
         case let .original(name, folder)?:
             return try row(named: name, in: folder, at: path)
@@ -204,7 +206,7 @@ public struct PhotosBackend: ConnectionScopedBackend {
     /// token and the next caller reads again. With no token there is nothing to trust a cached answer
     /// against, so nothing is cached.
     private func contents(of folder: PhotosLayout.Folder, at path: VFSPath) throws -> PhotosFolderContents {
-        let token = transport.changeToken()
+        let token = readingToken()
         if let token, let cached = cache.contents(of: .period(folder), token: token) { return cached }
 
         let members = try layout.members(
@@ -333,6 +335,13 @@ final class PhotosFolderCache: @unchecked Sendable {
     private var folders: [PhotosCacheKey: PhotosFolderContents] = [:]
     /// Keyed by the folder's identifier, with `nil` for the top of the library.
     private var levels: [String?: [PhotosNamedCollection]] = [:]
+
+    /// The token everything here was read under, or `nil` while there is nothing.
+    var lastToken: Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        return token
+    }
 
     func contents(of key: PhotosCacheKey, token current: Data) -> PhotosFolderContents? {
         lock.lock()
