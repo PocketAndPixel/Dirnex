@@ -20,9 +20,12 @@ enum GridMetrics {
     /// The least space between two tiles side by side, and the exact space between two lines.
     static let spacing: CGFloat = 8
 
+    /// From the tile's top edge to its name.
+    static let nameTop = padding + pictureSide + nameGap
+
     static let tile = CGSize(
         width: pictureSide + 2 * padding,
-        height: padding + pictureSide + nameGap + nameHeight + padding
+        height: nameTop + nameHeight + padding
     )
 
     /// The corners of the cursor's fill.

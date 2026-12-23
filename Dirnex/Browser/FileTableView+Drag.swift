@@ -39,7 +39,9 @@ extension FileTableView {
     func draggingSessionMoved(_ session: NSDraggingSession, to screenPoint: NSPoint) {
         inputDelegate?.paneSurfaceDraggingSessionMoved(self)
     }
+}
 
+extension PaneSurface {
     /// One item per writer, all at the grabbed row's frame and only the first with its picture, so a
     /// drag of the marked set looks as a one-row drag always has (the image stacking was never built).
     static func draggingItems(

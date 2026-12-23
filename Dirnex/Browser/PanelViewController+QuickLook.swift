@@ -53,10 +53,10 @@ extension PanelViewController: @preconcurrency QLPreviewPanelDataSource, @precon
     }
 
     func previewPanel(_ panel: QLPreviewPanel!, sourceFrameOnScreenFor item: any QLPreviewItem) -> NSRect {
-        // Zoom the preview to/from the cursor row for a native feel.
+        // Zoom the preview to/from the cursor row, or its picture, for a native feel.
         let row = surface.cursorRow
         guard row >= 0, let window = surface.window else { return .zero }
-        let inWindow = surface.convert(surface.rect(ofRow: row), to: nil)
+        let inWindow = surface.convert(surface.previewFrame(ofRow: row), to: nil)
         return window.convertToScreen(inWindow)
     }
 

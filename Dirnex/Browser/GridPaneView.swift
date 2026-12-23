@@ -16,15 +16,40 @@ final class GridPaneView: NSCollectionView {
     /// The press in progress, read for a Force Click.
     var forceClick = ForceClickRecognizer()
 
+    /// The press in progress and what it may still become (`GridPaneView+Presses`).
+    var press: GridPress?
+
+    /// The rectangle being drawn over the tiles, if one is (`GridPaneView+Rectangle`).
+    var rectangle: GridRectangle?
+
+    /// The name open for typing, if one is (`GridPaneView+Rename`).
+    var nameEditing: GridNameEditing?
+
+    /// Where a drag over the pane would drop (`GridPaneView+Drop`).
+    var dropTarget: GridDropTarget? {
+        didSet { if dropTarget != oldValue { dropTargetChanged(from: oldValue) } }
+    }
+
+    /// The border around the pane while a drop would land in its folder.
+    let dropBorder = GridOutlineView(.pane)
+
+    /// When a drag last scrolled the grid.
+    var lastDropScroll: TimeInterval = 0
+
+    /// What AppKit asks about a drag that starts here.
+    private lazy var dragSource = GridDragSource(grid: self)
+
+    /// How a drag session starts. A test puts its own here, since AppKit's takes the real pointer.
+    lazy var startDrag: ([NSDraggingItem], NSEvent) -> NSDraggingSession? = { [unowned self] in
+        beginDraggingSession(with: $0, event: $1, source: dragSource)
+    }
+
     /// The tile drawn as the cursor, or `-1` for none.
     private(set) var cursorRow = -1
 
     /// Whether the pane has the keyboard, which is what gives the cursor its color. Kept rather than
     /// asked, because the window still names this view its first responder while it resigns.
     private var hasFocus = false
-
-    /// The row whose second click is still down. It opens when that is let go, as a row in the list does.
-    private var pressToOpen: Int?
 
     init() {
         super.init(frame: .zero)
@@ -33,6 +58,7 @@ final class GridPaneView: NSCollectionView {
         isSelectable = false
         focusRingType = .none
         backgroundColors = [.controlBackgroundColor]
+        registerForDraggedTypes(PanelPasteboard.acceptedDragTypes)
     }
 
     @available(*, unavailable)
@@ -106,6 +132,9 @@ final class GridPaneView: NSCollectionView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        // Taken off screen by a command while the button is down: nobody will let go of it here.
+        press = nil
+        if window == nil { endRectangle(.ended) }
         let center = NotificationCenter.default
         for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
             center.removeObserver(self, name: name, object: nil)
@@ -129,7 +158,12 @@ final class GridPaneView: NSCollectionView {
     // MARK: - Actions
 
     /// Escape, which AppKit sends as this action (`FileTableView.cancelOperation`).
+    /// A rectangle being drawn is given up first.
     override func cancelOperation(_ sender: Any?) {
+        if rectangle != nil {
+            endRectangle(.cancelled)
+            return
+        }
         inputDelegate?.paneSurfaceCancel(self)
     }
 
@@ -159,32 +193,18 @@ final class GridPaneView: NSCollectionView {
         return true
     }
 
-    // MARK: - Presses
+    // MARK: - Under the pointer
 
-    /// Every press in the grid is the grid's. A tile has nothing to press of its own.
+    /// Every press in the grid is the grid's, except in a name open for typing. A tile has nothing to
+    /// press of its own.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        super.hitTest(point) == nil ? nil : self
-    }
-
-    /// What a press means in any file pane first (`takesPress`), and a plain click on a tile moves the
-    /// cursor there, without scrolling: the tile is under the pointer, and should stay there.
-    override func mouseDown(with event: NSEvent) {
-        pressToOpen = nil
-        let row = row(at: event)
-        if takesPress(event, onRow: row) { return }
-        window?.makeFirstResponder(self)
-        placeCursor(onRow: row)
-        if event.clickCount == 2 { pressToOpen = row }
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        guard let row = pressToOpen else { return }
-        pressToOpen = nil
-        if self.row(at: event) == row { inputDelegate?.paneSurface(self, didDoubleClickRow: row) }
+        guard let hit = super.hitTest(point) else { return nil }
+        if let field = nameEditing?.field, hit.isDescendant(of: field) { return hit }
+        return self
     }
 
     /// The row whose tile is under the pointer, or `-1` for the space between tiles.
-    private func row(at event: NSEvent) -> Int {
+    func row(at event: NSEvent) -> Int {
         geometry.row(at: convert(event.locationInWindow, from: nil)) ?? -1
     }
 
@@ -211,6 +231,7 @@ final class GridPaneView: NSCollectionView {
 
     override func layout() {
         super.layout()
+        placeNameField()
         guard let offset = offsetAfterLayout, let scrollView = enclosingScrollView else { return }
         offsetAfterLayout = nil
         scrollView.contentView.scroll(to: NSPoint(x: 0, y: offset))

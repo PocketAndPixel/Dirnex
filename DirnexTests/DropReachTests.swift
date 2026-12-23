@@ -229,6 +229,28 @@ struct DropReachTests {
         #expect(registered.contains(.fileURL), "a Finder drag must still be accepted")
     }
 
+    /// AppKit gives a drag to the deepest view that asked for what it carries, whatever `hitTest` says, and
+    /// an image view asks by itself: a drop on a folder's icon was lost (2026-12-23). No test can start a
+    /// drag to see that.
+    @Test("nothing drawn in a row, a tile or the sidebar takes a drop from the view around it")
+    func rowsLeaveDropsAlone() {
+        #expect(!NSImageView().registeredDraggedTypes.isEmpty)
+        let cell = FileCellView(showsImage: true, identifier: .init("name"))
+        for whole in [FileTileView(), cell, SidebarCellView(), SidebarHeaderView()] as [NSView] {
+            var views = [whole]
+            var images = 0
+            while let view = views.popLast() {
+                #expect(
+                    view.registeredDraggedTypes.isEmpty,
+                    "\(type(of: view)) in \(type(of: whole))"
+                )
+                if view is NSImageView { images += 1 }
+                views += view.subviews
+            }
+            #expect(images > 0)
+        }
+    }
+
     @Test("an empty board is not a drop")
     func refusesAnEmptyBoard() {
         let pane = pane(at: .local("/tmp"))
@@ -245,6 +267,8 @@ struct DropReachTests {
 final class StubDraggingInfo: NSObject, NSDraggingInfo {
     private let board: NSPasteboard
     private let mask: NSDragOperation
+    /// Where the pointer is, in the window's coordinates.
+    var draggingLocation = NSPoint.zero
 
     init(board: NSPasteboard, mask: NSDragOperation) {
         self.board = board
@@ -255,7 +279,6 @@ final class StubDraggingInfo: NSObject, NSDraggingInfo {
     var draggingSourceOperationMask: NSDragOperation { mask }
 
     var draggingDestinationWindow: NSWindow? { nil }
-    var draggingLocation: NSPoint { .zero }
     var draggedImageLocation: NSPoint { .zero }
     var draggedImage: NSImage? { nil }
     var draggingSource: Any? { nil }

@@ -199,6 +199,12 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   - **A posted click after a posted ⌘ key can arrive as a ⌘-click.** Seen 2026-12-19: after ⌘I, clicks on a
     table's rows added to the selection and took rows out of it, which read as a fault in the table. Post from
     a `CGEventSource(stateID: .privateState)` and set `flags` on every mouse event.
+  - **Real drags work there, with a key held too, which computer use cannot do on this Mac.** Done 2026-12-23
+    for M47 Slice 5: a press, some twenty `leftMouseDragged` 20 ms apart, a rest of half a second, then the
+    release drove drags between panes, to and from Finder, and a rectangle. For ⌥, post its key down and set
+    `flags` on the mouse events as well. Leave the button down between two runs of the poster to take a
+    screenshot in the middle, and start the next run from `NSEvent.mouseLocation`, not from (0, 0). A trackpad's
+    pressure cannot be posted. The image is macOS 26.6.2, so say so beside the result.
   - **A menu Dirnex opened from the keyboard ignored a posted click on its item.** ⌃T's menu stayed
     up after the click; a posted Down and Return chose the item. Finder's context menu, opened by a
     posted right-click, did take a posted click.

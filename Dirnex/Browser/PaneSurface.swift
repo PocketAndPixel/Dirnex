@@ -64,6 +64,10 @@ protocol PaneSurface: NSView {
     /// that is not there.
     func rect(ofRow row: Int) -> NSRect
 
+    /// Where Quick Look's panel grows out of for `row` and shrinks back into: the row itself, unless the
+    /// view draws a picture of the file big enough to be what it grows from.
+    func previewFrame(ofRow row: Int) -> NSRect
+
     /// The side of the square a row's icon or picture is drawn in, in points.
     var iconSize: CGFloat { get }
 
@@ -73,4 +77,8 @@ protocol PaneSurface: NSView {
     /// The field showing `row`'s name, which inline rename makes editable. `nil` for a row with no
     /// view, unless `makeIfNecessary` has it built.
     func nameField(atRow row: Int, makeIfNecessary: Bool) -> NSTextField?
+}
+
+extension PaneSurface {
+    func previewFrame(ofRow row: Int) -> NSRect { rect(ofRow: row) }
 }

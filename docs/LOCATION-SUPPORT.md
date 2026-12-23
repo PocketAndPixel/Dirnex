@@ -314,8 +314,10 @@ tests (`RowIconTests`) and not exercised live.
 keys, marks and commands. What a tile draws follows the row's rule (<sup>aao</sup>), and is **limited** where
 that rule reads no bytes: a server's files, an archive's members and Photos show type icons, as do files on a
 mounted share and cloud files not downloaded. At a tile's size every other file is asked for a picture, text
-and documents included. F2 in a tile, dragging, dropping and marking with a rectangle come with
-Slice 5. Exercised live on local folders only.
+and documents included. Since Slice 5 (2026-12-23) F2, dragging, dropping, Force Click and the menus work on a
+tile as on a row, by the pane's own rules, so where a row cannot be renamed or dropped on, a tile cannot
+either. Marking with a rectangle is the grid's alone. Exercised live on local folders, and drags to and from a
+mounted SMB share.
 
 ## 2. File operations
 

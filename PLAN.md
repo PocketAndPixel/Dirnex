@@ -159,7 +159,8 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 **M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with Slice 1 (the surface), Slice
 2 (sort in the View menu), Slice 3 (geometry and pictures) and Slice 4 (the grid on screen) landed
-the same day and Slice 5 (the rest of the contract: drag, drop, F2, menus) next. It is §M47 below.
+the same day, Slice 5 (the rest of the contract: drag, drop, F2, menus) on 2026-12-23, and Slice 6
+(the tile's size) next. It is §M47 below.
 M46 (What a film, a song or a photo holds, in Get Info, and editing it), asked 2026-12-15, closed
 2026-12-19, is archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M45 and the 2026-11-24 pass
 over what the update to macOS 27.2 broke.
@@ -463,6 +464,46 @@ title and its search words are in all 14 languages.
   archive and Photos as a grid, VoiceOver, and the menu in another language. Tests cover the clicks, ⌘A,
   Escape, the resize and the hover.
 - **Next:** Slice 5, the rest of the contract.
+
+**Slice 5, core and app (2026-12-23).** What the mouse and F2 do on a row they do on a tile. The grid reads its
+own presses (`GridPaneView+Presses`), since a collection view has no tracking loop to do it, and turns one into
+a click, a drag, a Force Click or a rectangle. What a drag carries, what a drop would do and how a rename ends
+stay the pane's. The core gained `Panel.markSweep(over:base:flipping:)`.
+
+- **The exit criterion, run live.** Oleg ran Force Click and drags to and from a mounted SMB share on
+  macOS 27.2. The rest ran in a clone of the CI VM (macOS 26.6.2): F2 with a name
+  long enough to grow the field and a scroll away and back in the middle of it; tiles dragged to the other pane,
+  onto a folder's icon in the list and, four marked ones, to Finder; a drop with ⌥ held; a row dropped on a
+  folder's tile and a file from Finder on the pane; the rectangle plain, with ⌘, past the bottom edge, given up
+  with Escape and undone; the context menu from a right-click and a ctrl-click; and ⌃T on a tile scrolled out
+  of view. Files were checked on disk.
+- **Found live, and fixed here: a drop on a picture was lost.** `NSImageView` signs up for drags by itself, and
+  AppKit gives a drag to the deepest view that did. **The list had it too**: a file dropped on a folder row's
+  icon went nowhere, where one on its name went in, and a folder dragged into the sidebar lost its place over
+  an icon. `leaveDropsToTheViewBelow()` is called on all of them now. Every test had passed, because a test
+  calls the grid's drag methods itself.
+- **Decided on the way, and cheap to reverse:**
+  - *The name's field is the grid's own, over the tile, and not the tile's.* A tile scrolled away takes its
+    field along and gives the file half a name, where the list keeps the row. It is one row for a short name,
+    which Oleg asked for after trying it with two, and grows as far as a long one needs, over the tiles below.
+  - *A drag starts after 4 points*, and carries the tile's picture without the cursor's fill. A marked set is
+    the grabbed tile's picture with AppKit's count on it, as in the list.
+  - *A Force Click is answered when the button comes up*, as in the list.
+  - *A rectangle adds to the marks there were*, as a ⇧-click does, and with ⌘ flips what it covers. The cursor
+    stays, `..` is left out, and it is one step to undo.
+  - *A drop lights the folder's tile, or a border around the pane.* Within 28 pt of the top or bottom edge the
+    grid scrolls, up to 1 200 pt a second.
+  - *⌃T, Open With and Share open at the cursor's row and bring it into view first*, in the list as well.
+- **Negative controls:** thirty faults in the app and two in the core. Twenty-one of the app's failed a test at
+  once. Four showed a test that was too weak, which are fixed. Five showed code nothing needed, all in the
+  name's field, and it is gone.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6940 tests in 731 suites; app 3267 tests in 509 suites,
+  without the live suites, since no remote code changed.
+- **Not run live:** the VM's part of the list above on macOS 27.2, Quick Look's zoom as it moves (the panel
+  opened, and a test holds the frame it is given), Open With and Share at a tile, a drag from a tile of a file
+  inside an archive or on a server Dirnex itself is connected to, and the tooltips and VoiceOver on an open
+  name.
+- **Next:** Slice 6, the tile's size.
 
 ### Still open
 

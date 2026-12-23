@@ -46,6 +46,10 @@ final class KeyRecorder: PaneSurfaceInput {
     var takesQuickViewSteps = false
     var takesQuickViewScrolls = false
     var takesTreeArrows = false
+    /// What a drag of the marked set carries, or `nil` for a row dragged alone.
+    var markedWriters: [any NSPasteboardWriting]?
+    /// What a rectangle drawn over the rows said, apart from the rest.
+    var rectangles: [MarkingRectangle] = []
 
     func paneSurfaceOpenSelection(_ surface: any PaneSurface) { calls.append("open") }
     func paneSurfaceOpenSelectionInOtherPane(_ surface: any PaneSurface) { calls.append(
@@ -124,9 +128,16 @@ final class KeyRecorder: PaneSurfaceInput {
     func paneSurface(_ surface: any PaneSurface, didHoverRow row: Int) {}
     func paneSurface(
         _ surface: any PaneSurface, dragWritersFromRow row: Int
-    ) -> [any NSPasteboardWriting]? { nil }
+    ) -> [any NSPasteboardWriting]? { markedWriters }
     func paneSurface(
         _ surface: any PaneSurface, didBegin session: NSDraggingSession, fromRow row: Int
     ) {}
-    func paneSurfaceDraggingSessionMoved(_ surface: any PaneSurface) {}
+    func paneSurfaceDraggingSessionMoved(_ surface: any PaneSurface) { calls.append("dragMoved") }
+    func paneSurface(_ surface: any PaneSurface, didEndDragWith operation: NSDragOperation) {
+        calls.append("dragEnded \(operation.rawValue)")
+    }
+
+    func paneSurface(_ surface: any PaneSurface, marking rectangle: MarkingRectangle) {
+        rectangles.append(rectangle)
+    }
 }

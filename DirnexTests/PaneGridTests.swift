@@ -6,15 +6,15 @@ import Testing
 @testable import Dirnex
 
 /// A pane drawn as a grid (PLAN.md §M47 Slice 4): the command and the tabs that put the grid there, and
-/// the keys that reach the pane from it. The view on its own is `GridPaneViewTests` and
+/// the keys that reach the pane from it. What the mouse and F2 do is `PaneGridGestureTests`. The view on its own is `GridPaneViewTests` and
 /// `GridPaneSurfaceTests`, and a tile `FileTileViewTests`.
 @MainActor
 @Suite("A pane as a grid", .serialized)
 struct PaneGridTests {
-    private static let folder = VFSPath.local("/tmp/dirnex-grid")
-    private static let other = VFSPath.local("/tmp/dirnex-grid-other")
+    static let folder = VFSPath.local("/tmp/dirnex-grid")
+    static let other = VFSPath.local("/tmp/dirnex-grid-other")
 
-    private static func entry(
+    static func entry(
         _ name: String, _ kind: FileEntry.Kind = .file, in folder: VFSPath = folder,
         hidden: Bool = false
     ) -> FileEntry {
@@ -38,7 +38,7 @@ struct PaneGridTests {
 
     /// Once the active tab's listing is in. The window shrinks to the least a pane may be, one tile
     /// wide, so it is given a size.
-    private func settled(_ hosted: WindowedPane) async throws -> WindowedPane {
+    func settled(_ hosted: WindowedPane) async throws -> WindowedPane {
         hosted.window.setContentSize(NSSize(width: 700, height: 700))
         try await settleUntil { hosted.pane.tabs[hosted.pane.activeTabIndex].hasLoaded }
         hosted.pane.view.layoutSubtreeIfNeeded()
@@ -51,7 +51,7 @@ struct PaneGridTests {
         )
     }
 
-    private func gridPane() async throws -> WindowedPane {
+    func gridPane() async throws -> WindowedPane {
         let hosted = try await listPane()
         hosted.pane.focusTable()
         try run("view.gridView", in: hosted.pane)
@@ -60,7 +60,7 @@ struct PaneGridTests {
     }
 
     /// Run a command as the menu, ⌘K and AppleScript do: by its selector, from the rows up.
-    private func run(_ command: String, in pane: PanelViewController) throws {
+    func run(_ command: String, in pane: PanelViewController) throws {
         let selector = try #require(CommandBinding.selector(for: command))
         #expect(pane.surface.tryToPerform(selector, with: nil))
     }
@@ -85,7 +85,7 @@ struct PaneGridTests {
         return item.state
     }
 
-    private func press(_ code: UInt16, _ characters: String, in pane: PanelViewController) throws {
+    func press(_ code: UInt16, _ characters: String, in pane: PanelViewController) throws {
         let isArrow = (123...126).contains(code)
         let event = try PaneKeysTests.Press(
             name: "", code: code, characters: characters,
@@ -193,16 +193,6 @@ struct PaneGridTests {
         let renamed = directory.appending(path: "after.txt").path
         try await settleUntil { FileManager.default.fileExists(atPath: renamed) }
         try await settleUntil { pane.gridView.tile(atRow: 1)?.content.name == "after.txt" }
-    }
-
-    /// Until a tile's name can be edited (Slice 5): a rename left open would hold back every refresh.
-    @Test("F2 on a tile leaves no rename open")
-    func renameInAGrid() async throws {
-        let pane = try await gridPane().pane
-        pane.surface.placeCursor(onRow: 3)
-        pane.beginRename()
-        #expect(pane.renamingEntryID == nil)
-        #expect(!pane.deferRefreshIfRenaming())
     }
 
     // MARK: - Tabs

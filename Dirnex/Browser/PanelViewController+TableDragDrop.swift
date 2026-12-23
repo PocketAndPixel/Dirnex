@@ -7,16 +7,13 @@ import AppKit
 /// The conformance is declared in `PanelViewController+Table`.
 extension PanelViewController {
     /// Configure the pane as a drag source and register it to receive file-URL drops.
-    ///
-    /// External drags (to Finder or other apps) offer only `.copy`, so a drag out can
-    /// never move or delete the original — which since Slice 4 covers a promised row too, where a
-    /// move would mean deleting a file on a server on the strength of somebody else's drop.
-    /// Local drags (pane-to-pane, or onto a subfolder
-    /// of the same pane) offer both `.copy` and `.move` so `PanelViewController+Drop` can
-    /// honor Finder's copy-vs-move conventions.
     func configureDragging() {
-        tableView.setDraggingSourceOperationMask(.copy, forLocal: false)
-        tableView.setDraggingSourceOperationMask([.copy, .move], forLocal: true)
+        for context in [NSDraggingContext.outsideApplication, .withinApplication] {
+            tableView.setDraggingSourceOperationMask(
+                PanelPasteboard.dragOperations(offeredTo: context),
+                forLocal: context == .withinApplication
+            )
+        }
         // Both carriers: Dirnex's own payload (which can name a row on a server) and the file URLs
         // Finder, Mail and everything else send. Ours is listed first because it is the richer one.
         tableView.registerForDraggedTypes(PanelPasteboard.acceptedDragTypes)
@@ -32,7 +29,7 @@ extension PanelViewController {
         endedAt screenPoint: NSPoint,
         operation: NSDragOperation
     ) {
-        endDragHandoff(operation: operation)
+        paneSurface(self.tableView, didEndDragWith: operation)
     }
 
     func tableView(

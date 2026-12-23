@@ -87,6 +87,7 @@ final class SidebarCellView: NSTableCellView {
 
         icon.translatesAutoresizingMaskIntoConstraints = false
         icon.imageScaling = .scaleProportionallyDown
+        icon.leaveDropsToTheViewBelow()
         addSubview(icon)
         imageView = icon
 
@@ -293,6 +294,7 @@ final class SidebarHeaderView: NSTableCellView {
         disclosure.translatesAutoresizingMaskIntoConstraints = false
         disclosure.imageScaling = .scaleProportionallyDown
         disclosure.contentTintColor = .tertiaryLabelColor
+        disclosure.leaveDropsToTheViewBelow()
         addSubview(disclosure)
 
         label.translatesAutoresizingMaskIntoConstraints = false

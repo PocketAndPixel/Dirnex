@@ -110,4 +110,22 @@ protocol PaneSurfaceInput: AnyObject {
     )
     /// The pointer moved during a drag this surface started.
     func paneSurfaceDraggingSessionMoved(_ surface: any PaneSurface)
+    /// A drag this surface started is over, and `operation` is what the drop came to.
+    func paneSurface(_ surface: any PaneSurface, didEndDragWith operation: NSDragOperation)
+    /// A drag that began in the space between the rows is drawing a rectangle, which marks what it
+    /// covers. Only a view with such space between its rows has one: the list has none.
+    func paneSurface(_ surface: any PaneSurface, marking rectangle: MarkingRectangle)
+}
+
+/// What a rectangle drawn over a pane's rows has come to. The pane hears `began` once, `covers`
+/// whenever other rows are under it, and one of the last two at the end.
+enum MarkingRectangle: Equatable {
+    /// With ⌘ held it flips the marks of what it covers, and without adds to them.
+    case began(flipping: Bool)
+    /// The rows under it now, all of them.
+    case covers(IndexSet)
+    /// Let go of: the marks stay.
+    case ended
+    /// Given up with Escape: the marks go back to what they were.
+    case cancelled
 }

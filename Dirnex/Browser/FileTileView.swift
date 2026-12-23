@@ -45,6 +45,11 @@ final class FileTileView: NSView {
         didSet { if cursor != oldValue { applyStyle() } }
     }
 
+    /// Whether a drop would land in the folder this tile stands for.
+    var isDropTarget = false {
+        didSet { if isDropTarget != oldValue { needsDisplay = true } }
+    }
+
     var palette = PanelPalette.followSystem {
         didSet { if palette != oldValue { applyStyle() } }
     }
@@ -62,6 +67,7 @@ final class FileTileView: NSView {
         // A picture smaller than the square is drawn at its own size (`RowIcon.pictureSize`), so the view
         // never enlarges one. A type icon comes at the square's size (`FileIconProvider`).
         pictureView.imageScaling = .scaleProportionallyDown
+        pictureView.leaveDropsToTheViewBelow()
         nameLabel.alignment = .center
         nameLabel.maximumNumberOfLines = 2
         nameLabel.cell?.wraps = true
@@ -91,7 +97,7 @@ final class FileTileView: NSView {
             width: GridMetrics.pictureSide,
             height: GridMetrics.pictureSide
         )
-        let nameTop = pictureView.frame.maxY + GridMetrics.nameGap
+        let nameTop = GridMetrics.nameTop
         let lineHeight = GridMetrics.nameHeight / 2
         var trailing = inner.maxX
         for badge in [gitBadge, syncBadge, tagDots] as [NSView] {
@@ -117,17 +123,66 @@ final class FileTileView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        let fill: NSColor
         switch cursor {
-        case .none: return
-        case .focused: fill = palette.cursor ?? .selectedContentBackgroundColor
-        case .unfocused: fill = .unemphasizedSelectedContentBackgroundColor
+        case .none: break
+        case .focused: fill(with: palette.cursor ?? .selectedContentBackgroundColor)
+        case .unfocused: fill(with: .unemphasizedSelectedContentBackgroundColor)
         }
-        fill.setFill()
-        NSBezierPath(
-            roundedRect: bounds, xRadius: GridMetrics.cornerRadius,
-            yRadius: GridMetrics.cornerRadius
-        ).fill()
+        if isDropTarget { drawDropTarget() }
+    }
+
+    private func fill(with color: NSColor) {
+        color.setFill()
+        outline(inset: 0).fill()
+    }
+
+    /// The outline a drop into this folder gets, over the cursor's fill when it has that too, where the
+    /// accent color may be the fill's own.
+    private func drawDropTarget() {
+        let color = cursor == .focused ? palette.cursorForeground : NSColor.controlAccentColor
+        color.withAlphaComponent(0.2).setFill()
+        color.setStroke()
+        let path = outline(inset: 1)
+        path.lineWidth = 2
+        path.fill()
+        path.stroke()
+    }
+
+    private func outline(inset: CGFloat) -> NSBezierPath {
+        let radius = GridMetrics.cornerRadius - inset
+        return NSBezierPath(
+            roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: radius, yRadius: radius
+        )
+    }
+
+    // MARK: - The picture elsewhere
+
+    /// Where the picture is drawn, which is less than its square for one that does not fill it.
+    var pictureFrame: NSRect {
+        let square = pictureView.frame
+        guard let size = pictureView.image?.size, size.width > 0, size.height > 0 else { return square }
+        let scale = min(square.width / size.width, square.height / size.height, 1)
+        let drawn = NSSize(width: size.width * scale, height: size.height * scale)
+        return NSRect(
+            x: square.midX - drawn.width / 2, y: square.midY - drawn.height / 2,
+            width: drawn.width, height: drawn.height
+        )
+    }
+
+    /// What the pointer carries when this tile is dragged: all of it but the fill of the cursor, which
+    /// stays in the pane, as a row's does.
+    func dragPicture() -> NSDraggingImageComponent {
+        let shown = (cursor, isDropTarget)
+        (cursor, isDropTarget) = (.none, false)
+        defer { (cursor, isDropTarget) = shown }
+        let component = NSDraggingImageComponent(key: .icon)
+        component.frame = bounds
+        guard let bitmap = bitmapImageRepForCachingDisplay(in: bounds) else { return component }
+        cacheDisplay(in: bounds, to: bitmap)
+        let image = NSImage(size: bounds.size)
+        image.addRepresentation(bitmap)
+        component.contents = image
+        return component
     }
 
     private func contentChanged() {

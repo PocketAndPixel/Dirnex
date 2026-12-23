@@ -221,6 +221,7 @@ final class FileCellView: NSTableCellView {
         let image = NSImageView()
         image.translatesAutoresizingMaskIntoConstraints = false
         image.imageScaling = .scaleProportionallyDown
+        image.leaveDropsToTheViewBelow()
         addSubview(image)
         imageView = image
 

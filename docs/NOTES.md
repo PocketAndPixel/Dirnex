@@ -3561,6 +3561,13 @@ layout of our own as the document view of the pane's scroll view.
 - **VoiceOver's children are the items on screen**, so 100 000 of them cost it nothing.
 - **Taking a list out of its window ends an open name field and keeps what was typed.** AppKit sends
   `controlTextDidEndEditing` during the swap, so the rename is made without resigning the field first.
+- **A text field inside an item ends its edit when the item scrolls off screen**, handing over the half-typed
+  text. Probed 2026-12-23: keeping that item's attributes in the layout did not help. `NSTableView` keeps the
+  row being edited through any scroll. A field added to the collection view itself, beside its items, survives
+  scrolling and `reloadData`, keeps the keyboard and stays on top.
+- **It gets `mouseDown`, `mouseDragged` and `mouseUp` one by one**, where `NSTableView` runs a loop from the
+  press to the release. So a view drawing its own cursor has to remember the press, and drop it when it leaves
+  the window with the button down.
 
 ### Text fields and text views
 
@@ -5456,6 +5463,16 @@ layout of our own as the document view of the pane's scroll view.
 
 ### Drag and drop, and handing files to other apps
 
+- **An `NSImageView` takes drops by itself, editable or not, so an icon over a drop target is a hole in it.**
+  Found 2026-12-23: a new one is registered for eight types, files and pictures among them, and AppKit gives
+  a drag to the deepest view registered for what it carries, whatever `hitTest` answers. A drop on a folder's
+  icon was lost in the list, the grid and the sidebar. `leaveDropsToTheViewBelow()` unregisters it, and a later
+  image or window does not register it again. A tab chip's icon is safe, since a tab's drag carries a type of
+  its own only. **A test that calls `draggingEntered` on the target cannot see this**: assert that nothing
+  inside has `registeredDraggedTypes`, and drop on the icon in a live run.
+- **AppKit does not scroll a collection view under a drag for a view that answers `draggingUpdated` itself.**
+  Measured 2026-12-23: held at a point where our own code asks for 600 pt a second, the grid went about 540.
+  `NSView.autoscroll(with:)` is for a view's own mouse tracking, and scrolls by the distance past the edge.
 - **A template SF Symbol drawn into a hand-drawn drag image comes out black.** Nothing tints it
   outside a view, so a tab chip's glyph that is white on the accent in the strip turned black in
   the image the pointer carries. Measured 2026-10-15 in `TabSourceGlyphTests`: color it with

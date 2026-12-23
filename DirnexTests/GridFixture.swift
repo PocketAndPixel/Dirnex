@@ -22,6 +22,14 @@ final class GridFixture: NSObject, GridPaneDataSource {
     /// The rows whose tile was filled in, in order.
     var filled: [Int] = []
     var names: [Int: String] = [:]
+    /// The row being renamed, and every name an edit ended with.
+    var renaming: Int?
+    var typed: [String] = []
+    /// The items of each drag that would have started.
+    var drags: [[NSDraggingItem]] = []
+    /// What a drop on each row would do, `nil` being the space between tiles.
+    var plans: [Int?: PanelViewController.DropPlan] = [:]
+    var dropped: [PanelViewController.DropPlan] = []
 
     private static var retained: [GridFixture] = []
 
@@ -34,6 +42,10 @@ final class GridFixture: NSObject, GridPaneDataSource {
         scrollView.scrollerStyle = .overlay
         grid.dataSource = self
         grid.inputDelegate = recorder
+        grid.startDrag = { [unowned self] items, _ in
+            drags.append(items)
+            return nil
+        }
         scrollView.documentView = grid
         window.contentView?.addSubview(scrollView)
         grid.reloadRows()
@@ -70,6 +82,14 @@ final class GridFixture: NSObject, GridPaneDataSource {
         let rect = row.map { grid.rect(ofRow: $0) } ?? .zero
         let point = row == nil ? NSPoint(x: 1, y: grid.visibleRect.minY + 1)
             : NSPoint(x: rect.midX, y: rect.midY)
+        return try mouse(type, at: point, flags, clicks: clicks)
+    }
+
+    /// The same at a point of the grid's.
+    func mouse(
+        _ type: NSEvent.EventType, at point: NSPoint, _ flags: NSEvent.ModifierFlags = [],
+        clicks: Int = 1
+    ) throws -> NSEvent {
         guard let event = NSEvent.mouseEvent(
             with: type, location: grid.convert(point, to: nil), modifierFlags: flags, timestamp: 0,
             windowNumber: window.windowNumber, context: nil, eventNumber: 0,
@@ -96,6 +116,34 @@ final class GridFixture: NSObject, GridPaneDataSource {
         filled.append(row)
         tile.content = FileTileContent(name: names[row] ?? "name \(row)")
         tile.cursor = grid.cursorLook(forRow: row)
+        tile.isDropTarget = grid.isDropTarget(row)
+    }
+
+    func nameBeingEdited(atRow row: Int) -> (name: String, delegate: any NSTextFieldDelegate)? {
+        row == renaming ? (names[row] ?? "name \(row)", self) : nil
+    }
+
+    /// Row 0 stands for `..`, which carries nothing.
+    func dragWriter(forRow row: Int) -> (any NSPasteboardWriting)? {
+        guard row > 0 else { return nil }
+        let item = NSPasteboardItem()
+        item.setString("name \(row)", forType: .string)
+        return item
+    }
+
+    func dropPlan(_ info: any NSDraggingInfo, onRow row: Int?) -> PanelViewController.DropPlan? {
+        plans[row]
+    }
+
+    func performDrop(_ plan: PanelViewController.DropPlan) { dropped.append(plan) }
+}
+
+extension GridFixture: NSTextFieldDelegate {
+    func controlTextDidEndEditing(_ notification: Notification) {
+        typed.append((notification.object as? NSTextField)?.stringValue ?? "")
+        let row = renaming ?? -1
+        renaming = nil
+        grid.reloadRow(row)
     }
 }
 

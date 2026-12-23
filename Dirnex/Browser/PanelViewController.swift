@@ -92,6 +92,8 @@ final class PanelViewController: NSViewController {
     /// The row the last click toggled with Cmd, and the marks from before it, so the second click
     /// of a Cmd-double-click can put them back. `nil` after any other click.
     var lastCommandClick: (entry: VFSPath, previousMarks: Set<VFSPath>)?
+    /// The rectangle being drawn over the rows, by what it has marked (`+MarkingRectangle`).
+    var rectangleMarks: RectangleMarks?
     /// Guards the column-layout capture against feedback: applying a tab's stored widths
     /// and order itself posts resize/move notifications, which must not be recorded back
     /// as if the user had dragged them. Internal for `PanelViewController+Columns`.

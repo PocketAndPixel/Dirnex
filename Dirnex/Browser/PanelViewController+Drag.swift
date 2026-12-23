@@ -166,6 +166,10 @@ extension PanelViewController {
         dragHandoff?.pointerMoved()
     }
 
+    func paneSurface(_ surface: any PaneSurface, didEndDragWith operation: NSDragOperation) {
+        endDragHandoff(operation: operation)
+    }
+
     /// The drag is over. What is still coming down may finish if a second try at the drop would have
     /// been free to ask for it, and it stops otherwise. Either way nothing has to be said: a stopped
     /// transfer leaves nothing behind, and one that finishes makes the next drag of the row immediate.
