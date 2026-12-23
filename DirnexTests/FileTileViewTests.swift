@@ -14,7 +14,7 @@ struct FileTileViewTests {
         // The host is held by name: the pane holds it weakly.
         let hosted = windowedPane()
         let pane = hosted.pane
-        let tile = FileTileView(frame: NSRect(origin: .zero, size: GridMetrics.tile))
+        let tile = FileTileView(frame: NSRect(origin: .zero, size: GridMetrics.tile(.standard)))
         tile.content = FileTileContent(
             name: "x", isMarked: true, isDimmed: true, typeColor: .systemGreen,
             tags: [FinderTag(name: "Red", color: .red)], syncStatus: .downloading,
@@ -31,12 +31,12 @@ struct FileTileViewTests {
         for badge in [tile.tagDots, tile.syncBadge, tile.gitBadge] as [NSView] {
             #expect(badge.frame.width == 0)
         }
-        #expect(tile.nameLabel.frame.width == GridMetrics.pictureSide)
+        #expect(tile.nameLabel.frame.width == GridTileSize.standard.side)
     }
 
     @Test("a name's ink is the cursor's, then the mark's, then its type's, as in the list")
     func ink() {
-        let tile = FileTileView(frame: NSRect(origin: .zero, size: GridMetrics.tile))
+        let tile = FileTileView(frame: NSRect(origin: .zero, size: GridMetrics.tile(.standard)))
         tile.palette = PanelPalette(cursor: .yellow, mark: .purple)
         tile.content = FileTileContent(name: "x", typeColor: .systemGreen)
         #expect(tile.nameLabel.textColor == .systemGreen)
@@ -58,11 +58,11 @@ struct FileTileViewTests {
         for icon in [RowIcon.folder, .type(.pdf), .item(packageType: nil)] {
             let row = FileIconProvider.placeholder(for: icon)
             #expect(FileIconProvider.placeholder(for: icon, side: 16) === row)
-            let tile = FileIconProvider.placeholder(for: icon, side: GridMetrics.pictureSide)
+            let tile = FileIconProvider.placeholder(for: icon, side: GridTileSize.standard.side)
+            #expect(tile.size == NSSize(width: 128, height: 128))
             #expect(
-                tile.size == NSSize(width: GridMetrics.pictureSide, height: GridMetrics.pictureSide)
+                FileIconProvider.placeholder(for: icon, side: GridTileSize.standard.side) === tile
             )
-            #expect(FileIconProvider.placeholder(for: icon, side: GridMetrics.pictureSide) === tile)
             #expect(row.size.width == 32)
         }
     }

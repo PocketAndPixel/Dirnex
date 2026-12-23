@@ -6,13 +6,13 @@ import DirnexCore
 /// All the arithmetic is the core's, where the keys read it too. `NSCollectionViewFlowLayout` would
 /// work out columns of its own, and an arrow key would then have to be told about them.
 final class GridPaneLayout: NSCollectionViewLayout {
-    private(set) var geometry = GridPaneLayout.geometry(rowCount: 0, width: 1)
+    private(set) var geometry = GridPaneLayout.geometry(rowCount: 0, width: 1, tileSize: .standard)
 
-    static func geometry(rowCount: Int, width: CGFloat) -> GridGeometry {
+    static func geometry(rowCount: Int, width: CGFloat, tileSize: GridTileSize) -> GridGeometry {
         GridGeometry(
             rowCount: rowCount,
             width: width,
-            tile: GridMetrics.tile,
+            tile: GridMetrics.tile(tileSize),
             spacing: GridMetrics.spacing
         )
     }
@@ -28,7 +28,9 @@ final class GridPaneLayout: NSCollectionViewLayout {
         guard let grid = collectionView as? GridPaneView else { return }
         let old = geometry
         geometry = grid.geometry
-        if geometry.columns != old.columns { grid.columnsWillChange(from: old, to: geometry) }
+        if geometry.columns != old.columns || geometry.tile != old.tile {
+            grid.tilesWillMove(from: old, to: geometry)
+        }
     }
 
     override var collectionViewContentSize: NSSize { geometry.contentSize }

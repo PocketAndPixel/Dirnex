@@ -4,7 +4,7 @@ import AppKit
 final class FileTileItem: NSCollectionViewItem {
     static let identifier = NSUserInterfaceItemIdentifier("fileTile")
 
-    let tile = FileTileView(frame: NSRect(origin: .zero, size: GridMetrics.tile))
+    let tile = FileTileView(frame: NSRect(origin: .zero, size: GridMetrics.tile(.standard)))
 
     override func loadView() {
         view = tile

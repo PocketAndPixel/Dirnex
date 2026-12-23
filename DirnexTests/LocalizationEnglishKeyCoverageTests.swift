@@ -61,6 +61,10 @@ struct LocalizationEnglishKeyCoverageTests {
     private let sizeVizKeys: [SizeVizDisplayMode: String] = [
         .bar: "Progress bar", .percentage: "Percentage", .both: "Both"
     ]
+    private let tileSizeKeys: [GridTileSize: String] = [
+        .extraSmall: "Extra small", .small: "Small", .medium: "Medium", .large: "Large",
+        .extraLarge: "Extra large"
+    ]
 
     /// The densities a language genuinely spells the English way, by language code.
     ///
@@ -107,6 +111,21 @@ struct LocalizationEnglishKeyCoverageTests {
         }
     }
 
+    @Test("every thumbnail size is translated in every shipped language")
+    func everyTileSizeIsTranslated() throws {
+        for language in LocalizedBundles.translated {
+            let bundle = try LocalizedBundles.bundle(for: language)
+            for size in GridTileSize.allCases {
+                let key = try #require(tileSizeKeys[size], "no English key for .\(size.id)")
+                let value = LocalizedBundles.translation(key, in: bundle)
+                #expect(
+                    value != nil && value != key,
+                    "\(language.code): no title for thumbnail size .\(size.id)"
+                )
+            }
+        }
+    }
+
     @Test("the pickers really are keyed by the English text these tables spell out")
     func keysMatchTheirTitles() {
         // The tables above are a second copy of a string that lives in `RowDensity.title`, so they
@@ -120,6 +139,9 @@ struct LocalizationEnglishKeyCoverageTests {
         }
         for mode in SizeVizDisplayMode.allCases {
             #expect(sizeVizKeys[mode] == mode.title)
+        }
+        for size in GridTileSize.allCases {
+            #expect(tileSizeKeys[size] == size.title)
         }
     }
 }

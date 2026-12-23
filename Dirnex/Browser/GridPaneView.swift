@@ -44,6 +44,11 @@ final class GridPaneView: NSCollectionView {
         beginDraggingSession(with: $0, event: $1, source: dragSource)
     }
 
+    /// How big the tiles are (`GridPaneView+TileSize`).
+    var tileSize = GridTileSize.standard {
+        didSet { if tileSize != oldValue { tileSizeChanged() } }
+    }
+
     /// The tile drawn as the cursor, or `-1` for none.
     private(set) var cursorRow = -1
 
@@ -69,7 +74,9 @@ final class GridPaneView: NSCollectionView {
     /// The grid as it is now. Worked out on each asking and not read from the layout, which learns of a
     /// reload or a new width a pass later, when a key may already have asked.
     var geometry: GridGeometry {
-        GridPaneLayout.geometry(rowCount: rowCount, width: GridPaneLayout.width(for: self))
+        GridPaneLayout.geometry(
+            rowCount: rowCount, width: GridPaneLayout.width(for: self), tileSize: tileSize
+        )
     }
 
     // MARK: - The cursor
@@ -215,12 +222,13 @@ final class GridPaneView: NSCollectionView {
 
     // MARK: - Staying in place
 
-    /// Where to be scrolled to once the tiles are laid out for a new number of columns.
+    /// Where to be scrolled to once the tiles are laid out in their new places.
     private var offsetAfterLayout: CGFloat?
 
-    /// The columns are about to change from those of `old`: keep the cursor's line where it is on
-    /// screen, or the first line there when the cursor is not on it (`GridGeometry.offset`).
-    func columnsWillChange(from old: GridGeometry, to new: GridGeometry) {
+    /// Another number of columns or another size is about to move every tile: keep the cursor's line
+    /// where it is on screen, or the first line there when the cursor is not on it
+    /// (`GridGeometry.offset`).
+    func tilesWillMove(from old: GridGeometry, to new: GridGeometry) {
         guard let clip = enclosingScrollView?.contentView, old.rowCount == new.rowCount else { return }
         let onScreen = old.rows(touching: clip.bounds)
         guard let anchor = onScreen.contains(cursorRow) ? cursorRow : onScreen.first else { return }

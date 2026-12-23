@@ -25,8 +25,8 @@ struct FileTileContent: Equatable {
 /// add up to is one rule for both (`PanelPalette.restingInk`). The cursor fills the whole tile, as it fills
 /// a whole row.
 ///
-/// Laid out by frames and not by constraints: every tile is the same size, and a fast scroll through a big
-/// folder configures dozens a second.
+/// Laid out by frames and not by constraints, since a fast scroll through a big folder configures dozens a
+/// second. How large the picture is follows from the tile's own height (`GridMetrics`).
 final class FileTileView: NSView {
     /// How the cursor is drawn on this tile, if it is here.
     enum Cursor {
@@ -91,13 +91,11 @@ final class FileTileView: NSView {
     override func layout() {
         super.layout()
         let inner = bounds.insetBy(dx: GridMetrics.padding, dy: GridMetrics.padding)
+        let side = GridMetrics.pictureSide(inTileOfHeight: bounds.height)
         pictureView.frame = NSRect(
-            x: ((bounds.width - GridMetrics.pictureSide) / 2).rounded(.down),
-            y: inner.minY,
-            width: GridMetrics.pictureSide,
-            height: GridMetrics.pictureSide
+            x: ((bounds.width - side) / 2).rounded(.down), y: inner.minY, width: side, height: side
         )
-        let nameTop = GridMetrics.nameTop
+        let nameTop = GridMetrics.nameTop(inTileOfHeight: bounds.height)
         let lineHeight = GridMetrics.nameHeight / 2
         var trailing = inner.maxX
         for badge in [gitBadge, syncBadge, tagDots] as [NSView] {

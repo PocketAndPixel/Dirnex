@@ -292,6 +292,7 @@ final class PanelViewController: NSViewController {
         super.viewDidLoad()
         observeShowHiddenPreference()
         observeRowDensityPreference()
+        observeTileSizePreference()
         observePalettePreference()
         observeFileColorRules()
         observeGitStatusChanges()

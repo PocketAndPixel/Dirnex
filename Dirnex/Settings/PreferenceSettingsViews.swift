@@ -76,6 +76,8 @@ struct PanelsSettingsView: View {
                 .foregroundStyle(.secondary)
             }
 
+            ThumbnailSizeSection(preferences: preferences)
+
             Section {
                 Picker("Size visualization", selection: $preferences.sizeVizDisplayMode) {
                     ForEach(SizeVizDisplayMode.allCases) { mode in

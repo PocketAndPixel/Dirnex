@@ -159,8 +159,8 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 **M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with Slice 1 (the surface), Slice
 2 (sort in the View menu), Slice 3 (geometry and pictures) and Slice 4 (the grid on screen) landed
-the same day, Slice 5 (the rest of the contract: drag, drop, F2, menus) on 2026-12-23, and Slice 6
-(the tile's size) next. It is §M47 below.
+the same day, Slice 5 (the rest of the contract: drag, drop, F2, menus) and Slice 6 (the tile's size) on
+2026-12-23, and Slice 7 (Photos) next. It is §M47 below.
 M46 (What a film, a song or a photo holds, in Get Info, and editing it), asked 2026-12-15, closed
 2026-12-19, is archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M45 and the 2026-11-24 pass
 over what the update to macOS 27.2 broke.
@@ -504,6 +504,51 @@ stay the pane's. The core gained `Panel.markSweep(over:base:flipping:)`.
   inside an archive or on a server Dirnex itself is connected to, and the tooltips and VoiceOver on an open
   name.
 - **Next:** Slice 6, the tile's size.
+
+**Slice 6, core and app (2026-12-23).** A tile comes in five sizes, with pictures of 64, 96, 128, 192 and
+256 pt, app-wide and saved. ⌘+, ⌘− and ⌘0 step through them, and so does Settings ▸ Panels ▸ Thumbnail size.
+`GridTileSize` (core) holds the steps, `TileZoom` (app) is what the keys act on, and `GridMetrics` works a
+tile out from its size. The new texts are in all 14 languages.
+
+- **Probed first:**
+  - *A name needs more room than a small picture gives.* Of the 4 117 pictures, films and PDFs on this Mac, 7%
+    fit on one line at 64 pt, 31% at 96, 51% at 104 and 61% at 128. A camera's names need 98 pt. So a name
+    gets at least 104 pt, and the tiles of 64 and 96 pt are both 120 pt wide.
+  - *Every size takes Quick Look about as long*: six at a time on a 2× screen, 0.3–0.4 s for 40 JPEGs, 0.3–0.6 s
+    for 40 Swift files and 0.5–0.7 s for 30 RAW files, at 64 pt as at 256. So each step would have shown
+    type icons for that long. The picture already loaded at another size stands in instead.
+- **Decided on the way, and cheap to reverse:**
+  - *The keys are the preview's while one is up*, one that cannot zoom too, and nobody's while Quick Look's own
+    panel is up. Otherwise they are the grid's if it has the keyboard, a name open for typing included.
+  - *The commands are the ones Quick View had*, ids and all, since shortcuts and translations hang on those.
+    Their menu items left Quick View's indented group for one of their own below it.
+  - *The cursor's line keeps its place on screen*, and a tile that was wholly in view still is when it has
+    grown. A rename in progress goes on, and a marking rectangle ends.
+  - *The largest picture loaded stands in*, for a tile only and never for a row, and only with enough pixels.
+  - *Settings says "Thumbnail size"*, since nothing on screen says "tile", in a menu and not in segments:
+    five names are too wide for those in most languages.
+- **Found, and fixed here:**
+  - *`HoverExpansionTests` failed by the order the tests ran in*, which Slice 4 had left alone and which now
+    turned a full run red. A table asked what is under a point answers itself while no event is in progress.
+    The suite moves the pointer first now (NOTES.md ▸ Windows, sheets and key events in a test).
+  - *A test's own preferences resized other suites' grids*, since a pane observed the change from any object
+    (NOTES.md ▸ Fixtures and shared state).
+- **Negative controls:** eleven faults in the core and twenty-two in the app. Three of the app's passed at
+  first, each showing a weak test: tiles filled before the pane had moved, seen only deep in a folder; the open
+  name's height over its tile; and the keys while another view has the keyboard. All fail now. One in the core
+  made a test loop forever, which it cannot do any more. With another size as the default, only the two tests
+  that state the default fail, so no test depends on the size a developer uses.
+- **Known limits:** a badge takes its room from the name's first line, so in the two smallest sizes a camera's
+  name beside one wraps before its extension ends. ⌘+ over a list does nothing.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6951 tests in 733 suites; app 3287 tests in 512
+  suites, without the live suites, since no remote code changed.
+- **Run live**, in `build/live-copy` over generated pictures and text files: all five sizes in both panes, both
+  ends of the steps, reset, the preview zooming while the tiles stay, the menu item, the Settings menu, a
+  relaunch, the light and the dark appearance, and Settings in German.
+- **Not run live:** the three keys pressed by a hand, since a background app is sent no such chord; the
+  stand-in during a step, too short for a screenshot; a size changed during a rename or a rectangle; and a
+  folder of RAW files at 256 pt. Tests cover the keys' target, the stand-in, the rename and the rectangle.
+- **Next:** Slice 7, Photos, which opens with its probe: whether a thumbnail comes with the network refused.
 
 ### Still open
 

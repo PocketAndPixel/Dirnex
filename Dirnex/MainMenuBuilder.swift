@@ -130,9 +130,11 @@ enum MainMenuBuilder {
             .subcommand("view.quickViewNextAudioTrack"), .subcommand("view.quickViewNextSubtitle"),
             .subcommand("view.quickViewSource"), .subcommand("view.quickViewRenderedPage"),
             .subcommand("view.downloadPreview"),
-            .subcommand("view.quickViewZoomIn"), .keyAlias("view.quickViewZoomIn"),
-            .subcommand("view.quickViewZoomOut"), .subcommand("view.quickViewResetZoom"),
             .subcommand("view.quickViewFilterTable"),
+            .separator,
+            // Not under Quick View, since they size a grid's tiles as well (PLAN.md §M47).
+            .command("view.quickViewZoomIn"), .keyAlias("view.quickViewZoomIn"),
+            .command("view.quickViewZoomOut"), .command("view.quickViewResetZoom"),
             .separator,
             .command("view.terminal")
         ]),

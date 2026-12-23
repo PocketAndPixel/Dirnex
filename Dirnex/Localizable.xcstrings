@@ -46806,6 +46806,184 @@
         }
       }
     },
+    "Extra large": {
+      "comment": "Thumbnail size: the largest pictures in Grid View",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sehr groß"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra large"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muy grande"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Très grande"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Molto grande"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "特大"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아주 크게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra groot"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bardzo duży"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muito grande"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очень крупный"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дуже великий"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "特大"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "特大"
+          }
+        }
+      }
+    },
+    "Extra small": {
+      "comment": "Thumbnail size: the smallest pictures in Grid View",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sehr klein"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra small"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muy pequeño"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Très petite"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Molto piccola"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "極小"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아주 작게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra klein"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bardzo mały"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muito pequeno"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очень мелкий"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дуже малий"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "特小"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "特小"
+          }
+        }
+      }
+    },
     "filling in forms": {
       "comment": "Get Info's PDF tab: in the list of what a document does not allow.",
       "localizations": {
@@ -47696,6 +47874,95 @@
         }
       }
     },
+    "How big the pictures are in Grid View (View menu), in every pane and tab. ⌘+ and ⌘− step through the sizes while the active pane is a grid and Quick View is off, and ⌘0 goes back to Medium.": {
+      "comment": "Settings ▸ Panels footer. “Grid View” and “View” name a command and a menu: use the same words the menu bar uses. “Medium” names an item of the menu above it: translate it the same way here.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie groß die Bilder in der Rasteransicht sind (Menü „Darstellung“), in jedem Bereich und jedem Tab. ⌘+ und ⌘− wechseln zwischen den Größen, solange der aktive Bereich ein Raster zeigt und die Übersicht aus ist; ⌘0 kehrt zu Mittel zurück."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How big the pictures are in Grid View (View menu), in every pane and tab. ⌘+ and ⌘− step through the sizes while the active pane is a grid and Quick View is off, and ⌘0 goes back to Medium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El tamaño de las imágenes en la Vista de cuadrícula (menú Visualización), en todos los paneles y pestañas. ⌘+ y ⌘− recorren los tamaños mientras el panel activo es una cuadrícula y la vista rápida está desactivada, y ⌘0 vuelve a Mediano."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La taille des images dans la Vue en grille (menu Présentation), dans tous les panneaux et onglets. ⌘+ et ⌘− passent d’une taille à l’autre quand le panneau actif est une grille et que Coup d’œil est désactivé ; ⌘0 revient à Moyenne."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto sono grandi le immagini nella Vista a griglia (menu Vista), in ogni pannello e scheda. ⌘+ e ⌘− scorrono le dimensioni quando il pannello attivo è una griglia e l’anteprima rapida è disattivata; ⌘0 torna a Media."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グリッド表示（表示メニュー）の画像の大きさです（すべてのパネルとタブに適用）。アクティブなパネルがグリッドで、クイックビューがオフのとき、⌘+ と ⌘− でサイズを切り替え、⌘0 で「中」に戻ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "격자 보기(보기 메뉴)에서 그림의 크기이며, 모든 패널과 탭에 적용됩니다. 활성 패널이 격자이고 빠른 보기가 꺼져 있을 때 ⌘+와 ⌘−로 크기를 바꾸고, ⌘0으로 중간으로 돌아갑니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoe groot de afbeeldingen zijn in Rasterweergave (menu Weergave), in elk paneel en tabblad. ⌘+ en ⌘− lopen door de groottes zolang het actieve paneel een raster is en snelle weergave uit staat; ⌘0 gaat terug naar Middelgroot."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jak duże są obrazy w widoku siatki (menu Widok), w każdym panelu i każdej karcie. ⌘+ i ⌘− zmieniają rozmiar, gdy aktywny panel jest siatką, a szybki przegląd jest wyłączony; ⌘0 przywraca rozmiar Średni."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O tamanho das imagens na Visualização em Grade (menu Visualizar), em todos os painéis e abas. ⌘+ e ⌘− percorrem os tamanhos enquanto o painel ativo é uma grade e a Visualização Rápida está desativada; ⌘0 volta para Médio."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Насколько крупны изображения в режиме «Сетка» (меню «Вид») — во всех панелях и вкладках. ⌘+ и ⌘− переключают размеры, когда активная панель показана сеткой, а быстрый просмотр выключен; ⌘0 возвращает размер «Средний»."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наскільки великі зображення в режимі «Сітка» (меню «Вигляд») — в усіх панелях і вкладках. ⌘+ і ⌘− перемикають розміри, коли активну панель показано сіткою, а швидкий перегляд вимкнено; ⌘0 повертає розмір «Середній»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网格视图（显示菜单）中图片的大小，适用于所有面板和标签页。当活动面板为网格且快速查看关闭时，⌘+ 和 ⌘− 可切换大小，⌘0 恢复为“中”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "格狀視圖（顯示選單）中圖片的大小，適用於所有面板和標籤頁。當作用中的面板為格狀且快速查看關閉時，⌘+ 和 ⌘− 可切換大小，⌘0 恢復為「中」。"
+          }
+        }
+      }
+    },
     "Image": {
       "comment": "Get Info: the tab with a photo's size, camera, date, place and description.",
       "localizations": {
@@ -48404,6 +48671,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "語言："
+          }
+        }
+      }
+    },
+    "Large": {
+      "comment": "Thumbnail size: large pictures in Grid View",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groß"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "크게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groot"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duży"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Крупный"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Великий"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大"
           }
         }
       }
@@ -49294,6 +49650,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "標記為："
+          }
+        }
+      }
+    },
+    "Medium": {
+      "comment": "Thumbnail size: the default pictures in Grid View",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mittel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medium"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mediano"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moyenne"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "중간"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Middelgroot"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Średni"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Médio"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Средний"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Середній"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中"
           }
         }
       }
@@ -54117,6 +54562,95 @@
         }
       }
     },
+    "Small": {
+      "comment": "Thumbnail size: small pictures in Grid View",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klein"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Small"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pequeño"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Petite"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piccola"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klein"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mały"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pequeno"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мелкий"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Малий"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小"
+          }
+        }
+      }
+    },
     "Some changes can’t be undone": {
       "comment": "Report title after changing several photos and songs, when some can't be put back.",
       "localizations": {
@@ -57052,6 +57586,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%@」的拍攝時間將超出西元 1 至 9999 年的範圍。"
+          }
+        }
+      }
+    },
+    "Thumbnail size": {
+      "comment": "Settings ▸ Panels: how big the pictures in Grid View are.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größe der Miniaturen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thumbnail size"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamaño de las miniaturas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille des vignettes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimensione delle miniature"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サムネイルのサイズ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "썸네일 크기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grootte van miniaturen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozmiar miniatur"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamanho das miniaturas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Размер миниатюр"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмір мініатюр"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缩略图大小"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "縮圖大小"
           }
         }
       }
@@ -181747,85 +182370,85 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "quick view, preview, zoom, actual size, fit, original, 100, cmd 0"
+            "value": "quick view, preview, zoom, actual size, fit, original, 100, grid, thumbnail size, icon size, cmd 0"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, originalgröße, tatsächliche größe, zurücksetzen, einpassen, vorschau"
+            "value": "zoom, originalgröße, tatsächliche größe, zurücksetzen, einpassen, vorschau, raster, miniaturen, symbolgröße"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, tamaño real, restablecer, ajustar, original, vista previa"
+            "value": "zoom, tamaño real, restablecer, ajustar, original, vista previa, cuadrícula, miniaturas, tamaño de iconos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, taille réelle, réinitialiser, ajuster, original, aperçu"
+            "value": "zoom, taille réelle, réinitialiser, ajuster, original, aperçu, grille, vignettes, taille des icônes"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, dimensioni reali, reimposta, adatta, originale, anteprima"
+            "value": "zoom, dimensioni reali, reimposta, adatta, originale, anteprima, griglia, miniature, dimensione icone"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ズーム, 実際のサイズ, リセット, 元のサイズ, プレビュー"
+            "value": "ズーム, 実際のサイズ, リセット, 元のサイズ, プレビュー, グリッド, サムネイル, アイコンサイズ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "줌, 실제 크기, 재설정, 원래 크기, 미리보기"
+            "value": "줌, 실제 크기, 재설정, 원래 크기, 미리보기, 격자, 그리드, 썸네일, 아이콘 크기"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, ware grootte, herstellen, passend, origineel, voorvertoning"
+            "value": "zoom, ware grootte, herstellen, passend, origineel, voorvertoning, raster, miniaturen, symboolgrootte"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, rzeczywisty rozmiar, resetuj, dopasuj, oryginalny, podgląd"
+            "value": "zoom, rzeczywisty rozmiar, resetuj, dopasuj, oryginalny, podgląd, siatka, miniatury, rozmiar ikon"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, tamanho real, redefinir, ajustar, original, pré-visualização"
+            "value": "zoom, tamanho real, redefinir, ajustar, original, pré-visualização, grade, miniaturas, tamanho dos ícones"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "масштаб, реальный размер, сбросить, по размеру, исходный, просмотр"
+            "value": "масштаб, реальный размер, сбросить, по размеру, исходный, просмотр, сетка, миниатюры, размер значков"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "масштаб, реальний розмір, скинути, за розміром, початковий, перегляд"
+            "value": "масштаб, реальний розмір, скинути, за розміром, початковий, перегляд, сітка, мініатюри, розмір піктограм"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缩放, 实际大小, 重置, 适合, 原始, 预览"
+            "value": "缩放, 实际大小, 重置, 适合, 原始, 预览, 网格, 缩略图, 图标大小"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "縮放, 實際大小, 重設, 符合, 原始, 預覽"
+            "value": "縮放, 實際大小, 重設, 符合, 原始, 預覽, 格狀, 縮圖, 圖像大小"
           }
         }
       }
@@ -182467,85 +183090,85 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "quick view, preview, zoom, larger, bigger, magnify, enlarge, cmd +"
+            "value": "quick view, preview, zoom, larger, bigger, magnify, enlarge, grid, thumbnail size, icon size, cmd +"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, vergrößern, größer, heranzoomen, vorschau, schnellansicht"
+            "value": "zoom, vergrößern, größer, heranzoomen, vorschau, schnellansicht, raster, miniaturen, symbolgröße"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, ampliar, acercar, más grande, vista previa"
+            "value": "zoom, ampliar, acercar, más grande, vista previa, cuadrícula, miniaturas, tamaño de iconos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, agrandir, plus grand, grossir, aperçu"
+            "value": "zoom, agrandir, plus grand, grossir, aperçu, grille, vignettes, taille des icônes"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, ingrandire, più grande, avvicinare, anteprima"
+            "value": "zoom, ingrandire, più grande, avvicinare, anteprima, griglia, miniature, dimensione icone"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ズーム, 拡大, 大きく, プレビュー"
+            "value": "ズーム, 拡大, 大きく, プレビュー, グリッド, サムネイル, アイコンサイズ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "줌, 확대, 크게, 미리보기"
+            "value": "줌, 확대, 크게, 미리보기, 격자, 그리드, 썸네일, 아이콘 크기"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, vergroten, groter, inzoomen, voorvertoning"
+            "value": "zoom, vergroten, groter, inzoomen, voorvertoning, raster, miniaturen, symboolgrootte"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, powiększ, powiększenie, większy, podgląd"
+            "value": "zoom, powiększ, powiększenie, większy, podgląd, siatka, miniatury, rozmiar ikon"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, ampliar, aumentar, maior, pré-visualização"
+            "value": "zoom, ampliar, aumentar, maior, pré-visualização, grade, miniaturas, tamanho dos ícones"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "масштаб, увеличить, приблизить, крупнее, просмотр, предпросмотр"
+            "value": "масштаб, увеличить, приблизить, крупнее, просмотр, предпросмотр, сетка, миниатюры, размер значков"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "масштаб, збільшити, наблизити, більше, перегляд"
+            "value": "масштаб, збільшити, наблизити, більше, перегляд, сітка, мініатюри, розмір піктограм"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缩放, 放大, 变大, 预览"
+            "value": "缩放, 放大, 变大, 预览, 网格, 缩略图, 图标大小"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "縮放, 放大, 變大, 預覽"
+            "value": "縮放, 放大, 變大, 預覽, 格狀, 縮圖, 圖像大小"
           }
         }
       }
@@ -182647,85 +183270,85 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "quick view, preview, zoom, smaller, shrink, reduce, cmd -"
+            "value": "quick view, preview, zoom, smaller, shrink, reduce, grid, thumbnail size, icon size, cmd -"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, verkleinern, kleiner, herauszoomen, vorschau, schnellansicht"
+            "value": "zoom, verkleinern, kleiner, herauszoomen, vorschau, schnellansicht, raster, miniaturen, symbolgröße"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, reducir, alejar, más pequeño, vista previa"
+            "value": "zoom, reducir, alejar, más pequeño, vista previa, cuadrícula, miniaturas, tamaño de iconos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, réduire, plus petit, rétrécir, aperçu"
+            "value": "zoom, réduire, plus petit, rétrécir, aperçu, grille, vignettes, taille des icônes"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, ridurre, più piccolo, allontanare, anteprima"
+            "value": "zoom, ridurre, più piccolo, allontanare, anteprima, griglia, miniature, dimensione icone"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ズーム, 縮小, 小さく, プレビュー"
+            "value": "ズーム, 縮小, 小さく, プレビュー, グリッド, サムネイル, アイコンサイズ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "줌, 축소, 작게, 미리보기"
+            "value": "줌, 축소, 작게, 미리보기, 격자, 그리드, 썸네일, 아이콘 크기"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, verkleinen, kleiner, uitzoomen, voorvertoning"
+            "value": "zoom, verkleinen, kleiner, uitzoomen, voorvertoning, raster, miniaturen, symboolgrootte"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, pomniejsz, pomniejszenie, mniejszy, podgląd"
+            "value": "zoom, pomniejsz, pomniejszenie, mniejszy, podgląd, siatka, miniatury, rozmiar ikon"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, reduzir, diminuir, menor, pré-visualização"
+            "value": "zoom, reduzir, diminuir, menor, pré-visualização, grade, miniaturas, tamanho dos ícones"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "масштаб, уменьшить, отдалить, мельче, просмотр, предпросмотр"
+            "value": "масштаб, уменьшить, отдалить, мельче, просмотр, предпросмотр, сетка, миниатюры, размер значков"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "масштаб, зменшити, віддалити, менше, перегляд"
+            "value": "масштаб, зменшити, віддалити, менше, перегляд, сітка, мініатюри, розмір піктограм"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缩放, 缩小, 变小, 预览"
+            "value": "缩放, 缩小, 变小, 预览, 网格, 缩略图, 图标大小"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "縮放, 縮小, 變小, 預覽"
+            "value": "縮放, 縮小, 變小, 預覽, 格狀, 縮圖, 圖像大小"
           }
         }
       }

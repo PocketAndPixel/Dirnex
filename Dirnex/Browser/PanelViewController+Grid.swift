@@ -18,6 +18,7 @@ extension PanelViewController {
         let grid = GridPaneView()
         grid.dataSource = self
         grid.inputDelegate = self
+        grid.tileSize = AppPreferences.shared.tileSize
         return grid
     }
 
@@ -38,6 +39,34 @@ extension PanelViewController {
         (view as? PanelContainerView)?.surface = surface
         if hadKeyboard { window?.makeFirstResponder(surface) }
         return true
+    }
+}
+
+// MARK: - The size of a tile
+
+/// App-wide, as Row height is, so every pane follows the preference and none sets a size of its own.
+extension PanelViewController {
+    /// Called once from `viewDidLoad`.
+    func observeTileSizePreference() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(tileSizePreferenceChanged),
+            name: AppPreferences.tileSizeDidChange,
+            object: AppPreferences.shared
+        )
+    }
+
+    @objc func tileSizePreferenceChanged(_ notification: Notification) {
+        guard let preferences = notification.object as? AppPreferences else { return }
+        gridView.tileSize = preferences.tileSize
+    }
+
+    /// What ⌘+, ⌘− and ⌘0 change here: the size of the tiles, while they have the keyboard. A name open
+    /// for typing in the grid counts, since the grid still has it afterwards.
+    var tileZoom: TileZoom? {
+        let responder = view.window?.firstResponder as? NSView
+        guard isGridInstalled, responder?.isDescendant(of: surface) == true else { return nil }
+        return TileZoom(preferences: .shared)
     }
 }
 

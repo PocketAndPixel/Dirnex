@@ -16,6 +16,7 @@ extension AppPreferences {
         static let showIconPreviews = "Dirnex.pref.showIconPreviews"
         static let showFunctionBar = "Dirnex.pref.showFunctionBar"
         static let rowDensity = "Dirnex.pref.rowDensity"
+        static let tileSize = "Dirnex.pref.tileSize"
         static let sizeVizDisplayMode = "Dirnex.pref.sizeVizDisplayMode"
         static let quickViewRenderStyle = "Dirnex.pref.quickViewRenderStyle"
         static let quickViewTableStyle = "Dirnex.pref.quickViewTableStyle"

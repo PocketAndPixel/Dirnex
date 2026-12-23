@@ -134,15 +134,25 @@ public struct GridGeometry: Sendable, Equatable {
     ///
     /// A new width can change the number of columns, and then every tile moves to another line: in a
     /// folder of 100 000 files, going from seven columns to six at the middle moves a tile by more than a
-    /// thousand lines. Left where it was scrolled to, the view would be showing other files. Held inside
-    /// the grid, so near either end the row moves by as little as that takes.
+    /// thousand lines. A new size of tile moves them all as well. Left where it was scrolled to, the view
+    /// would be showing other files. Held inside the grid, so near either end the row moves by as little
+    /// as that takes.
+    ///
+    /// A tile that was wholly on screen is still so when it has grown, moving up as far as that takes, or
+    /// it would be cut off at the bottom just when somebody wanted to see more of it. One cut off at the
+    /// top keeps the same share of itself cut off.
     public func offset(
         keeping row: Int,
         from old: GridGeometry,
         scrolledTo offset: CGFloat,
         height: CGFloat
     ) -> CGFloat {
-        let onScreen = old.frame(ofRow: row).minY - offset
+        var onScreen = old.frame(ofRow: row).minY - offset
+        if onScreen < 0 {
+            onScreen *= tile.height / old.tile.height
+        } else if onScreen + old.tile.height <= height {
+            onScreen = max(min(onScreen, height - tile.height), 0)
+        }
         let wanted = frame(ofRow: row).minY - onScreen
         return min(max(wanted, 0), max(contentSize.height - height, 0))
     }

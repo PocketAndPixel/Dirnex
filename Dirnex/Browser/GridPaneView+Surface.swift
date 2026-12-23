@@ -67,7 +67,7 @@ extension GridPaneView: PaneSurface {
         return convert(tile.pictureFrame, from: tile)
     }
 
-    var iconSize: CGFloat { GridMetrics.pictureSide }
+    var iconSize: CGFloat { tileSize.side }
 
     func iconView(atRow row: Int) -> NSImageView? {
         tile(atRow: row)?.pictureView

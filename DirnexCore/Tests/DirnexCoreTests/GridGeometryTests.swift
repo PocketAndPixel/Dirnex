@@ -219,4 +219,57 @@ struct GridGeometryTests {
             Self.grid(rows: 3).offset(keeping: 2, from: narrow, scrolledTo: 260, height: 600) == 0
         )
     }
+
+    // MARK: - Another size of tile
+
+    /// The same rows in tiles twice as large, 200 × 240, so that a line takes 250.
+    private static func large(rows: Int, width: CGFloat = 660) -> GridGeometry {
+        GridGeometry(
+            rowCount: rows, width: width, tile: CGSize(width: 200, height: 240), spacing: 10
+        )
+    }
+
+    @Test("larger tiles keep a row's top where it was on screen, and smaller ones after them")
+    func aNewSizeKeepsTheRow() {
+        let small = Self.grid(rows: 3000, width: 660)
+        let large = Self.large(rows: 3000)
+        let scrolled = small.frame(ofRow: 1500).minY - 40
+        let offset = large.offset(keeping: 1500, from: small, scrolledTo: scrolled, height: 600)
+        #expect(large.frame(ofRow: 1500).minY - offset == 40)
+        #expect(
+            small.offset(keeping: 1500, from: large, scrolledTo: offset, height: 600) == scrolled
+        )
+    }
+
+    @Test("a tile wholly on screen stays so when it grows, up to one as tall as the pane")
+    func aGrownTileStaysOnScreen() {
+        let small = Self.grid(rows: 3000, width: 660)
+        let large = Self.large(rows: 3000)
+        // At the very bottom of a 600-point pane, where the grown tile has room for half of itself.
+        let scrolled = small.frame(ofRow: 1500).minY - 480
+        let offset = large.offset(keeping: 1500, from: small, scrolledTo: scrolled, height: 600)
+        #expect(large.frame(ofRow: 1500).minY - offset == 360)
+        // In a pane with less room than one tile, its top is what is seen.
+        let shallow = large.offset(
+            keeping: 1500, from: small, scrolledTo: small.frame(ofRow: 1500).minY - 60, height: 200
+        )
+        #expect(large.frame(ofRow: 1500).minY == shallow)
+        // One that was cut off at the bottom already is not brought in.
+        let cutOff = large.offset(
+            keeping: 1500, from: small, scrolledTo: small.frame(ofRow: 1500).minY - 540, height: 600
+        )
+        #expect(large.frame(ofRow: 1500).minY - cutOff == 540)
+    }
+
+    @Test("a line cut off at the top keeps the same share of itself cut off")
+    func aCutOffLineKeepsItsShare() {
+        let small = Self.grid(rows: 3000, width: 660)
+        let large = Self.large(rows: 3000)
+        let scrolled = small.frame(ofRow: 1500).minY + 90
+        let offset = large.offset(keeping: 1500, from: small, scrolledTo: scrolled, height: 600)
+        #expect(offset - large.frame(ofRow: 1500).minY == 180)
+        #expect(
+            small.offset(keeping: 1500, from: large, scrolledTo: offset, height: 600) == scrolled
+        )
+    }
 }

@@ -308,7 +308,7 @@ extension PaneGridTests {
         let tile = grid.rect(ofRow: 2)
         let picture = grid.previewFrame(ofRow: 2)
         #expect(tile.contains(picture))
-        #expect(picture.height <= GridMetrics.pictureSide)
+        #expect(picture.height <= grid.iconSize)
         #expect(!picture.isEmpty)
 
         place(3, in: pane)

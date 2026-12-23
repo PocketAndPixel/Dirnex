@@ -55,7 +55,7 @@ extension GridPaneView {
         guard let nameEditing else { return }
         let tile = geometry.frame(ofRow: nameEditing.row)
         let width = tile.width - 2
-        let top = tile.minY + GridMetrics.nameTop - GridNameField.inset
+        let top = tile.minY + GridMetrics.nameTop(inTileOfHeight: tile.height) - GridNameField.inset
         // A grid not laid out since a reload can still end above the tile.
         let most = max(bounds.maxY - top, GridMetrics.nameHeight)
         let height = min(nameEditing.field.height(forWidth: width), most)

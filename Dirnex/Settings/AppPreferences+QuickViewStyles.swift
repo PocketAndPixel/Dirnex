@@ -11,6 +11,15 @@ extension AppPreferences {
         "Dirnex.quickViewRenderStyleDidChange"
     )
 
+    /// Save a style that has just been set and tell the open previews, unless it is what it was.
+    func quickViewStyleChanged(
+        _ style: QuickViewRenderStyle, _ old: QuickViewRenderStyle, key: String
+    ) {
+        guard style != old else { return }
+        defaults.set(style.rawValue, forKey: key)
+        NotificationCenter.default.post(name: Self.quickViewRenderStyleDidChange, object: self)
+    }
+
     /// The remembered style for a family of dual-style file.
     func quickViewRenderStyle(for kind: QuickViewDualStyleKind) -> QuickViewRenderStyle {
         switch kind {

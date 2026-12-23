@@ -62,6 +62,14 @@ final class RowIconLoader {
         let pointSize: CGFloat
         let scale: CGFloat
         let appearance: String
+
+        /// The same item at another size.
+        func asked(at side: CGFloat) -> Key {
+            Key(
+                path: path, modified: modified, size: size, kind: kind,
+                pointSize: side, scale: scale, appearance: appearance
+            )
+        }
     }
 
     /// How many loads run at once. Quick Look queues inside as well; this keeps a fast scroll through
@@ -123,11 +131,37 @@ final class RowIconLoader {
 
     /// The loaded image for `key`, or `nil` while it is loading or when there is none to show, in
     /// which case the row keeps its placeholder. A miss starts the load, unless a row is still
-    /// drawing the image, which is answered without one.
+    /// drawing the image, which is answered without one. While a tile's picture loads, the same one at
+    /// another size of tile stands in for it.
     func image(for key: Key) -> NSImage? {
         if let loaded = cache.result(for: key) { return loaded }
         if let image = drawn[key]?.image { return image }
         enqueue(key)
+        return standIn(for: key)
+    }
+
+    /// What was loaded for `key`'s item at another size of tile, drawn at this one, the largest there
+    /// is. Without it every picture on screen gives way to its type icon at each ⌘+ and ⌘−, for the third
+    /// to half of a second that a screenful takes to load (measured 2026-12-23).
+    private func standIn(for key: Key) -> NSImage? {
+        let sides = GridTileSize.allCases.map(\.side)
+        guard sides.contains(key.pointSize) else { return nil }
+        for side in sides.reversed() where side != key.pointSize {
+            let other = key.asked(at: side)
+            guard let image = cache.result(for: other).flatMap(\.self) ?? drawn[other]?.image,
+                  let picture = image.representations.first,
+                  let size = RowIcon.standInSize(
+                      pixels: CGSize(width: picture.pixelsWide, height: picture.pixelsHigh),
+                      askedSide: side,
+                      ofFileNamed: (key.path as NSString).lastPathComponent,
+                      pictureSide: key.pointSize,
+                      scale: key.scale
+                  ),
+                  let copy = image.copy() as? NSImage
+            else { continue }
+            copy.size = size
+            return copy
+        }
         return nil
     }
 

@@ -27,11 +27,11 @@ struct PaneGridTests {
     }
 
     /// `..` is row 0 in both folders, and the names are in the order they sort in.
-    private static let entries = [entry("a folder", .directory)]
+    static let entries = [entry("a folder", .directory)]
         + (1...40).map { entry(String(format: "file %02d.txt", $0)) }
     private static let elsewhere = [entry("only.txt", in: other)]
 
-    private static let backend = Handoff.StubBackend(
+    static let backend = Handoff.StubBackend(
         capabilities: [.read, .write, .rename],
         listings: [folder: entries, other: elsewhere, folder.appending("a folder"): []]
     )
@@ -40,6 +40,12 @@ struct PaneGridTests {
     /// wide, so it is given a size.
     func settled(_ hosted: WindowedPane) async throws -> WindowedPane {
         hosted.window.setContentSize(NSSize(width: 700, height: 700))
+        // Whatever size the developer has chosen, since the host's defaults are the app's own, and
+        // whatever another test says of it meanwhile.
+        NotificationCenter.default.removeObserver(
+            hosted.pane, name: AppPreferences.tileSizeDidChange, object: nil
+        )
+        hosted.pane.gridView.tileSize = .standard
         try await settleUntil { hosted.pane.tabs[hosted.pane.activeTabIndex].hasLoaded }
         hosted.pane.view.layoutSubtreeIfNeeded()
         return hosted

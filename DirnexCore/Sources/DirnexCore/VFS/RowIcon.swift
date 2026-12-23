@@ -142,6 +142,32 @@ public extension RowIcon {
         return CGSize(width: pixels.width * ratio, height: pixels.height * ratio)
     }
 
+    /// The size in points to draw a picture at in a square of `pictureSide` while the one asked for
+    /// there is loading, or `nil` to draw the type icon meanwhile. The picture in hand is `pixels`
+    /// large and was asked for at `askedSide`.
+    ///
+    /// One that came as large as it was asked for fills the new square, as it filled its own. One that
+    /// came smaller is the whole of its original, so it is drawn a pixel to a point, as the loaded one
+    /// will be.
+    ///
+    /// `nil` when the pixels in hand are too few for a picture of this size. The file itself may have
+    /// no more, and then there is no picture to come and nothing would take this one away.
+    static func standInSize(
+        pixels: CGSize,
+        askedSide: CGFloat,
+        ofFileNamed name: String,
+        pictureSide: CGFloat,
+        scale: CGFloat
+    ) -> CGSize? {
+        guard pictureSize(
+            pixels: pixels, ofFileNamed: name, pictureSide: pictureSide, scale: scale
+        ) != nil else { return nil }
+        let longest = max(pixels.width, pixels.height)
+        let isWhole = longest < askedSide * scale - 1
+        let ratio = (isWhole ? min(longest, pictureSide) : pictureSide) / longest
+        return CGSize(width: pixels.width * ratio, height: pixels.height * ratio)
+    }
+
     /// The type a file of this name is, by its extension. Lowercased, as the icon cache has always
     /// keyed it; `.data` for a name with no extension.
     static func fileType(of name: String) -> UTType {

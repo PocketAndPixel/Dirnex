@@ -498,6 +498,10 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     `NSApp.currentEvent` stays as the last event taken from the queue, so the next test's table still saw a
     `.leftMouseDown` and did not select its first row. It failed in two runs of three, by the order the
     tests ran in. Post and take an `.applicationDefined` event in a `defer`, or ask the rule without an event.
+    - **And one that asks a table what is under a point has to put a mouse move there first.** Probed
+      2026-12-23: `hitTest` over a cell's label answers the label while the current event is a mouse move or a
+      release, and the table itself while it is a press or `nil`. So `HoverExpansionTests` failed whenever it
+      ran before every test that leaves an event behind: always when run alone, and once in a full run.
   - **Turn off the fixture window's opening animation before showing it.** With the default
     animation, a posted x=380 arrived at x=379.582, and x=430 at x=430.601. With `.none`, the
     coordinates stayed exact. An `.alertPanel` animation amplified this into five failed drag tests
@@ -1783,6 +1787,11 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
       asserting a fresh domain's defaults passed over them. `scripts/check_test_defaults_suites.py`
       runs in CI and refuses any `suiteName:` that is not a fixed literal; against the suites as
       they were before the fix it reports exactly the 10 sites that leaked.
+  - **A scratch `AppPreferences` still posts to the whole process.** Seen 2026-12-23: a test changed the
+    thumbnail size on one, every pane observed that notification with `object: nil`, and another suite's
+    grid went from four columns to two in the middle of its test. Observe with `object: AppPreferences.shared`,
+    and hand a scratch one to the handler in a direct call. A test that posts from the shared one still
+    reaches every pane, so `PaneGridTests` takes its panes off that notification.
   - **A process-wide singleton needs a funnel, and the pane's `host` is one.** Every test that
     navigated a pane wrote the folder into `FrecencyStore.shared`: 280 of the developer's 378
     frecency entries on 2026-09-14 were fixtures under `$TMPDIR`, and each one counted toward the
