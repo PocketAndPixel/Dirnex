@@ -28222,6 +28222,25 @@ browsed archive closed the three plain "no" cells in LOCATION-SUPPORT.md's archi
 Progress). What the list still holds is M15's own cut. This summary moved out of the plan on
 2026-11-05. Three passes of 2026-12-22 were added later, at the top.
 
+**2026-12-23 — Tiles of another tab stayed on screen after VoiceOver.** Oleg turned VoiceOver on and off again, and
+then saw tiles and Brief view rows of one tab drawn over the files of another.
+
+- **The cause** (docs/NOTES.md ▸ Collection views): when VoiceOver asks about a file that is off screen, AppKit
+  takes a recycled tile to answer with, which shows it, and never puts it back. One view serves all the tabs of a
+  pane, so the tile stayed over every one of them. Turning VoiceOver off had no part in it.
+- **The fix** is in `GridPaneView+ScreenReader`: a tile made while the pane is not being laid out is taken down at
+  the next layout, unless a row has it. All the pane's own tiles are made in a layout, also while scrolling
+  100 000 files, so this costs them nothing.
+- **Negative control:** the test in `GridPaneScreenReaderTests` failed before the fix. It fails again without the
+  removal, without asking for the layout, and when tiles that have a row are taken down too.
+- **Checks:** app suite 3 352 tests in 519 suites with the 1 known issue, saved settings unchanged, core 6 973,
+  both linters clean. The live suites did not run, since no server was up.
+- **Run live** in the VM (macOS 26.6.2), one build with the clean-up on and then off, read by a small accessibility
+  client and with VoiceOver on and off. Off, 22 tiles were still there at the end. On, none was left, and the
+  longest any lasted was 59 ms. **There the tiles came from the client's questions:** VoiceOver by itself left none
+  in the old build. The test and the random questions ran on macOS 27.2, where it was reported, and Oleg then
+  tried the fixed build there and found it fine.
+
 **2026-12-23 — A window came back from full screen wider than its screen.** Seen while live-checking the
 slideshow's fix in a VM with a 1024 pt screen: on the first launch ever, leaving full screen gave a window 1300 pt
 wide with its right edge out of reach. After a restart it was right, since the size saved was the smaller one.

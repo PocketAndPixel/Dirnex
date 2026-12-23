@@ -57,6 +57,10 @@ final class GridPaneView: NSCollectionView {
     /// Whose a swipe over Brief view is (`GridPaneView+Brief`).
     var sidewaysScroll = SidewaysScroll()
 
+    /// Tiles made while the pane was not being laid out (`GridPaneView+ScreenReader`).
+    var itemsMadeToAnswer: [NSCollectionViewItem] = []
+    private(set) var isLayingOut = false
+
     /// The tile drawn as the cursor, or `-1` for none.
     private(set) var cursorRow = -1
 
@@ -264,19 +268,15 @@ final class GridPaneView: NSCollectionView {
     }
 
     override func layout() {
+        isLayingOut = true
         super.layout()
+        isLayingOut = false
+        takeDownTilesMadeToAnswer()
         placeNameField()
         guard let origin = originAfterLayout, let scrollView = enclosingScrollView else { return }
         originAfterLayout = nil
         scrollView.contentView.scroll(to: origin)
         scrollView.reflectScrolledClipView(scrollView.contentView)
-    }
-
-    // MARK: - Accessibility
-
-    /// The cursor, which the list reports as its selected row.
-    override func accessibilitySelectedChildren() -> [Any]? {
-        tile(atRow: cursorRow).map { [$0] } ?? []
     }
 }
 

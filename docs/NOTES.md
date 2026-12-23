@@ -3575,6 +3575,17 @@ layout of our own as the document view of the pane's scroll view.
 - **`isSelectable = false` also makes `acceptsFirstResponder` false**, so a view that keeps a cursor of its own
   has to override it. Swapping a scroll view's `documentView` drops the first responder to the window as well.
 - **VoiceOver's children are the items on screen**, so 100 000 of them cost it nothing.
+- **A tile AppKit makes to answer VoiceOver about a file off screen is never taken back.** Measured 2026-12-23 on
+  macOS 27.2 and 26.6. For such a row the accessibility code asks the data source, which calls `makeItem`. With
+  nothing to recycle it gets a new view in no window, which harms nothing. A recycled view is still a subview,
+  only hidden, and `makeItem` shows it. No row has it, so `reloadData`, another layout and another folder all
+  leave it on screen. `GridPaneView` takes it down at the next layout (`GridPaneView+ScreenReader`).
+  - **It needs tiles to spare**, so a folder that showed more of them has to come first. With none to
+    spare, 16 questions about files off screen left nothing. Random questions between tab switches found it on
+    every seed that ran, and shrinking a failing run gave the cause.
+  - **In a test**, `accessibilityAttributeValue` with `AXLastContentSibling` on an item asks the same way.
+  - **Asking an item kept from the last folder for its neighbors raises** "indexPath out of bounds" inside AppKit.
+    In a test that ends the process. Asked from another process, the client gets an error and the app goes on.
 - **Taking a list out of its window ends an open name field and keeps what was typed.** AppKit sends
   `controlTextDidEndEditing` during the swap, so the rename is made without resigning the field first.
 - **A text field inside an item ends its edit when the item scrolls off screen**, handing over the half-typed
