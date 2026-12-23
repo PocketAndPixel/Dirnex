@@ -23,7 +23,7 @@ final class UserScriptsOrganizerController: NSViewController {
     /// right script even if the table selection is mid-change. `nil` when nothing is selected.
     private var editingName: String?
 
-    private let tableView = NSTableView()
+    private let tableView = RoundedTableView()
     private let scrollView = NSScrollView()
     /// Internal so the templates companion file can anchor the **+** menu under it.
     let addButton = NSButton()

@@ -28222,6 +28222,30 @@ browsed archive closed the three plain "no" cells in LOCATION-SUPPORT.md's archi
 Progress). What the list still holds is M15's own cut. This summary moved out of the plan on
 2026-11-05. Three passes of 2026-12-22 were added later, at the top.
 
+**2026-12-24 — Rounded rows in the list, the tree and every other table.** Oleg asked for the cursor's rounded
+corners, which the grid and Brief view had, in the other two views, and for the same corners on the gray of every
+other row. Then for the tables in Quick View, Get Info and the dialogs too.
+
+- **What is rounded:** the cursor in both panes, a color of the user's own included, the row a drop would go into,
+  and the stripes, on the rows and in the space under them. The radius is Brief view's, 4 pt, whose rows are as
+  tall. `RoundedRowView` clips AppKit's own drawing to the shape, so the colors are the ones it had.
+- **Selected rows next to each other make one block**, rounded at its ends, in the tables where several can be
+  selected. In a table with a border the fills stay 4 pt clear of it, or the corners are lost in it.
+- **The stripes are the app's own now** (`RowStripes`). AppKit's cannot be rounded under the last row, where a
+  private view draws them (docs/NOTES.md ▸ Drawing rows and cells). That view also needed repainting by hand since
+  2026-10-14, and `TableFillerRepaint`, which did it, is gone with it.
+- **Every table gets this from its class**: `StripedTableView`, `StripedOutlineView`, or `RoundedTableView` for the
+  two lists without stripes, Scripts and Organize Workspaces. Compare's byte view is left as it was.
+- **Negative control:** in two rounds, the tests in `PaneRowStripesTests` and `StripedTableViewTests` failed with the
+  clip taken out, AppKit's stripes back on, rows and stripes not told of a change, the stripes taking the table's
+  clicks, selected rows not joined, no space at a border, and a plain table in a dialog.
+- **Checks:** core 6,973 tests, app 3,357 with the 1 known issue, both linters clean, the defaults unchanged. The live
+  suites were not run. Seen in a macOS 26.6.2 VM: both pane views, Quick View's table and tree, Verify Checksums,
+  Multi-Rename, Synchronize, four Get Info tables and the scripts list, some of them in dark too. Not seen live on
+  macOS 27, nor with a cursor color of the user's own.
+- **Still square:** the ring macOS draws around a right-clicked row, which only Synchronize shows (docs/NOTES.md).
+- **Two older faults seen on the way**, not touched. In Scripts, every item of the + menu is disabled, in the 1.2.7
+  release too. With scroll bars always shown, Get Info's lie over the right edge of its fields.
 **2026-12-23 — Tiles of another tab stayed on screen after VoiceOver.** Oleg turned VoiceOver on and off again, and
 then saw tiles and Brief view rows of one tab drawn over the files of another.
 

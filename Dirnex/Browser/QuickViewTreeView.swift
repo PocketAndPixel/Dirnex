@@ -245,7 +245,6 @@ final class QuickViewTreeView: NSView {
         outlineView.style = .plain
         outlineView.rowHeight = QuickViewTableView.baseRowHeight
         outlineView.intercellSpacing = NSSize(width: 6, height: 0)
-        outlineView.usesAlternatingRowBackgroundColors = true
         outlineView.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         outlineView.allowsMultipleSelection = false
         outlineView.allowsEmptySelection = true

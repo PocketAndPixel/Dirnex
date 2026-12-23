@@ -85,7 +85,6 @@ final class AccessControlTableController: NSObject {
             width: 280
         )
         entryTable.rowHeight = 20
-        entryTable.usesAlternatingRowBackgroundColors = true
         entryTable.allowsColumnResizing = true
         entryTable.dataSource = self
         entryTable.delegate = self

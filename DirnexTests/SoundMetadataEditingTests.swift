@@ -300,7 +300,7 @@ struct SoundMetadataEditingWordsTests {
 
 /// The songs, the controller and the gestures the tests above share.
 extension SoundMetadataEditingTests {
-    private static let fixtures = URL(filePath: #filePath).deletingLastPathComponent()
+    static let fixtures = URL(filePath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent()
         .appending(path: "DirnexCore/Tests/DirnexCoreTests/Fixtures")
 

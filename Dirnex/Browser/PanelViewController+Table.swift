@@ -194,7 +194,6 @@ extension PanelViewController {
         // app-wide `rowDensity` (PLAN.md §M15) — `.regular` is the 22 pt this was hardcoded to.
         tableView.rowSizeStyle = .custom
         tableView.rowHeight = AppPreferences.shared.rowDensity.rowHeight
-        tableView.usesAlternatingRowBackgroundColors = true
         tableView.allowsMultipleSelection = false
         tableView.allowsEmptySelection = true
         tableView.allowsColumnSelection = false

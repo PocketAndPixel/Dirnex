@@ -3213,6 +3213,8 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     into a `CGLayer` and painting the color through its alpha (`.sourceIn`) looks like the
     shape-proof answer and came out **half a point wide on each side** — a fatter pill than AppKit's.
     The hand-drawn path matched more closely than the one that reuses AppKit's own pixels.
+  - **A row in no table draws another selection**: measured 2026-12-23, inset from the row's edges, where the same row in
+    a `.plain` table fills it from edge to edge. A test of the cursor's shape takes its row from a table.
   - **A cell cannot tell a selected-but-unfocused row from an ordinary one**: `backgroundStyle` is
     `.normal` for both (probed). That matters because a source list tints the *unfocused* selected
     row's glyph with the accent — a second place the cursor color belongs — so the row view has to
@@ -3296,11 +3298,31 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   that went, keeps pixels drawn for those rows. An odd count inverts the stripes there: two dark
   rows in a row with a sliver of a light one between, on the pane's bottom edge. An even count is the
   same staleness drawn right by luck. A resize clears it, which is why it comes and goes.
-  `TableFillerRepaint` repaints every non-row subview whole on `frameDidChangeNotification`, a move
-  alone included. **A striped table is a `StripedTableView` or a `StripedOutlineView`**, never a
-  plain `NSTableView`, and `StripedTableViewTests` builds every striped surface and fails on one
-  that isn't.
-  - **Repro**: in the app, Common (15 rows), open the drawer, go up to Dev (12 rows). For Quick View's
+  **No table in the app has that view since 2026-12-24**: a striped table is a `StripedTableView` or a
+  `StripedOutlineView`, which draw their own stripes, and any other in Quick View, Get Info or a dialog is a
+  `RoundedTableView`. `StripedTableViewTests` builds every such surface and fails on a plain `NSTableView` and on
+  `usesAlternatingRowBackgroundColors`.
+  - **AppKit's stripes under the rows cannot be rounded, so ours take their place** (`RowStripesView`), set in the
+    table's `layout()`, where AppKit places its own. With the flag on, AppKit's view comes later in the subviews
+    than one already there, so it would draw over ours.
+  - **`insertRows`, `removeRows`, `expandItem` and `collapseItem` move rows without a layout**, and a row that
+    stayed may then be of the other color. `didAdd` and `didRemove` ask for one. It costs nothing in
+    scrolling: 120 steps over 3 000 rows took 120 layouts, and as long, in a stock table and in ours.
+  - **A table asks its own `makeView` for a row its delegate does not supply**, under
+    `NSTableView.rowViewIdentifier`, so a subclass can give every table its row class in one override. Measured on
+    macOS 27.2 (`makeRowViewForRow:`) and seen on 26.6.2, not on 14 or 15.
+  - **A stripe draws nothing but itself**: the background is the scroll view's, seen through a plain row, and the
+    dark stripe is white at 5 %. So two square stripes on top of each other show, and a corner cut off needs
+    nothing painted into it. In light, AppKit's own stripe also makes its row `isOpaque`.
+  - **A table in the default style is drawn edge to edge inside a border and inset without one**
+    (`effectiveStyle`: `.fullWidth` in a bezel-bordered scroll view, `.inset` in a bare one). Rounded fills that
+    touch the border lose their corners in it, so ours stay 4 points clear of one.
+  - **The ring around a right-clicked row is a private `NSMenuHighlightView`** over the whole table, added when
+    `table.menu` opens and drawn from a private path, so a row view cannot round it. Synchronize is the one table
+    here that sets `menu`.
+  - **A table given its rows before it is in a scroll view makes a view for every one of them**, a stock table
+    too: 3 014 for 3 000 rows. A probe with 100 000 looked hung.
+  - **Repro**, with AppKit's stripes: in the app, Common (15 rows), open the drawer, go up to Dev (12 rows). For Quick View's
     table: ⌃Q on a 7-row CSV, open the drawer, move to a 4-row one. In a scratch
     table: 10 rows, the scroll view 100 pt shorter, 7 rows.
   - **Instruments that can't see it**: `cacheDisplay` and `CALayer.render(in:)` redraw through the

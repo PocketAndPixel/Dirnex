@@ -121,7 +121,6 @@ extension SyncDirectoriesController {
         addColumn("action", title: "", width: 60)
         addColumn("right", title: rightDir.displayName, width: 130)
         tableView.rowHeight = 20
-        tableView.usesAlternatingRowBackgroundColors = true
         tableView.allowsColumnResizing = true
         tableView.dataSource = self
         tableView.delegate = self

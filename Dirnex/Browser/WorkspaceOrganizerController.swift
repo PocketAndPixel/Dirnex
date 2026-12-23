@@ -18,7 +18,7 @@ import DirnexCore
 @MainActor
 final class WorkspaceOrganizerController: NSViewController {
     private var workspaces = WorkspaceStore.load()
-    private let tableView = NSTableView()
+    private let tableView = RoundedTableView()
     private let scrollView = NSScrollView()
     private let removeButton = NSButton()
 

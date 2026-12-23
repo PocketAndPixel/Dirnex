@@ -111,7 +111,6 @@ final class SoundOtherTagsEditor: NSObject {
         }
         tableView.headerView = nil
         tableView.rowHeight = Self.rowHeight
-        tableView.usesAlternatingRowBackgroundColors = true
         tableView.allowsColumnResizing = true
         tableView.allowsMultipleSelection = true
         tableView.allowsTypeSelect = false

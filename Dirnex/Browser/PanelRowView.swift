@@ -1,15 +1,15 @@
 import AppKit
 
 /// A file pane's row, so the cursor's background can be a color the user chose
-/// (PLAN.md §M15 Slice 2).
+/// (PLAN.md §M15 Slice 2). Its shape is any table's (``RoundedRowView``).
 ///
 /// AppKit draws the emphasized selection itself and exposes no color to set, so the only way to own
 /// it is to draw it. **Installed unconditionally, not only when a custom color is set** — probed
 /// rather than assumed: when the delegate declines to supply a row view, `NSTableView` makes a plain
 /// `NSTableRowView`, in every one of its five styles, so a subclass that hands the call to `super`
-/// is byte-for-byte the shipped drawing. Switching classes as the preference changes would leave a
-/// reuse pool of the other kind to reason about; deferring leaves nothing to get wrong.
-final class PanelRowView: NSTableRowView {
+/// draws what AppKit would, here with the corners cut off. Switching classes as the preference changes
+/// would leave a reuse pool of the other kind to reason about; deferring leaves nothing to get wrong.
+final class PanelRowView: RoundedRowView {
     /// The cursor color, or `nil` to let AppKit draw its own selection.
     var cursorColor: NSColor? {
         didSet {
@@ -31,11 +31,12 @@ final class PanelRowView: NSTableRowView {
             super.drawSelection(in: dirtyRect)
             return
         }
-        cursorColor.setFill()
-        // Intersected with `bounds`, never the bare `dirtyRect`: `clipsToBounds` is `false` by
-        // default and a `dirtyRect` can be larger than the view, so filling it paints over the
-        // view's siblings — NOTES.md ▸ AppKit records the Quick View overlay blacking out the
-        // sidebar for exactly this.
-        dirtyRect.intersection(bounds).fill()
+        // Derived from `bounds`, never from `dirtyRect`: `clipsToBounds` is `false` by default and a
+        // `dirtyRect` can be larger than the view, so filling it paints over the view's siblings.
+        // NOTES.md ▸ AppKit records the Quick View overlay blacking out the sidebar for exactly this.
+        clipped(to: selectionOutline) {
+            cursorColor.setFill()
+            bounds.fill()
+        }
     }
 }
