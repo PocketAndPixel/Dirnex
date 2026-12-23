@@ -280,10 +280,8 @@ except by ten steps.
 
 - **← / → and the swipe step the pane's cursor**, one displayed row at a time, and the preview follows it
   (`panelCursorDidChange`). The header says "3 of 40".
-- **A jump exists, and is broken in two of the four views.** The slideshow moves the cursor straight to a row,
-  `moveCursor(toDisplayedRow:)`, which still names the table. In a grid or Brief view pane nothing moves, so the
-  slideshow stays on one picture there (found 2026-12-23, shown by a throwaway test). A click on the strip needs
-  the same jump, so the fix comes first, with `PaneSurfaceRuleTests` widened to the file it missed.
+- **A jump exists**: the slideshow moves the cursor straight to a row, `moveCursor(toDisplayedRow:)`. It stood
+  still in a grid or Brief view until 2026-12-23 (HISTORY.md §M47), and works in every view now.
 - **The two full sizes are views laid over the window**, pinned to the panes or to the whole window, so one
   can end higher and leave a band under it.
 - **The tiles' pictures are shared.** `RowIconLoader` and its 128 MB serve the whole app by file and size, so

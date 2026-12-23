@@ -152,9 +152,9 @@ extension PanelViewController {
         cursorOnParentRow ? nil : panel.currentEntry?.id
     }
 
-    /// Put the cursor on displayed row `index`, through the table, so the selection mirror, the chrome
-    /// and the preview all follow by the one path a key press takes.
+    /// Put the cursor on displayed row `index`, through whichever view draws the pane, so the selection
+    /// mirror, the chrome and the preview all follow by the one path a key press takes.
     func moveCursor(toDisplayedRow index: Int) {
-        tableView.moveCursor(by: parentRowCount + index - tableView.selectedRow)
+        surface.moveCursor(by: parentRowCount + index - surface.cursorRow)
     }
 }

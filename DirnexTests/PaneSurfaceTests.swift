@@ -152,14 +152,23 @@ struct PaneSurfaceRuleTests {
                 && !$0.lastPathComponent.hasPrefix("FileTableView")
         }
         try #require(files.count > 200)
+        var paneExtensions = 0
         for file in files {
             // `panel.tableView` and friends; other windows have tables of their own by that name.
-            let named = try Self.lines(of: file, naming: [
+            var names = [
                 "FileTableView", "panel.tableView", "pane.tableView", "Panel.tableView",
                 "Pane.tableView"
-            ])
+            ]
+            // Inside an extension of the pane the bare name is the pane's own, whatever the file is
+            // called. The slideshow's step was one, and stood still in a grid (2026-12-23).
+            if try !Self.lines(of: file, naming: ["extension PanelViewController"]).isEmpty {
+                names += ["tableView", "gridView"]
+                paneExtensions += 1
+            }
+            let named = try Self.lines(of: file, naming: names)
             #expect(named.isEmpty, "\(file.lastPathComponent) names a pane's table")
         }
+        #expect(paneExtensions > 0)
     }
 }
 

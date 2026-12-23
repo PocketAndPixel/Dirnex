@@ -27705,11 +27705,20 @@ on screen.
 NAS and inside a zip. All of it works, and the photos there show type icons, as decided below. Oleg asked for
 their pictures, which is M48.
 
-**Found after the close (2026-12-23), and not fixed yet:** a slideshow started from a pane in grid or Brief view
-does not move on. Its step, `moveCursor(toDisplayedRow:)` in `QuickViewSlideshow.swift`, still names the table,
-which is off screen there. A throwaway test in a grid pane showed the cursor staying where it was. It is the very
-fault `PaneSurfaceRuleTests` is for, and the test missed it: outside the files named `PanelViewController…` it
-looks for `pane.tableView` and the like, and this is a bare `tableView` in an extension of the pane.
+**Found and fixed after the close (2026-12-23):** a slideshow started from a pane in grid or Brief view did not
+move on. Its step, `moveCursor(toDisplayedRow:)` in `QuickViewSlideshow.swift`, still named the table, which is off
+screen there. It asks the pane's surface now. It was the very fault `PaneSurfaceRuleTests` is for, and the test
+had missed it: outside the files named `PanelViewController…` it looked for `pane.tableView` and the like, and
+this was a bare `tableView` in an extension of the pane. The test now reads bare names in every file that extends
+the pane, and that was the only one.
+
+- **Negative control:** before the fix the new `stepsInEveryView` failed in grid and Brief view and passed in the
+  tree, and the widened rule test named the file.
+- **Checks:** app suite 3 345 tests in 517 suites with the 1 known issue, saved settings unchanged, both linters
+  clean. The live suites did not run, since no server was up.
+- **Run live** in a clone of the CI VM (macOS 26.6.2), with ⇧⌘S posted as a key at 3 s a picture: over four
+  pictures with two text files between them, full screen showed 1, 3, 5, 6 and then 1 again from a grid, a Brief
+  view and a list, and after Esc the cursor was on the first picture.
 
 Left deliberately undone: **size bars, folder grouping, and size and date under a name**, which stay the list's;
 **a picture for a file on a server, on a share, in an archive or not downloaded**, since scrolling must not

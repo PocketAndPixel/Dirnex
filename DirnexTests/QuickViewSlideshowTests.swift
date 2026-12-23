@@ -72,6 +72,31 @@ struct QuickViewSlideshowTests {
         #expect(source.pane.slideshowCursorIndex == 0)
     }
 
+    /// A pane drawn another way keeps its table off screen, where a step that names it moves nothing.
+    @Test(
+        "each step moves the cursor in every view",
+        arguments: ["view.treeView", "view.gridView", "view.briefView"]
+    )
+    func stepsInEveryView(_ command: String) async throws {
+        let source = try await makePane()
+        let list = source.pane.viewMode
+        let selector = try #require(CommandBinding.selector(for: command))
+        #expect(source.pane.surface.tryToPerform(selector, with: nil))
+        try #require(source.pane.viewMode != list)
+        let clock = ManualClock()
+        let steps = StepLog()
+        let show = slideshow(on: source.pane, clock: clock, steps: steps)
+        defer { show.end() }
+
+        for row in [2, 4, 0] {
+            show.surfaceDidUpdate(awaitingContent: false)
+            clock.finish()
+            #expect(source.pane.slideshowCursorIndex == row)
+            #expect(source.pane.surface.cursorRow == source.pane.parentRowCount + row)
+        }
+        #expect(steps.rows == [2, 4, 0])
+    }
+
     /// A background refresh or a style switch delivers the same file again; restarting on it would
     /// let a busy folder hold one picture up for ever.
     @Test("delivering the same file again leaves the countdown running")
