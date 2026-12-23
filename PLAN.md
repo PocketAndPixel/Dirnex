@@ -4,7 +4,7 @@ A dual-pane, keyboard-first file manager for macOS in the spirit of Total Comman
 built native (Swift), with macOS-only superpowers TC never had: Quick Look, Spotlight
 search, APFS clones, Finder tags, a command palette, and universal undo.
 
-Status: **M0–M46 shipped, M47 open** (14 languages; M29's licensing is on in betas, off in stable until the
+Status: **M0–M47 shipped** (14 languages; M29's licensing is on in betas, off in stable until the
 store opens; M30's Report a Bug is in every release built while `DIRNEX_BUG_REPORT_URL` is set) ·
 Created: 2026-07-05 ·
 Log: [docs/HISTORY.md](docs/HISTORY.md) · What works where:
@@ -99,7 +99,7 @@ Dirnex/
 Sizes are relative (S ≈ days, M ≈ 1–2 weeks, L ≈ 3+ weeks of focused work).
 Each milestone ends in something runnable; no milestone depends on a later one.
 
-### Shipped: M0 → M46 (2026-07-05 → 2026-12-19)
+### Shipped: M0 → M47 (2026-07-05 → 2026-12-23)
 
 Every milestone is closed. The checklists and the full per-pass progress log — what was probed,
 decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source comments citing
@@ -154,16 +154,14 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 | M44 | Windows Media in Quick View | 12-10 | **WVC1**, VC-1's advanced profile, with interlacing and most of the patents still live; **WMV1, WMV2 and MS-MPEG-4 v3**, codecs of their own, so the ASF sample keeps the card — all but WMV2 **since shipped** with M45; **WMA Pro, Lossless and Voice**; **multires**, which FFmpeg 9.1 reads and never uses, so nothing could check ours, and **sync markers**; **STRUCT_C's reserved bits set the way older WMV3 streams set them**, refused rather than decoded wrongly; **WMV3 in an AVI**, which AVI's codec table lacks and no file here holds. **Not tested**: a sound frame begun in one ASF object and finished in the next. **Not run live**: the sound of any WMA file, the 1440p sample's smoothness in a window nothing covers, a seek in a B-picture clip, and the four main-profile tools, which the app tests play |
 | M45 | MS-MPEG-4 v3, WMV1 and subtitles in Quick View | 12-13 | **MS-MPEG-4 versions 1 and 2, and WMV2**, which keep the card; **subtitle files beside the film**, which none of the 628 here has; **VobSub and any other subtitle format**, listed in the menu as "can't show"; **a line's placement, font and color**, so an ASS line marked for the top shows at the foot; **the line on screen after a seek in a file whose index names no text**; **a track with only a few lines and nothing to say so**, which about five of 440 files open on; **the last place's PGS line for about 50 ms after a seek**. **Not tested**: an ASF with two sounds keeping the pick. **Not run live**: the sound beside an MS-MPEG-4 or WMV1 picture and its smoothness in a window nothing covers, a subtitle picked in AVKit's own menu, one for the hard of hearing kept for the next film, a PGS film over a share, and VoiceOver on a PGS line |
 | M46 | What a film, a song or a photo holds, in Get Info, and editing it | 12-19 | **The camera, the lens and the exposure**, which the camera measured, and **RAW files**, GoPro's among them, read-only; **PDFs and apps**, read-only; **AVI, ASF, Matroska sound and WMA**, read-only, and **Matroska's, WMA's, Ogg's and WAV's tags**, not read; **a fragmented MP4**, refused; **GIF, WebP, AVIF, BigTIFF, a HEIC picture sequence** and a PNG whose metadata ImageMagick keeps as IPTC, Photoshop or `APP1` (27 of the 37 884 here), left as they are; **a cover kept in a Vorbis comment or as QuickTime's keyed artwork**; **a cover dragged from the other pane**, since Get Info is app-modal; **bundles other than `.app`, and command-line tools**; **a server's file, an archive's member and a Photos original**, which get no tab in Get Info. **Not handled**: Show in Maps in Quick View's Metadata tab, and the HDR of a film whose HEVC parameter sets are in the stream alone. **Not run live**: a save on a mounted share, a cloud placeholder's row, several fields typed into (a photo's place and zone, a song's numbers and date, a film's names and languages, the batch's picker), a Matroska rewrite's progress, Stop and pause, a cover from another app or pasted, VoiceOver on the other tags' table, and most languages |
+| M47 | The thumbnail grid, and Brief view | 12-23 | **Size bars, folder grouping, and size and date under a name**, the list's alone; **a picture for a file on a server, on a share, in an archive or not downloaded**, which keeps its type icon, since scrolling must not fetch — all but the last are M48; **a frame from a Matroska film**; **a free slider for the tile's size**, which has five steps; **an edited photo's edit**, drawn as it was taken; **a default key for either view**. **Not handled**: a share's comment on a tile, the longest name beside two or more badges in Brief view, columns wider than they need for Arabic, Hindi, Thai and joined emoji, and ↓ then ↑ over a short last line. **Not run live**: VoiceOver, a drag from a tile on a server or in an archive, a folder of files not downloaded, Open With and Share at a tile, Quick Look's zoom from a tile, RAW files at 256 pt, Brief view over 100 000 files, four cases in Photos, and most languages |
 
 ### Next
 
-**M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with Slice 1 (the surface), Slice
-2 (sort in the View menu), Slice 3 (geometry and pictures) and Slice 4 (the grid on screen) landed
-the same day, and Slice 5 (the rest of the contract: drag, drop, F2, menus), Slice 6 (the tile's size),
-Slice 7 (Photos) and Slice 8 (Brief view), the last, on 2026-12-23. Closing it is next. It is §M47 below.
-M46 (What a film, a song or a photo holds, in Get Info, and editing it), asked 2026-12-15, closed
-2026-12-19, is archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M45 and the 2026-11-24 pass
-over what the update to macOS 27.2 broke.
+**M48 is open, and M49 comes after it.** Both were asked for and planned on 2026-12-23, and nothing of
+either is built. M47 (The thumbnail grid, and Brief view), closed the same day, is archived in
+[docs/HISTORY.md](docs/HISTORY.md), as are M36–M46 and the 2026-11-24 pass over what the update to
+macOS 27.2 broke.
 
 The app's share of selling Dirnex (the private companion repo `dirnex-home`, milestones C1–C15) was
 two milestones, **M29** (a license, and the reminder it removes) and **M30** (Report a Bug), both
@@ -173,483 +171,167 @@ real. Before the store opens (the private repo's C12), the licensing switch goes
 two small changes are proposed: Help ▸ Release Notes opening the website's changelog, and a "Lost
 your key?" link in Settings ▸ License.
 
-### M47 — The thumbnail grid (L)
+### M48 — Pictures on a server and inside an archive (M)
 
-**Asked 2026-12-22 (Oleg):** the thumbnail grid, M15's cut, as a milestone of its own. A folder of
-pictures reads as a column of names: since 2026-11-11 a row draws a picture of its content, at 16 pt.
-The grid is a third shape for a pane, beside the list and the tree.
+**Asked 2026-12-23 (Oleg):** the grid and Brief view work on a server and inside an archive, but a folder of
+JPEGs shows the same type icon for every file, on the NAS and in a zip on this Mac alike.
 
 **What there is today.**
 
-- **A tab already has a shape.** `PanelViewMode` (`.list`, `.tree`) is per tab, persisted as a raw
-  string, inherited by a new tab, and read back as `.list` where a build does not know it. So `.grid`
-  is a new case, and an older build opens such a tab as a list.
-- **`Panel` needs nothing.** Cursor, marks, filter and ranges are indexes into `displayedEntries`, and
-  every row goes through `entryIndex(forRow:)` and `row(forEntryIndex:)`, with `..` as row 0. A tile's
-  index can be the row's.
-- **The pictures are half there.** `RowIcon` (core) decides what may be read: an item on this Mac's
-  storage, with its bytes here, never a share, a server, an archive's member or a cloud placeholder.
-  `RowIconLoader` (app) loads six at a time, newest first. Its key holds the size.
-- **What is missing is the surface.** `FileTableViewInput` has grown from M15's 25 methods to 32, each
-  taking a `FileTableView`, and 149 lines in 24 of the pane's files name `tableView`. The keys are
-  decoded inside `FileTableView.keyDown`.
-- **Sort has no home but the column header**, and a grid has none. `FileSort.Key.fileExtension` has
-  been in the core all along, and nothing on screen reaches it.
+- **The type icon is a rule, not a fault.** `RowIcon.isOnThisMac` (core) gives a picture only to a file on a
+  local volume with its bytes here. M47 kept that on purpose, so that scrolling fetches nothing. The rule
+  leaves out four kinds of place: servers, archives, mounted shares, and cloud files not downloaded.
+- **The loader works on local files only.** `RowIconLoader` hands Quick Look a file URL, and its key holds a
+  path without the backend, so `/a.jpg` on two servers would be one picture.
+- **What may be downloaded unasked is a table.** `RemoteFetchPolicy` has a row per gesture, and an automatic
+  one that is too big stands down without a word. Settings ▸ Panels sets the preview's limit, 10 MB at first,
+  where 0 means nothing is downloaded unasked.
+- **Reading a part of a file exists for downloads.** All four transports fetch segments: curl ranges for S3,
+  FTP and WebDAV, and `tail | head` over SSH for SFTP. An account limited to `sftp` has no such command.
+- **An archive's member is extracted to a temporary file, one `bsdtar` run each**, for Quick View. The
+  passphrase given for an archive is held by the window for the session, and passive paths never ask for one.
 
-**Probed 2026-12-22** (P0, nothing shipped), with scratch programs on macOS 27.2, over system files and
-files of the home folder outside its protected folders:
+**Probed 2026-12-23** (P0, nothing shipped), on macOS 27.2, with scratch programs over the photos of the home
+folder outside its protected folders:
 
-- **`NSCollectionView` holds 100 000 items.** Laid out in a window that was never on screen, so this is
-  layout and not drawing: 7.8 ms for the first layout, 2 ms for a reload, 0.2–0.3 ms a scroll step
-  (0.44 at worst), 1 ms to jump to the end, 1–2 ms for a new width, with 34 item views made. 1 000 items
-  cost the same. A layout of plain arithmetic was no faster than the flow layout in any way that
-  matters, so neither is chosen for speed.
-- **Quick Look's thumbnails are fast enough at tile size.** Six at a time, at 128 pt on a 2× screen,
-  median for each: PNG 16 ms, JPEG 21, PDF 27, MP4 27, Swift source 49, a Nikon RAW 106, the system's
-  HEIC wallpapers 316. Forty RAW files took 0.74 s in all, so a pane of about 30 tiles fills in half a
-  second to a second at worst.
-- **Quick Look remembers a picture for the size it was asked at.** The same size again took 1–6 ms;
-  another size, smaller or larger, cost about what the first had for nearly every type. So the tile has a
-  few fixed sizes and not a free slider, or every point of a drag would load the folder again.
-- **`RowIconLoader`'s cache would take gigabytes.** It counts images, 4 000 of them, which is 16 MB at a
-  row's size. At 128 pt a picture averages 116–374 KB by type, and at 256 pt 0.4–1.5 MB, so the same
-  4 000 are 0.5–1.5 GB and 1.5–6 GB. It has to count bytes.
-- **What deserves a picture depends on the size.** At row size a page of text is grey lines, which is why
-  `RowIcon.isPreviewed` leaves text out. At 128 pt the first 25 lines of a source file or a README can be
-  read. FLAC and MP3 files gave a picture as well.
-- **A picture can come back smaller than asked.** Both M4A files answered with 16 px. Scaled up to a
-  tile that is a blur, so such a file keeps its type icon.
-- **Quick Look has nothing for Matroska** (0 of 3; there are 141 here), **and nothing for `.ts`** (0 of 40).
-  macOS reads `.ts` as an MPEG transport stream, a movie, so today's list already asks about every
-  TypeScript file on screen, at 12 ms each, and gets nothing.
-- **What the home folder holds**, outside code and `~/Library`: 2 216 pictures, films and PDFs in 145
-  folders, 64 of them with ten or more and the largest with 148. 1 265 are Nikon RAW and 612 JPEG.
-- **Not probed:** the drawing on screen, drag and drop in a collection view, VoiceOver, and PhotoKit's
-  thumbnails, which needs the Photos grant.
+- **Two JPEGs in three carry their own small picture, always in the first 64 KB.** 239 of 357, read by hand
+  from the EXIF block: the picture ends at 26 KB in the middle case and 61 KB in the last. 220 are 512 px on
+  the long side, 17 are 160 px and 2 are 256 px, and none has another shape than its photo. ImageIO finds the
+  same 239 in the first 64 KB alone.
+- **The rest are mostly small.** The 118 without one are 278 KB in the middle case, and nine in ten are under
+  1.7 MB. No PNG had one (129, 135 KB in the middle case).
+- **A RAW file has a large preview, further in.** 12 of 14 files hold a JPEG of 1 000 px or more: ARW, NEF and
+  RW2 about 1 600 to 1 900 px in 0.6 to 0.8 MB, DNG 1 024 px in under 0.1 MB, CR2 only the full size in
+  2.1 MB. GoPro's two have none. ImageIO given the first part of an ARW or a NEF finds nothing, even at 4 MB,
+  so the preview has to be found from the file's own directory and read as a range.
+- **A PDF needs the whole file**: 384 KB in the middle case, 7.6 MB for the largest tenth.
+- **From a server, the heads of a screenful cost less than one photo.** 30 photos of 4 MB each, through a
+  proxy that adds a round trip and a speed limit to loopback servers:
+
+  | | 4 ms, 300 Mbit/s (like a NAS) | 40 ms, 50 Mbit/s (like the internet) |
+  |---|---|---|
+  | SFTP, 30 heads of 64 KB in one `ssh` | 0.23 s | 0.88 s |
+  | SFTP, one whole photo | 0.33 s | 1.73 s |
+  | SFTP, 6 whole in one session | 1.14 s | 6.86 s |
+  | WebDAV, 30 heads in one `curl` | 0.31 s | 0.55 s |
+  | WebDAV, 6 whole in one `curl` | 0.73 s | 4.34 s |
+
+  30 heads are 2 MB, where the 30 photos are 121 MB. FTP took ranges as well, 30 heads in 0.05 s with no
+  proxy in between.
+- **A mounted share is quick too**: 30 heads in 0.34 s, over SMB from the NAS.
+- **A zip costs nothing to speak of, and a 7z can cost everything.** An archive of 100 photos, 474 MB: 30
+  members took 0.1 s from the zip in one run, and 0.25 s from the `.tar.gz`. The 7z took 14 s for one member
+  and 14 s for 30, since it is one compressed block. `bsdtar` reads on to the end after the last member asked
+  for: with `-q` a 134 MB 7z took 2 to 2.8 s instead of 4.
+- **Not probed:** HEIC, which the photos of an iPhone are and none of these was; S3, which needs an account; a
+  real network, since a proxy loses no packets; an `sftp`-only account; and what a head costs over FTPS.
 
 **Proposed:**
 
-- **One contract, two views.** `PaneSurface` is what the pane asks of whatever draws its rows: the
-  cursor's row, scroll to a row, reload all or one, the rows on screen, a row's rectangle, its name field
-  and its picture, the drop highlight. `FileTableView` answers it first and the grid second. The keys are
-  decoded in one place both views call, so there is one definition of what a key does. What is about
-  columns (widths, header, size bars, the tree's guides) stays the table's own.
-- **The grid is an `NSCollectionView`**, in the same scroll view's place, over the same row numbers, `..`
-  first. §2 names `NSTableView` for the panes, and its reasons (100k rows, full control of the keyboard)
-  were the ones checked above. Slice 4 adds the grid to that row of the table.
-- **Where a key goes is the core's.** `GridGeometry` turns a width and a tile size into columns, a
-  rectangle into row numbers and a key into the next cursor, with no AppKit in it.
-- **The keys:** ← and → move one tile, ↑ and ↓ one line, Home, End and Page Up/Down as in the list.
-  Everything else is unchanged: Space marks, typing filters, Return opens, F-keys act. Under a full-size
-  Quick View an arrow still steps one file.
-- **A tile** shows the picture, the name on up to two lines, and what a row shows: the mark, the cursor's
-  color, the file color, a hidden file's dim, tag dots, the cloud badge and Git's letter. Size and date
-  stay in the list.
-- **A plain click never marks**, as in the list. A drag that starts between tiles draws a rectangle and
-  marks what it covers, as one undo step.
-- **The size of a tile is app-wide**, like Row height, in a few steps. ⌘+, ⌘− and ⌘0 change it while the
-  grid has the focus and no preview is up; with one up they zoom the preview, as now.
-- **View ▸ Show Icon Previews rules both shapes**, and `RowIcon`'s limits on what may be read stay as they
-  are. A grid over a server, a share, an archive or files not downloaded shows type icons.
-- **Out of scope:** size bars, folder grouping, columns under a tile, a picture for a file on a server or
-  a share, a frame from a Matroska film (Quick View's decoders could draw one, a pass of its own), and
-  the filmstrip in Quick View, which stays under *Still open*.
+- **A picture comes from the smallest part of the file that holds one.** First the head, 64 KB. When it holds
+  a picture, that is the tile's, and the rest of the file is never read. When it holds none, the whole file is
+  read if it is under 2 MB, and otherwise the tile keeps its type icon. RAW files take a second read, of the
+  range their directory names.
+- **A screenful is one request.** What is on screen is asked for together, over one connection: one `ssh` or
+  one `curl`. A pane asks once it has stood still for a moment, and a screenful scrolled away is stopped.
+- **`RemoteFetchPurpose` gets a row for it**, automatic, so it can only stand down and never ask. It also
+  stays under the Settings limit, and 0 there means no pictures from servers at all.
+- **Only a connection that already listed the folder is used, and one refused sign-in ends it** for that
+  connection. A picture must never be what locks an account.
+- **Nothing is written to disk.** The bytes go from the pipe to ImageIO, not through a temporary file and
+  Quick Look, which keeps pictures in a store of its own. That matters most for an encrypted archive.
+- **An archive is read in one pass per screenful**, stopped after the last member asked for. A pass gets 3 s.
+  An archive that needs longer keeps the pictures it gave and is not asked again until it is opened again.
+  An encrypted one gives pictures once its passphrase was given for something else, and never asks.
+- **A mounted share follows the server's rule**, its heads read as plain files.
+- **View ▸ Show Icon Previews rules all of it**, in the list, the tree, the grid and Brief view.
+- **Out of scope:** cloud files not downloaded, where reading one byte downloads the file; a film, a PDF or a
+  document that is not on this Mac, which need the whole file; and a picture kept between launches.
 - **Slices:**
-  1. **The surface** (app). `PaneSurface`, the keys decoded once, and the pane talking to the surface
-     instead of the table. Nothing changes on screen. *Exit:* outside the table's own files no pane file
-     names `tableView`, and the app suite passes with its tests unchanged but for renames.
-  2. **Sort in the View menu** (core, then app). Sort By ▸ Name, Extension, Size, Date, and the
-     direction, as commands, so ⌘K and Settings ▸ Shortcuts have them too. *Exit:* each sorts the
-     list from the menu and from ⌘K, the header's arrow follows, and the tab comes back in it.
-  3. **Geometry and pictures** (core, then the loader). `GridGeometry` with its tests, `RowIcon` told the
-     size it is for (text and sound in; `.ts` out, which the slice turned down), and the loader's cache counted in bytes. *Exit:* a
-     walk through 4 000 pictures at 256 pt stays under the budget.
-  4. **The grid on screen** (app). View ▸ Grid beside Tree View, either one turning the other off, the
-     tiles, the cursor, the marks, every key and click, per tab and restored at launch. *Exit:* F3, F5,
-     F6 and F8 on marked tiles, in a folder of RAW files and in one of 100 000 files, with no mouse.
-  5. **The rest of the contract** (app). Drag out, drop on a folder's tile and on the pane, F2 in the
-     tile, the context menu, Force Click, the tag and Open With menus at the tile, Quick Look's zoom, and
-     the marking rectangle. *Exit:* each works on a tile as on a row.
-  6. **The size of a tile** (core, then app). The steps, the three keys and Settings ▸ Panels.
-  7. **Photos** (probe, then app). PhotoKit's own thumbnails, which would also give the list its pictures
-     there. The probe first: whether a thumbnail comes with the network refused, so that scrolling never
-     downloads an original.
-  8. **Brief view** (core, then app). Names in columns, filled downwards and scrolled sideways, Total
-     Commander's other shape. It needs the surface and a second geometry, and little more.
+  1. **The picture in a head** (core). `EmbeddedPicture`: from the first bytes of a JPEG or a HEIC, the
+     picture, or that there is none. Opens with the HEIC probe. `RowIcon` says where a row's picture comes
+     from, the fetch table gets its row, and the loader's key gets the backend. *Exit:* it finds the 239 and
+     no more, and a cut or a made-up head gives nothing rather than a wrong picture.
+  2. **Archives** (core, then app). The pass, its 3 s, and the passphrase rule. *Exit:* a zip of 100 photos
+     fills a screen of tiles within a second, a locked archive shows type icons and asks nothing, and the
+     folder for extracted files is as it was.
+  3. **Servers** (core, then app). The screenful's request for SFTP, WebDAV, FTP and S3, each file's part
+     framed so that a missing one cannot shift the next. *Exit:* a folder of photos on the NAS in grid and
+     Brief view, one login per screenful in a throwaway server's log, and a fast scroll that asks only for
+     where it stops.
+  4. **What has no small picture** (app). Whole files under 2 MB, an account with `sftp` alone, and a copy
+     Quick View already fetched, which is free. *Exit:* a folder of PNGs on both kinds of SFTP account.
+  5. **Shares and RAW files** (core, then app). *Exit:* a folder of RAW files over SFTP and on a mounted share.
 
-**Decided here, and cheap to reverse:** tile size app-wide and not per tab; no key for the grid itself,
-as Tree View has none, since Settings ▸ Shortcuts can give either one.
+**Decided here, and cheap to reverse:** 64 KB, 2 MB and 3 s; no setting of its own; a 160 px picture is
+drawn even on the largest tiles, where it is soft, since a soft photo says more than an icon.
 
-**Decided (Oleg), 2026-12-22:** **Brief view stays in this milestone, as its last slice.** The ask named
-the grid alone, while M15 called the two and the surface one unit. The surface is the cost, and Slice 1
-pays it either way. So Slice 1 shapes `PaneSurface` for a view that fills downwards and scrolls sideways
-too, and not for the grid alone.
+**For Oleg to decide:** whether servers get pictures without being asked. *Recommended: yes*, under Show Icon
+Previews and the download limit. It costs about 2 MB and one connection for each screenful of photos, and on S3
+a paid request for each file. The other way is a switch of its own, off at first, which few would find.
 
-**Slice 1, app pass (2026-12-22).** A pane now asks a `PaneSurface` for everything about its rows, and
-`FileTableView` is the one view that answers (`FileTableView+Surface`). What a key or a press means is
-decoded once, in `PaneSurface+Keys`: a view calls `takesKey` and `takesPress` and keeps what they leave.
-`FileTableViewInput` is `PaneSurfaceInput`, 34 methods taking `any PaneSurface`. Nothing changed on
-screen, and the core is untouched.
+### M49 — The filmstrip in Quick View (S)
 
-- **The exit criterion is a test.** `PaneSurfaceRuleTests` reads the sources. Six pane files may name
-  `tableView`: `+Table`, `+TableDragDrop`, `+Columns`, `+SizeBarColumn`, `+TreeGuides` and `+Density`.
-  `PanelViewController.swift` may on two lines, where the table is made and where it is handed out as
-  `surface`. No other file in the app names `FileTableView` or a pane's `tableView`. It is a test because
-  a pane drawn as a grid keeps its table off screen, so a line left talking to it would compile, run and
-  do nothing anybody sees.
-- **A row is a position and not a place.** `visibleRows` is a range and `rect(ofRow:)` a rectangle, and
-  nothing says that rows run downwards, so a grid and Brief view both fit. How far Page Up goes is the
-  view's answer (`pageStep`).
-- **Two reports are new in the contract**: the cursor moved, and a double-click. They were the table's
-  delegate method and its action. `NSTableView` reports a move the pane made as well as the user's own,
-  and `PaneSurface.placeCursor` says that a view which does not has to.
-- **The drop highlight is not in the contract**, though the proposal named it. The view a drop arrives
-  through draws its own, from `dropPlan`'s row, and nothing else asks for it. What a drop does is now
-  `performDrop`, and what a dragged row carries `dragWriter(forRow:)`, both without a table.
-- **Kept:** the names `syncCursorToTable`, `reconcileCursorFromTable` and `focusTable`, at about 130
-  places, to leave the change readable; and `dropPlan`'s `NSTableView.DropOperation`, which the drop
-  tests pass.
-- **`PaneKeysTests` was written first and passed on the old code**, 33 keys by the calls each makes. The
-  same keys then run on `PlainSurface`, a view that is no table. The existing tests changed by renames.
-- **Negative controls:** seven faults in one build. Six failed the test meant for them. The seventh, a
-  double-click arming the Force Click, passed, and nothing had covered it before this slice either.
-  `PanePressTests` now does, and fails with it.
-- **Found, and fixed here:** two links from this plan to its own M47 heading, committed with the plan,
-  failed the core suite (NOTES.md ▸ Fixtures and shared state). They are plain `§M47` now.
-- **Checks:** SwiftFormat and SwiftLint clean; core 6899 tests in 727 suites; app 3139 tests in 496
-  suites, without the live suites, since no remote code changed.
-- **Run live**, in `build/live-copy`: the arrows, Home, End and Page Down, Space with a folder's size
-  landing in its row, typing to filter and Escape, Tab, a double-click, Backspace, F2, the tree's ← and →
-  with its guide, the size bars, Quick View following the cursor, and F5 on two marked files.
-- **Not run live:** a drag out and a drop, ⌘-click and ⇧-click, Force Click, the context menu, the tag and
-  Open With menus, a click on a tree's triangle, the ⌘-hold name and the ⌥ tap, and a full-size Quick
-  View's arrows. Tests cover the clicks, Force Click, `dropPlan` and the ⌘-hold name.
-- **Next:** Slice 2, sort in the View menu, which needs nothing from this one.
+**Asked 2026-12-23 (Oleg):** M39's cut, the last item under *Still open*. A full-size Quick View covers the file
+list, so nothing shows what comes before and after the file on screen, or how to get to one ten files away
+except by ten steps.
 
-**Slice 2, core and app (2026-12-22).** View ▸ Sort By holds Name, Extension, Size, Date Modified,
-Ascending and Descending, as six commands (`SortCommand`), so ⌘K, Settings ▸ Shortcuts and AppleScript
-have them too. A header's click and a command are one path, `sortRows(by:)` in
-`PanelViewController+Sort`. The strings are in all 14 languages.
+**What there is today.**
 
-- **Decided on the way, and cheap to reverse:**
-  - *Picking the key a list is already in turns it around*, as a second click on its header does.
-    Ascending and Descending say which way and never turn, so a script that needs one order runs a key
-    and then a direction.
-  - *No default shortcuts.* Total Commander's ⌃F3 to ⌃F6 are macOS's own keys for moving the focus.
-  - *An item has its column's name*, so over Recents the date item reads Last Opened. Extension has no
-    column, so while it rules no header shows an arrow, and the menu's tick is the only sign.
-- **Probed, and fixed here: the core's extension order was wrong in three ways**, which nothing on
-  screen had reached before. `a.JPG` came after `c.jpg`, folders were ordered by whatever followed a dot
-  (`2024.03.01` before `2024.02.10`), and 100 000 files took 1.31 s against 0.59 s by name. `ExtensionOrder`
-  groups by extension without its case and sorts each group by name, in 0.60 s. A folder has no extension,
-  dot or not, and a package has. In the home folder 483 of 3 463 subfolders have a dot in their name.
-- **An order asked for is not yet the order on screen**, since a sort runs off the main thread. Sort by
-  Size and then Sort in Descending Order from one script turned around the order before both. So a tab
-  keeps what it was asked for (`requestedSort`), and the next pick, a re-list, a folder opened at once and
-  a new tab all start from `currentSort` (NOTES.md ▸ Reloading and the row model).
-- **A pick made during a rename is kept.** A sort must not land under an open name field, which would drop
-  what was typed. The header's click checked for one and then forgot the pick. It now runs when the field
-  closes.
-- **Negative controls:** ten faults in the core and fifteen in the app, each in one build. All failed
-  the test meant for them but one: a header that never sorts downwards passed, because the test only
-  clicked it on the way up. It clicks both ways now.
-- **Checks:** SwiftFormat and SwiftLint clean; core 6911 tests in 729 suites; app 3153 tests in 498
-  suites, without the live suites, since no remote code changed.
-- **Run live**, in `build/live-copy`: Extension, Size, Date Modified and Descending from the menu, with
-  the arrow; Sort by Date from ⌘K; a header's click and then the same key from the menu; two commands in
-  one script, and a new tab in the same one; and a relaunch, which brought back a tab by extension and
-  one by size, both descending.
-- **Not run live:** Sort by Name, and the other five from ⌘K, which take the same path; the ticks and
-  Recents' title, which tests cover on the menu's own items; a pick during a rename, which a test covers;
-  a key given in Settings; the menu in another language; and a
-  folder of 100 000 files in the app.
-- **Next:** Slice 3, geometry and pictures.
+- **← / → and the swipe step the pane's cursor**, one displayed row at a time, and the preview follows it
+  (`panelCursorDidChange`). The header says "3 of 40".
+- **A jump exists, and is broken in two of the four views.** The slideshow moves the cursor straight to a row,
+  `moveCursor(toDisplayedRow:)`, which still names the table. In a grid or Brief view pane nothing moves, so the
+  slideshow stays on one picture there (found 2026-12-23, shown by a throwaway test). A click on the strip needs
+  the same jump, so the fix comes first, with `PaneSurfaceRuleTests` widened to the file it missed.
+- **The two full sizes are views laid over the window**, pinned to the panes or to the whole window, so one
+  can end higher and leave a band under it.
+- **The tiles' pictures are shared.** `RowIconLoader` and its 128 MB serve the whole app by file and size, so
+  a strip of 64 pt tiles and a grid of them load each picture once.
+- **One line of tiles needs no new geometry**: `BriefGeometry` in a view one row tall is a strip.
 
-**Slice 3, core and app (2026-12-22).** `GridGeometry` (core) turns a width and a tile into columns, a
-row into its rectangle, a rectangle or a point into rows, and an arrow into the next cursor. `RowIcon` is
-told the side of the square a picture is for, and from 64 pt every file is asked for one. `RowIconCache`
-(app) holds the loader's images to 128 MB. The grid is not on screen yet, so the list is all that shows.
+**Probed 2026-12-23** (P0, nothing shipped): one line of 100 000 items in an `NSCollectionView`, at 72, 96 and
+128 pt. The first layout took 1 to 6 ms and a jump to the far end 0.4 to 0.7 ms, with at most 38 views made. At
+the far end, 13 million points along, it drew exactly what it drew at the start. The window was never on
+screen and the items were plain labels, so a held arrow over real tiles is still to be measured.
 
-- **The exit criterion, measured and pinned.** The shipped loader walked 4 000 different JPEGs at 256 pt
-  on a 2× screen, 12 at a time: the process peaked at 146 MB, with the last 191 pictures (127 MB) kept.
-  At 128 pt it was 146 MB and 762. `RowIconCacheTests` holds the same walk with made-up pictures.
-- **Decided on the way, and cheap to reverse:**
-  - *Every file is asked from 64 pt, not only text and sound.* Quick Look draws a README, which has no
-    type, a Word document's first page and a font too, and says no in a millisecond or two. Below 64 pt a
-    page is grey lines (looked at from 16 to 96 pt).
-  - *`.ts` stays in*, against the plan. A real recording gets a picture and has one in the list today. P0
-    had only met TypeScript, which costs 5 ms to be told no.
-  - *A text file macOS has no picture for is asked again as plain text*, once its first 8 KB read as text:
-    TypeScript, `.css`, `.yml`, `.toml`, `.ini`, Go, Rust, Kotlin. Without it half of a source folder
-    would be pages and half icons.
-  - *HTML, XML and web archives over 2 MB keep their type icon.* Quick Look loads the whole file: 1.9 s
-    for 4 MB, 11.7 s for 16 MB, 36 s and 7 GB of memory for 305 MB.
-  - *A picture smaller than asked is drawn a pixel to a point.* One that is not an image and would not
-    fill half the square, a song's small cover above all, keeps its type icon.
-  - *↓ over a last line too short to have a tile below goes to its last tile*, and ← and → run on from
-    one line to the next.
-- **Found, and fixed here:** the list drew a 16-pixel image at 8 points on a Retina screen.
-- **`NSCache` stayed.** Its limit is documented as not strict, and over 4 000 pictures it never went past
-  it and dropped the least recently used first (NOTES.md ▸ Previews: Quick Look, PDF and images).
-- **A page's picture asks the network for nothing**: HTML, XHTML, SVG, Markdown and a web archive naming
-  images on a local server made no request to it.
-- **Negative controls:** eighteen faults in the core and five in the app, over two builds each. All failed
-  a test meant for them, but the budget test failed only on its precondition, since it priced the pictures
-  with the cache's own arithmetic. It counts the bytes itself now, and fails on the budget.
-- **Known limits:** a sound without a cover is Quick Look's grey note, and so is a FLAC with one, which
-  macOS does not read. A long Word document is slow, 3.7 s for a 93 KB one that unpacks to 3 MB. ↓ and
-  then ↑ over a short last line does not come back to the column it left.
-- **Checks:** SwiftFormat and SwiftLint clean; core 6933 tests in 730 suites; app 3160 tests in 499
-  suites, without the live suites, since no remote code changed.
-- **Run live**, in `build/live-copy`: the list over small and large images, films, a `.ts` recording beside
-  a TypeScript file, text and sound; and 4 000 photographs scrolled to the end.
-- **Not run live:** anything at a tile's size, which nothing on screen asks for until Slice 4; the loader's
-  tests and the walk above cover it. View ▸ Show Icon Previews off, and an evicted cloud file, which tests
-  cover.
-- **Next:** Slice 4, the grid on screen.
+**Proposed:**
 
-**Slice 4, core and app (2026-12-22).** View ▸ Grid View turns a tab into tiles and back. `GridPaneView`, an
-`NSCollectionView` over the list's own row numbers, is the second view to answer `PaneSurface`, and
-`FileTileView` is a tile. The core gained one function, `GridGeometry.offset(keeping:…)`, and the command. The
-title and its search words are in all 14 languages.
+- **The strip is a mirror and not a second pane.** *Still open* called this a second list with the same
+  cursor. It has no cursor: it draws the pane's listing, marks the file the pane's cursor is on, and a click
+  moves that cursor. It never takes the keyboard, and it has no marks to set, no menus, no drags and no F2.
+- **It shows what ← / → stop on**: every row but `..`, folders too, in the pane's order and filter. Showing
+  pictures alone would make → skip to a file that is not the next tile.
+- **The file on screen stays in the middle**, except near the ends. Scrolling over the strip moves the strip
+  alone, and the next step brings it back.
+- **It has a band of its own at the foot**, in full window and in full screen, and the preview ends above it.
+  Laid over the preview it would cover a film's controls and its subtitles. At pane size there is none, since
+  the file list is beside the preview, and a slideshow hides it while it runs.
+- **View ▸ Show Filmstrip**, one switch for the app, remembered, off at first, with no key of its own. ⌘K,
+  Settings ▸ Shortcuts and AppleScript have it as they have the rest.
+- **Out of scope:** another tile size, a strip of a film's frames, and more than one line.
+- **Slices:**
+  1. **The strip in full window** (core for where it scrolls to, then app). *Exit:* ← / →, the swipe, a click
+     and a mark each show in the strip, a file added to or renamed in the folder does too, and a held arrow
+     through 100 000 files is no slower than without it.
+  2. **Full screen, the slideshow and the languages** (app). *Exit:* both sizes in the light and the dark
+     appearance, a film with subtitles above the strip, and a slideshow that hides it and brings it back.
 
-- **The exit criterion, run live**, in `build/live-copy`: F3, F5, F6 and F8 on two and three marked tiles, in
-  a folder of 40 Nikon RAW files and in one of 100 000 empty files, with the copies, moves and deletes checked
-  on disk and both deletes undone. The cursor and the marks were moved by keys. The four F-keys were pressed
-  as the function bar's buttons or as commands, since a background app is sent no F-key.
-- **The keys, the marks and the commands are the pane's.** The grid adds the arrows. Beside the two commands
-  and what swaps the views, one file asks whether the pane is a grid: the size bars, which a grid does not
-  draw. `PaneSurfaceRuleTests` holds the grid to the rule it holds the table to.
-- **Decided on the way, and cheap to reverse:**
-  - *The cursor is the view's own and not the collection view's selection*, which a click on empty space
-    clears and a reload drops.
-  - *One tile size for now*, a picture of 128 pt in a tile of 144 × 180. Slice 6 adds the steps.
-  - *The badges sit at the end of the name's first line*, in a row's order. A file without any has the tile's
-    whole width for its name.
-  - *A click scrolls nothing*, so the tile stays under the pointer.
-  - *A new number of columns keeps the cursor's line where it was on screen*, or the first line there when the
-    cursor is out of view. Left to itself the view showed other files, a thousand lines away in a large
-    folder.
-  - *A picture that fills its corners gets a hairline in the light appearance* (`PictureEdge`). Without it a
-    text file was its first lines loose on a white pane, and an empty one was nothing but a name. A logo with
-    a shape of its own gets none, and neither does a row.
-- **Found on the way, and fixed here:**
-  - A scroll right after a reload stopped at the last folder's height.
-  - F2 on a tile left a rename open that no field could end, which would have held back every refresh of the
-    pane. It does nothing until Slice 5.
-  - A tab not listed yet, on the folder already on screen but in the other shape, showed the rows that view
-    had last drawn.
-  - An icon standing in for a picture was drawn at 32 pt in a square of 128.
-- **Negative controls:** twenty-five faults in the app and three in the core. All but two failed a test meant
-  for them. One was the unlisted tab above, which has its own test now. The other showed that a line was not
-  needed: AppKit ends an open rename, keeping the name typed, when the list leaves the window. The line is
-  gone, and the test types a name.
-- **Measured** with 100 000 files in the Debug build: the main thread's longest stall over Home, End, Page Up
-  and two marks was 168 ms in the grid and 146 ms in the list.
-- **Known limits:** a tile does not show an SMB share's comment, which a row does.
-- **Found, and left alone:**
-  - A tab that was restored and never opened is saved again without its cursor and marks, in any shape.
-  - `HoverExpansionTests` fails when its suite is run alone and passes in the full run, on the commit before
-    this slice too. The cause was not looked for.
-- **Checks:** SwiftFormat and SwiftLint clean; core 6936 tests in 730 suites; app 3199 tests in 504 suites,
-  without the live suites, since no remote code changed. The app run before that one failed five of Slice 3's
-  tests, four of them on a cache of their own that had lost its entries. Nothing in this slice touches that
-  cache. The test process had been sent a memory-pressure warning during that run, and none came during the
-  green one. That is the likely cause, not a proven one (NOTES.md ▸ Testing).
-- **Run live** as well: the tabs, their marks and the cursor back after a relaunch, Return into a folder and ⌫
-  out, typing to filter and Backspace, hidden files, Quick View beside the grid, a click, a double-click, the
-  tree and the grid turning each other off from the menu, and the light and the dark appearance.
-- **Not run live:** ⌘-click and ⇧-click, ⌘A, Escape, a window resized with the cursor deep in a folder, the
-  hover over a cut name, the badges' tooltips, tag dots and the cloud badge on real files, a server, an
-  archive and Photos as a grid, VoiceOver, and the menu in another language. Tests cover the clicks, ⌘A,
-  Escape, the resize and the hover.
-- **Next:** Slice 5, the rest of the contract.
+**Decided here, and cheap to reverse:** 64 pt tiles, the grid's smallest; off at first; no default key.
 
-**Slice 5, core and app (2026-12-23).** What the mouse and F2 do on a row they do on a tile. The grid reads its
-own presses (`GridPaneView+Presses`), since a collection view has no tracking loop to do it, and turns one into
-a click, a drag, a Force Click or a rectangle. What a drag carries, what a drop would do and how a rename ends
-stay the pane's. The core gained `Panel.markSweep(over:base:flipping:)`.
-
-- **The exit criterion, run live.** Oleg ran Force Click and drags to and from a mounted SMB share on
-  macOS 27.2. The rest ran in a clone of the CI VM (macOS 26.6.2): F2 with a name
-  long enough to grow the field and a scroll away and back in the middle of it; tiles dragged to the other pane,
-  onto a folder's icon in the list and, four marked ones, to Finder; a drop with ⌥ held; a row dropped on a
-  folder's tile and a file from Finder on the pane; the rectangle plain, with ⌘, past the bottom edge, given up
-  with Escape and undone; the context menu from a right-click and a ctrl-click; and ⌃T on a tile scrolled out
-  of view. Files were checked on disk.
-- **Found live, and fixed here: a drop on a picture was lost.** `NSImageView` signs up for drags by itself, and
-  AppKit gives a drag to the deepest view that did. **The list had it too**: a file dropped on a folder row's
-  icon went nowhere, where one on its name went in, and a folder dragged into the sidebar lost its place over
-  an icon. `leaveDropsToTheViewBelow()` is called on all of them now. Every test had passed, because a test
-  calls the grid's drag methods itself.
-- **Decided on the way, and cheap to reverse:**
-  - *The name's field is the grid's own, over the tile, and not the tile's.* A tile scrolled away takes its
-    field along and gives the file half a name, where the list keeps the row. It is one row for a short name,
-    which Oleg asked for after trying it with two, and grows as far as a long one needs, over the tiles below.
-  - *A drag starts after 4 points*, and carries the tile's picture without the cursor's fill. A marked set is
-    the grabbed tile's picture with AppKit's count on it, as in the list.
-  - *A Force Click is answered when the button comes up*, as in the list.
-  - *A rectangle adds to the marks there were*, as a ⇧-click does, and with ⌘ flips what it covers. The cursor
-    stays, `..` is left out, and it is one step to undo.
-  - *A drop lights the folder's tile, or a border around the pane.* Within 28 pt of the top or bottom edge the
-    grid scrolls, up to 1 200 pt a second.
-  - *⌃T, Open With and Share open at the cursor's row and bring it into view first*, in the list as well.
-- **Negative controls:** thirty faults in the app and two in the core. Twenty-one of the app's failed a test at
-  once. Four showed a test that was too weak, which are fixed. Five showed code nothing needed, all in the
-  name's field, and it is gone.
-- **Checks:** SwiftFormat and SwiftLint clean; core 6940 tests in 731 suites; app 3267 tests in 509 suites,
-  without the live suites, since no remote code changed.
-- **Not run live:** the VM's part of the list above on macOS 27.2, Quick Look's zoom as it moves (the panel
-  opened, and a test holds the frame it is given), Open With and Share at a tile, a drag from a tile of a file
-  inside an archive or on a server Dirnex itself is connected to, and the tooltips and VoiceOver on an open
-  name.
-- **Next:** Slice 6, the tile's size.
-
-**Slice 6, core and app (2026-12-23).** A tile comes in five sizes, with pictures of 64, 96, 128, 192 and
-256 pt, app-wide and saved. ⌘+, ⌘− and ⌘0 step through them, and so does Settings ▸ Panels ▸ Thumbnail size.
-`GridTileSize` (core) holds the steps, `TileZoom` (app) is what the keys act on, and `GridMetrics` works a
-tile out from its size. The new texts are in all 14 languages.
-
-- **Probed first:**
-  - *A name needs more room than a small picture gives.* Of the 4 117 pictures, films and PDFs on this Mac, 7%
-    fit on one line at 64 pt, 31% at 96, 51% at 104 and 61% at 128. A camera's names need 98 pt. So a name
-    gets at least 104 pt, and the tiles of 64 and 96 pt are both 120 pt wide.
-  - *Every size takes Quick Look about as long*: six at a time on a 2× screen, 0.3–0.4 s for 40 JPEGs, 0.3–0.6 s
-    for 40 Swift files and 0.5–0.7 s for 30 RAW files, at 64 pt as at 256. So each step would have shown
-    type icons for that long. The picture already loaded at another size stands in instead.
-- **Decided on the way, and cheap to reverse:**
-  - *The keys are the preview's while one is up*, one that cannot zoom too, and nobody's while Quick Look's own
-    panel is up. Otherwise they are the grid's if it has the keyboard, a name open for typing included.
-  - *The commands are the ones Quick View had*, ids and all, since shortcuts and translations hang on those.
-    Their menu items left Quick View's indented group for one of their own below it.
-  - *The cursor's line keeps its place on screen*, and a tile that was wholly in view still is when it has
-    grown. A rename in progress goes on, and a marking rectangle ends.
-  - *The largest picture loaded stands in*, for a tile only and never for a row, and only with enough pixels.
-  - *Settings says "Thumbnail size"*, since nothing on screen says "tile", in a menu and not in segments:
-    five names are too wide for those in most languages.
-- **Found, and fixed here:**
-  - *`HoverExpansionTests` failed by the order the tests ran in*, which Slice 4 had left alone and which now
-    turned a full run red. A table asked what is under a point answers itself while no event is in progress.
-    The suite moves the pointer first now (NOTES.md ▸ Windows, sheets and key events in a test).
-  - *A test's own preferences resized other suites' grids*, since a pane observed the change from any object
-    (NOTES.md ▸ Fixtures and shared state).
-- **Negative controls:** eleven faults in the core and twenty-two in the app. Three of the app's passed at
-  first, each showing a weak test: tiles filled before the pane had moved, seen only deep in a folder; the open
-  name's height over its tile; and the keys while another view has the keyboard. All fail now. One in the core
-  made a test loop forever, which it cannot do any more. With another size as the default, only the two tests
-  that state the default fail, so no test depends on the size a developer uses.
-- **Known limits:** a badge takes its room from the name's first line, so in the two smallest sizes a camera's
-  name beside one wraps before its extension ends. ⌘+ over a list does nothing.
-- **Checks:** SwiftFormat and SwiftLint clean; core 6951 tests in 733 suites; app 3287 tests in 512
-  suites, without the live suites, since no remote code changed.
-- **Run live**, in `build/live-copy` over generated pictures and text files: all five sizes in both panes, both
-  ends of the steps, reset, the preview zooming while the tiles stay, the menu item, the Settings menu, a
-  relaunch, the light and the dark appearance, and Settings in German.
-- **Not run live:** the three keys pressed by a hand, since a background app is sent no such chord; the
-  stand-in during a step, too short for a screenshot; a size changed during a rename or a rectangle; and a
-  folder of RAW files at 256 pt. Tests cover the keys' target, the stand-in, the rename and the rectangle.
-- **Next:** Slice 7, Photos, which opens with its probe: whether a thumbnail comes with the network refused.
-
-**Slice 7, core and app (2026-12-23).** A photo in the Photos library is drawn with the library's own picture of
-it, in a row and in a tile. `RowIcon.photo` (core) says which files, `PhotosBackend.assetIdentifier(at:)` which
-asset a row is, and `PhotoKitLibrary+Pictures` asks PhotoKit with the network refused. `RowIconLoader` keeps and
-hands them out as it does Quick Look's.
-
-- **Probed first**, over the 25 photos in the library, 2 of them edited (NOTES.md ▸ iCloud Photos):
-  - *A picture comes with the network refused, in about 2 ms at every size of tile*, where Quick Look takes 21 ms
-    for a JPEG.
-  - *PhotoKit gives no fewer than 64 pixels*, twice what a row asks for, so `RowIcon.pictureSize` fits a picture
-    that came larger than asked.
-  - *It comes for an original that is only in iCloud too, and leaves it there.* Probed that evening on a video
-    Oleg had just taken on an iPhone: a full-size picture at every size of tile, and ten seconds later the
-    original was still refused without the network. No still photo could be caught in that state, because Photos
-    fetches a new photo's original by itself within a minute (NOTES.md).
-- **Decided on the way, and cheap to reverse:**
-  - *An edited photo is drawn as it was taken.* The row is the original, which is what F3 shows and F5 copies.
-    The edited picture stands in if the library has only that one here.
-  - *A row's asset is read from the last listing and not from the library as it is now.* Otherwise every change
-    to the library would cost the folder's names again for each picture, and iCloud bringing in new photos is
-    one change after another. The pane lists again by itself after a change.
-  - *A photo with no picture is asked for again once the library has changed*, since a photo that is syncing can
-    be listed before its picture is here. Any other file's miss is kept for the session.
-  - *A Live Photo's movie has the photo's picture.* A folder and an album keep the plain folder.
-  - *The app has one Photos backend and not one a window*, so that the loader finds the listing a row came from.
-- **Negative controls:** six faults in the core over two builds and eight in the app over three. One in the app
-  passed at first: a photo with no picture asked for again at every drawing. The test had counted the questions
-  before any had been asked. It counts loads as they start now, and fails.
-- **Checks:** SwiftFormat and SwiftLint clean; core 6959 tests in 734 suites; app 3295 tests in 513 suites,
-  without the live suites, since no server code changed. One test was made stricter after that app run, and its
-  suite passed again on its own.
-- **Run live**, in `build/live-copy` started from Terminal for its grant, with a probe that reported counts and
-  not pictures: two tabs restored on the library, then the largest month and an album, each as a grid beside a
-  list. All 8 originals and all 4 had their pictures, at the row's size and, for the month, at all five sizes of
-  tile. None was asked of Quick Look. A reported library change loaded none of them again.
-- **Seen by Oleg** the same evening in `build/debug-dd`, on photos and a video taken on an iPhone with the folder
-  open as a grid: each new tile came with its type icon and got its picture by itself about 5 seconds later.
-- **Not run live:** a still photo whose original is only in iCloud, a month with more photos than fit on screen,
-  the hairline in the light appearance, an edited photo looked at beside its edit, and a photo among a search's
-  results.
-- **Next:** Slice 8, Brief view.
-
-**Slice 8, core and app (2026-12-23).** View ▸ Brief View turns a tab into names in columns, filled downwards and
-scrolled sideways, and back. `BriefGeometry` (core) is `GridGeometry` turned on its side, both behind
-`PaneGeometry`. `GridPaneView` draws both shapes, so the keys, the mouse, drag and drop, F2, marks and badges are
-the grid's code: its `brief` holds the measures (`BriefMetrics`), or nothing for tiles.
-
-- **Probed first**, with scratch programs on macOS 27.2 (NOTES.md ▸ Collection views):
-  - *The view grows sideways only under a flow layout that scrolls sideways*, so `GridPaneLayout` is one, for that
-    alone. 100 000 names in columns: 6.4 ms for the first layout, 2.9 for a reload, 2.2 to jump to the end.
-  - *The longest of 100 000 names* costs 1 117 ms to find by drawing and 7 ms by the font's own advances
-    (`FileNameRuler`).
-  - *Longest names on this Mac*: the median folder of code has 187 pt and of the home folder 218, and a tenth of
-    those have over 318 and 411. So a column needs a limit.
-- **Decided on the way, and cheap to reverse:**
-  - *One width for every column*, the longest name's in bold plus room for one badge, and never over half the
-    pane, so two columns always fit. It is the folder's and not the filter's, so typing does not move the columns.
-  - *It scrolls by whole columns*, for a key and for a notch of a wheel. A swipe up or down is turned sideways
-    point for point, and can end between two.
-  - *Rows are as high as Settings' Row height says*, icons with them, and ⌘+, ⌘− and ⌘0 do nothing.
-  - *8 pt between columns*, which is where a marking rectangle can begin.
-  - *No shortcut*, as Tree View and Grid View have none. Older builds open such a tab as a list.
-- **Found, and fixed here:**
-  - *The grid lost the cursor's line when the pane got too narrow for its column*, since Slice 4.
-  - *With scroll bars that take room, a long list had no vertical one after Brief view.*
-  - *A pane half a point wider than a whole number had a scroll bar with nothing to scroll.* Only the run in a VM
-    showed it, where the panes are 420.5 pt wide.
-  - *A swipe that began with the fingers at rest scrolled nothing*, which is how most begin. AppKit keeps a swipe
-    whose start it was handed, so each is given to one side at its first movement (`SidewaysScroll`).
-  - *A modified file's name was cut off beside its badge*, with half the pane empty: hence the badge's room.
-  - *A notch of the wheel went into the last tenth of a point* when the view was a little off a column.
-- **Negative controls:** eight faults in the core and about 28 in the app, all caught in the end. Of those that
-  passed at first, two showed a weak or missing test, and the others code that did nothing, which is gone.
-- **Known limits:** beside more than one badge the longest name can still be cut off, and its tooltip has it all.
-  Arabic, Hindi, Thai and joined emoji get wider columns than they need. Finding the longest name should add
-  about 7 ms to a reload of 100 000 files, by the probe and not measured in the app.
-- **Checks:** SwiftFormat and SwiftLint clean; core 6973 tests in 735 suites; app 3344 tests in 517 suites,
-  without the live suites, since no server code changed.
-- **Run live**, by posted events in a clone of the CI VM (macOS 26.6), with scroll bars always shown: arrows, Page
-  Down, Home and End; the wheel; swipes both ways, with the fingers at rest first and with momentum; Space, a
-  filter, F2 with a long name, given up; the marking rectangle; a file dragged to the other pane, onto a folder,
-  and held at the right edge until the pane scrolled; the menu item and its tick, ⌘K, all four shapes in turn, a
-  smaller window, tall rows, the tooltip, a relaunch and German. On this Mac (27.2), a restored window only, in
-  the dark and the light appearance.
-- **Not run live:** a trackpad under a hand; F2 carried through; a drag held at the left edge, or to and from
-  Finder; Quick View over it; VoiceOver; a folder of 100 000 files; and any place but local folders.
-- **Next:** closing M47, whose last slice this is.
+**After M48**, so that the strip has pictures on servers and in archives from its first day. Nothing in it needs
+M48 to work.
 
 ### Still open
 
-Everything through M46 is shipped, and the record of it — the milestone checklists, the dated
+Everything through M47 is shipped, and the record of it — the milestone checklists, the dated
 passes that landed outside a milestone of their own, and the reasoning behind every decision — is in
 **[docs/HISTORY.md](docs/HISTORY.md)**, which also tells how everything else on this list came off
 it (HISTORY.md ▸ the follow-on log). M36–M40 took up the items in the table's *undone* column that
 were left by choice; what is still open, rather than merely imaginable, is the list below. The column
 itself stays as each milestone's record.
 
-- **A thumbnail filmstrip in Quick View** — M39's cut, left here because it is a second file list. The
-  first of its two halves is M47's: once a pane's rows are drawn through `PaneSurface`, a strip of
-  one line is another geometry over the same listing. What it adds of its own is a second list on
-  screen at once with the same cursor, which nothing in M47 needs.
+**Nothing is on the list.** Its last item, a thumbnail filmstrip in Quick View, became M49.
 
 ## 5. Cross-cutting: testing strategy
 
@@ -691,12 +373,16 @@ plan keeps the strategy, which is a rule that outlives any one pass.
 | M32's WebDAV backend is fitted to one server. The NAS and the throwaway `httpd` are both Apache `mod_dav`, so every fixture, every live run and every probe agree with Apache, and a parser can pass all of them while reading Apache's spelling rather than the protocol | The parser matches elements by namespace URI and reads only what RFC 4918 promises, so `lp1:` and `D:` are one case rather than two. The fixtures are captured bytes, and the corpus gets a second implementation family (Nextcloud's sabre/dav, in a container) before the milestone closes. The tell is a branch keyed on a prefix, on the `Server` header or on a slash at the end of an href. A capability only Apache has, such as the offset PUT, stays unused until a second server answers it the same way. **Held (closed 2026-10-24).** Nextcloud 34's sabre/dav ran every probe and the whole live suite: its `d:` prefix, with `oc:` and `nc:` beside it, parsed unchanged, and no branch keys on a prefix, a header or a slash. What differed was behaviour, each now a claim in the endpoint's config or a rule with its fixture: names stored composed, a lock that guards only the file, a strong tag shared by every write in one second, `creationdate` at the epoch, a 404 for a PUT into a missing folder, and `X-OC-Mtime` honoured, which is the one capability Dirnex now uses there and asks of every server, believing only an answer that says so. The offset PUT stays unused |
 | M33 grows the compare window into the text editor M11 refused, one reasonable step at a time: copy a block, then fix one character, then type. And a save can write bytes nobody chose: an encoding, a byte-order mark or line endings the file did not have | M31's row named a Save command appearing *before the decision* as its tell, and M33 is that decision, taken for line operations only. The panes stay `isEditable = false` and an edit is a `LineEdit` on the core model, so the tell is now a keystroke reaching a pane's text storage, or find and replace appearing. Hand edits go to the user's own editor, which the window watches. Against the quiet error: an unedited side must encode back byte-identical over the repository's history, a side that does not opens read-only with the reason named, and a character the encoding cannot hold is refused rather than substituted. **Held (closed 2026-10-26).** The panes are still `isEditable = false`, every edit is a `LineEdit` on `ComparedDocument`, and no find or replace arrived; a hand edit goes to the user's editor, which the window watches. An unedited side came back byte-identical for all 7 449 text versions in this repository's history and all 555 676 text files measured on the development Mac. The two hand-made files that did not come back open read-only, with the reason in the banner. A character the encoding cannot hold is refused with its line, and copied lines take the line ending of the file they land in |
 | M34's merge is wrong in the quiet direction: a region read as changed on one side when both sides changed it drops an edit, and nothing on screen shows what went missing. A stale base does the same | git is the oracle in two styles, `--diff3` for the regions and `--zdiff3` for the trimming, and the properties that need no git (a text merged with itself comes back, a side equal to the base yields the other, every one-sided change survives) run over random texts. No ignore option reaches a merge, the uploaded bytes replace the base after every upload, and Save is refused while a conflict is open. The tell is a merge offered without a real base, such as the server's copy standing in for one, or an ignore option reaching `ThreeWayMerge`. **Held (closed 2026-10-27).** git agreed in both styles on every corpus triple apart from 113 named ties, and the three properties ran over random texts. No ignore option reaches `ThreeWayMerge`. Merge… is offered only with a base that was the server's own bytes: taken when the edit's watch starts on a copy nothing has written, replaced by each upload's sent duplicate, forgotten with a record whose upload outcome is unknown, and never the server's copy standing in. Save is refused while a conflict is open, and no marker is written. The quiet failure the row names turned up once, in the check rather than the merge: over SFTP a same-size write in the minute of the last upload went unseen and was overwritten, and the save now compares the server's bytes with the base. **Held again through M37 (closed 2026-11-09)**, which added four more ways into the window: no ignore option reaches `ThreeWayMerge`, whose options carry only `isMinimal`, and a conflict that whitespace explains is labelled instead. A sync's base is a version both sides were found holding byte for byte, an archive member's is the member as extracted, and git's is git's own |
-| M47: the grid becomes a second pane. A key, a refresh or a drop gets handled in one view and not the other, and the two drift apart, which is what M15 cut the grid to avoid | `PaneSurface` lands first, alone, with nothing new on screen, so the list's own tests are its oracle. The rows keep one index space, and the keys are decoded once. The tell in Slice 1 is a test changed by more than a rename; after it, a branch on the grid in a pane file that is not the grid's |
-| M47: scrolling a grid reads what nobody asked to read: a cloud drive downloaded a tile at a time, a RAW file fetched off a share, a photo's original out of iCloud | `RowIcon` stays the one rule for what may be read, and a tile's size widens only which types get a picture, never where from. Slice 7 starts by proving a thumbnail comes with the network refused. The tell is a new caller of `QLThumbnailGenerator`, or a dataless file whose blocks appear after a scroll |
+| M47: the grid becomes a second pane. A key, a refresh or a drop gets handled in one view and not the other, and the two drift apart, which is what M15 cut the grid to avoid | `PaneSurface` lands first, alone, with nothing new on screen, so the list's own tests are its oracle. The rows keep one index space, and the keys are decoded once. The tell in Slice 1 is a test changed by more than a rename; after it, a branch on the grid in a pane file that is not the grid's. **Held (closed 2026-12-23).** Slice 1 changed the list's tests by renames alone. Outside the grid's own files a pane asks which shape it is in for the size bars, the ticks in the View menu and which view to install, and `PaneSurfaceRuleTests` reads the sources for the rest |
+| M47: scrolling a grid reads what nobody asked to read: a cloud drive downloaded a tile at a time, a RAW file fetched off a share, a photo's original out of iCloud | `RowIcon` stays the one rule for what may be read, and a tile's size widens only which types get a picture, never where from. Slice 7 starts by proving a thumbnail comes with the network refused. The tell is a new caller of `QLThumbnailGenerator`, or a dataless file whose blocks appear after a scroll. **Held (closed 2026-12-23).** The generator has the two callers it had before, the loader and the conflict dialog, `RowIcon` still says where a picture may be read from, and Photos is asked with the network refused. A folder of files not downloaded was not scrolled as a grid in the running app: tests hold that half |
+| M48: pictures spend what is not ours to spend: a slow or paid connection, a server's few logins, or an account that locks after wrong passwords | One request per screenful, sent only when the pane stands still, over a connection that already listed the folder, and none after a refused sign-in. The fetch table's row is automatic, so it can only stand down. The tell is a throwaway server's log: more logins than screens stood on, or a sign-in with no key pressed |
+| M48: bytes nobody saved stay on this Mac, worst of all from an encrypted archive | Pictures are made from memory and never through a temporary file or Quick Look's store. The tell is a new file in the folders for extracted or downloaded files after a scroll, or `QLThumbnailGenerator` given anything but a file of the user's own |
+| M49: the strip grows into a second pane, a mark here and a menu there, which is why M11 and M39 left it out | It holds no state but where it is scrolled to, and its one gesture is a click that moves the pane's cursor. The tell is the strip taking the keyboard, or `PaneSurfaceInput` gaining a second caller |
 
 ## 7. Open questions
 
-**None open.** M47's, whether Brief view belongs in it, was answered the day it was asked, 2026-12-22
-(§M47). Before it, M25's was the last, and it closed on
+**One, M48's:** whether a server's files get pictures without being asked (§M48 ▸ For Oleg to decide,
+recommended yes). M47's, whether Brief view belongs in it, was answered the day it was asked, 2026-12-22
+(HISTORY.md §M47). Before it, M25's was the last, and it closed on
 2026-08-29. Every question this plan asked since M0, and how each one closed, is in
 [docs/HISTORY.md](docs/HISTORY.md) ▸ **The questions the plan asked**.

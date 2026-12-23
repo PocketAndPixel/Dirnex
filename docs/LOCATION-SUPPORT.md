@@ -322,13 +322,15 @@ that rule reads no bytes: a server's files and an archive's members show type ic
 share, cloud files not downloaded, and a photo whose picture is not on this Mac. At a tile's size every other
 file is asked for a picture, text and documents included. Since Slice 5 (2026-12-23) F2, dragging, dropping, Force Click and the menus work on a
 tile as on a row, by the pane's own rules, so where a row cannot be renamed or dropped on, a tile cannot
-either. Marking with a rectangle is the grid's and Brief view's. Exercised live on local folders, and drags to
-and from a mounted SMB share.
+either. Marking with a rectangle is the grid's and Brief view's. Exercised live on local folders, on a folder of
+photos on a server and inside a zip (Oleg, 2026-12-23), and with drags to and from a mounted SMB share. Pictures
+on a server, on a share and in an archive are planned (PLAN.md §M48).
 
 <sup>abl</sup> Since 2026-12-23 (PLAN.md §M47 Slice 8). The same listing as names in columns, filled downwards
 and scrolled sideways, per tab. Its icons are the list's, by the list's rule (<sup>aao</sup>), and its keys,
 gestures and commands the grid's. The columns are fitted to the names in the listing, which every backend gives,
-so nothing about it depends on the location. Exercised live on local folders only.
+so nothing about it depends on the location. Exercised live on local folders, on a server and inside a zip (Oleg,
+2026-12-23).
 
 ## 2. File operations
 
