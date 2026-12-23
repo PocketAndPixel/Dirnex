@@ -28222,6 +28222,24 @@ browsed archive closed the three plain "no" cells in LOCATION-SUPPORT.md's archi
 Progress). What the list still holds is M15's own cut. This summary moved out of the plan on
 2026-11-05. Three passes of 2026-12-22 were added later, at the top.
 
+**2026-12-23 — A window came back from full screen wider than its screen.** Seen while live-checking the
+slideshow's fix in a VM with a 1024 pt screen: on the first launch ever, leaving full screen gave a window 1300 pt
+wide with its right edge out of reach. After a restart it was right, since the size saved was the smaller one.
+
+- **The cause** is AppKit's (docs/NOTES.md ▸ Windows): it shrinks a window too large for the screen as it is
+  shown, and gives back the width that was asked for on the way out of full screen. Dirnex asked for 1300.
+- **The fix** is `NSWindow.shrink(toFit:)`, used by `centerOnScreen` and by `DialogWindowPlacement.center`, so a
+  resizable window with no saved place asks for no more than the screen's usable area. That covers the main
+  window, and the compare (1100) and merge (1320) windows, which open the same way. A window nobody can resize
+  keeps its size.
+- **Negative control:** four of the six tests in `WindowFitsScreenTests` failed before it. The other two hold what
+  must not change, a window that fits and one that cannot be resized.
+- **Checks:** app suite 3 351 tests in 518 suites with the 1 known issue, saved settings unchanged, core 6 973,
+  both linters clean. The live suites did not run, since no server was up.
+- **Run live** in the VM (macOS 26.6.2, 1024 × 768) from empty settings: the main window was 1024 wide before and
+  after full screen, where the build without the fix came back 1300, and the compare window 1024 before and after
+  too. **Not run live:** the merge window, a second display, and macOS 27.
+
 **2026-12-22 — The icon tests pass while the Mac is low on memory.** Five had failed in a full run of the pass
 below, on code that passed before and after it.
 

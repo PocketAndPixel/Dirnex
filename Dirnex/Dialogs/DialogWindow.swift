@@ -95,15 +95,17 @@ enum DialogWindowPlacement {
     /// Dead center of `parent`, or of the screen when there is no window to center on.
     ///
     /// Dead center rather than AppKit's `center()`, which biases above the midpoint — the same
-    /// choice `centerOnScreen` makes, for the same reason. No screen clamping: probed,
-    /// `setFrameOrigin` and `setFrame(_:display:)` both constrain the result onto a screen
-    /// themselves, keeping the title bar reachable, so a hand-rolled clamp would only second-guess
-    /// AppKit on the one case (a display that went away) it already handles.
-    private static func center(_ window: NSWindow, over parent: NSWindow?) {
+    /// choice `centerOnScreen` makes, for the same reason, and with the same care for the size
+    /// (`shrink(toFit:)`). The position is not clamped: probed, `setFrameOrigin` and
+    /// `setFrame(_:display:)` both constrain the result onto a screen themselves, keeping the title
+    /// bar reachable, so a hand-rolled clamp would only second-guess AppKit on the one case (a display
+    /// that went away) it already handles.
+    static func center(_ window: NSWindow, over parent: NSWindow?) {
         guard let parent, parent !== window else {
             window.centerOnScreen()
             return
         }
+        if let screen = parent.screen ?? NSScreen.main { window.shrink(toFit: screen.visibleFrame) }
         let host = parent.frame
         window.setFrameOrigin(NSPoint(
             x: host.midX - window.frame.width / 2,

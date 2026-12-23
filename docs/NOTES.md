@@ -2313,6 +2313,13 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     added is rightmost. `setFrameSize` to zero width on one reflows the row, and its frame then reads
     back at the edge, so the row's reach is the sum of their widths whatever is showing. Measured the
     same day.
+- **A window wider than its screen gets the width it asked for back on the way out of full screen.** Probed
+  2026-12-23 with a bare window on a 1024 × 768 screen (macOS 26.6.2): asked for 1300 × 750, it was shown at
+  1024 × 680, went into full screen, and came back 1300 × 680 with its right edge off the screen. Moving it
+  first changed nothing. Only the width does this: 900 × 1200 came back 900 × 680. Asking for a size that fits
+  did not, and nor did `setFrame(from:)` with a frame saved on a larger screen, which AppKit fits as it reads
+  it. So `centerOnScreen` and `DialogWindowPlacement` shrink a window before it is shown
+  (`NSWindow.shrink(toFit:)`).
 - **In full screen, a `.fullSizeContentView` window is told nothing when its title bar drops over
   the content.** Probed 2026-10-15 with a throwaway app on a 16-inch MacBook Pro: in the space, the
   content view's `safeAreaInsets.top` is 0, `contentLayoutRect` is the whole window, and the title
