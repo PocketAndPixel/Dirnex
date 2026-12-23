@@ -84,14 +84,25 @@ struct GridPaneSurfaceTests {
     func anotherWidth() {
         let fixture = GridFixture(rows: 3000, cursor: 1500)
         let before = fixture.offsetOnScreen(ofRow: 1500)
-        #expect(fixture.grid.geometry.columns == 3)
+        #expect(fixture.grid.geometry.rowsPerLine == 3)
         for (width, columns) in [(320, 2), (780, 5), (468, 3)] as [(CGFloat, Int)] {
             fixture.resize(toWidth: width)
-            #expect(fixture.grid.geometry.columns == columns)
+            #expect(fixture.grid.geometry.rowsPerLine == columns)
             #expect(fixture.offsetOnScreen(ofRow: 1500) == before)
             #expect(fixture.grid.tile(atRow: 1500)?.frame == fixture.grid.rect(ofRow: 1500))
             #expect(fixture.grid.frame.width == width)
         }
+    }
+
+    /// The pane is narrow already when its tiles move, and the cursor's was in the part cut off.
+    @Test("so does one made too narrow for the column the cursor was in")
+    func narrowerThanTheCursor() {
+        let fixture = GridFixture(cursor: 50)
+        let before = fixture.offsetOnScreen(ofRow: 50)
+        #expect(before > 0)
+        fixture.resize(toWidth: 300)
+        #expect(fixture.grid.geometry.rowsPerLine == 1)
+        #expect(fixture.offsetOnScreen(ofRow: 50) == before)
     }
 
     @Test("with the cursor scrolled out of view, the first line on screen is what stays")

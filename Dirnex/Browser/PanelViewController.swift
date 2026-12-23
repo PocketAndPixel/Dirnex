@@ -42,7 +42,7 @@ final class PanelViewController: NSViewController {
     /// `PaneSurfaceRuleTests` holds the list.
     let tableView = FileTableView()
 
-    /// The tiles that draw the grid, made the first time a tab is one.
+    /// The tiles that draw the grid, and Brief view's columns, made the first time a tab is either.
     private(set) lazy var gridView = makeGridView()
 
     /// Whether the grid is what the scroll view holds. Set by `installSurface` and nowhere else after
@@ -229,9 +229,9 @@ final class PanelViewController: NSViewController {
     override func loadView() {
         configureTable()
 
-        isGridInstalled = viewMode == .grid
+        isGridInstalled = viewMode.isGridOfRows
         scrollView.documentView = surface
-        scrollView.hasVerticalScroller = true
+        showScroller()
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
 

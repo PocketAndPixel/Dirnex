@@ -3577,6 +3577,43 @@ layout of our own as the document view of the pane's scroll view.
 - **It gets `mouseDown`, `mouseDragged` and `mouseUp` one by one**, where `NSTableView` runs a loop from the
   press to the release. So a view drawing its own cursor has to remember the press, and drop it when it leaves
   the window with the button down.
+- **It grows sideways only under a flow layout that scrolls sideways.** Probed 2026-12-23 for Brief view. Under a
+  plain `NSCollectionViewLayout` answering a content size 20 000 pt wide the view stayed as wide as its scroll
+  view, and nothing scrolled. Overriding `setFrameSize` or `layout` did not hold. `GridPaneLayout` is an
+  `NSCollectionViewFlowLayout` for its `scrollDirection` alone, and answers every place itself. 100 000 items in
+  columns took 6.4 ms for the first layout and 2.9 ms for a reload.
+- **Giving it another layout scrolls it and changes the scroll view's bars.** AppKit scrolled to a place of its
+  own in the new layout, during the assignment and again in the next layout pass, so an offset set before or
+  between is lost. Set it after `super.layout()`. With a flow layout of the other direction it also set
+  `hasVerticalScroller` and `hasHorizontalScroller`, though not when both were off. It does so at every layout
+  while the view is the document view. So where bars take room, as they do with a mouse attached, bars set for
+  the next view before it was swapped in were set back: a long list came up with no vertical bar. Swap the
+  document view first, then set them.
+- **It rounds its own frame up to whole points, and half a point is enough for a scroll bar.** Seen 2026-12-23: in
+  a pane 420.5 pt wide, content of that width made a view of 421, and a bar appeared under columns that all
+  fitted, 17 pt of the pane with it. Answer a content size from the width rounded down. A test over panes of
+  whole widths cannot show it, and a split view gives halves.
+- **When a resized pane's layout is prepared, the clip view has its new size already.** So "which rows were on
+  screen" asked of `contentView.bounds` leaves out those in the part just cut off. The grid lost the cursor's
+  line that way from its first day, whenever the pane got too narrow for the cursor's column. Take the old
+  layout's own width (or height, sideways).
+- **A wheel or a vertical swipe does nothing over a view that only scrolls sideways.** The view has to turn it in
+  `scrollWheel(with:)`. Overriding that leaves `isCompatibleWithResponsiveScrolling` true.
+  - **AppKit keeps a whole swipe once it is handed its start.** Fingers that rest on the trackpad first send
+    `.mayBegin`, then a `.began` that has not moved. Passed on to `super` because they pointed nowhere, they took
+    the rest of the swipe with them, and nothing scrolled (seen 2026-12-23 with posted events). A swipe whose
+    first event already moved did scroll. Decide once a swipe, at its first movement, and keep the start to hand
+    over (`SidewaysScroll`).
+  - **Such events can be made**, by a `CGEvent` scroll event's `scrollWheelEventScrollPhase` and
+    `scrollWheelEventMomentumPhase` fields (`SidewaysScrollTests`). Handed to a scroll view in a window off
+    screen, a whole swipe of them scrolled nothing (probed the same day), so a test can say whose a swipe is and
+    not what AppKit does with its own. Posted in a running app, they scroll.
+- **The widest of many names is cheap by glyph advances and dear by drawing.** Measured 2026-12-23 over 100 000
+  names: 1 117 ms with `size(withAttributes:)`, 792 ms with `CTLine`, and 7 ms optimized (40–44 ms in Debug)
+  adding up advances from the font. The sum was from 0.8 pt under to 6.6 pt over the drawn width. It is far too
+  wide for scripts that join or stack (Arabic 169 pt for 127, Hindi 154 for 94, Thai 124 for 111) and for joined
+  emoji, too narrow for a plain emoji unless its surrogates are given a width, and twice too wide for Korean in
+  its decomposed form unless the letters are composed first (`FileNameRuler`).
 
 ### Text fields and text views
 

@@ -73,6 +73,7 @@ enum CommandBinding {
         // wherever the responder chain does — like size visualization above.
         "view.treeView": #selector(PanelViewController.toggleTreeView(_:)),
         "view.gridView": #selector(PanelViewController.toggleGridView(_:)),
+        "view.briefView": #selector(PanelViewController.toggleBriefView(_:)),
         "view.sortByName": #selector(PanelViewController.sortByName(_:)),
         "view.sortByExtension": #selector(PanelViewController.sortByExtension(_:)),
         "view.sortBySize": #selector(PanelViewController.sortBySize(_:)),

@@ -39,7 +39,7 @@ Log: [docs/HISTORY.md](docs/HISTORY.md) · What works where:
 | Decision | Choice | Rationale |
 |---|---|---|
 | Language | Swift 6, strict concurrency | Native perf, actors fit the operation engine |
-| File panes | AppKit `NSTableView`, and `NSCollectionView` for the thumbnail grid (§M47), both behind `PaneSurface` | 100k rows, total keyboard control; SwiftUI still weak here |
+| File panes | AppKit `NSTableView`, and `NSCollectionView` for the thumbnail grid and Brief view (§M47), both behind `PaneSurface` | 100k rows, total keyboard control; SwiftUI still weak here |
 | Secondary UI | SwiftUI (settings, palette, dialogs, onboarding) | Velocity where perf doesn't matter |
 | Core logic | `DirnexCore` — local SwiftPM package, zero AppKit imports | Testable headless; UI is a thin client |
 | VFS | Protocol-based virtual filesystem from day one | Archives/SFTP become "just another backend"; retrofitting is painful |
@@ -159,8 +159,8 @@ decided, and rejected — live in **[docs/HISTORY.md](docs/HISTORY.md)**; source
 
 **M47 (The thumbnail grid) is open**, asked and probed 2026-12-22, with Slice 1 (the surface), Slice
 2 (sort in the View menu), Slice 3 (geometry and pictures) and Slice 4 (the grid on screen) landed
-the same day, and Slice 5 (the rest of the contract: drag, drop, F2, menus), Slice 6 (the tile's size) and
-Slice 7 (Photos) on 2026-12-23. Slice 8 (Brief view) is next, and the last. It is §M47 below.
+the same day, and Slice 5 (the rest of the contract: drag, drop, F2, menus), Slice 6 (the tile's size),
+Slice 7 (Photos) and Slice 8 (Brief view), the last, on 2026-12-23. Closing it is next. It is §M47 below.
 M46 (What a film, a song or a photo holds, in Get Info, and editing it), asked 2026-12-15, closed
 2026-12-19, is archived in [docs/HISTORY.md](docs/HISTORY.md), as are M36–M45 and the 2026-11-24 pass
 over what the update to macOS 27.2 broke.
@@ -590,6 +590,52 @@ hands them out as it does Quick Look's.
   the hairline in the light appearance, an edited photo looked at beside its edit, and a photo among a search's
   results.
 - **Next:** Slice 8, Brief view.
+
+**Slice 8, core and app (2026-12-23).** View ▸ Brief View turns a tab into names in columns, filled downwards and
+scrolled sideways, and back. `BriefGeometry` (core) is `GridGeometry` turned on its side, both behind
+`PaneGeometry`. `GridPaneView` draws both shapes, so the keys, the mouse, drag and drop, F2, marks and badges are
+the grid's code: its `brief` holds the measures (`BriefMetrics`), or nothing for tiles.
+
+- **Probed first**, with scratch programs on macOS 27.2 (NOTES.md ▸ Collection views):
+  - *The view grows sideways only under a flow layout that scrolls sideways*, so `GridPaneLayout` is one, for that
+    alone. 100 000 names in columns: 6.4 ms for the first layout, 2.9 for a reload, 2.2 to jump to the end.
+  - *The longest of 100 000 names* costs 1 117 ms to find by drawing and 7 ms by the font's own advances
+    (`FileNameRuler`).
+  - *Longest names on this Mac*: the median folder of code has 187 pt and of the home folder 218, and a tenth of
+    those have over 318 and 411. So a column needs a limit.
+- **Decided on the way, and cheap to reverse:**
+  - *One width for every column*, the longest name's in bold plus room for one badge, and never over half the
+    pane, so two columns always fit. It is the folder's and not the filter's, so typing does not move the columns.
+  - *It scrolls by whole columns*, for a key and for a notch of a wheel. A swipe up or down is turned sideways
+    point for point, and can end between two.
+  - *Rows are as high as Settings' Row height says*, icons with them, and ⌘+, ⌘− and ⌘0 do nothing.
+  - *8 pt between columns*, which is where a marking rectangle can begin.
+  - *No shortcut*, as Tree View and Grid View have none. Older builds open such a tab as a list.
+- **Found, and fixed here:**
+  - *The grid lost the cursor's line when the pane got too narrow for its column*, since Slice 4.
+  - *With scroll bars that take room, a long list had no vertical one after Brief view.*
+  - *A pane half a point wider than a whole number had a scroll bar with nothing to scroll.* Only the run in a VM
+    showed it, where the panes are 420.5 pt wide.
+  - *A swipe that began with the fingers at rest scrolled nothing*, which is how most begin. AppKit keeps a swipe
+    whose start it was handed, so each is given to one side at its first movement (`SidewaysScroll`).
+  - *A modified file's name was cut off beside its badge*, with half the pane empty: hence the badge's room.
+  - *A notch of the wheel went into the last tenth of a point* when the view was a little off a column.
+- **Negative controls:** eight faults in the core and about 28 in the app, all caught in the end. Of those that
+  passed at first, two showed a weak or missing test, and the others code that did nothing, which is gone.
+- **Known limits:** beside more than one badge the longest name can still be cut off, and its tooltip has it all.
+  Arabic, Hindi, Thai and joined emoji get wider columns than they need. Finding the longest name should add
+  about 7 ms to a reload of 100 000 files, by the probe and not measured in the app.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6973 tests in 735 suites; app 3344 tests in 517 suites,
+  without the live suites, since no server code changed.
+- **Run live**, by posted events in a clone of the CI VM (macOS 26.6), with scroll bars always shown: arrows, Page
+  Down, Home and End; the wheel; swipes both ways, with the fingers at rest first and with momentum; Space, a
+  filter, F2 with a long name, given up; the marking rectangle; a file dragged to the other pane, onto a folder,
+  and held at the right edge until the pane scrolled; the menu item and its tick, ⌘K, all four shapes in turn, a
+  smaller window, tall rows, the tooltip, a relaunch and German. On this Mac (27.2), a restored window only, in
+  the dark and the light appearance.
+- **Not run live:** a trackpad under a hand; F2 carried through; a drag held at the left edge, or to and from
+  Finder; Quick View over it; VoiceOver; a folder of 100 000 files; and any place but local folders.
+- **Next:** closing M47, whose last slice this is.
 
 ### Still open
 

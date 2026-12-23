@@ -6,6 +6,8 @@ import DirnexCore
 /// down and put up another.
 @MainActor
 protocol GridPaneDataSource: NSCollectionViewDataSource {
+    /// What Brief view's rows are measured by now, or `nil` for a grid.
+    func briefMetrics() -> BriefMetrics?
     /// Make `tile` say what `row` is.
     func fill(_ tile: FileTileView, forRow row: Int)
     /// The name being typed for `row` and who hears about it, or `nil` for a row nobody is renaming.
@@ -30,16 +32,17 @@ extension GridPaneView: PaneSurface {
     func scrollRowToVisible(_ row: Int) {
         guard row >= 0, row < rowCount else { return }
         layoutSubtreeIfNeeded()
-        scrollToVisible(geometry.frame(ofRow: row).insetBy(dx: 0, dy: -GridMetrics.spacing / 2))
+        scrollToVisible(geometry.area(showing: row, from: visibleRect))
     }
 
-    var pageStep: Int { geometry.pageStep(height: visibleRect.height) }
+    var pageStep: Int { geometry.pageStep(in: visibleRect.size) }
 
     /// The cursor goes too, as it does with the list's selection: every caller places it again. So does
     /// a name being typed, which is given to its file, as when the list is reloaded.
     func reloadRows() {
         closeNameField()
         dropCursor()
+        brief = (dataSource as? any GridPaneDataSource)?.briefMetrics()
         reloadData()
     }
 
@@ -61,13 +64,14 @@ extension GridPaneView: PaneSurface {
         geometry.frame(ofRow: row)
     }
 
-    /// The picture as it is drawn, or the tile for a row with no view.
+    /// The picture as it is drawn, or the whole row for one with no view and in Brief view, whose icons are
+    /// as small as the list's.
     func previewFrame(ofRow row: Int) -> NSRect {
-        guard let tile = tile(atRow: row) else { return rect(ofRow: row) }
+        guard brief == nil, let tile = tile(atRow: row) else { return rect(ofRow: row) }
         return convert(tile.pictureFrame, from: tile)
     }
 
-    var iconSize: CGFloat { tileSize.side }
+    var iconSize: CGFloat { brief?.density.iconSize ?? tileSize.side }
 
     func iconView(atRow row: Int) -> NSImageView? {
         tile(atRow: row)?.pictureView

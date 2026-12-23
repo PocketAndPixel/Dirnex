@@ -10,12 +10,18 @@ import Foundation
 /// as data loss.
 ///
 /// Saved as its raw value. A build that does not know the one it reads, as those before 2026-12-22 do
-/// not know `grid`, opens the tab as a list.
+/// not know `grid` and those before 2026-12-23 `brief`, opens the tab as a list.
 enum PanelViewMode: String, CaseIterable {
     case list
     case tree
     /// Tiles with a picture of each file (PLAN.md §M47).
     case grid
+    /// Names in columns, filled downwards and scrolled sideways (PLAN.md §M47 Slice 8).
+    case brief
+
+    /// Whether several rows share a line, so that `GridPaneView` draws them and not the table. Such a pane
+    /// has no columns of its own, for a size bar or anything else.
+    var isGridOfRows: Bool { self == .grid || self == .brief }
 }
 
 /// One tab within a file pane: everything needed to restore its exact view when the

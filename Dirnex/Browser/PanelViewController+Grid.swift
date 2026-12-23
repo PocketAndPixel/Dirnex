@@ -1,9 +1,10 @@
 import AppKit
 import DirnexCore
 
-/// The thumbnail grid in a file pane (PLAN.md §M47 Slice 4): which view draws the rows, and what each
-/// tile says. The keys, the marks, the cursor and every command are the pane's own and reach the grid
-/// through `PaneSurface`, as they reach the list.
+/// The thumbnail grid in a file pane (PLAN.md §M47 Slice 4), and Brief view, which the same view draws
+/// (`PanelViewController+Brief`): which view draws the rows, and what each tile says. The keys, the marks,
+/// the cursor and every command are the pane's own and reach the grid through `PaneSurface`, as they reach
+/// the list.
 extension PanelViewController {
     // MARK: - Command (dispatched to the focused pane via the responder chain)
 
@@ -19,6 +20,7 @@ extension PanelViewController {
         grid.dataSource = self
         grid.inputDelegate = self
         grid.tileSize = AppPreferences.shared.tileSize
+        grid.brief = briefMetrics()
         return grid
     }
 
@@ -30,15 +32,29 @@ extension PanelViewController {
     /// A name being edited is kept by that, as when the keyboard goes anywhere else.
     @discardableResult
     func installSurface() -> Bool {
-        let wantsGrid = viewMode == .grid
-        guard wantsGrid != isGridInstalled else { return false }
+        let wantsGrid = viewMode.isGridOfRows
+        let hasNewView = wantsGrid != isGridInstalled
+        let hasOtherShape = wantsGrid && (viewMode == .brief) != (gridView.brief != nil)
+        // A grid and Brief view are one view, which takes its shape when its rows are drawn again.
+        guard hasNewView else { return hasOtherShape }
         let window = view.window
         let hadKeyboard = (window?.firstResponder as? NSView)?.isDescendant(of: surface) == true
         isGridInstalled = wantsGrid
         scrollView.documentView = surface
+        showScroller()
         (view as? PanelContainerView)?.surface = surface
         if hadKeyboard { window?.makeFirstResponder(surface) }
         return true
+    }
+
+    /// Brief view scrolls sideways and everything else down, and neither shows a bar for the other way.
+    ///
+    /// For the view in the scroll view now, so once that is the one to be shown: a collection view sets the
+    /// bars for its own direction at each layout, and these lay it out where they take room. Which is also why
+    /// nothing has to be said here when a grid becomes Brief view.
+    func showScroller() {
+        scrollView.hasVerticalScroller = viewMode != .brief
+        scrollView.hasHorizontalScroller = viewMode == .brief
     }
 }
 
@@ -65,7 +81,8 @@ extension PanelViewController {
     /// for typing in the grid counts, since the grid still has it afterwards.
     var tileZoom: TileZoom? {
         let responder = view.window?.firstResponder as? NSView
-        guard isGridInstalled, responder?.isDescendant(of: surface) == true else { return nil }
+        guard isGridInstalled, gridView.brief == nil,
+              responder?.isDescendant(of: surface) == true else { return nil }
         return TileZoom(preferences: .shared)
     }
 }
@@ -90,6 +107,7 @@ extension PanelViewController: GridPaneDataSource {
     /// (`parentRowCell`).
     func fill(_ tile: FileTileView, forRow row: Int) {
         tile.palette = AppPreferences.shared.palette
+        tile.briefDensity = gridView.brief?.density
         tile.cursor = gridView.cursorLook(forRow: row)
         tile.isDropTarget = gridView.isDropTarget(row)
         guard let index = entryIndex(forRow: row), let entry = panel.displayedEntry(at: index) else {

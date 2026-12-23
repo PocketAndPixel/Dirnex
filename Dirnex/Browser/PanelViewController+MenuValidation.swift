@@ -358,6 +358,9 @@ extension PanelViewController: NSMenuItemValidation {
         case #selector(toggleGridView(_:)):
             menuItem.state = viewMode == .grid ? .on : .off
             return true
+        case #selector(toggleBriefView(_:)):
+            menuItem.state = viewMode == .brief ? .on : .off
+            return true
         case #selector(toggleGitAwareSizes(_:)):
             // The tab's flag again, not `areGitAwareSizesActive` — browsing out of a repository
             // suppresses the filtering, and unchecking the box would blame the user's setting.

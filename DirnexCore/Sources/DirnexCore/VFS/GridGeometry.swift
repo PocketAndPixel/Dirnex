@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where the tiles of a grid go, which of them a rectangle covers, and where an arrow key takes the
-/// cursor (PLAN.md §M47 Slice 3).
+/// cursor (PLAN.md §M47 Slice 3). Brief view's is ``BriefGeometry``.
 ///
 /// One value for all three, so the tile an arrow lands on is always the one drawn there: the view lays
 /// its tiles out from ``frame(ofRow:)`` and hands its keys to ``row(_:from:)``. It holds no list and
@@ -24,18 +24,28 @@ public struct GridGeometry: Sendable, Equatable {
     public let width: CGFloat
     /// The size of one tile, name and padding included.
     public let tile: CGSize
-    /// The least space between two tiles side by side, and the exact space between two lines. Half of
-    /// it is left around the edges.
+    /// The least space between two tiles side by side. Half of it is left around the edges.
     public let spacing: CGFloat
+    /// The exact space between two lines, with half of it left around the edges too.
+    let lineSpacing: CGFloat
     public let columns: Int
 
     /// `width` is the width there is to fill. One narrower than a tile still has a column, drawn from
-    /// the left edge and cut off at the right.
+    /// the left edge and cut off at the right. `spacing` is the space between two tiles and between two
+    /// lines alike.
     public init(rowCount: Int, width: CGFloat, tile: CGSize, spacing: CGFloat) {
+        self.init(
+            rowCount: rowCount, width: width, tile: tile, spacing: spacing, lineSpacing: spacing
+        )
+    }
+
+    /// The two spaces apart, for ``BriefGeometry``, whose rows touch while its columns do not.
+    init(rowCount: Int, width: CGFloat, tile: CGSize, spacing: CGFloat, lineSpacing: CGFloat) {
         self.rowCount = max(rowCount, 0)
         self.width = max(width, 1)
         self.tile = CGSize(width: max(tile.width, 1), height: max(tile.height, 1))
         self.spacing = max(spacing, 0)
+        self.lineSpacing = max(lineSpacing, 0)
         columns = max(Int(self.width / (self.tile.width + self.spacing)), 1)
     }
 
@@ -143,7 +153,7 @@ public struct GridGeometry: Sendable, Equatable {
     /// top keeps the same share of itself cut off.
     public func offset(
         keeping row: Int,
-        from old: GridGeometry,
+        from old: any PaneGeometry,
         scrolledTo offset: CGFloat,
         height: CGFloat
     ) -> CGFloat {
@@ -161,7 +171,7 @@ public struct GridGeometry: Sendable, Equatable {
 
     private var cellWidth: CGFloat { width / CGFloat(columns) }
 
-    private var lineHeight: CGFloat { tile.height + spacing }
+    var lineHeight: CGFloat { tile.height + lineSpacing }
 
     /// Down to a whole point, so that a picture is never drawn between pixels.
     private func leftEdge(ofColumn column: Int) -> CGFloat {
@@ -169,6 +179,24 @@ public struct GridGeometry: Sendable, Equatable {
     }
 
     private func topEdge(ofLine line: Int) -> CGFloat {
-        CGFloat(line) * lineHeight + spacing / 2
+        CGFloat(line) * lineHeight + lineSpacing / 2
+    }
+}
+
+extension GridGeometry: PaneGeometry {
+    public var rowsPerLine: Int { columns }
+
+    public func pageStep(in size: CGSize) -> Int { pageStep(height: size.height) }
+
+    public func area(showing row: Int, from visible: CGRect) -> CGRect {
+        frame(ofRow: row).insetBy(dx: 0, dy: -lineSpacing / 2)
+    }
+
+    public func origin(
+        keeping row: Int, from old: any PaneGeometry, in visible: CGRect
+    ) -> CGPoint {
+        CGPoint(x: 0, y: offset(
+            keeping: row, from: old, scrolledTo: visible.minY, height: visible.height
+        ))
     }
 }

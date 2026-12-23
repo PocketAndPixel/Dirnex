@@ -78,9 +78,10 @@ extension PanelViewController {
     /// however cheap the walk. A tree is *not* excluded (it was, before per-level scoping):
     /// `SizeVisualization(tree:)` groups each row against its own parent directory, so an expanded
     /// folder's children are measured against each other and the shares stay meaningful across
-    /// levels (PLAN.md §M15). A grid *is*: the bars are a column, and it has none (§M47).
+    /// levels (PLAN.md §M15). A grid and Brief view *are*: the bars are a column, and
+    /// neither has one (§M47).
     var canShowSizeBars: Bool {
-        !isResultsListing && viewMode != .grid
+        !isResultsListing && !viewMode.isGridOfRows
     }
 
     // MARK: - .gitignore-aware totals

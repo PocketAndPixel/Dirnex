@@ -67,8 +67,8 @@ extension GridPaneView {
 
     // MARK: - Scrolling under a drag
 
-    /// How near the top or the bottom edge a drag scrolls the grid, and how fast it does at the edge
-    /// itself, in points a second.
+    /// How near an edge a drag scrolls the grid, and how fast it does at the edge itself, in points a
+    /// second. The top and the bottom edge, and in Brief view the left and the right.
     private static let scrollBand: CGFloat = 28
     private static let scrollSpeed: CGFloat = 1200
 
@@ -76,15 +76,21 @@ extension GridPaneView {
     /// faster. By the time and not by the call, since a moving pointer calls far more often.
     func scrollUnderDrag(at point: NSPoint, after elapsed: TimeInterval) {
         guard let clip = enclosingScrollView?.contentView else { return }
-        let above = Self.scrollBand - (point.y - visibleRect.minY)
-        let below = Self.scrollBand - (visibleRect.maxY - point.y)
-        let depth = above > 0 ? -min(above, Self.scrollBand) : max(min(below, Self.scrollBand), 0)
+        let shown = visibleRect
+        let isSideways = brief != nil
+        let before = Self.scrollBand - (isSideways ? point.x - shown.minX : point.y - shown.minY)
+        let after = Self.scrollBand - (isSideways ? shown.maxX - point.x : shown.maxY - point.y)
+        let depth = before > 0 ? -min(before, Self.scrollBand) : max(min(after, Self.scrollBand), 0)
         guard depth != 0 else { return }
         let step = depth / Self.scrollBand * Self.scrollSpeed * CGFloat(min(max(elapsed, 0), 0.1))
-        let limit = max(bounds.height - clip.bounds.height, 0)
-        let offset = min(max(clip.bounds.minY + step, 0), limit)
-        guard offset != clip.bounds.minY else { return }
-        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: offset))
+        var origin = clip.bounds.origin
+        if isSideways {
+            origin.x = min(max(origin.x + step, 0), max(bounds.width - clip.bounds.width, 0))
+        } else {
+            origin.y = min(max(origin.y + step, 0), max(bounds.height - clip.bounds.height, 0))
+        }
+        guard origin != clip.bounds.origin else { return }
+        clip.scroll(to: origin)
         enclosingScrollView?.reflectScrolledClipView(clip)
     }
 }

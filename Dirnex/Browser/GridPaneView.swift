@@ -1,10 +1,10 @@
 import AppKit
 import DirnexCore
 
-/// The view that draws a file pane as a grid of tiles (PLAN.md §M47 Slice 4), over the same row numbers
-/// the list uses, `..` first. What a pane asks of it is `PaneSurface` (`GridPaneView+Surface`), and the
-/// keys and presses it shares with the list are `PaneSurface+Keys`. Its own are the arrows, which move
-/// by a tile and by a line (`GridGeometry`).
+/// The view that draws a file pane as a grid of tiles (PLAN.md §M47 Slice 4), or as Brief view's columns
+/// of names (`GridPaneView+Brief`), over the same row numbers the list uses, `..` first. What a pane asks
+/// of it is `PaneSurface` (`GridPaneView+Surface`), and the keys and presses it shares with the list are
+/// `PaneSurface+Keys`. Its own are the arrows, which move by a tile and by a line (`PaneGeometry`).
 ///
 /// **The cursor is this view's and not the collection view's selection.** The pane has one cursor and
 /// any number of marks, neither of which is what `NSCollectionView` calls selected: a click there clears
@@ -49,6 +49,14 @@ final class GridPaneView: NSCollectionView {
         didSet { if tileSize != oldValue { tileSizeChanged() } }
     }
 
+    /// What Brief view's rows are measured by, or `nil` for a grid (`GridPaneView+Brief`).
+    var brief: BriefMetrics? {
+        didSet { if brief != oldValue { briefChanged(from: oldValue) } }
+    }
+
+    /// Whose a swipe over Brief view is (`GridPaneView+Brief`).
+    var sidewaysScroll = SidewaysScroll()
+
     /// The tile drawn as the cursor, or `-1` for none.
     private(set) var cursorRow = -1
 
@@ -58,7 +66,7 @@ final class GridPaneView: NSCollectionView {
 
     init() {
         super.init(frame: .zero)
-        collectionViewLayout = GridPaneLayout()
+        collectionViewLayout = GridPaneLayout(scrolling: .vertical)
         register(FileTileItem.self, forItemWithIdentifier: FileTileItem.identifier)
         isSelectable = false
         focusRingType = .none
@@ -73,9 +81,10 @@ final class GridPaneView: NSCollectionView {
 
     /// The grid as it is now. Worked out on each asking and not read from the layout, which learns of a
     /// reload or a new width a pass later, when a key may already have asked.
-    var geometry: GridGeometry {
-        GridPaneLayout.geometry(
-            rowCount: rowCount, width: GridPaneLayout.width(for: self), tileSize: tileSize
+    var geometry: any PaneGeometry {
+        briefGeometry ?? GridGeometry(
+            rowCount: rowCount, width: GridPaneLayout.viewport(for: self).width,
+            tile: GridMetrics.tile(tileSize), spacing: GridMetrics.spacing
         )
     }
 
@@ -223,26 +232,43 @@ final class GridPaneView: NSCollectionView {
     // MARK: - Staying in place
 
     /// Where to be scrolled to once the tiles are laid out in their new places.
-    private var offsetAfterLayout: CGFloat?
+    private var originAfterLayout: NSPoint?
 
     /// Another number of columns or another size is about to move every tile: keep the cursor's line
     /// where it is on screen, or the first line there when the cursor is not on it
-    /// (`GridGeometry.offset`).
-    func tilesWillMove(from old: GridGeometry, to new: GridGeometry) {
-        guard let clip = enclosingScrollView?.contentView, old.rowCount == new.rowCount else { return }
-        let onScreen = old.rows(touching: clip.bounds)
-        guard let anchor = onScreen.contains(cursorRow) ? cursorRow : onScreen.first else { return }
-        offsetAfterLayout = new.offset(
-            keeping: anchor, from: old, scrolledTo: clip.bounds.minY, height: clip.bounds.height
-        )
+    /// (`PaneGeometry.origin`).
+    ///
+    /// With other rows as well, only for tiles of another size, which is Brief view getting a file with the
+    /// longest name so far. Its rows are then a few off at most, and where they are is within a column.
+    func tilesWillMove(from old: any PaneGeometry, to new: any PaneGeometry) {
+        guard let clip = enclosingScrollView?.contentView,
+              old.rowCount == new.rowCount || old.tile != new.tile else { return }
+        // The pane has its new size already, and what counts is what it showed before: all of a line, or of
+        // a column in Brief view.
+        var shown = clip.bounds
+        if brief == nil {
+            shown.size.width = max(shown.width, old.contentSize.width)
+        } else {
+            shown.size.height = max(shown.height, old.contentSize.height)
+        }
+        let onScreen = old.rows(touching: shown)
+        guard let anchor = onScreen.contains(cursorRow) ? cursorRow : onScreen.first,
+              anchor < new.rowCount else { return }
+        originAfterLayout = new.origin(keeping: anchor, from: old, in: clip.bounds)
+    }
+
+    /// The other shape begins at its first row. Once it is laid out, because AppKit scrolls to a place of
+    /// its own when it is given another layout.
+    func startFromTheFirstRow() {
+        originAfterLayout = .zero
     }
 
     override func layout() {
         super.layout()
         placeNameField()
-        guard let offset = offsetAfterLayout, let scrollView = enclosingScrollView else { return }
-        offsetAfterLayout = nil
-        scrollView.contentView.scroll(to: NSPoint(x: 0, y: offset))
+        guard let origin = originAfterLayout, let scrollView = enclosingScrollView else { return }
+        originAfterLayout = nil
+        scrollView.contentView.scroll(to: origin)
         scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 

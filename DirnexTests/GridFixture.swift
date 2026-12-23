@@ -30,15 +30,19 @@ final class GridFixture: NSObject, GridPaneDataSource {
     /// What a drop on each row would do, `nil` being the space between tiles.
     var plans: [Int?: PanelViewController.DropPlan] = [:]
     var dropped: [PanelViewController.DropPlan] = []
+    /// What the rows are measured by when this is a Brief view, or `nil` for a grid.
+    var brief: BriefMetrics?
 
     private static var retained: [GridFixture] = []
 
     /// `focused` gives it the keyboard first, so that a click has only the click to report.
-    init(rows: Int = 100, cursor: Int = 0, focused: Bool = false) {
+    init(rows: Int = 100, cursor: Int = 0, focused: Bool = false, brief: BriefMetrics? = nil) {
         self.rows = rows
+        self.brief = brief
         super.init()
         Self.retained.append(self)
-        scrollView.hasVerticalScroller = true
+        scrollView.hasVerticalScroller = brief == nil
+        scrollView.hasHorizontalScroller = brief != nil
         scrollView.scrollerStyle = .overlay
         grid.dataSource = self
         grid.inputDelegate = recorder
@@ -112,8 +116,11 @@ final class GridFixture: NSObject, GridPaneDataSource {
         return item
     }
 
+    func briefMetrics() -> BriefMetrics? { brief }
+
     func fill(_ tile: FileTileView, forRow row: Int) {
         filled.append(row)
+        tile.briefDensity = brief?.density
         tile.content = FileTileContent(name: names[row] ?? "name \(row)")
         tile.cursor = grid.cursorLook(forRow: row)
         tile.isDropTarget = grid.isDropTarget(row)

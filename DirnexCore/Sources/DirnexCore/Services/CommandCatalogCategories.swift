@@ -67,6 +67,12 @@ extension CommandCatalog {
             // No shortcut, for Tree View's reason: a shape is picked now and then, not by gesture.
         ),
         Command(
+            id: "view.briefView",
+            title: "Brief View",
+            category: .view,
+            keywords: ["brief", "columns", "names", "names only", "compact", "short", "multi-column"]
+        ),
+        Command(
             id: "view.toggleTags",
             title: "Show Tags",
             category: .view,

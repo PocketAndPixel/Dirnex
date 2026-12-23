@@ -346,7 +346,7 @@ extension PaneGridTests {
         try press(124, "\u{F703}", in: pane)
         #expect(pane.panel.currentEntry?.name == "file 01.txt")
         try press(125, "\u{F701}", in: pane)
-        #expect(pane.panel.cursor == 1 + pane.gridView.geometry.columns)
+        #expect(pane.panel.cursor == 1 + pane.gridView.geometry.rowsPerLine)
         try press(115, "\u{F729}", in: pane)
         #expect(pane.cursorOnParentRow)
     }

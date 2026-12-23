@@ -19,7 +19,8 @@ struct FileTileContent: Equatable {
 }
 
 /// One tile of the grid: a picture, the name under it on up to two lines, and what a row in the list
-/// shows of its file (PLAN.md §M47 Slice 4).
+/// shows of its file (PLAN.md §M47 Slice 4). In Brief view the same on one line, a row's icon and the name
+/// beside it (``briefDensity``).
 ///
 /// The mark, the file color, the dim and the badges mean what they do in `FileCellView`, and the ink they
 /// add up to is one rule for both (`PanelPalette.restingInk`). The cursor fills the whole tile, as it fills
@@ -50,6 +51,12 @@ final class FileTileView: NSView {
         didSet { if isDropTarget != oldValue { needsDisplay = true } }
     }
 
+    /// How tall a row this is in Brief view, or `nil` for a tile. Set each time it is filled in, since the
+    /// collection view keeps its tiles from one shape to the other.
+    var briefDensity: RowDensity? {
+        didSet { if briefDensity != oldValue { shapeChanged() } }
+    }
+
     var palette = PanelPalette.followSystem {
         didSet { if palette != oldValue { applyStyle() } }
     }
@@ -68,14 +75,10 @@ final class FileTileView: NSView {
         // never enlarges one. A type icon comes at the square's size (`FileIconProvider`).
         pictureView.imageScaling = .scaleProportionallyDown
         pictureView.leaveDropsToTheViewBelow()
-        nameLabel.alignment = .center
-        nameLabel.maximumNumberOfLines = 2
-        nameLabel.cell?.wraps = true
-        nameLabel.lineBreakMode = .byWordWrapping
-        nameLabel.cell?.truncatesLastVisibleLine = true
         for view in [pictureView, nameLabel, tagDots, syncBadge, gitBadge] as [NSView] {
             addSubview(view)
         }
+        shapeChanged()
         contentChanged()
     }
 
@@ -86,34 +89,69 @@ final class FileTileView: NSView {
 
     // MARK: - Layout
 
-    /// The badges sit at the end of the name's first line, in the order a row has them: the tag dots, the
-    /// cloud, Git's letter. The name gives them the room, and has the tile's whole width without them.
+    private func shapeChanged() {
+        let isTile = briefDensity == nil
+        nameLabel.alignment = isTile ? .center : .natural
+        nameLabel.maximumNumberOfLines = isTile ? 2 : 1
+        nameLabel.lineBreakMode = isTile ? .byWordWrapping : .byTruncatingTail
+        nameLabel.cell?.truncatesLastVisibleLine = isTile
+        needsLayout = true
+        needsDisplay = true
+    }
+
     override func layout() {
         super.layout()
+        if let briefDensity {
+            layOutRow(briefDensity)
+        } else {
+            layOutTile()
+        }
+    }
+
+    private func layOutTile() {
         let inner = bounds.insetBy(dx: GridMetrics.padding, dy: GridMetrics.padding)
         let side = GridMetrics.pictureSide(inTileOfHeight: bounds.height)
         pictureView.frame = NSRect(
             x: ((bounds.width - side) / 2).rounded(.down), y: inner.minY, width: side, height: side
         )
-        let nameTop = GridMetrics.nameTop(inTileOfHeight: bounds.height)
+        layOutName(
+            from: inner.minX, to: inner.maxX,
+            top: GridMetrics.nameTop(inTileOfHeight: bounds.height),
+            lines: 2
+        )
+    }
+
+    private func layOutRow(_ density: RowDensity) {
+        let side = density.iconSize
+        pictureView.frame = NSRect(
+            x: BriefMetrics.padding, y: ((bounds.height - side) / 2).rounded(.down),
+            width: side, height: side
+        )
+        layOutName(
+            from: BriefMetrics.nameLeading(density), to: bounds.maxX - BriefMetrics.padding,
+            top: ((bounds.height - BriefMetrics.nameHeight) / 2).rounded(.down), lines: 1
+        )
+    }
+
+    /// The badges sit at the end of the name's first line, in the order a row has them: the tag dots, the
+    /// cloud, Git's letter. The name gives them the room, and has all of it without them.
+    private func layOutName(from leading: CGFloat, to end: CGFloat, top: CGFloat, lines: CGFloat) {
         let lineHeight = GridMetrics.nameHeight / 2
-        var trailing = inner.maxX
+        var trailing = end
         for badge in [gitBadge, syncBadge, tagDots] as [NSView] {
             let size = badge.intrinsicContentSize
             trailing -= size.width
             badge.frame = NSRect(
                 x: trailing,
-                y: nameTop + ((lineHeight - size.height) / 2).rounded(),
+                y: top + ((lineHeight - size.height) / 2).rounded(),
                 width: size.width,
                 height: size.height
             )
         }
-        let gap: CGFloat = trailing < inner.maxX ? 4 : 0
+        let gap: CGFloat = trailing < end ? 4 : 0
         nameLabel.frame = NSRect(
-            x: inner.minX,
-            y: nameTop,
-            width: max(trailing - gap - inner.minX, 0),
-            height: GridMetrics.nameHeight
+            x: leading, y: top,
+            width: max(trailing - gap - leading, 0), height: lines * lineHeight
         )
     }
 
@@ -147,7 +185,8 @@ final class FileTileView: NSView {
     }
 
     private func outline(inset: CGFloat) -> NSBezierPath {
-        let radius = GridMetrics.cornerRadius - inset
+        let corner = briefDensity == nil ? GridMetrics.cornerRadius : BriefMetrics.cornerRadius
+        let radius = corner - inset
         return NSBezierPath(
             roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: radius, yRadius: radius
         )
