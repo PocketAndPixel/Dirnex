@@ -2,13 +2,13 @@ import AppKit
 import DirnexCore
 import Quartz
 
-/// The pane's `FileTableView` input callbacks — every key/gesture the table forwards
+/// The pane's `PaneSurface` input callbacks — every key/gesture the view drawing its rows forwards
 /// (open, go-up, backspace, type-to-filter, mark, invert, Quick Look, edit-path, focus).
 /// Split out of `PanelViewController` proper to keep that file under the length limit; the
 /// two rendering helpers these callbacks lean on (`redrawRow`, `setFilter`) live here too,
 /// since nothing else uses them.
-extension PanelViewController: FileTableViewInput {
-    func fileTableOpenSelection(_ tableView: FileTableView) {
+extension PanelViewController: PaneSurfaceInput {
+    func paneSurfaceOpenSelection(_ surface: any PaneSurface) {
         if cursorOnParentRow {
             goToParent()
         } else {
@@ -17,7 +17,7 @@ extension PanelViewController: FileTableViewInput {
     }
 
     /// Cmd+Return. On `..` it goes up, as Return does: there is nothing to open in another pane.
-    func fileTableOpenSelectionInOtherPane(_ tableView: FileTableView) {
+    func paneSurfaceOpenSelectionInOtherPane(_ surface: any PaneSurface) {
         if cursorOnParentRow {
             goToParent()
         } else {
@@ -25,22 +25,22 @@ extension PanelViewController: FileTableViewInput {
         }
     }
 
-    func fileTableGoToParent(_ tableView: FileTableView) {
+    func paneSurfaceGoToParent(_ surface: any PaneSurface) {
         goToParent()
     }
 
-    func fileTable(_ tableView: FileTableView, menuForRow row: Int) -> NSMenu? {
+    func paneSurface(_ surface: any PaneSurface, menuForRow row: Int) -> NSMenu? {
         contextMenu(forRow: row)
     }
 
     /// Hovering changes nothing but the tree's active indent guide — never the cursor, never the
     /// marks. A pane where the pointer resting somewhere moved the target of F5 would be a
     /// different application.
-    func fileTable(_ tableView: FileTableView, didHoverRow row: Int) {
+    func paneSurface(_ surface: any PaneSurface, didHoverRow row: Int) {
         updateTreeGuides()
     }
 
-    func fileTableBackspace(_ tableView: FileTableView) {
+    func paneSurfaceBackspace(_ surface: any PaneSurface) {
         if panel.model.filter.isEmpty {
             goToParent()
         } else {
@@ -48,7 +48,7 @@ extension PanelViewController: FileTableViewInput {
         }
     }
 
-    func fileTableCancel(_ tableView: FileTableView) {
+    func paneSurfaceCancel(_ surface: any PaneSurface) {
         if !panel.model.filter.isEmpty {
             setFilter("")
         } else if host?.isQuickViewEnabled == true {
@@ -66,20 +66,17 @@ extension PanelViewController: FileTableViewInput {
         }
     }
 
-    func fileTable(_ tableView: FileTableView, didType text: String) {
+    func paneSurface(_ surface: any PaneSurface, didType text: String) {
         setFilter(panel.model.filter + text)
     }
 
-    func fileTableToggleMarkAndAdvance(_ tableView: FileTableView) {
+    func paneSurfaceToggleMarkAndAdvance(_ surface: any PaneSurface) {
         guard !panel.isEmpty else { return }
         // Space on `..` marks nothing (it isn't a real entry) — just step onto the
         // first entry, matching the "advance" half of the gesture.
         if cursorOnParentRow {
-            tableView.selectRowIndexes(
-                IndexSet(integer: parentRowCount),
-                byExtendingSelection: false
-            )
-            tableView.scrollRowToVisible(parentRowCount)
+            surface.placeCursor(onRow: parentRowCount)
+            surface.scrollRowToVisible(parentRowCount)
             return
         }
         // Capture the entry under the cursor before we advance past it: Space on a
@@ -98,22 +95,22 @@ extension PanelViewController: FileTableViewInput {
         }
     }
 
-    func fileTableSwitchPanel(_ tableView: FileTableView) {
+    func paneSurfaceSwitchPanel(_ surface: any PaneSurface) {
         host?.panelRequestsFocusSwitch(self)
     }
 
-    func fileTableMarkAll(_ tableView: FileTableView) {
+    func paneSurfaceMarkAll(_ surface: any PaneSurface) {
         let previousMarks = panel.selection
         panel.selectAll()
         recordMarkChange(since: previousMarks, label: .selectAll)
         redrawAfterSelectionChange()
     }
 
-    func fileTableInvertMarks(_ tableView: FileTableView) {
+    func paneSurfaceInvertMarks(_ surface: any PaneSurface) {
         invertMarks()
     }
 
-    func fileTableToggleQuickLook(_ tableView: FileTableView) {
+    func paneSurfaceToggleQuickLook(_ surface: any PaneSurface) {
         guard let previewPanel = QLPreviewPanel.shared() else { return }
         if QLPreviewPanel.sharedPreviewPanelExists(), previewPanel.isVisible {
             previewPanel.orderOut(nil)
@@ -140,25 +137,25 @@ extension PanelViewController: FileTableViewInput {
         }
     }
 
-    func fileTableMinimumCursorRow(_ tableView: FileTableView) -> Int {
+    func paneSurfaceMinimumCursorRow(_ surface: any PaneSurface) -> Int {
         host?.quickViewMode.isFullSize == true ? parentRowCount : 0
     }
 
-    func fileTable(_ tableView: FileTableView, stepQuickViewCursorBy delta: Int) -> Bool {
+    func paneSurface(_ surface: any PaneSurface, stepQuickViewCursorBy delta: Int) -> Bool {
         guard host?.quickViewMode.isFullSize == true else { return false }
         // Through the window, not `stepCursor` directly: the preview it owns turns the page for the
         // step, so the keys flip like the gesture instead of swapping the file in place.
         // Consumed either way — a ← on the first file is the end of the list, not an arrow key the
-        // table should get a second go at.
+        // surface should get a second go at.
         host?.flipQuickView(steps: delta)
         return true
     }
 
-    func fileTable(_ tableView: FileTableView, scrollQuickView move: QuickViewScroll) -> Bool {
+    func paneSurface(_ surface: any PaneSurface, scrollQuickView move: QuickViewScroll) -> Bool {
         host?.scrollQuickView(move) == true
     }
 
-    func fileTableEditPath(_ tableView: FileTableView) {
+    func paneSurfaceEditPath(_ surface: any PaneSurface) {
         // Editing a virtual results path as text makes no sense — base the field at Home so a
         // typed path navigates out of the results into a real directory. Same rule the bar's own
         // double-click uses, so the two ways in agree (iCloud Drive bases at its real container).
@@ -166,7 +163,28 @@ extension PanelViewController: FileTableViewInput {
         pathBar.beginEditing(base: base)
     }
 
-    func fileTableDidBecomeFirstResponder(_ tableView: FileTableView) {
+    /// The user moved the cursor, by an arrow or a click. The pane placing it itself is reported here
+    /// too and changes nothing: the model is where that cursor came from.
+    func paneSurfaceCursorDidMove(_ surface: any PaneSurface) {
+        guard !isSyncingSelection else { return }
+        guard reconcileCursorFromTable() else { return }
+        updateChrome()
+        refreshQuickLookIfVisible()
+    }
+
+    /// Double-click: go up on the `..` row, otherwise open the clicked entry.
+    func paneSurface(_ surface: any PaneSurface, didDoubleClickRow row: Int) {
+        guard row >= 0 else { return }
+        if isParentRow(row) {
+            goToParent()
+            return
+        }
+        guard let index = entryIndex(forRow: row) else { return }
+        panel.moveCursor(to: index)
+        openCurrentEntry()
+    }
+
+    func paneSurfaceDidBecomeFirstResponder(_ surface: any PaneSurface) {
         host?.panelDidBecomeActive(self)
     }
 }
@@ -179,9 +197,7 @@ extension PanelViewController {
     /// not cross files (docs/NOTES.md ▸ file splitting), and a second copy of two lines is how the
     /// two would drift.
     func redrawRow(_ row: Int) {
-        guard row >= 0, row < tableView.numberOfRows else { return }
-        let columns = IndexSet(integersIn: 0..<tableView.numberOfColumns)
-        tableView.reloadData(forRowIndexes: IndexSet(integer: row), columnIndexes: columns)
+        surface.reloadRow(row)
     }
 }
 

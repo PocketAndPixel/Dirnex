@@ -7,18 +7,18 @@ import DirnexCore
 /// `Glob`/`fnmatch`); this extension is only the AppKit shell: the wildcard prompt,
 /// the menu actions, and the re-render.
 ///
-/// The gesture is bound to the numeric keypad's `+`/`-` (see `FileTableView`) so it
+/// The gesture is bound to the numeric keypad's `+`/`-` (see `PaneSurface+Keys`) so it
 /// never competes with type-to-filter — a bare `-` is a common filename character and
 /// must keep reaching the filter. Laptops without a keypad reach the same commands
 /// through the Select menu; rebindable shortcuts arrive with the M3 action registry.
 extension PanelViewController {
-    // MARK: - FileTableViewInput (keypad +/-)
+    // MARK: - PaneSurfaceInput (keypad +/-)
 
-    func fileTableSelectByPattern(_ tableView: FileTableView) {
+    func paneSurfaceSelectByPattern(_ surface: any PaneSurface) {
         promptForPatternSelection(deselect: false)
     }
 
-    func fileTableDeselectByPattern(_ tableView: FileTableView) {
+    func paneSurfaceDeselectByPattern(_ surface: any PaneSurface) {
         promptForPatternSelection(deselect: true)
     }
 
@@ -126,14 +126,14 @@ extension PanelViewController {
     /// bold-red mark styling updates), refresh the status summary, and keep any live
     /// Quick Look preview in step with the new marked set.
     ///
-    /// `reloadData` drops the table's own selection, which *is* the visible cursor, so the
+    /// A reload drops the table's own selection, which *is* the visible cursor, so the
     /// cursor has to be pushed back in afterwards or the blue row simply vanishes — the pane
     /// then looks like it has no cursor at all while `panel.cursor` still points at the right
     /// entry (F5/F6/F8 keep working on an invisible target). Without scrolling: nothing moved,
     /// so the user's reading position must not jump. Internal so every marks-only gesture
     /// (Invert, ⌘A, Esc-clear, `+`/`-` patterns) shares the one correct tail.
     func redrawAfterSelectionChange() {
-        tableView.reloadData()
+        surface.reloadRows()
         syncCursorToTable(scroll: false)
         updateChrome()
         refreshQuickLookIfVisible()

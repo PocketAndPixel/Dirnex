@@ -133,12 +133,18 @@ enum AttributeRow {
     /// where every caption and note is longer (docs/NOTES.md — the same family as the pack sheet's
     /// clipped label column). Letting the content scroll is the fix that does not depend on how
     /// long a translation turns out to be.
+    ///
+    /// **A scroll bar that takes room slides the rows left; it never narrows them.** With scroll bars
+    /// always shown, 17 pt of the pane is the bar's, and rows of a fixed width ran under it. Every row
+    /// still fits beside the bar once it gives up most of its left margin, so its width, and every
+    /// translation measured against that width, stays as it is.
     static func pane(_ rows: [NSView], width: CGFloat) -> NSView {
+        let inset = AttributesControllerLayout.paneInset
         let stack = NSStackView(views: rows)
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
-        stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+        stack.edgeInsets = NSEdgeInsets(top: inset, left: inset, bottom: inset, right: inset)
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         // The document view takes its height from the stack, so the scroll view knows how much
@@ -151,7 +157,6 @@ enum AttributeRow {
         document.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: document.topAnchor),
-            stack.leadingAnchor.constraint(equalTo: document.leadingAnchor),
             stack.trailingAnchor.constraint(lessThanOrEqualTo: document.trailingAnchor),
             stack.bottomAnchor.constraint(equalTo: document.bottomAnchor),
             document.widthAnchor.constraint(equalToConstant: width)
@@ -169,6 +174,20 @@ enum AttributeRow {
             document.topAnchor.constraint(equalTo: scrollView.contentView.topAnchor),
             document.leadingAnchor.constraint(equalTo: scrollView.contentView.leadingAnchor)
         ])
+        // Weak, so it gives way before anything that sizes the pane: a stronger pull on the rows made the
+        // server panel's pane wider than the panel instead.
+        let leading = stack.leadingAnchor.constraint(equalTo: document.leadingAnchor)
+        leading.priority = .init(100)
+        scrollView.constrain(
+            underFloatingBar: [stack.leadingAnchor.constraint(equalTo: document.leadingAnchor)],
+            besideBar: [
+                leading,
+                stack.leadingAnchor.constraint(
+                    lessThanOrEqualTo: scrollView.contentView.trailingAnchor,
+                    constant: -(width - inset + AttributesControllerLayout.scrollBarGap)
+                )
+            ]
+        )
         return scrollView
     }
 
@@ -212,8 +231,12 @@ enum AttributesControllerLayout {
     static let sheetHeight: CGFloat = 620
     /// The width every tab's content is pinned to inside it.
     static let contentWidth: CGFloat = 580
+    /// The margin a pane keeps around its rows.
+    static let paneInset: CGFloat = 16
+    /// What is left between the rows and a scroll bar that takes room: enough for a focus ring.
+    static let scrollBarGap: CGFloat = 4
     /// The usable width inside a tab, after the pane's own insets.
-    static let noteWidth: CGFloat = contentWidth - 32
+    static let noteWidth: CGFloat = contentWidth - 2 * paneInset
     /// The minimum height a tab's content area gets.
     static let tabHeight: CGFloat = 380
     /// The height of a table inside a tab (ACL entries, extended attributes).

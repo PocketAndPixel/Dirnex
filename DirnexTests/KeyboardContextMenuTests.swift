@@ -71,15 +71,15 @@ struct KeyboardContextMenuTests {
         let hosted = windowedPane(showing: rows, at: .local("/tmp/probe"))
         let pane = hosted.pane
         pane.focusTable()
-        #expect(OptionTapMenu.focusedTable(in: hosted.window) === pane.tableView)
+        #expect(OptionTapMenu.focusedSurface(in: hosted.window) === pane.tableView)
 
         // A text field taking the focus (a rename, the path field) puts a field editor in front.
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 100, height: 22))
         pane.view.addSubview(field)
         defer { field.removeFromSuperview() }
         #expect(hosted.window.makeFirstResponder(field))
-        #expect(OptionTapMenu.focusedTable(in: hosted.window) == nil)
-        #expect(OptionTapMenu.focusedTable(in: nil) == nil)
+        #expect(OptionTapMenu.focusedSurface(in: hosted.window) == nil)
+        #expect(OptionTapMenu.focusedSurface(in: nil) == nil)
     }
 
     // MARK: - The menu

@@ -77,7 +77,9 @@ public enum DeletePass {
     /// Delete every path in `paths`, permanently or to the Trash, and report each outcome.
     ///
     /// Never throws: one item's failure must not abandon the rest of a batch, which is the whole
-    /// reason a sync or a multi-selection delete can report per item at all.
+    /// reason a sync or a multi-selection delete can report per item at all. A permanent pass holds
+    /// each folder to the same rule (``VFSBackend/removeAsMuchAsPossible(at:)``), so a failure's
+    /// `path` is the item asked for and its `error` names the first thing inside that stayed.
     public static func run(
         _ paths: [VFSPath],
         using backend: any VFSBackend,
@@ -89,7 +91,7 @@ public enum DeletePass {
         for path in paths {
             do {
                 if permanent {
-                    try backend.removeItem(at: path)
+                    try backend.removeAsMuchAsPossible(at: path)
                 } else if let trashed = try backend.trashItem(at: path) {
                     restorations.append(Restoration(original: path, trashed: trashed))
                 }

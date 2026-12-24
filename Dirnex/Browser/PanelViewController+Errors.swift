@@ -130,6 +130,17 @@ enum VFSErrorText {
                     """
                 )
             }
+            // **The lock can also be further down**, where the title names a folder that is not locked
+            // and Get Info on it shows Locked off (reported 2026-12-24). So the folder and the item
+            // are both named, the item by its way down from the folder when it is not directly inside.
+            if case let .containsLocked(item, hasMore) = refusal {
+                let way = item.path.dropFirst(path.path.count).drop { $0 == "/" }
+                return containsLockedSentence(
+                    folder: path.displayName,
+                    item: String(way),
+                    hasMore: hasMore
+                )
+            }
             return fullDiskAccessAdvice
         case .notFound:
             return String(localized: "The item no longer exists.")
@@ -144,5 +155,30 @@ enum VFSErrorText {
             // can be looked up here rather than passed through in English (PLAN.md §M12 Slice 11).
             return LocalizedCatalog.sentence(for: reason)
         }
+    }
+
+    private static func containsLockedSentence(folder: String, item: String, hasMore: Bool) -> String {
+        hasMore
+            ? String(
+                localized: """
+                “\(folder)” contains locked items, including “\(item)”. Turn off Locked for them in Get Info, \
+                then try again.
+                """,
+                comment: """
+                Error sentence: a folder can't be deleted because several items inside it are locked \
+                (Finder's Locked, UF_IMMUTABLE). The first %@ is the folder's name, the second one locked \
+                item's name or path inside it. "Locked" and "Get Info" are the names Get Info uses.
+                """
+            )
+            : String(
+                localized: """
+                “\(folder)” contains a locked item, “\(item)”. Turn off Locked for it in Get Info, then try again.
+                """,
+                comment: """
+                Error sentence: a folder can't be deleted because one item inside it is locked (Finder's \
+                Locked, UF_IMMUTABLE). The first %@ is the folder's name, the second the locked item's \
+                name or path inside it. "Locked" and "Get Info" are the names Get Info uses.
+                """
+            )
     }
 }

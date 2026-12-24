@@ -43,10 +43,13 @@ extension BrowserWindowController {
     /// opened. Static so the behavior can be exercised without standing up a whole browser window.
     @discardableResult
     static func dismissSharedQuickLookPanel() -> Bool {
-        guard QLPreviewPanel.sharedPreviewPanelExists(),
-              let previewPanel = QLPreviewPanel.shared(),
-              previewPanel.isVisible else { return false }
-        previewPanel.orderOut(nil)
+        guard isQuickLookUp else { return false }
+        QLPreviewPanel.shared()?.orderOut(nil)
         return true
+    }
+
+    /// Whether the shared preview panel is on screen, asked without creating it.
+    static var isQuickLookUp: Bool {
+        QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared()?.isVisible == true
     }
 }

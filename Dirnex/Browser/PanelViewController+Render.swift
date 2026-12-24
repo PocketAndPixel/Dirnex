@@ -12,10 +12,10 @@ import DirnexCore
 /// be internal for the background-refresh sites in the other extensions to call it.
 extension PanelViewController {
     func reloadEverything() {
-        // Before `reloadData`, which asks for the bars row by row: the projection has to describe
+        // Before `reloadRows`, which asks for the bars row by row: the projection has to describe
         // the row set about to be drawn, not the one that was.
         rebuildSizeVisualization()
-        tableView.reloadData()
+        surface.reloadRows()
         renderedPath = panel.path
         updateColumnHeaders()
         syncCursorToTable()
@@ -23,13 +23,15 @@ extension PanelViewController {
     }
 
     /// Install a model that was **sorted off the main thread** into the active pane, restoring the
-    /// two pieces of live state the background sort could not see:
+    /// three pieces of live state the background sort could not see:
     ///
     /// 1. the current type-to-filter text — a keystroke typed while the sort ran must survive;
     /// 2. any directory total (Space-on-dir or a size-visualization result) that *completed* while
-    ///    the sort ran — it landed on the live model, and the wholesale swap would drop it.
+    ///    the sort ran — it landed on the live model, and the wholesale swap would drop it;
+    /// 3. the order itself, when the user picked another while a re-list ran (`currentSort`). That one
+    ///    sorts again here, on the main thread, and only in that moment.
     ///
-    /// Both are cheap to re-apply on the main actor: re-filtering a sorted 100k listing is ~1 ms,
+    /// The first two are cheap to re-apply on the main actor: re-filtering a sorted 100k listing is ~1 ms,
     /// and `setDirectorySizes` re-sorts only when sorting by size (see `DirectoryModel`), so the
     /// size re-apply is a plain dictionary merge under the usual name/date sort. Restricted to
     /// entries still present, so a total for a since-deleted folder can't resurface.
@@ -37,9 +39,11 @@ extension PanelViewController {
     /// Used by the same-directory off-main paths — a live FSEvents refresh and a column-header
     /// re-sort. A *navigation* installs its model directly (`panel.setModel`): a fresh directory
     /// carries no filter of its own and has no totals in flight yet. Internal so the refresh site in
-    /// `+Watch` and the header-click in `+Table` can share it.
+    /// `+Watch` and the sort in `+Sort` can share it.
     func installSortedModel(_ sortedModel: DirectoryModel) {
         var model = sortedModel
+        let sort = currentSort
+        if model.sort != sort { model.sort = sort }
         model.filter = panel.model.filter
         let liveSizes = panel.model.directorySizes
         panel.setModel(model)
@@ -58,7 +62,7 @@ extension PanelViewController {
     /// tab switch can re-render the newly active tab without disturbing its scroll.
     func renderRefresh() {
         rebuildSizeVisualization()
-        tableView.reloadData()
+        surface.reloadRows()
         renderedPath = panel.path
         syncCursorToTable(scroll: false)
         updateChrome()
@@ -77,7 +81,7 @@ extension PanelViewController {
         return true
     }
 
-    /// Mirror the table's live selection into the model cursor (the view→model half of
+    /// Mirror the surface's live cursor (a table's selection) into the model cursor (the view→model half of
     /// the cursor mirror), reporting whether a real row was selected. Runs both from the
     /// user's own selection change and — crucially — just before a background refresh
     /// re-anchors the cursor.
@@ -92,7 +96,7 @@ extension PanelViewController {
     /// background-refresh sites in the Tabs and Sizing extensions can call it.
     @discardableResult
     func reconcileCursorFromTable() -> Bool {
-        let row = tableView.selectedRow
+        let row = surface.cursorRow
         guard row >= 0 else { return false }
         cursorOnParentRow = isParentRow(row)
         if let index = entryIndex(forRow: row) {
@@ -101,11 +105,11 @@ extension PanelViewController {
         return true
     }
 
-    /// Push the cursor into the table's selection (the visible cursor). Navigation
+    /// Push the cursor into the surface (a table draws it as its selection). Navigation
     /// scrolls the cursor into view; a live refresh (`scroll: false`) does not. The
     /// `..` position is honored via `cursorOnParentRow` so a refresh doesn't bump the
     /// user off it, and an empty directory parks the cursor on `..` when one exists.
-    /// Internal so the table-input callbacks in `PanelViewController+TableInput` can
+    /// Internal so the input callbacks in `PanelViewController+SurfaceInput` can
     /// re-apply the cursor after marking a row.
     func syncCursorToTable(scroll: Bool = true) {
         isSyncingSelection = true
@@ -123,12 +127,12 @@ extension PanelViewController {
         // go up rather than treating a nonexistent entry as the target.
         cursorOnParentRow = targetRow == 0 && parentRowCount == 1
         guard targetRow >= 0 else {
-            tableView.deselectAll(nil)
+            surface.placeCursor(onRow: nil)
             return
         }
-        tableView.selectRowIndexes(IndexSet(integer: targetRow), byExtendingSelection: false)
+        surface.placeCursor(onRow: targetRow)
         if scroll {
-            tableView.scrollRowToVisible(targetRow)
+            surface.scrollRowToVisible(targetRow)
         }
     }
 }

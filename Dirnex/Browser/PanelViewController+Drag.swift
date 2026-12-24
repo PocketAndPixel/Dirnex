@@ -5,8 +5,8 @@ import DirnexCore
 /// drag *in* (PLAN.md §M2 "Drop onto panel"). A file pane is both a drag source and,
 /// via `PanelViewController+Drop`, a drop target.
 ///
-/// These are additional `NSTableViewDataSource` methods; the conformance is declared in
-/// `PanelViewController+Table`.
+/// What a dragged row carries, whatever drew it. The table's own drag methods are
+/// `PanelViewController+TableDragDrop`.
 ///
 /// Since M23 every row is draggable **within Dirnex**, a server's included, because the board
 /// carries a `PasteboardPayload` beside the file URL — and since Slice 4 a row whose bytes are on a
@@ -15,22 +15,6 @@ import DirnexCore
 /// writers a row gets is `PanelPasteboard.dragWriters`' decision, made per row, so a mixed selection
 /// is one drag rather than two.
 extension PanelViewController {
-    /// Configure the pane as a drag source and register it to receive file-URL drops.
-    ///
-    /// External drags (to Finder or other apps) offer only `.copy`, so a drag out can
-    /// never move or delete the original — which since Slice 4 covers a promised row too, where a
-    /// move would mean deleting a file on a server on the strength of somebody else's drop.
-    /// Local drags (pane-to-pane, or onto a subfolder
-    /// of the same pane) offer both `.copy` and `.move` so `PanelViewController+Drop` can
-    /// honor Finder's copy-vs-move conventions.
-    func configureDragging() {
-        tableView.setDraggingSourceOperationMask(.copy, forLocal: false)
-        tableView.setDraggingSourceOperationMask([.copy, .move], forLocal: true)
-        // Both carriers: Dirnex's own payload (which can name a row on a server) and the file URLs
-        // Finder, Mail and everything else send. Ours is listed first because it is the richer one.
-        tableView.registerForDraggedTypes(PanelPasteboard.acceptedDragTypes)
-    }
-
     /// The pasteboard writer for a dragged row: Dirnex's own payload always, plus `public.file-url`
     /// for a row with real bytes here and a **file promise** for one whose bytes are on a server.
     /// `nil` only for the synthetic `..` row, which has no backing entry.
@@ -41,7 +25,7 @@ extension PanelViewController {
     ///
     /// One definition shared with the clipboard rather than a second one here: ⌘C and a drag have to
     /// put the identical payload on the board, and this is where they would otherwise drift.
-    func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
+    func dragWriter(forRow row: Int) -> (any NSPasteboardWriting)? {
         guard let index = entryIndex(forRow: row),
               let entry = panel.displayedEntry(at: index) else { return nil }
         return PanelPasteboard.dragWriters(
@@ -52,14 +36,14 @@ extension PanelViewController {
     /// When the grab starts on a marked file, drag the whole marked set (Total Commander
     /// semantics: operate on the selection); a grab on an unmarked file drags just that
     /// file. The table is single-selection, so AppKit only ever offers the grabbed row, and the
-    /// table swaps in these writers before the session starts (`FileTableView+Drag` says why it
+    /// surface swaps in these writers before the session starts (`FileTableView+Drag` says why it
     /// cannot be later).
     ///
     /// Fresh writers, never the row's own: `-[NSPasteboard writeObjects:]` **raises** if handed an
     /// item that has already been written to a board (probed fatally 2026-08-26). `nil` when the
     /// marked set holds nothing a drag can carry, which leaves the grabbed row to drag alone.
-    func fileTable(
-        _ tableView: FileTableView,
+    func paneSurface(
+        _ surface: any PaneSurface,
         dragWritersFromRow row: Int
     ) -> [any NSPasteboardWriting]? {
         guard let entries = markedSetDragged(fromRow: row) else { return nil }
@@ -83,7 +67,11 @@ extension PanelViewController {
     /// Watch a drag that holds a file on a server or inside an archive, because Finder's promise is no
     /// use to most apps, or a folder, which is a zip for every app but Finder (`DragOutZip`), or a row
     /// of a locked archive, whose staying behind has to be explained.
-    func fileTable(_ tableView: FileTableView, didBegin session: NSDraggingSession, fromRow row: Int) {
+    func paneSurface(
+        _ surface: any PaneSurface,
+        didBegin session: NSDraggingSession,
+        fromRow row: Int
+    ) {
         dragHandoff = nil
         guard let cache = host?.remoteFileCache, let entries = entriesDragged(fromRow: row) else { return }
         let routes = dragOutRoutes(for: entries)
@@ -174,22 +162,18 @@ extension PanelViewController {
         ))
     }
 
-    func fileTableDraggingSessionMoved(_ tableView: FileTableView) {
+    func paneSurfaceDraggingSessionMoved(_ surface: any PaneSurface) {
         dragHandoff?.pointerMoved()
     }
 
-    /// What is still coming down may finish if a second try at the drop would have been free to ask
-    /// for it, and it stops otherwise. Either way nothing has to be said: a stopped transfer leaves
-    /// nothing behind, and one that finishes makes the next drag of the row immediate.
-    func tableView(
-        _ tableView: NSTableView,
-        draggingSession session: NSDraggingSession,
-        endedAt screenPoint: NSPoint,
-        operation: NSDragOperation
-    ) {
+    func paneSurface(_ surface: any PaneSurface, didEndDragWith operation: NSDragOperation) {
         endDragHandoff(operation: operation)
     }
 
+    /// The drag is over. What is still coming down may finish if a second try at the drop would have
+    /// been free to ask for it, and it stops otherwise. Either way nothing has to be said: a stopped
+    /// transfer leaves nothing behind, and one that finishes makes the next drag of the row immediate.
+    ///
     /// `operation` is what the drop came to, which says whether anybody took the drag's zips.
     func endDragHandoff(operation: NSDragOperation = []) {
         guard let dragHandoff else { return }

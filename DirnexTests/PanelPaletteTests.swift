@@ -306,8 +306,8 @@ struct PanelPaletteTests {
         #expect(cell.textField?.textColor == .white)
     }
 
-    /// The row view is installed for every row, so the untouched path has to be `super`'s drawing —
-    /// which it is exactly when there is no color to draw instead.
+    /// The row view is installed for every row, so the untouched path has to be `super`'s drawing,
+    /// its corners aside — which it is exactly when there is no color to draw instead.
     @Test("a row view with no cursor color has nothing of its own to draw")
     func rowViewDefersWhenFollowingSystem() {
         let row = PanelRowView()

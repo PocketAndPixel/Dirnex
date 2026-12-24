@@ -415,6 +415,17 @@ public struct Panel: Sendable {
         moveCursor(to: index)
     }
 
+    /// A rectangle drawn over the pane: mark the visible entries at `indices` on top of `base`, the
+    /// marks from before it began, or flip theirs when `flipping` (PLAN.md §M47 Slice 5).
+    ///
+    /// Worked out from `base` on every call, so an entry the rectangle has let go of again is back to
+    /// what it was. The cursor stays: a rectangle points at many files and at no one of them. Indices
+    /// that show no entry are left out, since a listing can shrink under a rectangle being drawn.
+    public mutating func markSweep(over indices: IndexSet, base: Set<VFSPath>, flipping: Bool) {
+        let swept = indices.compactMap { displayedEntry(at: $0)?.id }
+        selection = flipping ? base.symmetricDifference(swept) : base.union(swept)
+    }
+
     // MARK: - Helpers
 
     private func entry(at index: Int) -> FileEntry? {

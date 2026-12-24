@@ -199,7 +199,7 @@ extension PanelViewController {
     /// The app icon for a merged row, or `nil` for a loose file (and everywhere but this listing).
     func iCloudLibraryIcon(for entry: FileEntry) -> NSImage? {
         guard isICloudListing else { return nil }
-        return ICloudLibraryIcons.shared.icon(for: entry.path)
+        return ICloudLibraryIcons.shared.icon(for: entry.path, side: surface.iconSize)
     }
 }
 
@@ -217,34 +217,52 @@ extension PanelViewController {
 final class ICloudLibraryIcons {
     static let shared = ICloudLibraryIcons()
 
-    /// The name column's icon size in points; the cache names its PNGs in pixels, so the pick goes
-    /// through `bestIconName(from:pointSize:scale:)` rather than by string.
-    private static let pointSize: Double = 16
+    /// The libraries of the last scan, by the folder that is each one's row.
+    private var libraries: [VFSPath: ICloudAppLibrary] = [:]
 
-    private var icons: [VFSPath: NSImage] = [:]
+    /// The icons asked for since, by library and size, `nil` for a library with none.
+    private var icons: [Key: NSImage?] = [:]
 
-    /// Load (and keep) the icon for each library in a fresh scan. Replaces the map wholesale so an
-    /// app that stopped qualifying stops being drawn; the decode is a handful of small PNGs, once
-    /// per visit to the row.
-    func record(_ libraries: [ICloudAppLibrary]) {
-        var icons: [VFSPath: NSImage] = [:]
-        for library in libraries {
-            guard let name = ICloudContainers.bestIconName(
-                from: library.iconNames,
-                pointSize: Self.pointSize,
-                scale: Double(NSScreen.main?.backingScaleFactor ?? 2)
-            ) else { continue }
-            let file = ICloudContainers.metadataDirectory()
-                .appending(library.bundleID)
-                .appending(name + ".png")
-            guard let image = NSImage(contentsOfFile: file.path) else { continue }
-            image.size = NSSize(width: Self.pointSize, height: Self.pointSize)
-            icons[library.documents] = image
-        }
-        self.icons = icons
+    private struct Key: Hashable {
+        let path: VFSPath
+        let side: CGFloat
     }
 
-    func icon(for path: VFSPath) -> NSImage? {
-        icons[path]
+    /// Take a fresh scan. Replaces everything, so an app that stopped qualifying stops being drawn.
+    func record(_ libraries: [ICloudAppLibrary]) {
+        self.libraries = Dictionary(
+            libraries.map { ($0.documents, $0) }, uniquingKeysWith: { first, _ in first }
+        )
+        icons = [:]
+    }
+
+    /// The icon of the library whose row is `path`, `side` points wide, or `nil` for any other row and
+    /// for a library with no icon. Read the first time a size is asked for, a small PNG a row.
+    func icon(for path: VFSPath, side: CGFloat) -> NSImage? {
+        guard let library = libraries[path] else { return nil }
+        let key = Key(path: path, side: side)
+        if let known = icons[key] { return known }
+        let icon = Self.load(library, side: side)
+        icons[key] = .some(icon)
+        return icon
+    }
+
+    /// The cache names its PNGs in pixels, so the pick goes through `bestIconName` and not by string.
+    private static func load(_ library: ICloudAppLibrary, side: CGFloat) -> NSImage? {
+        guard let name = ICloudContainers.bestIconName(
+            from: library.iconNames,
+            pointSize: Double(side),
+            scale: Double(NSScreen.main?.backingScaleFactor ?? 2)
+        ) else { return nil }
+        let file = ICloudContainers.metadataDirectory()
+            .appending(library.bundleID)
+            .appending(name + ".png")
+        guard let image = NSImage(contentsOfFile: file.path) else { return nil }
+        // No larger than its own pixels: an iPhone app's icon stops at 120 of them, short of a tile's
+        // square, and a picture is never enlarged (`RowIcon.pictureSize`).
+        let pixels = image.representations.map(\.pixelsWide).max() ?? 0
+        let drawn = pixels > 0 ? min(side, CGFloat(pixels)) : side
+        image.size = NSSize(width: drawn, height: drawn)
+        return image
     }
 }

@@ -1,7 +1,7 @@
 import AppKit
 import DirnexCore
 
-/// One file pane: a path bar, an `NSTableView` of the current directory, and a status
+/// One file pane: a path bar, a list or a grid of the current directory, and a status
 /// line. A thin renderer over a `DirnexCore.Panel` value (PLAN.md §2 "UI is a thin
 /// client") — every navigation/selection decision lives in `Panel`; this class only
 /// mirrors that state into AppKit and pushes user input back into it.
@@ -38,9 +38,20 @@ final class PanelViewController: NSViewController {
         didSet { updateActiveAppearance() }
     }
 
-    /// Internal (not private) so the Quick Look extension in its own file can map the
-    /// cursor row to a source frame for the zoom animation.
+    /// The table that draws the list and the tree. Only the files about the table itself name it:
+    /// `PaneSurfaceRuleTests` holds the list.
     let tableView = FileTableView()
+
+    /// The tiles that draw the grid, and Brief view's columns, made the first time a tab is either.
+    private(set) lazy var gridView = makeGridView()
+
+    /// Whether the grid is what the scroll view holds. Set by `installSurface` and nowhere else after
+    /// the pane is built, so it can be behind the active tab's `viewMode` until that has run.
+    var isGridInstalled = false
+
+    /// The view drawing this pane's rows, which is what everything else asks (PLAN.md §M47).
+    var surface: any PaneSurface { isGridInstalled ? gridView : tableView }
+
     // Internal so the Quick View extension can pin its preview overlay over the file list.
     let scrollView = NSScrollView()
 
@@ -81,6 +92,8 @@ final class PanelViewController: NSViewController {
     /// The row the last click toggled with Cmd, and the marks from before it, so the second click
     /// of a Cmd-double-click can put them back. `nil` after any other click.
     var lastCommandClick: (entry: VFSPath, previousMarks: Set<VFSPath>)?
+    /// The rectangle being drawn over the rows, by what it has marked (`+MarkingRectangle`).
+    var rectangleMarks: RectangleMarks?
     /// Guards the column-layout capture against feedback: applying a tab's stored widths
     /// and order itself posts resize/move notifications, which must not be recorded back
     /// as if the user had dragged them. Internal for `PanelViewController+Columns`.
@@ -98,6 +111,9 @@ final class PanelViewController: NSViewController {
     /// The end-editing handler replays it so the pane catches up on the change it skipped.
     /// Internal for `+Rename`.
     var renamePendingRefresh = false
+    /// The tree rows that arrived while an inline rename was open, waiting for it to end
+    /// (`landTreeChild`). Internal for `+Rename`, which lands them.
+    var treeListingsHeldByRename: [HeldTreeListing] = []
     /// Bumped on every navigation so a slow listing that resolves after the user has
     /// already moved on is discarded instead of clobbering the current directory.
     /// Internal so `PanelViewController+Tabs` can discard a stale load on tab switch.
@@ -213,8 +229,9 @@ final class PanelViewController: NSViewController {
     override func loadView() {
         configureTable()
 
-        scrollView.documentView = tableView
-        scrollView.hasVerticalScroller = true
+        isGridInstalled = viewMode.isGridOfRows
+        scrollView.documentView = surface
+        showScroller()
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
 
@@ -248,7 +265,7 @@ final class PanelViewController: NSViewController {
         let container = PanelContainerView()
         // A click in the pane's chrome gaps (insets, spacing) must refocus the file table so the
         // responder-chain file commands (F5/F6/F8) stay live — see `PanelContainerView`.
-        container.fileTable = tableView
+        container.surface = surface
         stack.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(stack)
         installOpeningSpinner(in: container)
@@ -267,42 +284,6 @@ final class PanelViewController: NSViewController {
         ])
     }
 
-    private func configureTable() {
-        // A contextual column (the size bar) is installed by the code that owns its condition, not
-        // here — at setup nothing is known about the mode or the directory yet.
-        for column in Column.allCases where !column.isContextual {
-            let tableColumn = NSTableColumn(
-                identifier: NSUserInterfaceItemIdentifier(column.rawValue)
-            )
-            tableColumn.title = column.title
-            tableColumn.width = column.defaultWidth
-            tableColumn.minWidth = column.minWidth
-            tableView.addTableColumn(tableColumn)
-        }
-
-        tableView.style = .plain
-        // Only the Name column absorbs slack as the pane resizes; Size and Date keep their
-        // set widths so they never scroll off-screen when a pane is narrow.
-        tableView.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-        // The cell centers its icon/text vertically; the system default height leaves it cramped,
-        // so give each row a little vertical breathing room above and below. How much is the
-        // app-wide `rowDensity` (PLAN.md §M15) — `.regular` is the 22 pt this was hardcoded to.
-        tableView.rowSizeStyle = .custom
-        tableView.rowHeight = AppPreferences.shared.rowDensity.rowHeight
-        tableView.usesAlternatingRowBackgroundColors = true
-        tableView.allowsMultipleSelection = false
-        tableView.allowsEmptySelection = true
-        tableView.allowsColumnSelection = false
-        tableView.dataSource = self
-        tableView.delegate = self
-        tableView.inputDelegate = self
-        tableView.target = self
-        tableView.doubleAction = #selector(handleDoubleClick)
-        configureDragging()
-        observeColumnLayoutChanges()
-        updateColumnHeaders()
-    }
-
     deinit {
         NotificationCenter.default.removeObserver(self)
     }
@@ -311,6 +292,7 @@ final class PanelViewController: NSViewController {
         super.viewDidLoad()
         observeShowHiddenPreference()
         observeRowDensityPreference()
+        observeTileSizePreference()
         observePalettePreference()
         observeFileColorRules()
         observeGitStatusChanges()
@@ -340,7 +322,7 @@ final class PanelViewController: NSViewController {
 
     func focusTable() {
         loadViewIfNeeded()
-        view.window?.makeFirstResponder(tableView)
+        view.window?.makeFirstResponder(surface)
     }
 
     private func updateActiveAppearance() {

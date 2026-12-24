@@ -23089,6 +23089,95 @@
         }
       }
     },
+    "Ascending": {
+      "comment": "View ▸ Sort By item: sort from A to Z, smallest or oldest first.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufsteigend"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ascending"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ascendente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Croissant"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ascendente"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "昇順"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오름차순"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oplopend"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rosnąco"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crescente"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По возрастанию"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За зростанням"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升序"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升冪"
+          }
+        }
+      }
+    },
     "Ask before copying and moving, and show progress": {
       "comment": "Operations toggle: F5 and F6 ask first, then show their progress in a dialog.",
       "localizations": {
@@ -46628,6 +46717,273 @@
         }
       }
     },
+    "Extension": {
+      "comment": "View ▸ Sort By item: order the files by filename extension.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erweiterung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extension"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extension"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estensione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拡張子"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확장자"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensie"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozszerzenie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensão"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширение"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розширення"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扩展名"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "副檔名"
+          }
+        }
+      }
+    },
+    "Extra large": {
+      "comment": "Thumbnail size: the largest pictures in Grid View",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sehr groß"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra large"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muy grande"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Très grande"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Molto grande"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "特大"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아주 크게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra groot"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bardzo duży"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muito grande"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очень крупный"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дуже великий"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "特大"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "特大"
+          }
+        }
+      }
+    },
+    "Extra small": {
+      "comment": "Thumbnail size: the smallest pictures in Grid View",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sehr klein"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra small"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muy pequeño"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Très petite"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Molto piccola"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "極小"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아주 작게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra klein"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bardzo mały"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muito pequeno"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очень мелкий"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дуже малий"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "特小"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "特小"
+          }
+        }
+      }
+    },
     "filling in forms": {
       "comment": "Get Info's PDF tab: in the list of what a document does not allow.",
       "localizations": {
@@ -47518,6 +47874,95 @@
         }
       }
     },
+    "How big the pictures are in Grid View (View menu), in every pane and tab. ⌘+ and ⌘− step through the sizes while the active pane is a grid and Quick View is off, and ⌘0 goes back to Medium.": {
+      "comment": "Settings ▸ Panels footer. “Grid View” and “View” name a command and a menu: use the same words the menu bar uses. “Medium” names an item of the menu above it: translate it the same way here.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie groß die Bilder in der Rasteransicht sind (Menü „Darstellung“), in jedem Bereich und jedem Tab. ⌘+ und ⌘− wechseln zwischen den Größen, solange der aktive Bereich ein Raster zeigt und die Übersicht aus ist; ⌘0 kehrt zu Mittel zurück."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How big the pictures are in Grid View (View menu), in every pane and tab. ⌘+ and ⌘− step through the sizes while the active pane is a grid and Quick View is off, and ⌘0 goes back to Medium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El tamaño de las imágenes en la Vista de cuadrícula (menú Visualización), en todos los paneles y pestañas. ⌘+ y ⌘− recorren los tamaños mientras el panel activo es una cuadrícula y la vista rápida está desactivada, y ⌘0 vuelve a Mediano."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La taille des images dans la Vue en grille (menu Présentation), dans tous les panneaux et onglets. ⌘+ et ⌘− passent d’une taille à l’autre quand le panneau actif est une grille et que Coup d’œil est désactivé ; ⌘0 revient à Moyenne."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto sono grandi le immagini nella Vista a griglia (menu Vista), in ogni pannello e scheda. ⌘+ e ⌘− scorrono le dimensioni quando il pannello attivo è una griglia e l’anteprima rapida è disattivata; ⌘0 torna a Media."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グリッド表示（表示メニュー）の画像の大きさです（すべてのパネルとタブに適用）。アクティブなパネルがグリッドで、クイックビューがオフのとき、⌘+ と ⌘− でサイズを切り替え、⌘0 で「中」に戻ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "격자 보기(보기 메뉴)에서 그림의 크기이며, 모든 패널과 탭에 적용됩니다. 활성 패널이 격자이고 빠른 보기가 꺼져 있을 때 ⌘+와 ⌘−로 크기를 바꾸고, ⌘0으로 중간으로 돌아갑니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoe groot de afbeeldingen zijn in Rasterweergave (menu Weergave), in elk paneel en tabblad. ⌘+ en ⌘− lopen door de groottes zolang het actieve paneel een raster is en snelle weergave uit staat; ⌘0 gaat terug naar Middelgroot."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jak duże są obrazy w widoku siatki (menu Widok), w każdym panelu i każdej karcie. ⌘+ i ⌘− zmieniają rozmiar, gdy aktywny panel jest siatką, a szybki przegląd jest wyłączony; ⌘0 przywraca rozmiar Średni."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O tamanho das imagens na Visualização em Grade (menu Visualizar), em todos os painéis e abas. ⌘+ e ⌘− percorrem os tamanhos enquanto o painel ativo é uma grade e a Visualização Rápida está desativada; ⌘0 volta para Médio."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Насколько крупны изображения в режиме «Сетка» (меню «Вид») — во всех панелях и вкладках. ⌘+ и ⌘− переключают размеры, когда активная панель показана сеткой, а быстрый просмотр выключен; ⌘0 возвращает размер «Средний»."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наскільки великі зображення в режимі «Сітка» (меню «Вигляд») — в усіх панелях і вкладках. ⌘+ і ⌘− перемикають розміри, коли активну панель показано сіткою, а швидкий перегляд вимкнено; ⌘0 повертає розмір «Середній»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网格视图（显示菜单）中图片的大小，适用于所有面板和标签页。当活动面板为网格且快速查看关闭时，⌘+ 和 ⌘− 可切换大小，⌘0 恢复为“中”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "格狀視圖（顯示選單）中圖片的大小，適用於所有面板和標籤頁。當作用中的面板為格狀且快速查看關閉時，⌘+ 和 ⌘− 可切換大小，⌘0 恢復為「中」。"
+          }
+        }
+      }
+    },
     "Image": {
       "comment": "Get Info: the tab with a photo's size, camera, date, place and description.",
       "localizations": {
@@ -48226,6 +48671,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "語言："
+          }
+        }
+      }
+    },
+    "Large": {
+      "comment": "Thumbnail size: large pictures in Grid View",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groß"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "크게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groot"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duży"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Крупный"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Великий"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大"
           }
         }
       }
@@ -49116,6 +49650,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "標記為："
+          }
+        }
+      }
+    },
+    "Medium": {
+      "comment": "Thumbnail size: the default pictures in Grid View",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mittel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medium"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mediano"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moyenne"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "중간"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Middelgroot"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Średni"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Médio"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Средний"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Середній"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中"
           }
         }
       }
@@ -53939,6 +54562,95 @@
         }
       }
     },
+    "Small": {
+      "comment": "Thumbnail size: small pictures in Grid View",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klein"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Small"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pequeño"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Petite"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piccola"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klein"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mały"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pequeno"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мелкий"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Малий"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小"
+          }
+        }
+      }
+    },
     "Some changes can’t be undone": {
       "comment": "Report title after changing several photos and songs, when some can't be put back.",
       "localizations": {
@@ -56874,6 +57586,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%@」的拍攝時間將超出西元 1 至 9999 年的範圍。"
+          }
+        }
+      }
+    },
+    "Thumbnail size": {
+      "comment": "Settings ▸ Panels: how big the pictures in Grid View are.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größe der Miniaturen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thumbnail size"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamaño de las miniaturas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille des vignettes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimensione delle miniature"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サムネイルのサイズ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "썸네일 크기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grootte van miniaturen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozmiar miniatur"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamanho das miniaturas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Размер миниатюр"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розмір мініатюр"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缩略图大小"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "縮圖大小"
           }
         }
       }
@@ -69902,6 +70703,95 @@
           "stringUnit": {
             "state": "translated",
             "value": "拒絕"
+          }
+        }
+      }
+    },
+    "Descending": {
+      "comment": "View ▸ Sort By item: sort from Z to A, largest or newest first.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absteigend"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descending"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descendente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Décroissant"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discendente"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "降順"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내림차순"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aflopend"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Malejąco"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decrescente"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По убыванию"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За спаданням"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "降序"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "降冪"
           }
         }
       }
@@ -128822,6 +129712,95 @@
         }
       }
     },
+    "Sort By": {
+      "comment": "View-menu submenu: its items are the column names Name, Extension, Size and Date Modified.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortieren nach"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort By"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar por"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trier par"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordina per"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示順序"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음으로 정렬"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorteer op"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortuj wg"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar por"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировка"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортування"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序方式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序方式"
+          }
+        }
+      }
+    },
     "Source": {
       "comment": "Quick View header, short name for the source style",
       "extractionState": "manual",
@@ -179944,6 +180923,186 @@
         }
       }
     },
+    "command.view.briefView.keywords": {
+      "comment": "Extra command-palette search terms, comma-separated. Added to the English terms, not replacing them, so the English words keep working. Synonyms a user might type — not a translation of the title.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kurz, spalten, namen, nur namen, kompakt, mehrspaltig"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "brief, columns, names, names only, compact, short, multi-column"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "breve, columnas, nombres, solo nombres, compacta, varias columnas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "abrégé, bref, colonnes, noms, noms seuls, compact, plusieurs colonnes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "breve, colonne, nomi, solo nomi, compatta, più colonne"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "簡易, 列, 段組み, 名前, 名前のみ, コンパクト, 一覧"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "간략, 간단히, 열, 이름, 이름만, 좁게, 여러 열"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "beknopt, kort, kolommen, namen, alleen namen, compact, meerdere kolommen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "skrócony, krótki, kolumny, nazwy, tylko nazwy, zwarty, wiele kolumn"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "resumida, breve, colunas, nomes, somente nomes, compacta, várias colunas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "краткий, колонки, столбцы, имена, только имена, компактный, в несколько колонок"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "короткий, стислий, колонки, стовпці, імена, назви, тільки імена, компактний"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "简要, 简略, 分列, 多列, 名称, 仅名称, 紧凑"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "簡要, 簡略, 分欄, 多欄, 名稱, 僅名稱, 緊湊"
+          }
+        }
+      }
+    },
+    "command.view.briefView.title": {
+      "comment": "Menu and command-palette title for the “view.briefView” command.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurzansicht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brief View"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista breve"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue abrégée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista breve"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "簡易表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "간략히 보기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beknopte weergave"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widok skrócony"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visualização Resumida"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Краткий вид"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Короткий вигляд"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "简要视图"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "簡要視圖"
+          }
+        }
+      }
+    },
     "command.view.gitAwareSizes.keywords": {
       "comment": "Extra command-palette search terms, comma-separated. Added to the English terms, not replacing them, so the English words keep working. Synonyms a user might type — not a translation of the title.",
       "extractionState": "manual",
@@ -180120,6 +181279,186 @@
           "stringUnit": {
             "state": "translated",
             "value": "大小不含 Git 忽略項目"
+          }
+        }
+      }
+    },
+    "command.view.gridView.keywords": {
+      "comment": "Extra command-palette search terms, comma-separated. Added to the English terms, not replacing them, so the English words keep working. Synonyms a user might type — not a translation of the title.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "raster, gitter, kacheln, miniaturen, vorschaubilder, symbole, große symbole, bilder, fotos, galerie"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "grid, thumbnails, thumbnail, icons, icon view, pictures, photos, gallery, tiles, large icons, preview"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cuadrícula, mosaico, miniaturas, iconos, iconos grandes, imágenes, fotos, galería"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "grille, mosaïque, vignettes, icônes, grandes icônes, images, photos, galerie"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "griglia, riquadri, miniature, icone, icone grandi, immagini, foto, galleria"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グリッド, サムネイル, アイコン, 大きいアイコン, 画像, 写真, ギャラリー, タイル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "격자, 그리드, 썸네일, 아이콘, 큰 아이콘, 이미지, 사진, 갤러리, 타일"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "raster, tegels, miniaturen, symbolen, grote symbolen, afbeeldingen, foto's, galerij"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "siatka, kafelki, miniatury, ikony, duże ikony, obrazy, zdjęcia, galeria"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "grade, mosaico, miniaturas, ícones, ícones grandes, imagens, fotos, galeria"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сетка, плитка, миниатюры, значки, иконки, крупные значки, картинки, фото, галерея"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сітка, плитка, мініатюри, значки, піктограми, великі значки, зображення, фото, галерея"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网格, 缩略图, 图标, 大图标, 图片, 照片, 图库, 平铺"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "格狀, 縮圖, 圖像, 大圖像, 圖片, 照片, 圖庫, 並排"
+          }
+        }
+      }
+    },
+    "command.view.gridView.title": {
+      "comment": "Menu and command-palette title for the “view.gridView” command.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rasteransicht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grid View"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista de cuadrícula"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue en grille"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista a griglia"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グリッド表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "격자 보기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rasterweergave"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widok siatki"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visualização em Grade"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сетка"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сітка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网格视图"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "格狀視圖"
           }
         }
       }
@@ -181211,85 +182550,85 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "quick view, preview, zoom, actual size, fit, original, 100, cmd 0"
+            "value": "quick view, preview, zoom, actual size, fit, original, 100, grid, thumbnail size, icon size, cmd 0"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, originalgröße, tatsächliche größe, zurücksetzen, einpassen, vorschau"
+            "value": "zoom, originalgröße, tatsächliche größe, zurücksetzen, einpassen, vorschau, raster, miniaturen, symbolgröße"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, tamaño real, restablecer, ajustar, original, vista previa"
+            "value": "zoom, tamaño real, restablecer, ajustar, original, vista previa, cuadrícula, miniaturas, tamaño de iconos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, taille réelle, réinitialiser, ajuster, original, aperçu"
+            "value": "zoom, taille réelle, réinitialiser, ajuster, original, aperçu, grille, vignettes, taille des icônes"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, dimensioni reali, reimposta, adatta, originale, anteprima"
+            "value": "zoom, dimensioni reali, reimposta, adatta, originale, anteprima, griglia, miniature, dimensione icone"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ズーム, 実際のサイズ, リセット, 元のサイズ, プレビュー"
+            "value": "ズーム, 実際のサイズ, リセット, 元のサイズ, プレビュー, グリッド, サムネイル, アイコンサイズ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "줌, 실제 크기, 재설정, 원래 크기, 미리보기"
+            "value": "줌, 실제 크기, 재설정, 원래 크기, 미리보기, 격자, 그리드, 썸네일, 아이콘 크기"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, ware grootte, herstellen, passend, origineel, voorvertoning"
+            "value": "zoom, ware grootte, herstellen, passend, origineel, voorvertoning, raster, miniaturen, symboolgrootte"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, rzeczywisty rozmiar, resetuj, dopasuj, oryginalny, podgląd"
+            "value": "zoom, rzeczywisty rozmiar, resetuj, dopasuj, oryginalny, podgląd, siatka, miniatury, rozmiar ikon"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, tamanho real, redefinir, ajustar, original, pré-visualização"
+            "value": "zoom, tamanho real, redefinir, ajustar, original, pré-visualização, grade, miniaturas, tamanho dos ícones"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "масштаб, реальный размер, сбросить, по размеру, исходный, просмотр"
+            "value": "масштаб, реальный размер, сбросить, по размеру, исходный, просмотр, сетка, миниатюры, размер значков"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "масштаб, реальний розмір, скинути, за розміром, початковий, перегляд"
+            "value": "масштаб, реальний розмір, скинути, за розміром, початковий, перегляд, сітка, мініатюри, розмір піктограм"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缩放, 实际大小, 重置, 适合, 原始, 预览"
+            "value": "缩放, 实际大小, 重置, 适合, 原始, 预览, 网格, 缩略图, 图标大小"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "縮放, 實際大小, 重設, 符合, 原始, 預覽"
+            "value": "縮放, 實際大小, 重設, 符合, 原始, 預覽, 格狀, 縮圖, 圖像大小"
           }
         }
       }
@@ -181931,85 +183270,85 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "quick view, preview, zoom, larger, bigger, magnify, enlarge, cmd +"
+            "value": "quick view, preview, zoom, larger, bigger, magnify, enlarge, grid, thumbnail size, icon size, cmd +"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, vergrößern, größer, heranzoomen, vorschau, schnellansicht"
+            "value": "zoom, vergrößern, größer, heranzoomen, vorschau, schnellansicht, raster, miniaturen, symbolgröße"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, ampliar, acercar, más grande, vista previa"
+            "value": "zoom, ampliar, acercar, más grande, vista previa, cuadrícula, miniaturas, tamaño de iconos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, agrandir, plus grand, grossir, aperçu"
+            "value": "zoom, agrandir, plus grand, grossir, aperçu, grille, vignettes, taille des icônes"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, ingrandire, più grande, avvicinare, anteprima"
+            "value": "zoom, ingrandire, più grande, avvicinare, anteprima, griglia, miniature, dimensione icone"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ズーム, 拡大, 大きく, プレビュー"
+            "value": "ズーム, 拡大, 大きく, プレビュー, グリッド, サムネイル, アイコンサイズ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "줌, 확대, 크게, 미리보기"
+            "value": "줌, 확대, 크게, 미리보기, 격자, 그리드, 썸네일, 아이콘 크기"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, vergroten, groter, inzoomen, voorvertoning"
+            "value": "zoom, vergroten, groter, inzoomen, voorvertoning, raster, miniaturen, symboolgrootte"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, powiększ, powiększenie, większy, podgląd"
+            "value": "zoom, powiększ, powiększenie, większy, podgląd, siatka, miniatury, rozmiar ikon"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, ampliar, aumentar, maior, pré-visualização"
+            "value": "zoom, ampliar, aumentar, maior, pré-visualização, grade, miniaturas, tamanho dos ícones"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "масштаб, увеличить, приблизить, крупнее, просмотр, предпросмотр"
+            "value": "масштаб, увеличить, приблизить, крупнее, просмотр, предпросмотр, сетка, миниатюры, размер значков"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "масштаб, збільшити, наблизити, більше, перегляд"
+            "value": "масштаб, збільшити, наблизити, більше, перегляд, сітка, мініатюри, розмір піктограм"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缩放, 放大, 变大, 预览"
+            "value": "缩放, 放大, 变大, 预览, 网格, 缩略图, 图标大小"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "縮放, 放大, 變大, 預覽"
+            "value": "縮放, 放大, 變大, 預覽, 格狀, 縮圖, 圖像大小"
           }
         }
       }
@@ -182111,85 +183450,85 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "quick view, preview, zoom, smaller, shrink, reduce, cmd -"
+            "value": "quick view, preview, zoom, smaller, shrink, reduce, grid, thumbnail size, icon size, cmd -"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, verkleinern, kleiner, herauszoomen, vorschau, schnellansicht"
+            "value": "zoom, verkleinern, kleiner, herauszoomen, vorschau, schnellansicht, raster, miniaturen, symbolgröße"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, reducir, alejar, más pequeño, vista previa"
+            "value": "zoom, reducir, alejar, más pequeño, vista previa, cuadrícula, miniaturas, tamaño de iconos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, réduire, plus petit, rétrécir, aperçu"
+            "value": "zoom, réduire, plus petit, rétrécir, aperçu, grille, vignettes, taille des icônes"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, ridurre, più piccolo, allontanare, anteprima"
+            "value": "zoom, ridurre, più piccolo, allontanare, anteprima, griglia, miniature, dimensione icone"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ズーム, 縮小, 小さく, プレビュー"
+            "value": "ズーム, 縮小, 小さく, プレビュー, グリッド, サムネイル, アイコンサイズ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "줌, 축소, 작게, 미리보기"
+            "value": "줌, 축소, 작게, 미리보기, 격자, 그리드, 썸네일, 아이콘 크기"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, verkleinen, kleiner, uitzoomen, voorvertoning"
+            "value": "zoom, verkleinen, kleiner, uitzoomen, voorvertoning, raster, miniaturen, symboolgrootte"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, pomniejsz, pomniejszenie, mniejszy, podgląd"
+            "value": "zoom, pomniejsz, pomniejszenie, mniejszy, podgląd, siatka, miniatury, rozmiar ikon"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "zoom, reduzir, diminuir, menor, pré-visualização"
+            "value": "zoom, reduzir, diminuir, menor, pré-visualização, grade, miniaturas, tamanho dos ícones"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "масштаб, уменьшить, отдалить, мельче, просмотр, предпросмотр"
+            "value": "масштаб, уменьшить, отдалить, мельче, просмотр, предпросмотр, сетка, миниатюры, размер значков"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "масштаб, зменшити, віддалити, менше, перегляд"
+            "value": "масштаб, зменшити, віддалити, менше, перегляд, сітка, мініатюри, розмір піктограм"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缩放, 缩小, 变小, 预览"
+            "value": "缩放, 缩小, 变小, 预览, 网格, 缩略图, 图标大小"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "縮放, 縮小, 變小, 預覽"
+            "value": "縮放, 縮小, 變小, 預覽, 格狀, 縮圖, 圖像大小"
           }
         }
       }
@@ -182460,6 +183799,1086 @@
           "stringUnit": {
             "state": "translated",
             "value": "大小可視化"
+          }
+        }
+      }
+    },
+    "command.view.sortAscending.keywords": {
+      "comment": "Extra command-palette search terms, comma-separated. Added to the English terms, not replacing them, so the English words keep working. Synonyms a user might type — not a translation of the title.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "richtung, kleinste zuerst, älteste zuerst, umkehren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "direction, a to z, smallest first, oldest first, reverse"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dirección, más pequeños primero, más antiguos primero, invertir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sens, plus petits d’abord, plus anciens d’abord, inverser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordina, direzione, crescente, prima i più piccoli, prima i meno recenti, inverti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ソート, 方向, 小さい順, 古い順, 逆順"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "방향, 작은 순, 오래된 순, 반대로"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "richting, kleinste eerst, oudste eerst, omkeren"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kierunek, od najmniejszych, od najstarszych, odwróć"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "direção, menores primeiro, mais antigos primeiro, inverter"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сортировка, направление, сначала маленькие, сначала старые, обратный порядок"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сортування, напрямок, спочатку малі, спочатку старі, зворотний порядок"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序, 方向, 从小到大, 从旧到新, 反向"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序, 方向, 由小到大, 由舊到新, 反向"
+          }
+        }
+      }
+    },
+    "command.view.sortAscending.title": {
+      "comment": "Menu and command-palette title for the “view.sortAscending” command.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufsteigend sortieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort in Ascending Order"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar de forma ascendente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trier par ordre croissant"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordinamento ascendente"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "昇順で並べ替え"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오름차순으로 정렬"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorteer oplopend"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortuj rosnąco"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar em Ordem Crescente"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировать по возрастанию"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортувати за зростанням"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升序排列"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升冪排序"
+          }
+        }
+      }
+    },
+    "command.view.sortByDate.keywords": {
+      "comment": "Extra command-palette search terms, comma-separated. Added to the English terms, not replacing them, so the English words keep working. Synonyms a user might type — not a translation of the title.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reihenfolge, anordnen, geändert, zuletzt geöffnet, neueste, älteste, zeit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "order, arrange, modified, last opened, newest, oldest, recent, time"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "orden, organizar, modificado, última apertura, más reciente, más antiguo, hora"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordre, classer, modifié, dernière ouverture, plus récent, plus ancien, heure"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordine, disponi, modificato, ultima apertura, più recente, meno recente, ora"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "並べ替え, ソート, 順序, 変更日, 最後に開いた日, 新しい順, 古い順"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "순서, 정렬, 수정일, 최근 사용일, 최신순, 오래된 순"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "volgorde, rangschikken, gewijzigd, laatst geopend, nieuwste, oudste, tijd"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kolejność, układ, zmodyfikowano, ostatnio otwarto, najnowsze, najstarsze, czas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordem, organizar, modificado, última abertura, mais recente, mais antigo, hora"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сортировка, порядок, упорядочить, изменение, открытие, новые, старые, время"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сортування, порядок, впорядкувати, змінення, відкриття, нові, старі, час"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顺序, 排列, 修改日期, 上次打开, 最新, 最旧, 时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "順序, 排列, 修改日期, 上次打開, 最新, 最舊, 時間"
+          }
+        }
+      }
+    },
+    "command.view.sortByDate.title": {
+      "comment": "Menu and command-palette title for the “view.sortByDate” command.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach Datum sortieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort by Date"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar por fecha"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trier par date"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordina per data"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日付で並べ替え"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날짜로 정렬"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorteer op datum"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortuj według daty"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar por Data"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировать по дате"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортувати за датою"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按日期排序"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依日期排序"
+          }
+        }
+      }
+    },
+    "command.view.sortByExtension.keywords": {
+      "comment": "Extra command-palette search terms, comma-separated. Added to the English terms, not replacing them, so the English words keep working. Synonyms a user might type — not a translation of the title.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reihenfolge, anordnen, typ, art, dateityp, endung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "order, arrange, type, kind, file type, suffix"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "orden, organizar, tipo, clase, tipo de archivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordre, classer, type, type de fichier, suffixe"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordine, disponi, tipo, tipo di file, suffisso"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "並べ替え, ソート, 順序, 種類, ファイルタイプ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "순서, 정렬, 종류, 유형, 파일 유형"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "volgorde, rangschikken, type, soort, bestandstype"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kolejność, układ, typ, rodzaj, typ pliku"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordem, organizar, tipo, tipo de arquivo, sufixo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сортировка, порядок, упорядочить, тип, вид, тип файла"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сортування, порядок, впорядкувати, тип, вид, тип файлу"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顺序, 排列, 类型, 种类, 文件类型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "順序, 排列, 類型, 種類, 檔案類型"
+          }
+        }
+      }
+    },
+    "command.view.sortByExtension.title": {
+      "comment": "Menu and command-palette title for the “view.sortByExtension” command.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach Erweiterung sortieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort by Extension"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar por extensión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trier par extension"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordina per estensione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拡張子で並べ替え"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확장자로 정렬"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorteer op extensie"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortuj według rozszerzenia"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar por Extensão"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировать по расширению"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортувати за розширенням"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按扩展名排序"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依副檔名排序"
+          }
+        }
+      }
+    },
+    "command.view.sortByName.keywords": {
+      "comment": "Extra command-palette search terms, comma-separated. Added to the English terms, not replacing them, so the English words keep working. Synonyms a user might type — not a translation of the title.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reihenfolge, anordnen, alphabetisch"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "order, arrange, alphabetical, a-z"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "orden, organizar, alfabético"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordre, classer, alphabétique"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordine, disponi, alfabetico"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "並べ替え, ソート, 順序, アルファベット順, 五十音順"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "순서, 정렬, 가나다순, 알파벳순"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "volgorde, rangschikken, alfabetisch"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kolejność, układ, alfabetycznie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordem, organizar, alfabética"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сортировка, порядок, упорядочить, по алфавиту"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сортування, порядок, впорядкувати, за абеткою"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顺序, 排列, 字母顺序"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "順序, 排列, 字母順序"
+          }
+        }
+      }
+    },
+    "command.view.sortByName.title": {
+      "comment": "Menu and command-palette title for the “view.sortByName” command.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach Name sortieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort by Name"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar por nombre"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trier par nom"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordina per nome"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前で並べ替え"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름으로 정렬"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorteer op naam"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortuj według nazwy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar por Nome"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировать по имени"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортувати за назвою"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按名称排序"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依名稱排序"
+          }
+        }
+      }
+    },
+    "command.view.sortBySize.keywords": {
+      "comment": "Extra command-palette search terms, comma-separated. Added to the English terms, not replacing them, so the English words keep working. Synonyms a user might type — not a translation of the title.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reihenfolge, anordnen, größte, kleinste"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "order, arrange, largest, biggest, smallest"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "orden, organizar, más grande, más pequeño"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordre, classer, plus gros, plus petit"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordine, disponi, più grande, più piccolo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "並べ替え, ソート, 順序, 大きい順, 小さい順"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "순서, 정렬, 큰 순, 작은 순"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "volgorde, rangschikken, grootste, kleinste"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kolejność, układ, największe, najmniejsze"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordem, organizar, maior, menor"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сортировка, порядок, упорядочить, самые большие, самые маленькие"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сортування, порядок, впорядкувати, найбільші, найменші"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顺序, 排列, 最大, 最小"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "順序, 排列, 最大, 最小"
+          }
+        }
+      }
+    },
+    "command.view.sortBySize.title": {
+      "comment": "Menu and command-palette title for the “view.sortBySize” command.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach Größe sortieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort by Size"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar por tamaño"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trier par taille"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordina per dimensione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイズで並べ替え"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "크기로 정렬"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorteer op grootte"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortuj według rozmiaru"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar por Tamanho"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировать по размеру"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортувати за розміром"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按大小排序"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依大小排序"
+          }
+        }
+      }
+    },
+    "command.view.sortDescending.keywords": {
+      "comment": "Extra command-palette search terms, comma-separated. Added to the English terms, not replacing them, so the English words keep working. Synonyms a user might type — not a translation of the title.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "richtung, größte zuerst, neueste zuerst, umkehren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "direction, z to a, largest first, newest first, reverse"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dirección, más grandes primero, más recientes primero, invertir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sens, plus gros d’abord, plus récents d’abord, inverser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ordina, direzione, decrescente, prima i più grandi, prima i più recenti, inverti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ソート, 方向, 大きい順, 新しい順, 逆順"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "방향, 큰 순, 최신순, 반대로"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "richting, grootste eerst, nieuwste eerst, omkeren"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kierunek, od największych, od najnowszych, odwróć"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "direção, maiores primeiro, mais recentes primeiro, inverter"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сортировка, направление, сначала большие, сначала новые, обратный порядок"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сортування, напрямок, спочатку великі, спочатку нові, зворотний порядок"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序, 方向, 从大到小, 从新到旧, 反向"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序, 方向, 由大到小, 由新到舊, 反向"
+          }
+        }
+      }
+    },
+    "command.view.sortDescending.title": {
+      "comment": "Menu and command-palette title for the “view.sortDescending” command.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absteigend sortieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort in Descending Order"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar de forma descendente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trier par ordre décroissant"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordinamento discendente"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "降順で並べ替え"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내림차순으로 정렬"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorteer aflopend"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortuj malejąco"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenar em Ordem Decrescente"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортировать по убыванию"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сортувати за спаданням"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "降序排列"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "降冪排序"
           }
         }
       }
@@ -202123,6 +204542,184 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%1$@」目前無法登入「%2$@」。該帳號可能已停用，或因失敗嘗試次數過多而被鎖定。"
+          }
+        }
+      }
+    },
+    "“%@” contains a locked item, “%@”. Turn off Locked for it in Get Info, then try again.": {
+      "comment": "Error sentence: a folder can't be deleted because one item inside it is locked (Finder's Locked, UF_IMMUTABLE). The first %@ is the folder's name, the second the locked item's name or path inside it. \"Locked\" and \"Get Info\" are the names Get Info uses.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ enthält ein gesichertes Objekt: „%2$@“. Deaktivieren Sie dafür „Gesichert“ unter „Informationen“ und versuchen Sie es erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” contains a locked item, “%2$@”. Turn off Locked for it in Get Info, then try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» contiene un ítem bloqueado: «%2$@». Desactiva «Bloqueado» para ese ítem en Obtener información y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» contient un élément verrouillé : «%2$@». Décochez «Verrouillé» pour cet élément dans Lire les informations, puis réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” contiene un elemento bloccato: “%2$@”. Disattiva “Bloccato” per questo elemento in Ottieni informazioni, poi riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”には、ロックされた項目“%2$@”が含まれています。“情報を見る”でその“ロック”をオフにしてから、もう一度試してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”에 잠겨 있는 항목 “%2$@”이(가) 있습니다. 정보 가져오기에서 해당 항목의 ‘잠김’을 끈 다음 다시 시도하십시오."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” bevat een beveiligd onderdeel: “%2$@”. Schakel ‘Beveiligd’ voor dit onderdeel uit in Toon info en probeer het opnieuw."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder „%1$@” zawiera zablokowany element: „%2$@”. Wyłącz dla niego opcję „Zablokowany” w oknie Pokaż informacje i spróbuj ponownie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” contém um item bloqueado: “%2$@”. Desative “Bloqueado” para esse item em Obter informações e tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка «%1$@» содержит защищённый объект «%2$@». Снимите для него флажок «Защищённый» в окне «Свойства» и повторите попытку."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка «%1$@» містить захищений об’єкт «%2$@». Зніміть для нього позначку «Захищений» у вікні «Властивості» і повторіть спробу."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”包含一个已锁定的项目“%2$@”。请在“显示简介”中关闭该项目的“已锁定”，然后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」包含一個已鎖定的項目「%2$@」。請在「顯示簡介」中關閉該項目的「已鎖定」，然後再試一次。"
+          }
+        }
+      }
+    },
+    "“%@” contains locked items, including “%@”. Turn off Locked for them in Get Info, then try again.": {
+      "comment": "Error sentence: a folder can't be deleted because several items inside it are locked (Finder's Locked, UF_IMMUTABLE). The first %@ is the folder's name, the second one locked item's name or path inside it. \"Locked\" and \"Get Info\" are the names Get Info uses.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ enthält gesicherte Objekte, darunter „%2$@“. Deaktivieren Sie für diese „Gesichert“ unter „Informationen“ und versuchen Sie es erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” contains locked items, including “%2$@”. Turn off Locked for them in Get Info, then try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» contiene ítems bloqueados, entre ellos «%2$@». Desactiva «Bloqueado» para esos ítems en Obtener información y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» contient des éléments verrouillés, dont «%2$@». Décochez «Verrouillé» pour ces éléments dans Lire les informations, puis réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” contiene elementi bloccati, tra cui “%2$@”. Disattiva “Bloccato” per questi elementi in Ottieni informazioni, poi riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”には、“%2$@”などロックされた項目が含まれています。“情報を見る”でそれらの“ロック”をオフにしてから、もう一度試してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”에 “%2$@” 등 잠겨 있는 항목이 있습니다. 정보 가져오기에서 해당 항목의 ‘잠김’을 끈 다음 다시 시도하십시오."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” bevat beveiligde onderdelen, waaronder “%2$@”. Schakel ‘Beveiligd’ voor deze onderdelen uit in Toon info en probeer het opnieuw."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder „%1$@” zawiera zablokowane elementy, między innymi „%2$@”. Wyłącz dla nich opcję „Zablokowany” w oknie Pokaż informacje i spróbuj ponownie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” contém itens bloqueados, incluindo “%2$@”. Desative “Bloqueado” para esses itens em Obter informações e tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка «%1$@» содержит защищённые объекты, в том числе «%2$@». Снимите для них флажок «Защищённый» в окне «Свойства» и повторите попытку."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка «%1$@» містить захищені об’єкти, зокрема «%2$@». Зніміть для них позначку «Захищений» у вікні «Властивості» і повторіть спробу."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”包含已锁定的项目，其中包括“%2$@”。请在“显示简介”中关闭这些项目的“已锁定”，然后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」包含已鎖定的項目，其中包括「%2$@」。請在「顯示簡介」中關閉這些項目的「已鎖定」，然後再試一次。"
           }
         }
       }

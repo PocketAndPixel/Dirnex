@@ -118,7 +118,11 @@ enum ExpansionPanel {
         cell.font = label.font
         cell.alignment = label.alignment
         cell.lineBreakMode = label.lineBreakMode
-        cell.usesSingleLineMode = true
+        if label.cell?.wraps == true {
+            cell.wraps = true
+        } else {
+            cell.usesSingleLineMode = true
+        }
         cell.textColor = label.textColor
         cell.expansionInk = (label.cell as? ExpandingLabelCell)?.expansionInk
         return cell

@@ -252,19 +252,6 @@ extension PanelViewController {
         return false
     }
 
-    /// Double-click: go up on the `..` row, otherwise open the clicked entry.
-    @objc func handleDoubleClick() {
-        let row = tableView.clickedRow
-        guard row >= 0 else { return }
-        if isParentRow(row) {
-            goToParent()
-            return
-        }
-        guard let index = entryIndex(forRow: row) else { return }
-        panel.moveCursor(to: index)
-        openCurrentEntry()
-    }
-
     // MARK: - Loading a directory
 
     // Moved here from `PanelViewController` when the remote poll pushed that file past SwiftLint's
@@ -333,7 +320,7 @@ extension PanelViewController {
         let departedMarks = panel.selection
         // A tab carries its sort from folder to folder; leaving results shown in place of a folder,
         // it is that folder's sort rather than the listing's own (`PanelTab.sortUnderResults`).
-        let sort = tabs[activeTabIndex].sortUnderResults ?? panel.model.sort
+        let sort = tabs[activeTabIndex].sortUnderResults ?? currentSort
         Task {
             do {
                 // Sort the fresh listing off the main thread (PLAN.md §M7 perf pass): a 100k
@@ -371,7 +358,7 @@ extension PanelViewController {
                 cursorOnParentRow = panel.isEmpty && canGoToParent
                 // A walk back or forward puts the pane where it was left in this folder, through the
                 // same two steps as a restored tab's first listing.
-                preparePendingRestore(landingOn: path, inTab: tabIndex)
+                preparePendingRestore(landingOn: path, leaving: departed, inTab: tabIndex)
                 // A restored tab's first listing, or a walk: re-open the folders that were expanded,
                 // listing each lazily…
                 restorePendingTreeExpansion()
@@ -410,7 +397,11 @@ extension PanelViewController {
                 guard token == loadToken else { return }
                 endOpening(opening)
                 // A walk along the trail settles first: a folder that is gone is skipped silently.
-                if settleFailedWalk(after: error, inTab: tabIndex) { return }
+                let isSettled = settleFailedWalk(after: error, inTab: tabIndex)
+                // Unless that went on to another folder, the pane stays where it was, and a tree there
+                // still wants the listings this load dropped.
+                if token == loadToken { resumeDroppedTreeLoads() }
+                if isSettled { return }
                 // An unasked load is a restore, and a restore has nobody waiting for its answer —
                 // so it reports on the pane rather than over a window that may still be coming up.
                 if unasked {

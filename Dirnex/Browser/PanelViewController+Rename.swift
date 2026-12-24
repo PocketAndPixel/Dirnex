@@ -37,10 +37,10 @@ extension PanelViewController {
     /// A Force Click renames the row, as one on a file's name does in Finder. The click it grew out
     /// of has already put the cursor on the row, so from here it is F2: the same `beginRename`,
     /// silent wherever F2 is (`..`, a read-only location, a trash).
-    func fileTable(_ tableView: FileTableView, didForceClickRow row: Int) {
+    func paneSurface(_ surface: any PaneSurface, didForceClickRow row: Int) {
         // F2 renames the cursor row, so that has to be the row pressed. They differ only if the click
         // did not select it, and the field would then open on some other file.
-        guard tableView.selectedRow == row else { return }
+        guard surface.cursorRow == row else { return }
         beginRename()
     }
 
@@ -115,8 +115,6 @@ extension PanelViewController {
            }) {
             return
         }
-        guard let columnIndex = nameColumnDisplayIndex else { return }
-
         let row = row(forEntryIndex: panel.cursor)
         renamingEntryID = entry.path
         renameWasCancelled = false
@@ -124,15 +122,11 @@ extension PanelViewController {
         // Rebuild just this row so its name cell comes back as an editable field, then
         // hand it first-responder to open the field editor. `beginNameEditing` ran during
         // the reload because `renamingEntryID` now matches this entry.
-        tableView.reloadData(
-            forRowIndexes: IndexSet(integer: row),
-            columnIndexes: IndexSet(integersIn: 0..<tableView.numberOfColumns)
-        )
-        tableView.scrollRowToVisible(row)
-        guard
-            let cell = tableView.view(atColumn: columnIndex, row: row, makeIfNecessary: true) as? FileCellView,
-            let field = cell.textField
-        else {
+        surface.reloadRow(row)
+        surface.scrollRowToVisible(row)
+        // Left set with no field to end it, the name being edited would hold back every refresh of the
+        // pane for good.
+        guard let field = surface.nameField(atRow: row, makeIfNecessary: true), field.isEditable else {
             renamingEntryID = nil
             return
         }
@@ -151,12 +145,6 @@ extension PanelViewController {
             forName: field.stringValue,
             isDirectory: isDirectory
         )
-    }
-
-    /// Display index of the Name column, resolved live so a user-reordered column layout
-    /// (per-tab column persistence, M1) still finds it.
-    private var nameColumnDisplayIndex: Int? {
-        tableView.tableColumns.firstIndex { Column(rawValue: $0.identifier.rawValue) == .name }
     }
 
     // MARK: - Commit
@@ -269,7 +257,7 @@ extension PanelViewController: NSTextFieldDelegate {
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
         if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
             renameWasCancelled = true
-            view.window?.makeFirstResponder(tableView)
+            view.window?.makeFirstResponder(surface)
             return true
         }
         return false
@@ -294,17 +282,36 @@ extension PanelViewController: NSTextFieldDelegate {
         // Revert the edited row back to a plain label (the commit path re-lists anyway,
         // but the cancel/no-op paths rely on this).
         let row = row(forEntryIndex: panel.cursor)
-        tableView.reloadData(
-            forRowIndexes: IndexSet(integer: row),
-            columnIndexes: IndexSet(integersIn: 0..<tableView.numberOfColumns)
-        )
+        surface.reloadRow(row)
 
         guard !canceled else {
             focusTable()
-            if owedRefresh { refreshCurrentDirectory() }
+            if owedRefresh { catchUpAfterRename() }
+            landRequestedSort()
             return
         }
         performRename(source: entryID, oldName: entryID.lastComponent, to: newName)
-        if owedRefresh { refreshCurrentDirectory() }
+        if owedRefresh { catchUpAfterRename() }
+        landRequestedSort()
+    }
+
+    /// Do what the open rename held back: land the tree rows that arrived under it, and refresh.
+    ///
+    /// The rows land a hop later, since an edit can end inside a reload of the table. The refresh then
+    /// goes after them, so it re-reads their folders too: a name can stay open for minutes. Rows the pane
+    /// has moved on from are nobody's (`resumeDroppedTreeLoads` asks again), and so is the refresh once
+    /// it has: it would abandon the load bringing in the next folder.
+    private func catchUpAfterRename() {
+        let token = loadToken
+        let held = treeListingsHeldByRename.filter { $0.plan.token == token }
+        treeListingsHeldByRename = []
+        guard !held.isEmpty else {
+            refreshCurrentDirectory()
+            return
+        }
+        Task {
+            for rows in held { landTreeChild(rows.listing, rows.plan) }
+            if token == loadToken { refreshCurrentDirectory() }
+        }
     }
 }

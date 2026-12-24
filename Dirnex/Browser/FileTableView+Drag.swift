@@ -21,11 +21,11 @@ extension FileTableView {
         let row = row(at: convert(event.locationInWindow, from: nil))
         var dragged = items
         if row >= 0, items.count == 1, let grabbed = items.first,
-           let writers = inputDelegate?.fileTable(self, dragWritersFromRow: row) {
+           let writers = inputDelegate?.paneSurface(self, dragWritersFromRow: row) {
             dragged = Self.draggingItems(for: writers, replacing: grabbed)
         }
         let session = super.beginDraggingSession(with: dragged, event: event, source: source)
-        if row >= 0 { inputDelegate?.fileTable(self, didBegin: session, fromRow: row) }
+        if row >= 0 { inputDelegate?.paneSurface(self, didBegin: session, fromRow: row) }
         return session
     }
 
@@ -37,9 +37,11 @@ extension FileTableView {
     /// `NSTableView` has no implementation of its own for this to replace.
     @objc(draggingSession:movedToPoint:)
     func draggingSessionMoved(_ session: NSDraggingSession, to screenPoint: NSPoint) {
-        inputDelegate?.fileTableDraggingSessionMoved(self)
+        inputDelegate?.paneSurfaceDraggingSessionMoved(self)
     }
+}
 
+extension PaneSurface {
     /// One item per writer, all at the grabbed row's frame and only the first with its picture, so a
     /// drag of the marked set looks as a one-row drag always has (the image stacking was never built).
     static func draggingItems(

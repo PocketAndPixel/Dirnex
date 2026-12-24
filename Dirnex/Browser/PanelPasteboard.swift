@@ -27,6 +27,17 @@ enum PanelPasteboard {
     /// The types a pane accepts in a drag — ours first, since it is the richer one.
     static let acceptedDragTypes: [NSPasteboard.PasteboardType] = [locationsType, .fileURL]
 
+    /// What a drag that starts on a pane's row offers to be.
+    ///
+    /// External drags (to Finder or other apps) offer only `.copy`, so a drag out can
+    /// never move or delete the original — which since M23 Slice 4 covers a promised row too, where a
+    /// move would mean deleting a file on a server on the strength of somebody else's drop.
+    /// Local drags (pane-to-pane, or onto a subfolder of the same pane) offer both `.copy` and `.move`
+    /// so `PanelViewController+Drop` can honor Finder's copy-vs-move conventions.
+    static func dragOperations(offeredTo context: NSDraggingContext) -> NSDragOperation {
+        context == .withinApplication ? [.copy, .move] : .copy
+    }
+
     // MARK: - Writing
 
     /// One pasteboard item per entry: the payload always, plus `public.file-url` for a row that has

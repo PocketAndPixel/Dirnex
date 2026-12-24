@@ -88,7 +88,6 @@ extension PanelViewController {
                 ).path
                 // The share is this session's now, and `SMBMounter` answers for it from here on.
                 tab.awaitedShare = nil
-                guard token == loadToken, tabs[activeTabIndex] === tab else { return }
                 // The share can come back under another name than the one written down
                 // (`/Volumes/media-1`), and the folder is wherever it is now.
                 let rehome = { (place: VFSPath) in
@@ -96,6 +95,17 @@ extension PanelViewController {
                         ? PinnedShare.path(place, onMountPoint: mountPoint)
                         : place
                 }
+                // The tab's own folder first, shown or not, so what the tab was restored with goes on
+                // being about it (`preparePendingRestore`).
+                let home = rehome(tab.panel.path)
+                if !tab.hasLoaded, home != tab.panel.path {
+                    tab.panel = Panel(
+                        path: home,
+                        sort: tab.panel.model.sort,
+                        showHidden: tab.panel.model.showHidden
+                    )
+                }
+                guard token == loadToken, tabs[activeTabIndex] === tab else { return }
                 navigate(
                     to: rehome(path),
                     focus: child.map(rehome),

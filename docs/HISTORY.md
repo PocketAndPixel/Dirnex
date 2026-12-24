@@ -1,4 +1,4 @@
-# Dirnex — build history (M0 → M46)
+# Dirnex — build history (M0 → M47)
 
 The shipped record of Dirnex's milestones: the milestone checklists as they were completed,
 plus the per-pass progress log — what was probed, what was decided, what was rejected and why.
@@ -46,6 +46,7 @@ closed.
 nine slices.
 **M46** (what a film, a song or a photo holds, in Get Info, and editing it) was asked 12-15 and closed
 12-19, in a probe and fourteen slices.
+**M47** (the thumbnail grid, and Brief view) was asked 12-22 and closed 12-23, in a probe and eight slices.
 **After M19** carries the thirty-one dated passes from 2026-08-07 → 08-25 that landed outside a
 milestone of their own — it sits at the end rather than in date order, because it is the file's
 catch-all rather than a numeric slot. Two sections frame them, both handed over by the plan on
@@ -27659,6 +27660,541 @@ asked again, so the first `..` out of a share cost two sessions where one had th
 - **Checks:** `swift test` passed (6 899), and `xcodebuild test` passed whole with the live servers up (3 118, one
   known issue). Both linters are clean.
 
+### M47 — The thumbnail grid (L)
+
+**Closed 2026-12-23**, the day after it was asked for, in a probe and eight slices. A tab has four shapes now.
+View ▸ Grid View draws a folder as pictures, and View ▸ Brief View as names in columns, filled downwards and
+scrolled sideways. Each turns the other shapes off, belongs to its tab and comes back at launch. Both take the
+list's keys, clicks, marks, drags, drops, F2, menus and badges, and add a rectangle that marks what it covers.
+A tile shows Quick Look's picture of any file whose bytes are on this Mac, in five sizes from 64 to 256 pt, set
+for the whole app by ⌘+, ⌘− and ⌘0 or in Settings ▸ Panels. A photo in the Photos library has the library's own
+picture, in the list as well. View ▸ Sort By gives a pane without column headers its order, as six commands that
+⌘K, Settings ▸ Shortcuts and AppleScript have too. Underneath, a pane asks a `PaneSurface` for everything about
+its rows. `FileTableView` answers for the list and the tree, and `GridPaneView` for the other two, over
+`GridGeometry` and `BriefGeometry` in the core. With 100 000 files in the Debug build, the main thread's longest
+stall was 168 ms in the grid and 146 ms in the list.
+
+Eight findings are worth not re-deriving. **A line that talks to the view that is off screen compiles, runs and
+does nothing.** A pane drawn as a grid keeps its table, so the rule that only the table's own files may name it
+is a test that reads the sources (`PaneSurfaceRuleTests`). **`NSImageView` signs up for drags by itself**, and
+AppKit gives a drag to the deepest view that did, so a file dropped on a folder's icon was lost, in the list
+too. Only a real drag showed it, since a test calls the drag methods itself.
+**`NSCollectionView` holds 100 000 files and gives a file pane little else.** Its selection is cleared by a click
+on empty space and dropped by a reload, so the cursor is the view's own. It has no tracking loop, so presses are
+read one event at a time. It grows sideways only under a flow layout, and it scrolls by itself when its layout is
+swapped. It also rounds its frame up, so half a point can bring a scroll bar. **AppKit keeps a whole swipe once
+it is handed the start**, and most start with the fingers at rest, so each swipe is given to one side at its
+first movement. **Quick Look takes about as long at every size and remembers a picture only for the size it was
+asked at**, so tiles have fixed sizes, and the picture already loaded stands in while another size comes. It also
+reads the whole of an HTML file, 36 s and 7 GB of memory for one of 305 MB, so a page over 2 MB keeps its icon.
+**A cache of pictures has to count bytes**: the old limit of 4 000 images would be up to 6 GB at 256 pt, and
+128 MB held the process to 146 MB over the same 4 000. **PhotoKit has a picture ready with the network refused**,
+in about 2 ms, for an original that is only in iCloud too, and leaves the original there. And **the core's order
+by extension was wrong in three ways**, which nothing on screen had reached before Sort By did.
+
+Some paths were not exercised by the close, and are recorded rather than argued: VoiceOver on either view; a drag
+from a tile of a file on a server or inside an archive; a folder of cloud files
+that are not downloaded, whose type icons a test holds; Open With and Share at a tile; Quick Look's zoom from a
+tile as it moves; a size changed during a rename or a rectangle; a folder of
+RAW files at 256 pt; Brief view over 100 000 files, and a drag held at its left edge; a key for any of the new
+commands given in Settings; and most languages on screen. For Photos: a still photo whose original is only in
+iCloud, an edited photo beside its edit, a photo among a search's results, and a month with more photos than fit
+on screen.
+
+**Run by Oleg after the close, the same day:** ⌘+, ⌘− and ⌘0 pressed by hand, and both views over a folder on the
+NAS and inside a zip. All of it works, and the photos there show type icons, as decided below. Oleg asked for
+their pictures, which is M48.
+
+**Found and fixed after the close (2026-12-23):** a slideshow started from a pane in grid or Brief view did not
+move on. Its step, `moveCursor(toDisplayedRow:)` in `QuickViewSlideshow.swift`, still named the table, which is off
+screen there. It asks the pane's surface now. It was the very fault `PaneSurfaceRuleTests` is for, and the test
+had missed it: outside the files named `PanelViewController…` it looked for `pane.tableView` and the like, and
+this was a bare `tableView` in an extension of the pane. The test now reads bare names in every file that extends
+the pane, and that was the only one.
+
+- **Negative control:** before the fix the new `stepsInEveryView` failed in grid and Brief view and passed in the
+  tree, and the widened rule test named the file.
+- **Checks:** app suite 3 345 tests in 517 suites with the 1 known issue, saved settings unchanged, both linters
+  clean. The live suites did not run, since no server was up.
+- **Run live** in a clone of the CI VM (macOS 26.6.2), with ⇧⌘S posted as a key at 3 s a picture: over four
+  pictures with two text files between them, full screen showed 1, 3, 5, 6 and then 1 again from a grid, a Brief
+  view and a list, and after Esc the cursor was on the first picture.
+
+Left deliberately undone: **size bars, folder grouping, and size and date under a name**, which stay the list's;
+**a picture for a file on a server, on a share, in an archive or not downloaded**, since scrolling must not
+fetch; **a frame from a Matroska film**, which Quick Look has nothing for and Quick View's decoders could draw, a
+pass of its own; **a free slider for the tile's size**, by the finding above; **an edited photo's edit**, since
+the row is the original, which is what F3 shows and F5 copies; and **a default key for either view**, as Tree
+View has none. Not handled: **a share's comment on a tile**, which a row shows; **the longest name beside two or
+more badges** in Brief view, which can be cut off, with the whole of it in the tooltip; **Arabic, Hindi, Thai and
+joined emoji** there, whose columns come out wider than they need; and **↓ then ↑ over a short last line**, which
+does not come back to the column it left.
+
+The section as the plan carried it through the milestone:
+
+**Asked 2026-12-22 (Oleg):** the thumbnail grid, M15's cut, as a milestone of its own. A folder of
+pictures reads as a column of names: since 2026-11-11 a row draws a picture of its content, at 16 pt.
+The grid is a third shape for a pane, beside the list and the tree.
+
+**What there is today.**
+
+- **A tab already has a shape.** `PanelViewMode` (`.list`, `.tree`) is per tab, persisted as a raw
+  string, inherited by a new tab, and read back as `.list` where a build does not know it. So `.grid`
+  is a new case, and an older build opens such a tab as a list.
+- **`Panel` needs nothing.** Cursor, marks, filter and ranges are indexes into `displayedEntries`, and
+  every row goes through `entryIndex(forRow:)` and `row(forEntryIndex:)`, with `..` as row 0. A tile's
+  index can be the row's.
+- **The pictures are half there.** `RowIcon` (core) decides what may be read: an item on this Mac's
+  storage, with its bytes here, never a share, a server, an archive's member or a cloud placeholder.
+  `RowIconLoader` (app) loads six at a time, newest first. Its key holds the size.
+- **What is missing is the surface.** `FileTableViewInput` has grown from M15's 25 methods to 32, each
+  taking a `FileTableView`, and 149 lines in 24 of the pane's files name `tableView`. The keys are
+  decoded inside `FileTableView.keyDown`.
+- **Sort has no home but the column header**, and a grid has none. `FileSort.Key.fileExtension` has
+  been in the core all along, and nothing on screen reaches it.
+
+**Probed 2026-12-22** (P0, nothing shipped), with scratch programs on macOS 27.2, over system files and
+files of the home folder outside its protected folders:
+
+- **`NSCollectionView` holds 100 000 items.** Laid out in a window that was never on screen, so this is
+  layout and not drawing: 7.8 ms for the first layout, 2 ms for a reload, 0.2–0.3 ms a scroll step
+  (0.44 at worst), 1 ms to jump to the end, 1–2 ms for a new width, with 34 item views made. 1 000 items
+  cost the same. A layout of plain arithmetic was no faster than the flow layout in any way that
+  matters, so neither is chosen for speed.
+- **Quick Look's thumbnails are fast enough at tile size.** Six at a time, at 128 pt on a 2× screen,
+  median for each: PNG 16 ms, JPEG 21, PDF 27, MP4 27, Swift source 49, a Nikon RAW 106, the system's
+  HEIC wallpapers 316. Forty RAW files took 0.74 s in all, so a pane of about 30 tiles fills in half a
+  second to a second at worst.
+- **Quick Look remembers a picture for the size it was asked at.** The same size again took 1–6 ms;
+  another size, smaller or larger, cost about what the first had for nearly every type. So the tile has a
+  few fixed sizes and not a free slider, or every point of a drag would load the folder again.
+- **`RowIconLoader`'s cache would take gigabytes.** It counts images, 4 000 of them, which is 16 MB at a
+  row's size. At 128 pt a picture averages 116–374 KB by type, and at 256 pt 0.4–1.5 MB, so the same
+  4 000 are 0.5–1.5 GB and 1.5–6 GB. It has to count bytes.
+- **What deserves a picture depends on the size.** At row size a page of text is grey lines, which is why
+  `RowIcon.isPreviewed` leaves text out. At 128 pt the first 25 lines of a source file or a README can be
+  read. FLAC and MP3 files gave a picture as well.
+- **A picture can come back smaller than asked.** Both M4A files answered with 16 px. Scaled up to a
+  tile that is a blur, so such a file keeps its type icon.
+- **Quick Look has nothing for Matroska** (0 of 3; there are 141 here), **and nothing for `.ts`** (0 of 40).
+  macOS reads `.ts` as an MPEG transport stream, a movie, so today's list already asks about every
+  TypeScript file on screen, at 12 ms each, and gets nothing.
+- **What the home folder holds**, outside code and `~/Library`: 2 216 pictures, films and PDFs in 145
+  folders, 64 of them with ten or more and the largest with 148. 1 265 are Nikon RAW and 612 JPEG.
+- **Not probed:** the drawing on screen, drag and drop in a collection view, VoiceOver, and PhotoKit's
+  thumbnails, which needs the Photos grant.
+
+**Proposed:**
+
+- **One contract, two views.** `PaneSurface` is what the pane asks of whatever draws its rows: the
+  cursor's row, scroll to a row, reload all or one, the rows on screen, a row's rectangle, its name field
+  and its picture, the drop highlight. `FileTableView` answers it first and the grid second. The keys are
+  decoded in one place both views call, so there is one definition of what a key does. What is about
+  columns (widths, header, size bars, the tree's guides) stays the table's own.
+- **The grid is an `NSCollectionView`**, in the same scroll view's place, over the same row numbers, `..`
+  first. §2 names `NSTableView` for the panes, and its reasons (100k rows, full control of the keyboard)
+  were the ones checked above. Slice 4 adds the grid to that row of the table.
+- **Where a key goes is the core's.** `GridGeometry` turns a width and a tile size into columns, a
+  rectangle into row numbers and a key into the next cursor, with no AppKit in it.
+- **The keys:** ← and → move one tile, ↑ and ↓ one line, Home, End and Page Up/Down as in the list.
+  Everything else is unchanged: Space marks, typing filters, Return opens, F-keys act. Under a full-size
+  Quick View an arrow still steps one file.
+- **A tile** shows the picture, the name on up to two lines, and what a row shows: the mark, the cursor's
+  color, the file color, a hidden file's dim, tag dots, the cloud badge and Git's letter. Size and date
+  stay in the list.
+- **A plain click never marks**, as in the list. A drag that starts between tiles draws a rectangle and
+  marks what it covers, as one undo step.
+- **The size of a tile is app-wide**, like Row height, in a few steps. ⌘+, ⌘− and ⌘0 change it while the
+  grid has the focus and no preview is up; with one up they zoom the preview, as now.
+- **View ▸ Show Icon Previews rules both shapes**, and `RowIcon`'s limits on what may be read stay as they
+  are. A grid over a server, a share, an archive or files not downloaded shows type icons.
+- **Out of scope:** size bars, folder grouping, columns under a tile, a picture for a file on a server or
+  a share, a frame from a Matroska film (Quick View's decoders could draw one, a pass of its own), and
+  the filmstrip in Quick View, which stays under *Still open*.
+- **Slices:**
+  1. **The surface** (app). `PaneSurface`, the keys decoded once, and the pane talking to the surface
+     instead of the table. Nothing changes on screen. *Exit:* outside the table's own files no pane file
+     names `tableView`, and the app suite passes with its tests unchanged but for renames.
+  2. **Sort in the View menu** (core, then app). Sort By ▸ Name, Extension, Size, Date, and the
+     direction, as commands, so ⌘K and Settings ▸ Shortcuts have them too. *Exit:* each sorts the
+     list from the menu and from ⌘K, the header's arrow follows, and the tab comes back in it.
+  3. **Geometry and pictures** (core, then the loader). `GridGeometry` with its tests, `RowIcon` told the
+     size it is for (text and sound in; `.ts` out, which the slice turned down), and the loader's cache counted in bytes. *Exit:* a
+     walk through 4 000 pictures at 256 pt stays under the budget.
+  4. **The grid on screen** (app). View ▸ Grid beside Tree View, either one turning the other off, the
+     tiles, the cursor, the marks, every key and click, per tab and restored at launch. *Exit:* F3, F5,
+     F6 and F8 on marked tiles, in a folder of RAW files and in one of 100 000 files, with no mouse.
+  5. **The rest of the contract** (app). Drag out, drop on a folder's tile and on the pane, F2 in the
+     tile, the context menu, Force Click, the tag and Open With menus at the tile, Quick Look's zoom, and
+     the marking rectangle. *Exit:* each works on a tile as on a row.
+  6. **The size of a tile** (core, then app). The steps, the three keys and Settings ▸ Panels.
+  7. **Photos** (probe, then app). PhotoKit's own thumbnails, which would also give the list its pictures
+     there. The probe first: whether a thumbnail comes with the network refused, so that scrolling never
+     downloads an original.
+  8. **Brief view** (core, then app). Names in columns, filled downwards and scrolled sideways, Total
+     Commander's other shape. It needs the surface and a second geometry, and little more.
+
+**Decided here, and cheap to reverse:** tile size app-wide and not per tab; no key for the grid itself,
+as Tree View has none, since Settings ▸ Shortcuts can give either one.
+
+**Decided (Oleg), 2026-12-22:** **Brief view stays in this milestone, as its last slice.** The ask named
+the grid alone, while M15 called the two and the surface one unit. The surface is the cost, and Slice 1
+pays it either way. So Slice 1 shapes `PaneSurface` for a view that fills downwards and scrolls sideways
+too, and not for the grid alone.
+
+**Slice 1, app pass (2026-12-22).** A pane now asks a `PaneSurface` for everything about its rows, and
+`FileTableView` is the one view that answers (`FileTableView+Surface`). What a key or a press means is
+decoded once, in `PaneSurface+Keys`: a view calls `takesKey` and `takesPress` and keeps what they leave.
+`FileTableViewInput` is `PaneSurfaceInput`, 34 methods taking `any PaneSurface`. Nothing changed on
+screen, and the core is untouched.
+
+- **The exit criterion is a test.** `PaneSurfaceRuleTests` reads the sources. Six pane files may name
+  `tableView`: `+Table`, `+TableDragDrop`, `+Columns`, `+SizeBarColumn`, `+TreeGuides` and `+Density`.
+  `PanelViewController.swift` may on two lines, where the table is made and where it is handed out as
+  `surface`. No other file in the app names `FileTableView` or a pane's `tableView`. It is a test because
+  a pane drawn as a grid keeps its table off screen, so a line left talking to it would compile, run and
+  do nothing anybody sees.
+- **A row is a position and not a place.** `visibleRows` is a range and `rect(ofRow:)` a rectangle, and
+  nothing says that rows run downwards, so a grid and Brief view both fit. How far Page Up goes is the
+  view's answer (`pageStep`).
+- **Two reports are new in the contract**: the cursor moved, and a double-click. They were the table's
+  delegate method and its action. `NSTableView` reports a move the pane made as well as the user's own,
+  and `PaneSurface.placeCursor` says that a view which does not has to.
+- **The drop highlight is not in the contract**, though the proposal named it. The view a drop arrives
+  through draws its own, from `dropPlan`'s row, and nothing else asks for it. What a drop does is now
+  `performDrop`, and what a dragged row carries `dragWriter(forRow:)`, both without a table.
+- **Kept:** the names `syncCursorToTable`, `reconcileCursorFromTable` and `focusTable`, at about 130
+  places, to leave the change readable; and `dropPlan`'s `NSTableView.DropOperation`, which the drop
+  tests pass.
+- **`PaneKeysTests` was written first and passed on the old code**, 33 keys by the calls each makes. The
+  same keys then run on `PlainSurface`, a view that is no table. The existing tests changed by renames.
+- **Negative controls:** seven faults in one build. Six failed the test meant for them. The seventh, a
+  double-click arming the Force Click, passed, and nothing had covered it before this slice either.
+  `PanePressTests` now does, and fails with it.
+- **Found, and fixed here:** two links from this plan to its own M47 heading, committed with the plan,
+  failed the core suite (NOTES.md ▸ Fixtures and shared state). They are plain `§M47` now.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6899 tests in 727 suites; app 3139 tests in 496
+  suites, without the live suites, since no remote code changed.
+- **Run live**, in `build/live-copy`: the arrows, Home, End and Page Down, Space with a folder's size
+  landing in its row, typing to filter and Escape, Tab, a double-click, Backspace, F2, the tree's ← and →
+  with its guide, the size bars, Quick View following the cursor, and F5 on two marked files.
+- **Not run live:** a drag out and a drop, ⌘-click and ⇧-click, Force Click, the context menu, the tag and
+  Open With menus, a click on a tree's triangle, the ⌘-hold name and the ⌥ tap, and a full-size Quick
+  View's arrows. Tests cover the clicks, Force Click, `dropPlan` and the ⌘-hold name.
+- **Next:** Slice 2, sort in the View menu, which needs nothing from this one.
+
+**Slice 2, core and app (2026-12-22).** View ▸ Sort By holds Name, Extension, Size, Date Modified,
+Ascending and Descending, as six commands (`SortCommand`), so ⌘K, Settings ▸ Shortcuts and AppleScript
+have them too. A header's click and a command are one path, `sortRows(by:)` in
+`PanelViewController+Sort`. The strings are in all 14 languages.
+
+- **Decided on the way, and cheap to reverse:**
+  - *Picking the key a list is already in turns it around*, as a second click on its header does.
+    Ascending and Descending say which way and never turn, so a script that needs one order runs a key
+    and then a direction.
+  - *No default shortcuts.* Total Commander's ⌃F3 to ⌃F6 are macOS's own keys for moving the focus.
+  - *An item has its column's name*, so over Recents the date item reads Last Opened. Extension has no
+    column, so while it rules no header shows an arrow, and the menu's tick is the only sign.
+- **Probed, and fixed here: the core's extension order was wrong in three ways**, which nothing on
+  screen had reached before. `a.JPG` came after `c.jpg`, folders were ordered by whatever followed a dot
+  (`2024.03.01` before `2024.02.10`), and 100 000 files took 1.31 s against 0.59 s by name. `ExtensionOrder`
+  groups by extension without its case and sorts each group by name, in 0.60 s. A folder has no extension,
+  dot or not, and a package has. In the home folder 483 of 3 463 subfolders have a dot in their name.
+- **An order asked for is not yet the order on screen**, since a sort runs off the main thread. Sort by
+  Size and then Sort in Descending Order from one script turned around the order before both. So a tab
+  keeps what it was asked for (`requestedSort`), and the next pick, a re-list, a folder opened at once and
+  a new tab all start from `currentSort` (NOTES.md ▸ Reloading and the row model).
+- **A pick made during a rename is kept.** A sort must not land under an open name field, which would drop
+  what was typed. The header's click checked for one and then forgot the pick. It now runs when the field
+  closes.
+- **Negative controls:** ten faults in the core and fifteen in the app, each in one build. All failed
+  the test meant for them but one: a header that never sorts downwards passed, because the test only
+  clicked it on the way up. It clicks both ways now.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6911 tests in 729 suites; app 3153 tests in 498
+  suites, without the live suites, since no remote code changed.
+- **Run live**, in `build/live-copy`: Extension, Size, Date Modified and Descending from the menu, with
+  the arrow; Sort by Date from ⌘K; a header's click and then the same key from the menu; two commands in
+  one script, and a new tab in the same one; and a relaunch, which brought back a tab by extension and
+  one by size, both descending.
+- **Not run live:** Sort by Name, and the other five from ⌘K, which take the same path; the ticks and
+  Recents' title, which tests cover on the menu's own items; a pick during a rename, which a test covers;
+  a key given in Settings; the menu in another language; and a
+  folder of 100 000 files in the app.
+- **Next:** Slice 3, geometry and pictures.
+
+**Slice 3, core and app (2026-12-22).** `GridGeometry` (core) turns a width and a tile into columns, a
+row into its rectangle, a rectangle or a point into rows, and an arrow into the next cursor. `RowIcon` is
+told the side of the square a picture is for, and from 64 pt every file is asked for one. `RowIconCache`
+(app) holds the loader's images to 128 MB. The grid is not on screen yet, so the list is all that shows.
+
+- **The exit criterion, measured and pinned.** The shipped loader walked 4 000 different JPEGs at 256 pt
+  on a 2× screen, 12 at a time: the process peaked at 146 MB, with the last 191 pictures (127 MB) kept.
+  At 128 pt it was 146 MB and 762. `RowIconCacheTests` holds the same walk with made-up pictures.
+- **Decided on the way, and cheap to reverse:**
+  - *Every file is asked from 64 pt, not only text and sound.* Quick Look draws a README, which has no
+    type, a Word document's first page and a font too, and says no in a millisecond or two. Below 64 pt a
+    page is grey lines (looked at from 16 to 96 pt).
+  - *`.ts` stays in*, against the plan. A real recording gets a picture and has one in the list today. P0
+    had only met TypeScript, which costs 5 ms to be told no.
+  - *A text file macOS has no picture for is asked again as plain text*, once its first 8 KB read as text:
+    TypeScript, `.css`, `.yml`, `.toml`, `.ini`, Go, Rust, Kotlin. Without it half of a source folder
+    would be pages and half icons.
+  - *HTML, XML and web archives over 2 MB keep their type icon.* Quick Look loads the whole file: 1.9 s
+    for 4 MB, 11.7 s for 16 MB, 36 s and 7 GB of memory for 305 MB.
+  - *A picture smaller than asked is drawn a pixel to a point.* One that is not an image and would not
+    fill half the square, a song's small cover above all, keeps its type icon.
+  - *↓ over a last line too short to have a tile below goes to its last tile*, and ← and → run on from
+    one line to the next.
+- **Found, and fixed here:** the list drew a 16-pixel image at 8 points on a Retina screen.
+- **`NSCache` stayed.** Its limit is documented as not strict, and over 4 000 pictures it never went past
+  it and dropped the least recently used first (NOTES.md ▸ Previews: Quick Look, PDF and images).
+- **A page's picture asks the network for nothing**: HTML, XHTML, SVG, Markdown and a web archive naming
+  images on a local server made no request to it.
+- **Negative controls:** eighteen faults in the core and five in the app, over two builds each. All failed
+  a test meant for them, but the budget test failed only on its precondition, since it priced the pictures
+  with the cache's own arithmetic. It counts the bytes itself now, and fails on the budget.
+- **Known limits:** a sound without a cover is Quick Look's grey note, and so is a FLAC with one, which
+  macOS does not read. A long Word document is slow, 3.7 s for a 93 KB one that unpacks to 3 MB. ↓ and
+  then ↑ over a short last line does not come back to the column it left.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6933 tests in 730 suites; app 3160 tests in 499
+  suites, without the live suites, since no remote code changed.
+- **Run live**, in `build/live-copy`: the list over small and large images, films, a `.ts` recording beside
+  a TypeScript file, text and sound; and 4 000 photographs scrolled to the end.
+- **Not run live:** anything at a tile's size, which nothing on screen asks for until Slice 4; the loader's
+  tests and the walk above cover it. View ▸ Show Icon Previews off, and an evicted cloud file, which tests
+  cover.
+- **Next:** Slice 4, the grid on screen.
+
+**Slice 4, core and app (2026-12-22).** View ▸ Grid View turns a tab into tiles and back. `GridPaneView`, an
+`NSCollectionView` over the list's own row numbers, is the second view to answer `PaneSurface`, and
+`FileTileView` is a tile. The core gained one function, `GridGeometry.offset(keeping:…)`, and the command. The
+title and its search words are in all 14 languages.
+
+- **The exit criterion, run live**, in `build/live-copy`: F3, F5, F6 and F8 on two and three marked tiles, in
+  a folder of 40 Nikon RAW files and in one of 100 000 empty files, with the copies, moves and deletes checked
+  on disk and both deletes undone. The cursor and the marks were moved by keys. The four F-keys were pressed
+  as the function bar's buttons or as commands, since a background app is sent no F-key.
+- **The keys, the marks and the commands are the pane's.** The grid adds the arrows. Beside the two commands
+  and what swaps the views, one file asks whether the pane is a grid: the size bars, which a grid does not
+  draw. `PaneSurfaceRuleTests` holds the grid to the rule it holds the table to.
+- **Decided on the way, and cheap to reverse:**
+  - *The cursor is the view's own and not the collection view's selection*, which a click on empty space
+    clears and a reload drops.
+  - *One tile size for now*, a picture of 128 pt in a tile of 144 × 180. Slice 6 adds the steps.
+  - *The badges sit at the end of the name's first line*, in a row's order. A file without any has the tile's
+    whole width for its name.
+  - *A click scrolls nothing*, so the tile stays under the pointer.
+  - *A new number of columns keeps the cursor's line where it was on screen*, or the first line there when the
+    cursor is out of view. Left to itself the view showed other files, a thousand lines away in a large
+    folder.
+  - *A picture that fills its corners gets a hairline in the light appearance* (`PictureEdge`). Without it a
+    text file was its first lines loose on a white pane, and an empty one was nothing but a name. A logo with
+    a shape of its own gets none, and neither does a row.
+- **Found on the way, and fixed here:**
+  - A scroll right after a reload stopped at the last folder's height.
+  - F2 on a tile left a rename open that no field could end, which would have held back every refresh of the
+    pane. It does nothing until Slice 5.
+  - A tab not listed yet, on the folder already on screen but in the other shape, showed the rows that view
+    had last drawn.
+  - An icon standing in for a picture was drawn at 32 pt in a square of 128.
+- **Negative controls:** twenty-five faults in the app and three in the core. All but two failed a test meant
+  for them. One was the unlisted tab above, which has its own test now. The other showed that a line was not
+  needed: AppKit ends an open rename, keeping the name typed, when the list leaves the window. The line is
+  gone, and the test types a name.
+- **Measured** with 100 000 files in the Debug build: the main thread's longest stall over Home, End, Page Up
+  and two marks was 168 ms in the grid and 146 ms in the list.
+- **Known limits:** a tile does not show an SMB share's comment, which a row does.
+- **Found, and left alone:**
+  - A tab that was restored and never opened is saved again without its cursor and marks, in any shape.
+  - `HoverExpansionTests` fails when its suite is run alone and passes in the full run, on the commit before
+    this slice too. The cause was not looked for.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6936 tests in 730 suites; app 3199 tests in 504 suites,
+  without the live suites, since no remote code changed. The app run before that one failed five of Slice 3's
+  tests, four of them on a cache of their own that had lost its entries. Nothing in this slice touches that
+  cache. The test process had been sent a memory-pressure warning during that run, and none came during the
+  green one. That is the likely cause, not a proven one (NOTES.md ▸ Testing).
+- **Run live** as well: the tabs, their marks and the cursor back after a relaunch, Return into a folder and ⌫
+  out, typing to filter and Backspace, hidden files, Quick View beside the grid, a click, a double-click, the
+  tree and the grid turning each other off from the menu, and the light and the dark appearance.
+- **Not run live:** ⌘-click and ⇧-click, ⌘A, Escape, a window resized with the cursor deep in a folder, the
+  hover over a cut name, the badges' tooltips, tag dots and the cloud badge on real files, a server, an
+  archive and Photos as a grid, VoiceOver, and the menu in another language. Tests cover the clicks, ⌘A,
+  Escape, the resize and the hover.
+- **Next:** Slice 5, the rest of the contract.
+
+**Slice 5, core and app (2026-12-23).** What the mouse and F2 do on a row they do on a tile. The grid reads its
+own presses (`GridPaneView+Presses`), since a collection view has no tracking loop to do it, and turns one into
+a click, a drag, a Force Click or a rectangle. What a drag carries, what a drop would do and how a rename ends
+stay the pane's. The core gained `Panel.markSweep(over:base:flipping:)`.
+
+- **The exit criterion, run live.** Oleg ran Force Click and drags to and from a mounted SMB share on
+  macOS 27.2. The rest ran in a clone of the CI VM (macOS 26.6.2): F2 with a name
+  long enough to grow the field and a scroll away and back in the middle of it; tiles dragged to the other pane,
+  onto a folder's icon in the list and, four marked ones, to Finder; a drop with ⌥ held; a row dropped on a
+  folder's tile and a file from Finder on the pane; the rectangle plain, with ⌘, past the bottom edge, given up
+  with Escape and undone; the context menu from a right-click and a ctrl-click; and ⌃T on a tile scrolled out
+  of view. Files were checked on disk.
+- **Found live, and fixed here: a drop on a picture was lost.** `NSImageView` signs up for drags by itself, and
+  AppKit gives a drag to the deepest view that did. **The list had it too**: a file dropped on a folder row's
+  icon went nowhere, where one on its name went in, and a folder dragged into the sidebar lost its place over
+  an icon. `leaveDropsToTheViewBelow()` is called on all of them now. Every test had passed, because a test
+  calls the grid's drag methods itself.
+- **Decided on the way, and cheap to reverse:**
+  - *The name's field is the grid's own, over the tile, and not the tile's.* A tile scrolled away takes its
+    field along and gives the file half a name, where the list keeps the row. It is one row for a short name,
+    which Oleg asked for after trying it with two, and grows as far as a long one needs, over the tiles below.
+  - *A drag starts after 4 points*, and carries the tile's picture without the cursor's fill. A marked set is
+    the grabbed tile's picture with AppKit's count on it, as in the list.
+  - *A Force Click is answered when the button comes up*, as in the list.
+  - *A rectangle adds to the marks there were*, as a ⇧-click does, and with ⌘ flips what it covers. The cursor
+    stays, `..` is left out, and it is one step to undo.
+  - *A drop lights the folder's tile, or a border around the pane.* Within 28 pt of the top or bottom edge the
+    grid scrolls, up to 1 200 pt a second.
+  - *⌃T, Open With and Share open at the cursor's row and bring it into view first*, in the list as well.
+- **Negative controls:** thirty faults in the app and two in the core. Twenty-one of the app's failed a test at
+  once. Four showed a test that was too weak, which are fixed. Five showed code nothing needed, all in the
+  name's field, and it is gone.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6940 tests in 731 suites; app 3267 tests in 509 suites,
+  without the live suites, since no remote code changed.
+- **Not run live:** the VM's part of the list above on macOS 27.2, Quick Look's zoom as it moves (the panel
+  opened, and a test holds the frame it is given), Open With and Share at a tile, a drag from a tile of a file
+  inside an archive or on a server Dirnex itself is connected to, and the tooltips and VoiceOver on an open
+  name.
+- **Next:** Slice 6, the tile's size.
+
+**Slice 6, core and app (2026-12-23).** A tile comes in five sizes, with pictures of 64, 96, 128, 192 and
+256 pt, app-wide and saved. ⌘+, ⌘− and ⌘0 step through them, and so does Settings ▸ Panels ▸ Thumbnail size.
+`GridTileSize` (core) holds the steps, `TileZoom` (app) is what the keys act on, and `GridMetrics` works a
+tile out from its size. The new texts are in all 14 languages.
+
+- **Probed first:**
+  - *A name needs more room than a small picture gives.* Of the 4 117 pictures, films and PDFs on this Mac, 7%
+    fit on one line at 64 pt, 31% at 96, 51% at 104 and 61% at 128. A camera's names need 98 pt. So a name
+    gets at least 104 pt, and the tiles of 64 and 96 pt are both 120 pt wide.
+  - *Every size takes Quick Look about as long*: six at a time on a 2× screen, 0.3–0.4 s for 40 JPEGs, 0.3–0.6 s
+    for 40 Swift files and 0.5–0.7 s for 30 RAW files, at 64 pt as at 256. So each step would have shown
+    type icons for that long. The picture already loaded at another size stands in instead.
+- **Decided on the way, and cheap to reverse:**
+  - *The keys are the preview's while one is up*, one that cannot zoom too, and nobody's while Quick Look's own
+    panel is up. Otherwise they are the grid's if it has the keyboard, a name open for typing included.
+  - *The commands are the ones Quick View had*, ids and all, since shortcuts and translations hang on those.
+    Their menu items left Quick View's indented group for one of their own below it.
+  - *The cursor's line keeps its place on screen*, and a tile that was wholly in view still is when it has
+    grown. A rename in progress goes on, and a marking rectangle ends.
+  - *The largest picture loaded stands in*, for a tile only and never for a row, and only with enough pixels.
+  - *Settings says "Thumbnail size"*, since nothing on screen says "tile", in a menu and not in segments:
+    five names are too wide for those in most languages.
+- **Found, and fixed here:**
+  - *`HoverExpansionTests` failed by the order the tests ran in*, which Slice 4 had left alone and which now
+    turned a full run red. A table asked what is under a point answers itself while no event is in progress.
+    The suite moves the pointer first now (NOTES.md ▸ Windows, sheets and key events in a test).
+  - *A test's own preferences resized other suites' grids*, since a pane observed the change from any object
+    (NOTES.md ▸ Fixtures and shared state).
+- **Negative controls:** eleven faults in the core and twenty-two in the app. Three of the app's passed at
+  first, each showing a weak test: tiles filled before the pane had moved, seen only deep in a folder; the open
+  name's height over its tile; and the keys while another view has the keyboard. All fail now. One in the core
+  made a test loop forever, which it cannot do any more. With another size as the default, only the two tests
+  that state the default fail, so no test depends on the size a developer uses.
+- **Known limits:** a badge takes its room from the name's first line, so in the two smallest sizes a camera's
+  name beside one wraps before its extension ends. ⌘+ over a list does nothing.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6951 tests in 733 suites; app 3287 tests in 512
+  suites, without the live suites, since no remote code changed.
+- **Run live**, in `build/live-copy` over generated pictures and text files: all five sizes in both panes, both
+  ends of the steps, reset, the preview zooming while the tiles stay, the menu item, the Settings menu, a
+  relaunch, the light and the dark appearance, and Settings in German.
+- **Not run live:** the three keys pressed by a hand, since a background app is sent no such chord; the
+  stand-in during a step, too short for a screenshot; a size changed during a rename or a rectangle; and a
+  folder of RAW files at 256 pt. Tests cover the keys' target, the stand-in, the rename and the rectangle.
+- **Next:** Slice 7, Photos, which opens with its probe: whether a thumbnail comes with the network refused.
+
+**Slice 7, core and app (2026-12-23).** A photo in the Photos library is drawn with the library's own picture of
+it, in a row and in a tile. `RowIcon.photo` (core) says which files, `PhotosBackend.assetIdentifier(at:)` which
+asset a row is, and `PhotoKitLibrary+Pictures` asks PhotoKit with the network refused. `RowIconLoader` keeps and
+hands them out as it does Quick Look's.
+
+- **Probed first**, over the 25 photos in the library, 2 of them edited (NOTES.md ▸ iCloud Photos):
+  - *A picture comes with the network refused, in about 2 ms at every size of tile*, where Quick Look takes 21 ms
+    for a JPEG.
+  - *PhotoKit gives no fewer than 64 pixels*, twice what a row asks for, so `RowIcon.pictureSize` fits a picture
+    that came larger than asked.
+  - *It comes for an original that is only in iCloud too, and leaves it there.* Probed that evening on a video
+    Oleg had just taken on an iPhone: a full-size picture at every size of tile, and ten seconds later the
+    original was still refused without the network. No still photo could be caught in that state, because Photos
+    fetches a new photo's original by itself within a minute (NOTES.md).
+- **Decided on the way, and cheap to reverse:**
+  - *An edited photo is drawn as it was taken.* The row is the original, which is what F3 shows and F5 copies.
+    The edited picture stands in if the library has only that one here.
+  - *A row's asset is read from the last listing and not from the library as it is now.* Otherwise every change
+    to the library would cost the folder's names again for each picture, and iCloud bringing in new photos is
+    one change after another. The pane lists again by itself after a change.
+  - *A photo with no picture is asked for again once the library has changed*, since a photo that is syncing can
+    be listed before its picture is here. Any other file's miss is kept for the session.
+  - *A Live Photo's movie has the photo's picture.* A folder and an album keep the plain folder.
+  - *The app has one Photos backend and not one a window*, so that the loader finds the listing a row came from.
+- **Negative controls:** six faults in the core over two builds and eight in the app over three. One in the app
+  passed at first: a photo with no picture asked for again at every drawing. The test had counted the questions
+  before any had been asked. It counts loads as they start now, and fails.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6959 tests in 734 suites; app 3295 tests in 513 suites,
+  without the live suites, since no server code changed. One test was made stricter after that app run, and its
+  suite passed again on its own.
+- **Run live**, in `build/live-copy` started from Terminal for its grant, with a probe that reported counts and
+  not pictures: two tabs restored on the library, then the largest month and an album, each as a grid beside a
+  list. All 8 originals and all 4 had their pictures, at the row's size and, for the month, at all five sizes of
+  tile. None was asked of Quick Look. A reported library change loaded none of them again.
+- **Seen by Oleg** the same evening in `build/debug-dd`, on photos and a video taken on an iPhone with the folder
+  open as a grid: each new tile came with its type icon and got its picture by itself about 5 seconds later.
+- **Not run live:** a still photo whose original is only in iCloud, a month with more photos than fit on screen,
+  the hairline in the light appearance, an edited photo looked at beside its edit, and a photo among a search's
+  results.
+- **Next:** Slice 8, Brief view.
+
+**Slice 8, core and app (2026-12-23).** View ▸ Brief View turns a tab into names in columns, filled downwards and
+scrolled sideways, and back. `BriefGeometry` (core) is `GridGeometry` turned on its side, both behind
+`PaneGeometry`. `GridPaneView` draws both shapes, so the keys, the mouse, drag and drop, F2, marks and badges are
+the grid's code: its `brief` holds the measures (`BriefMetrics`), or nothing for tiles.
+
+- **Probed first**, with scratch programs on macOS 27.2 (NOTES.md ▸ Collection views):
+  - *The view grows sideways only under a flow layout that scrolls sideways*, so `GridPaneLayout` is one, for that
+    alone. 100 000 names in columns: 6.4 ms for the first layout, 2.9 for a reload, 2.2 to jump to the end.
+  - *The longest of 100 000 names* costs 1 117 ms to find by drawing and 7 ms by the font's own advances
+    (`FileNameRuler`).
+  - *Longest names on this Mac*: the median folder of code has 187 pt and of the home folder 218, and a tenth of
+    those have over 318 and 411. So a column needs a limit.
+- **Decided on the way, and cheap to reverse:**
+  - *One width for every column*, the longest name's in bold plus room for one badge, and never over half the
+    pane, so two columns always fit. It is the folder's and not the filter's, so typing does not move the columns.
+  - *It scrolls by whole columns*, for a key and for a notch of a wheel. A swipe up or down is turned sideways
+    point for point, and can end between two.
+  - *Rows are as high as Settings' Row height says*, icons with them, and ⌘+, ⌘− and ⌘0 do nothing.
+  - *8 pt between columns*, which is where a marking rectangle can begin.
+  - *No shortcut*, as Tree View and Grid View have none. Older builds open such a tab as a list.
+- **Found, and fixed here:**
+  - *The grid lost the cursor's line when the pane got too narrow for its column*, since Slice 4.
+  - *With scroll bars that take room, a long list had no vertical one after Brief view.*
+  - *A pane half a point wider than a whole number had a scroll bar with nothing to scroll.* Only the run in a VM
+    showed it, where the panes are 420.5 pt wide.
+  - *A swipe that began with the fingers at rest scrolled nothing*, which is how most begin. AppKit keeps a swipe
+    whose start it was handed, so each is given to one side at its first movement (`SidewaysScroll`).
+  - *A modified file's name was cut off beside its badge*, with half the pane empty: hence the badge's room.
+  - *A notch of the wheel went into the last tenth of a point* when the view was a little off a column.
+- **Negative controls:** eight faults in the core and about 28 in the app, all caught in the end. Of those that
+  passed at first, two showed a weak or missing test, and the others code that did nothing, which is gone.
+- **Known limits:** beside more than one badge the longest name can still be cut off, and its tooltip has it all.
+  Arabic, Hindi, Thai and joined emoji get wider columns than they need. Finding the longest name should add
+  about 7 ms to a reload of 100 000 files, by the probe and not measured in the app.
+- **Checks:** SwiftFormat and SwiftLint clean; core 6973 tests in 735 suites; app 3344 tests in 517 suites,
+  without the live suites, since no server code changed.
+- **Run live**, by posted events in a clone of the CI VM (macOS 26.6), with scroll bars always shown: arrows, Page
+  Down, Home and End; the wheel; swipes both ways, with the fingers at rest first and with momentum; Space, a
+  filter, F2 with a long name, given up; the marking rectangle; a file dragged to the other pane, onto a folder,
+  and held at the right edge until the pane scrolled; the menu item and its tick, ⌘K, all four shapes in turn, a
+  smaller window, tall rows, the tooltip, a relaunch and German. On this Mac (27.2), a restored window only, in
+  the dark and the light appearance.
+- **Run by Oleg** the same evening, by hand: trackpad swipes sideways and up and down, F2, drags between the
+  panes and to and from Finder, and Quick View over it. All worked.
+- **Not run live:** a drag held at the left edge, VoiceOver, a folder of 100 000 files, and any place but local
+  folders.
+
 ### After M19 — the follow-on log (2026-08-07 → 2026-09-21)
 
 Ninety-one dated passes that landed outside a milestone of their own, between M18's close on
@@ -27684,7 +28220,276 @@ The gap a bug report opened on **2026-09-04**, Dirnex's own SMB share picker, cl
 2026-11-05, and §M35 quotes the item as the plan carried it. The same day, F7, ⇧F4 and ⇧F2 inside a
 browsed archive closed the three plain "no" cells in LOCATION-SUPPORT.md's archive column (§M35 ▸
 Progress). What the list still holds is M15's own cut. This summary moved out of the plan on
-2026-11-05.
+2026-11-05. Three passes of 2026-12-22 were added later, at the top.
+
+**2026-12-24 — ⇧F8 leaves a protected folder whole.** A folder that can't be deleted itself, while its contents can, was
+emptied and left standing. macOS puts such a rule ("everyone deny delete") on the home folder, Documents, Desktop and
+Downloads. Oleg's rule: the same as a locked folder, so it stays with everything in it, and what is beside it goes.
+
+- **Fix, in the core:** the delete asks the kernel about each folder before going into it, as it already read the lock
+  (`DeleteRefusalRecorder`). It covers the deny rule, and a folder inside one that can't be written to. The alert names
+  the folder, with the sentence for file permissions.
+- **Read-only is not protected:** an empty `0555` folder in one that can be written to is still deleted.
+- **On a network volume nothing is asked,** since the permissions there are the server's. A folder the server refuses
+  can still be emptied first.
+- **Negative control:** without the question the three new tests about such folders failed; asking whether the folder can
+  be written to instead failed five, the one about an empty read-only folder among them.
+- **Checks:** core 6,995 tests, app 3,369 with the 1 known issue, both linters clean, the defaults unchanged. The live
+  suites were not run, since no server was up. Seen in `build/live-copy` on macOS 27.2: a folder with the deny rule
+  among free files. A real Documents folder and a network volume were not tried.
+
+**2026-12-24 — F8 says when permissions keep an item out of the Trash.** Oleg asked what a delete does when the user
+has no rights to it. ⇧F8 named the permissions, and F8 on the same file offered Full Disk Access, with its button.
+
+- **Cause:** `trashItem` gives one error for a lock and a permission, with no errno under it. The lock was read off the
+  flags since 2026-10-30, and everything else was taken for privacy protection.
+- **Fix, in the core:** `PermissionRefusal.notTrashable(_:)` asks the kernel whether the item may leave its folder
+  (docs/NOTES.md ▸ ACLs and file attributes). The sentence is the one ⇧F8 has, so there are no new strings, and the Open
+  System Settings button goes with the old one.
+- **Not the same question as a delete's:** a read-only folder can be deleted but not moved, since a move writes to the
+  folder itself. F8 now names its permissions too.
+- **Negative control:** with the old mapping back, all three new core tests failed; with links followed, or without the
+  question about the folder itself, one did.
+- **Checks:** core 6,991 tests, app 3,369 with the 1 known issue, both linters clean, the defaults unchanged. The live
+  suites were not run, since no server was up. Seen in `build/live-copy` on macOS 27.2: a file in a folder that can't be
+  written to, and a read-only folder. A real privacy refusal was not tried; it should keep the Full Disk Access advice.
+
+**2026-12-24 — A permanent delete takes everything it can.** The day's other half of the entry below. A delete stopped
+at the first locked item with part of the folder gone, and which part depended on the order the disk listed it in.
+Oleg's rule: delete everything that can be deleted, then show the message for the first item that couldn't.
+
+- **Core:** `VFSBackend.removeAsMuchAsPossible(at:)`, which carries on past every refusal and then throws the first one,
+  with the path of the item that stayed. `LocalBackend` does it with a `FileManager` delegate, probed first
+  (docs/NOTES.md ▸ ACLs and file attributes). The default is `removeItem`, so a server and an archive are as they were.
+- **A locked folder stays whole,** and so does an item in one. Without that, the unlocked folders inside a locked one
+  were emptied and left standing.
+- **App:** the alert is about the item that stayed, named from the one deleted: *Couldn’t delete “permissions/folder1”*,
+  *“folder1” is locked. Turn off Locked in Get Info, then try again.* No new strings. It holds for any refusal, so a
+  file its folder's permissions protect is named too.
+- **Who gets it:** ⇧F8, F8 where there is no Trash, a sync's permanent deletes, and Empty Trash, which had a loop of its
+  own and now uses `DeletePass`. An overwrite and a move to another volume keep `removeItem`: a replace that has failed
+  gains nothing from taking more away.
+- `VFSError` moved to a file of its own, since `VFSBackend.swift` was two lines from the lint ceiling.
+- **Negative control:** without the locked check, the locked parent check or the composite's forward, a test failed each
+  time. The first run of the new tests also found that Cocoa resolves the links in the paths it reports.
+- **Checks:** core 6,988 tests, app 3,368 with the 1 known issue, both linters clean, the defaults unchanged. The live
+  suites were not run, since no server was up. Seen in `build/live-copy` on macOS 27.2: two locked folders among free
+  files, and one locked file two levels down. Empty Trash and a sync were not tried live.
+- **Left as it was:** in a search tab that lists both a folder and files inside it, rows for files that a partly refused
+  delete of the folder took away stay until the search is run again.
+
+**2026-12-24 — Deleting a folder with something locked inside says so.** Oleg pressed ⇧F8 on a folder holding two
+locked ones and was sent to Full Disk Access. The locked sentence of 2026-10-30 looked at the item and the folder it
+is in, and here neither was locked.
+
+- **Probed first:** `FileManager.removeItem` on a folder gives the same `EPERM` and names only the folder, whichever
+  item inside refused (docs/NOTES.md ▸ ACLs and file attributes).
+- **Core:** `PermissionRefusal.containsLocked(_:hasMore:)`. When a delete is refused and no lock is found on the item
+  or its folder, `notDeletable(_:)` walks what is left of the tree and stops at the second locked item. Walking 63 000
+  items took 0.24 s. A network volume is not walked, since its refusals are the server's, and a folder whose listing
+  is still in the cloud is not entered.
+- **App:** *“permissions” contains locked items, including “folder1”. Turn off Locked for them in Get Info, then try
+  again.* A single one has a sentence of its own, and an item further down is named by its path inside the folder. Both
+  are in all 14 languages, with each catalog's own words for Get Info and Locked. The Open System Settings button stays
+  off without code of its own.
+- **Everything that deletes through `LocalBackend.removeItem` got it.** Since the entry above, ⇧F8 and Empty Trash go
+  another way, which leaves an overwrite and the last step of a move to another volume. Those two were not tried live.
+- **Negative control:** with the old mapping back, the two core tests with a lock inside a folder failed, and the other
+  14 in `PermissionRefusalTests` passed.
+- **Checks:** core 6,978 tests, app 3,368 with the 1 known issue, both linters clean, the defaults unchanged. The live
+  suites were not run, since no server was up. Seen in `build/live-copy` on macOS 27.2: two locked folders in one, and
+  one locked file two levels down. The other languages were not seen on screen.
+- **Seen on the way:** a refused delete has already removed what it reached before the locked item, and the alert did
+  not say so. That became the entry above.
+
+**2026-12-24 — Get Info's rows stand clear of a scroll bar that takes room.** With scroll bars always shown, the
+right edge of fields, tables and separators was behind the bar, on every tab with a pane and in a server file's
+panel. Seen during the rounded rows pass below.
+
+- **Cause, measured on macOS 27.2.1:** a tab shows 574 pt, and 557 beside the bar. The rows end at 564, and at 580 on
+  Sharing, whose margin was set twice.
+- **Fix, in `AttributeRow.pane`:** beside such a bar the rows slide left until they end 4 pt short of it. They keep
+  their 548 pt, so no label measured against that width in any language wraps anew. `FocusFollowingScrollView` changes
+  over when AppKit sets its `scrollerStyle`, which it also does with the window open.
+- **A second cut inside the Audio tab:** the values in *Other tags* ended 18 pt behind that table's own bar, the "…"
+  of a long one with them. `TagTableScrollView` takes the bar's width off the column.
+- **Under a floating bar nothing in sight moved,** but for Sharing: the frames of the controls for a song, a film, a
+  folder, four marked files and a server file were compared with the old code's.
+- **Sharing's margin is now the other tabs' 16 pt,** at Oleg's word, in a second change. At 32 the last 6 pt of its
+  table, the border with them, were out of sight under a floating bar too. Its content moved 16 pt left and up.
+- **Negative control:** in `AttributesScrollBarLayoutTests`, the five tests with the bar beside the rows failed on the
+  old code, and the one that pins the floating layout passed. That one now asks for the same margin on every tab.
+- **Checks:** core 6,973 tests, app 3,365 with the 1 known issue, both linters clean. The live suites were not run,
+  since no server was up.
+- **Run live** in `build/live-copy` on macOS 27.2.1, started with `-AppleShowScrollBars Always`: every tab of a song, a
+  film's Video tab and every tab of four marked files. Then Sharing and Audio with floating bars, and Sharing again
+  with its new margin, a file's with floating bars and a folder's with the bar always shown. The server file's
+  panel, a photo's Image tab, the PDF and App tabs and a switch with the window open were not seen live.
+
+**2026-12-24 — The + menu in Scripts adds scripts again.** Every item in it was greyed out, *Blank Script* and the
+five templates alike, so the window could not add a script at all. Found during the pass below.
+
+- **Since when:** 2026-08-04, when the dialogs stopped being sheets (`554c5be2`). The menu was checked live in July,
+  as a sheet, and a sheet is not app-modal.
+- **Cause:** while a window is app-modal, AppKit refuses a popped-up menu's items if they have a target. It greys them
+  out, and it also drops their actions (docs/NOTES.md ▸ Key equivalents, key monitors and menus).
+- **The first fix was wrong.** `autoenablesItems = false` made the items black and passed a test that read
+  `isEnabled`. In the running app, choosing one still added nothing.
+- **Fix:** the items have no target, so their actions go up the responder chain to the window's controller.
+- **The other `popUp` menus need no change.** The pane's, the tab bar's and Quick View's belong to the browser window,
+  which takes no input while a dialog is up. The S3 bucket picker's opens over a sheet. Synchronize's row menu is a
+  context menu, which AppKit lets through: choosing *Delete from L* changed the row.
+- **Test:** `ScriptsAddMenuTests` chooses every item in a modal session and reads what was saved. It failed with the
+  targets put back. The organizer got a `saveScripts` property, so the test does not write to the user's own list.
+- **Checks:** core 6,973 tests, app 3,359 with the 1 known issue, both linters clean, the defaults unchanged. The live
+  suites were not run. In a macOS 26.6.2 VM, *Blank Script* was added with Down and Return, and *Archive to Other
+  Panel* with a click. On macOS 27.2.1, in `build/live-copy`, all six items were enabled, and *Blank Script* and
+  *Convert Images to JPEG* were each added by pressing the item. The arrow keys were not tried there.
+**2026-12-24 — Rounded rows in the list, the tree and every other table.** Oleg asked for the cursor's rounded
+corners, which the grid and Brief view had, in the other two views, and for the same corners on the gray of every
+other row. Then for the tables in Quick View, Get Info and the dialogs too.
+
+- **What is rounded:** the cursor in both panes, a color of the user's own included, the row a drop would go into,
+  and the stripes, on the rows and in the space under them. The radius is Brief view's, 4 pt, whose rows are as
+  tall. `RoundedRowView` clips AppKit's own drawing to the shape, so the colors are the ones it had.
+- **Selected rows next to each other make one block**, rounded at its ends, in the tables where several can be
+  selected. In a table with a border the fills stay 4 pt clear of it, or the corners are lost in it.
+- **The stripes are the app's own now** (`RowStripes`). AppKit's cannot be rounded under the last row, where a
+  private view draws them (docs/NOTES.md ▸ Drawing rows and cells). That view also needed repainting by hand since
+  2026-10-14, and `TableFillerRepaint`, which did it, is gone with it.
+- **Every table gets this from its class**: `StripedTableView`, `StripedOutlineView`, or `RoundedTableView` for the
+  two lists without stripes, Scripts and Organize Workspaces. Compare's byte view is left as it was.
+- **Negative control:** in two rounds, the tests in `PaneRowStripesTests` and `StripedTableViewTests` failed with the
+  clip taken out, AppKit's stripes back on, rows and stripes not told of a change, the stripes taking the table's
+  clicks, selected rows not joined, no space at a border, and a plain table in a dialog.
+- **Checks:** core 6,973 tests, app 3,357 with the 1 known issue, both linters clean, the defaults unchanged. The live
+  suites were not run. Seen in a macOS 26.6.2 VM: both pane views, Quick View's table and tree, Verify Checksums,
+  Multi-Rename, Synchronize, four Get Info tables and the scripts list, some of them in dark too. Not seen live on
+  macOS 27, nor with a cursor color of the user's own.
+- **Still square:** the ring macOS draws around a right-clicked row, which only Synchronize shows (docs/NOTES.md).
+- **Two older faults seen on the way**, not touched. In Scripts, every item of the + menu is disabled, in the 1.2.7
+  release too. With scroll bars always shown, Get Info's lie over the right edge of its fields.
+**2026-12-23 — Tiles of another tab stayed on screen after VoiceOver.** Oleg turned VoiceOver on and off again, and
+then saw tiles and Brief view rows of one tab drawn over the files of another.
+
+- **The cause** (docs/NOTES.md ▸ Collection views): when VoiceOver asks about a file that is off screen, AppKit
+  takes a recycled tile to answer with, which shows it, and never puts it back. One view serves all the tabs of a
+  pane, so the tile stayed over every one of them. Turning VoiceOver off had no part in it.
+- **The fix** is in `GridPaneView+ScreenReader`: a tile made while the pane is not being laid out is taken down at
+  the next layout, unless a row has it. All the pane's own tiles are made in a layout, also while scrolling
+  100 000 files, so this costs them nothing.
+- **Negative control:** the test in `GridPaneScreenReaderTests` failed before the fix. It fails again without the
+  removal, without asking for the layout, and when tiles that have a row are taken down too.
+- **Checks:** app suite 3 352 tests in 519 suites with the 1 known issue, saved settings unchanged, core 6 973,
+  both linters clean. The live suites did not run, since no server was up.
+- **Run live** in the VM (macOS 26.6.2), one build with the clean-up on and then off, read by a small accessibility
+  client and with VoiceOver on and off. Off, 22 tiles were still there at the end. On, none was left, and the
+  longest any lasted was 59 ms. **There the tiles came from the client's questions:** VoiceOver by itself left none
+  in the old build. The test and the random questions ran on macOS 27.2, where it was reported, and Oleg then
+  tried the fixed build there and found it fine.
+
+**2026-12-23 — A window came back from full screen wider than its screen.** Seen while live-checking the
+slideshow's fix in a VM with a 1024 pt screen: on the first launch ever, leaving full screen gave a window 1300 pt
+wide with its right edge out of reach. After a restart it was right, since the size saved was the smaller one.
+
+- **The cause** is AppKit's (docs/NOTES.md ▸ Windows): it shrinks a window too large for the screen as it is
+  shown, and gives back the width that was asked for on the way out of full screen. Dirnex asked for 1300.
+- **The fix** is `NSWindow.shrink(toFit:)`, used by `centerOnScreen` and by `DialogWindowPlacement.center`, so a
+  resizable window with no saved place asks for no more than the screen's usable area. That covers the main
+  window, and the compare (1100) and merge (1320) windows, which open the same way. A window nobody can resize
+  keeps its size.
+- **Negative control:** four of the six tests in `WindowFitsScreenTests` failed before it. The other two hold what
+  must not change, a window that fits and one that cannot be resized.
+- **Checks:** app suite 3 351 tests in 518 suites with the 1 known issue, saved settings unchanged, core 6 973,
+  both linters clean. The live suites did not run, since no server was up.
+- **Run live** in the VM (macOS 26.6.2, 1024 × 768) from empty settings: the main window was 1024 wide before and
+  after full screen, where the build without the fix came back 1300, and the compare window 1024 before and after
+  too. **Not run live:** the merge window, a second display, and macOS 27.
+
+**2026-12-22 — The icon tests pass while the Mac is low on memory.** Five had failed in a full run of the pass
+below, on code that passed before and after it.
+
+- **Cause:** once macOS has warned a process that memory is low, an `NSCache` keeps nothing it is given until it is
+  told that memory is fine. One warning, 17 s into the run, failed the tests a minute later. A single simulated
+  warning at the start of the test host gave the same five failures and the same six issues.
+- **`RowIconCacheTests`** says memory is fine before each test (`MemoryWarning`), so they see the cache's limit and
+  not the Mac's memory. A fifth test there, the control, warns the process and checks that this ends it.
+- **`RowIconLoaderTests`** waited for the shared cache to hold a result. Each test has a loader of its own now and
+  is told the result as it lands, so `hasResult`, which only it used, is gone. `didStore` carries the image.
+- **The app behaves as before,** with only test hooks changed in it. `RowIconArrivalTests`, on rows keeping their icons, passed under a warning too.
+- **Checks:** with the limit taken off, the limit cut to a hundredth, and a binary drawn as text, each of the five
+  failed at least once. The rest of the app suite passed with the warning sent again four times a second (3 222),
+  and the whole suite without one (3 227, one known issue). `swift test` passed (6 936). Both linters are clean.
+
+**2026-12-22 — A restore that was interrupted marked files in another folder, or left folders open and empty.**
+Both found on the pass below, and both older than it.
+
+- **Marks on another folder's files.** A restored tab whose own folder would not list, taken to another one, put
+  its cursor and marks on the files of the same names there, and a tree opened the folders of the same names.
+  `preparePendingRestore` kept what the relaunch seeded for the tab's first listing, whichever folder that was of.
+  It asks now whether the listing is of the folder the tab was at. One that lists at the second try still gets
+  its cursor and marks back.
+- **A share can mount under another name.** macOS uses `/Volumes/media-1` when `/Volumes/media` is taken, so a
+  tab's own folder can be spelled differently by the time it lists, and the new question would have thrown its
+  marks away. The tab is pointed at the new mount as soon as there is one (`mountAwaitedShare`), shown or not.
+- **Folders open with nothing beneath them.** A tree folder opens at once and lists under `loadToken`. Leaving the
+  tab dropped that listing, and coming back re-read only the folders that *had* listed. So a folder still listing
+  stayed open and looked empty, whether a restore or → had opened it. `resumeDroppedTreeLoads` lists those again,
+  and the restore goes on from where it was: the cursor and marks waiting inside land, unless the cursor has been
+  moved since. A folder that is gone closes without a sheet.
+- **Three ways to drop a listing with the tree still on screen,** and each resumes it: showing the tab again (which
+  closing another tab does as well), a navigation that fails, and a walk back to a server that is refused.
+- **An open rename threw rows away,** the same day's third way to an open, empty folder. Drawing rows takes the
+  name field away, so `installTreeChild` dropped a listing that arrived under one, and the refresh a rename owes
+  re-reads only the folders that have listed. `landTreeChild` holds the rows now, and `catchUpAfterRename` lands
+  them once the edit is over, then refreshes, so a folder that changed under a name left open for minutes is
+  current. A restore's marks wait with them. Its cursor does not: somebody is renaming the row it is on.
+- **Tests:** eleven in `InterruptedRestoreTests`, two in `SMBTreeRestoreTests`, one in `ShareTabRestoreTests`.
+  Seven failed before the fix, as did the one rewritten in `UnopenedTabPersistenceTests`. Four more fail with
+  their own line of the fix taken out. The last three are guards that were never seen failing. The rename has
+  three more, over a real name field in a window, with four earlier drafts of them seen failing first.
+- **Live, in `build/live-copy`,** over a scratch home. A tab restored at a folder with no read permission, taken to
+  another with `reveal`, was saved there on the revealed file with nothing marked. A tree tab was left while its
+  open folder was still listing, a listing slowed to 4 s by a temporary probe, and shown again. The probe's log read
+  start, dropped, start, listed, and the tab was saved on its cursor inside that folder. A marked file deleted
+  meanwhile was gone from the marks, which only a listing that landed can tell. With `file.rename` run while the
+  folder was listing, the rows were held under the open field and landed when the focus left it. **Not seen:** a
+  real server or an SMB share.
+- **Checks:** `swift test` passed (6 936), and `xcodebuild test` passed whole (3 226, one known issue), without
+  the live servers. The run before it, on the same code, failed four `RowIconCacheTests` and one
+  `RowIconLoaderTests`, after a low-memory warning (the entry above).
+  Both linters are clean.
+
+**2026-12-22 — A tab nobody opened lost its cursor and marks on the second quit.** Found while live-checking
+the thumbnail grid (PLAN.md §M47 Slice 4), and older than it. Three saved tabs, one with a cursor and one with a
+cursor and four marks: after a launch in which only the active tab was looked at, the other two were written
+back with neither, and the launch after that opened them on the first file with nothing marked.
+
+`persistState` read the cursor and marks from the tab's own `Panel`, which is empty until the tab has listed.
+What was restored waits on `PanelTab` (`pendingCursorPath`, `pendingCursorOnParent`, `pendingMarkPaths`) and was
+not asked. The endpoint already had this fallback, for the same second quit (`reconnectEndpoint`).
+
+- **What is still to land is what gets written.** `PanelTab.isAwaitingRestore` says when: the tab has not listed,
+  or its tree's open folders are still listing. So the same loss is closed for a tab whose folder would not list,
+  one still loading at quit, and a server tab left disconnected. An empty pane's cursor is not an answer either:
+  drawing one parks it on `..`, so those tabs were written as left on `..`.
+- **The tree's open folders had it too** (`persistedExpandedPaths`): all of them in a tab nobody opened, and in a
+  listed one the folders inside an SMB share that had not mounted yet.
+- **A tab somebody has used is written as it stands.** A cursor moved off the first row wins over the one still
+  waiting.
+- **One thing the fix would have broken:** a background tab sent Home because its volume went kept what it was
+  restored with. That was harmless while nothing wrote it down. `reset` clears it now, so Home is not saved with
+  another folder's marks.
+- **Tests:** `UnopenedTabPersistenceTests`, three launches in a row among them. Nine of the eleven first written
+  failed before the fix. The other two held what already worked: a cursor moved mid-restore, and a failed
+  navigation. The entry above rewrote the two about a tree left halfway.
+- **Live, in `build/live-copy`,** over a scratch home: a flat tab with a cursor and four marks and a tree tab with a
+  cursor and a mark inside an open folder came through three launches unopened with all of it unchanged. On the
+  fourth, with one marked file deleted meanwhile, the tree tab was opened and written back on its cursor with the
+  other mark, so what was kept is also what a tab opens with. **Not seen:** a real server or an SMB share.
+- **Found on the way:** the two faults in the entry above, each reproduced with a throwaway test.
+- **Checks:** `swift test` passed (6 936), and `xcodebuild test` passed whole (3 210, one known issue), without
+  the live servers. Both linters are clean, and the defaults domain was unchanged by content afterwards.
 
 **2026-09-21 — A Windows self-extractor browses as an archive, and can never be rewritten.
 VERIFIED against the reported file, headlessly; the GUI pass is still owed.** Reported with a

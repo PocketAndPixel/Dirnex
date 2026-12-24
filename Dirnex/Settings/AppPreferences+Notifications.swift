@@ -31,6 +31,10 @@ extension AppPreferences {
     /// and repaints. `object` is the `AppPreferences` that changed.
     static let rowDensityDidChange = Notification.Name("Dirnex.rowDensityDidChange")
 
+    /// Posted (on the main actor) when `tileSize` changes, so every open pane lays its grid out again.
+    /// `object` is the `AppPreferences` that changed.
+    static let tileSizeDidChange = Notification.Name("Dirnex.tileSizeDidChange")
+
     /// Posted (on the main actor) when `sizeVizDisplayMode` changes, so every open pane repaints
     /// its size-bar column. `object` is the `AppPreferences` that changed.
     static let sizeVizDisplayModeDidChange = Notification.Name("Dirnex.sizeVizDisplayModeDidChange")

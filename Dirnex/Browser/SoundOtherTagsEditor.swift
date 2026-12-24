@@ -111,7 +111,6 @@ final class SoundOtherTagsEditor: NSObject {
         }
         tableView.headerView = nil
         tableView.rowHeight = Self.rowHeight
-        tableView.usesAlternatingRowBackgroundColors = true
         tableView.allowsColumnResizing = true
         tableView.allowsMultipleSelection = true
         tableView.allowsTypeSelect = false
@@ -122,7 +121,7 @@ final class SoundOtherTagsEditor: NSObject {
         tableView.onDelete = { [weak self] in self?.removeTags(nil) }
         tableView.onEdit = { [weak self] in self?.editSelected() }
 
-        let scrollView = NSScrollView()
+        let scrollView = TagTableScrollView()
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
         scrollView.borderType = .bezelBorder

@@ -136,34 +136,25 @@ extension PanelViewController {
         let paths = entries.map(\.path)
         let backend = backend
         Task {
-            let outcome = await BlockingWork.run { () -> EmptyTrashOutcome in
-                var outcome = EmptyTrashOutcome()
-                for path in paths {
-                    do {
-                        try backend.removeItem(at: path)
-                    } catch {
-                        // One unremovable item (a locked file, a volume gone read-only) must not
-                        // abandon the rest of the Trash — collect and carry on.
-                        outcome.failed.append(path)
-                        outcome.firstError = outcome.firstError ?? error
-                    }
-                }
-                return outcome
+            // One unremovable item (a locked file, a volume gone read-only) must not abandon the rest
+            // of the Trash, nor the rest of the trashed folder it is in.
+            let failures = await BlockingWork.run {
+                DeletePass.run(paths, using: backend, permanent: true).failures
             }
 
             refreshTrashPanes()
-            if let error = outcome.firstError {
+            if let first = failures.first {
                 presentOperationFailure(
-                    message: outcome.failed.count == 1
+                    message: failures.count == 1
                         ? String(
-                            localized: "Couldn’t erase “\(outcome.failed[0].lastComponent)”",
+                            localized: "Couldn’t erase “\(first.refusedName)”",
                             comment: "Empty-Trash failure for one item; %@ is its name."
                         )
                         : String(
-                            localized: "Couldn’t erase \(outcome.failed.count) items",
+                            localized: "Couldn’t erase \(failures.count) items",
                             comment: "Empty-Trash failure for several items; %lld is the count."
                         ),
-                    detail: describe(error)
+                    detail: describe(first.error)
                 )
             }
         }
@@ -177,13 +168,6 @@ extension PanelViewController {
             where panel.isTrashListing {
             panel.refreshCurrentDirectory()
         }
-    }
-
-    /// What one empty pass produced. A local carrier because `PanelViewController+FileOps`'
-    /// equivalent is `private` and Swift's `private` does not cross files (docs/NOTES.md).
-    private struct EmptyTrashOutcome: Sendable {
-        var failed: [VFSPath] = []
-        var firstError: (any Error)?
     }
 
     // MARK: - Gathering

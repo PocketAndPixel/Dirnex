@@ -19,11 +19,13 @@ import DirnexCore
 final class UserScriptsOrganizerController: NSViewController {
     /// Internal (not `private`) so the table data-source companion file can read it.
     var scripts = UserScriptStore.load()
+    /// Where an edit is written. A test replaces it: the store is the user's own list.
+    var saveScripts: (UserScripts) -> Void = UserScriptStore.save
     /// The name (identity) of the script currently loaded into the editor, so a commit targets the
     /// right script even if the table selection is mid-change. `nil` when nothing is selected.
     private var editingName: String?
 
-    private let tableView = NSTableView()
+    private let tableView = RoundedTableView()
     private let scrollView = NSScrollView()
     /// Internal so the templates companion file can anchor the **+** menu under it.
     let addButton = NSButton()
@@ -335,7 +337,7 @@ final class UserScriptsOrganizerController: NSViewController {
 
 private extension UserScriptsOrganizerController {
     func persist() {
-        UserScriptStore.save(scripts)
+        saveScripts(scripts)
     }
 
     func setDetailEnabled(_ enabled: Bool) {

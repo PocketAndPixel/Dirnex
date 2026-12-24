@@ -355,6 +355,12 @@ extension PanelViewController: NSMenuItemValidation {
             menuItem.state = panel.isTree ? .on : .off
             // Enabled only where a tree can apply — a real, local, on-disk directory.
             return canUseTreeMode
+        case #selector(toggleGridView(_:)):
+            menuItem.state = viewMode == .grid ? .on : .off
+            return true
+        case #selector(toggleBriefView(_:)):
+            menuItem.state = viewMode == .brief ? .on : .off
+            return true
         case #selector(toggleGitAwareSizes(_:)):
             // The tab's flag again, not `areGitAwareSizesActive` — browsing out of a repository
             // suppresses the filtering, and unchecking the box would blame the user's setting.
@@ -364,7 +370,7 @@ extension PanelViewController: NSMenuItemValidation {
             // one you are in, and the item must not flicker enabled a moment after the folder opens.
             return isInGitRepository
         default:
-            return nil
+            return validateSortItem(menuItem)
         }
     }
 }

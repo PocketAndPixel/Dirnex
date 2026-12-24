@@ -33,12 +33,11 @@ final class MediaTagTableController: NSObject {
         // top of the cover (seen live). Its values are still selectable with the pointer.
         tableView.refusesFirstResponder = true
         tableView.rowHeight = Self.rowHeight
-        tableView.usesAlternatingRowBackgroundColors = true
         tableView.allowsColumnResizing = true
         tableView.dataSource = self
         tableView.delegate = self
 
-        let scrollView = NSScrollView()
+        let scrollView = TagTableScrollView()
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
         scrollView.borderType = .bezelBorder

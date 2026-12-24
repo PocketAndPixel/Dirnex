@@ -78,6 +78,7 @@ struct FullDiskAccessButtonTests {
         let errors: [VFSError] = [
             .permissionDenied(Self.local, refusedBy: .itemPermissions),
             .permissionDenied(Self.local, refusedBy: .locked(Self.local)),
+            .permissionDenied(Self.local, refusedBy: .containsLocked(Self.local, hasMore: true)),
             .permissionDenied(remote),
             .notFound(Self.local)
         ]

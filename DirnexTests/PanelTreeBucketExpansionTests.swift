@@ -225,7 +225,7 @@ struct PanelTreeBucketExpansionTests {
         #expect(child == 1)
         pane.panel.moveCursor(to: 1)
 
-        _ = pane.fileTableCollapseOrStepOut(pane.tableView)
+        _ = pane.paneSurfaceCollapseOrStepOut(pane.tableView)
 
         #expect(pane.panel.cursor == 0, "the cursor lands on the bucket row above it")
         #expect(pane.panel.currentEntry?.path == bucket)

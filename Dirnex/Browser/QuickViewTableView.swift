@@ -204,7 +204,6 @@ final class QuickViewTableView: NSView {
         tableView.font = Self.cellFont
         tableView.rowHeight = Self.baseRowHeight
         tableView.intercellSpacing = NSSize(width: 6, height: 0)
-        tableView.usesAlternatingRowBackgroundColors = true
         tableView.gridStyleMask = [.solidVerticalGridLineMask]
         tableView.columnAutoresizingStyle = .noColumnAutoresizing
         tableView.allowsMultipleSelection = true

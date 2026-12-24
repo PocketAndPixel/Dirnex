@@ -94,7 +94,7 @@ struct RowIconArrivalTests {
         let loads = LoadCounter(under: fixture.directory)
         defer { loads.stop() }
         // The worst a cache under pressure can do: nothing it is given survives to be asked for.
-        RowIconLoader.shared.didStore = { key in
+        RowIconLoader.shared.didStore = { key, _ in
             if key.path.hasPrefix(fixture.directory) { RowIconLoader.shared.forget([key]) }
         }
         defer { RowIconLoader.shared.didStore = nil }

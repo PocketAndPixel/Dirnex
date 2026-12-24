@@ -9,11 +9,19 @@ import Foundation
 /// switch on to answer a question and are done with, while a tab restored into the wrong shape reads
 /// as data loss.
 ///
-/// `.tree` is accepted and round-trips through persistence from Slice 1 onward; nothing reads it
-/// yet, so a tab in it still renders as `.list` until Slice 4 lands.
+/// Saved as its raw value. A build that does not know the one it reads, as those before 2026-12-22 do
+/// not know `grid` and those before 2026-12-23 `brief`, opens the tab as a list.
 enum PanelViewMode: String, CaseIterable {
     case list
     case tree
+    /// Tiles with a picture of each file (PLAN.md §M47).
+    case grid
+    /// Names in columns, filled downwards and scrolled sideways (PLAN.md §M47 Slice 8).
+    case brief
+
+    /// Whether several rows share a line, so that `GridPaneView` draws them and not the table. Such a pane
+    /// has no columns of its own, for a size bar or anything else.
+    var isGridOfRows: Bool { self == .grid || self == .brief }
 }
 
 /// One tab within a file pane: everything needed to restore its exact view when the
@@ -142,6 +150,9 @@ final class PanelTab {
     /// folders mixed in (`RecentsQuery.resultSort`). Without this, ⌘[ from Recents shown over a folder
     /// would list that folder by date, and every folder after it. Session-scoped like `mergedSources`.
     var sortUnderResults: FileSort?
+    /// The order picked for this tab while its rows are still being put in it, and `nil` once they are.
+    /// Managed by `PanelViewController+Sort`.
+    var requestedSort: RequestedSort?
     /// The real directories a **merged** listing was assembled from — every trash for the Trash
     /// (PLAN.md §M8), the CloudDocs container plus each app library for iCloud Drive (§M9). Empty
     /// for every other kind of tab.
@@ -220,11 +231,25 @@ final class PanelTab {
         pendingCursorPath != nil || pendingCursorOnParent || pendingMarkPaths != nil
     }
 
+    /// Whether what this tab was restored with still speaks for it, so that it is what gets written
+    /// down (`PanelViewController.persistState`): the tab has not listed, or its tree's open folders
+    /// are still listing. A tab that has not listed can hold rows all the same, brought in by a refresh
+    /// after its first listing failed. Those speak for it once somebody has moved or marked in them.
+    var isAwaitingRestore: Bool {
+        if hasLoaded { return pendingRestoreTreeLoads > 0 }
+        return panel.cursor == 0 && panel.selection.isEmpty
+    }
+
+    /// Give up the cursor still waiting to land, because somebody has put it on a row of their own.
+    func dropPendingCursor() {
+        pendingCursorPath = nil
+        pendingCursorOnParent = false
+    }
+
     /// Drop whatever never resolved — a file deleted since quit, or one inside a folder that failed
     /// to list — so a later navigation in this tab starts clean.
     func clearPendingRestore() {
-        pendingCursorPath = nil
-        pendingCursorOnParent = false
+        dropPendingCursor()
         pendingMarkPaths = nil
         pendingShareExpansions = [:]
     }

@@ -138,7 +138,7 @@ enum FileIconProvider {
     /// The icon `entry`'s name and kind give it, with nothing read: a server's row, or a panel about
     /// one. A package keeps its type, so an application on a server is drawn as one.
     static func icon(for entry: FileEntry) -> NSImage {
-        placeholder(for: RowIcon.of(entry, mounts: [], showsPreviews: false))
+        placeholder(for: RowIcon.of(entry, mounts: [], pictureSide: nil))
     }
 
     /// What a row draws for `icon` without reading the item, and until a read has landed.
@@ -146,9 +146,33 @@ enum FileIconProvider {
         switch icon {
         case .folder: folderIcon
         case let .item(packageType): packageType.map(typeIcon) ?? folderIcon
-        case let .type(type), let .thumbnail(fallback: type): typeIcon(type)
+        case let .type(type), let .thumbnail(fallback: type), let .photo(fallback: type): typeIcon(
+                type
+            )
         }
     }
+
+    /// The same for a surface drawing its icons `side` points wide. The system's icons come 32 points
+    /// wide, which is more than any row draws and which a view draws no larger than it is, so a tile
+    /// asks for a copy at its own size. It is drawn from the icon's own large pictures, not enlarged.
+    static func placeholder(for icon: RowIcon, side: CGFloat) -> NSImage {
+        let image = placeholder(for: icon)
+        guard side > image.size.width else { return image }
+        let key = SizedIcon(image: ObjectIdentifier(image), side: side)
+        if let cached = sizedCache[key] { return cached.copy }
+        guard let copy = image.copy() as? NSImage else { return image }
+        copy.size = NSSize(width: side, height: side)
+        sizedCache[key] = (image, copy)
+        return copy
+    }
+
+    private struct SizedIcon: Hashable {
+        let image: ObjectIdentifier
+        let side: CGFloat
+    }
+
+    /// Each copy with the image it is of, which is kept so that nothing else can be given its identifier.
+    private static var sizedCache: [SizedIcon: (original: NSImage, copy: NSImage)] = [:]
 
     /// Posted when ``forgetTypeIcons()`` has run, so every pane asks again for its visible rows.
     static let typeIconsDidChange = Notification.Name("Dirnex.typeIconsDidChange")
@@ -170,6 +194,7 @@ enum FileIconProvider {
     /// it does not follow the default application for that type (docs/NOTES.md ▸ Drag and drop).
     static func forgetTypeIcons() {
         cache.removeAll()
+        sizedCache.removeAll()
         NotificationCenter.default.post(name: typeIconsDidChange, object: nil)
     }
 

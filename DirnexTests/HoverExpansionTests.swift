@@ -13,6 +13,18 @@ import Testing
 struct HoverExpansionTests {
     static let longName = ExpansionTableFixture.longName
 
+    /// The pointer has just moved, as it always has in the app. A table asked for its hit with no event
+    /// in progress, or with a press, answers itself and not the label (measured 2026-12-23), so without
+    /// this the suite passed only after another one had left an event behind.
+    init() throws {
+        let moved = try #require(NSEvent.mouseEvent(
+            with: .mouseMoved, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, eventNumber: 0, clickCount: 0, pressure: 0
+        ))
+        NSApp.postEvent(moved, atStart: true)
+        _ = NSApp.nextEvent(matching: .mouseMoved, until: Date(), inMode: .default, dequeue: true)
+    }
+
     @Test("the pointer on a truncated name finds its label")
     func truncatedNameIsFound() throws {
         let fixture = ExpansionTableFixture(names: [Self.longName, "a.txt"])

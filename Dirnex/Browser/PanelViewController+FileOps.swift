@@ -27,17 +27,17 @@ extension PanelViewController {
 
     // The ⌘Z / ⇧⌘Z actions and their validators live in `PanelViewController+Undo.swift`.
 
-    // MARK: - FileTableViewInput (keyboard)
+    // MARK: - PaneSurfaceInput (keyboard)
 
-    func fileTableNewFolder(_ tableView: FileTableView) {
+    func paneSurfaceNewFolder(_ surface: any PaneSurface) {
         promptForNewFolder()
     }
 
-    func fileTableDeleteToTrash(_ tableView: FileTableView) {
+    func paneSurfaceDeleteToTrash(_ surface: any PaneSurface) {
         deleteSelection(permanent: false)
     }
 
-    func fileTableDeletePermanently(_ tableView: FileTableView) {
+    func paneSurfaceDeletePermanently(_ surface: any PaneSurface) {
         deleteSelection(permanent: true)
     }
 
@@ -260,14 +260,22 @@ extension PanelViewController {
     /// Internal so the sync and archive-move flows report their own delete failures with the
     /// same sentences — the wording is about the operation, not about which key started it.
     func presentDeletionFailures(_ failures: [OperationItemFailure], permanent: Bool) {
+        presentOperationFailure(
+            message: Self.deletionFailureTitle(failures, permanent: permanent),
+            detail: describe(failures[0].error)
+        )
+    }
+
+    /// One failure names what stayed, which after a permanent delete of a folder can be something
+    /// inside it: the rest of the folder is gone by then.
+    static func deletionFailureTitle(_ failures: [OperationItemFailure], permanent: Bool) -> String {
         // Whole sentences per branch rather than a spliced verb: `"Couldn’t \(verb)…"` reads wrong
         // in a language that inflects the object or reorders the clause (docs/NOTES.md).
-        let name = failures[0].path.lastComponent
+        let name = failures[0].refusedName
         let count = failures.count
         let single = count == 1
-        let message: String
         if permanent {
-            message = single
+            return single
                 ? String(
                     localized: "Couldn’t delete “\(name)”",
                     comment: "Permanent-delete failure for one item; %@ is its name."
@@ -276,18 +284,16 @@ extension PanelViewController {
                     localized: "Couldn’t delete \(count) items",
                     comment: "Permanent-delete failure for several items; %lld is the count."
                 )
-        } else {
-            message = single
-                ? String(
-                    localized: "Couldn’t move “\(name)” to the Trash",
-                    comment: "Move-to-Trash failure for one item; %@ is its name."
-                )
-                : String(
-                    localized: "Couldn’t move \(count) items to the Trash",
-                    comment: "Move-to-Trash failure for several items; %lld is the count."
-                )
         }
-        presentOperationFailure(message: message, detail: describe(failures[0].error))
+        return single
+            ? String(
+                localized: "Couldn’t move “\(name)” to the Trash",
+                comment: "Move-to-Trash failure for one item; %@ is its name."
+            )
+            : String(
+                localized: "Couldn’t move \(count) items to the Trash",
+                comment: "Move-to-Trash failure for several items; %lld is the count."
+            )
     }
 
     // MARK: - Shared
@@ -334,7 +340,7 @@ extension PanelViewController {
         // Off-main sort (PLAN.md §M7 perf pass): re-listing a 100k directory after a mutation must
         // not re-sort on the main actor. `installSortedModel` re-applies the live filter and any
         // total that lands during the sort.
-        let sort = panel.model.sort
+        let sort = currentSort
         let showHidden = panel.model.showHidden
         let sizes = panel.model.directorySizes
         Task {

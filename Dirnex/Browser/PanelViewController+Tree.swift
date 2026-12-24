@@ -24,6 +24,12 @@ enum TreeChildListing {
     }
 }
 
+/// Rows that arrived for a tree folder while an inline rename was open, with the load they came from.
+struct HeldTreeListing {
+    let listing: TreeChildListing
+    let plan: TreeChildLoadPlan
+}
+
 /// What a tree folder's lazy load did with its listing, returned so a test can tell a silent fold
 /// from a reported one without a window to raise the sheet in.
 enum TreeChildLoadOutcome: Equatable {
@@ -32,7 +38,9 @@ enum TreeChildLoadOutcome: Equatable {
     /// The listing failed and the row closed again; `reported` says whether the failure sheet was
     /// asked for.
     case collapsed(reported: Bool)
-    /// Nothing changed: the pane moved on, the row was already closed, or a rename held the landing.
+    /// An open rename holds the rows, which land when it ends.
+    case held
+    /// Nothing changed: the pane moved on, or the row was already closed.
     case dropped
 }
 
@@ -82,10 +90,16 @@ extension PanelViewController {
     /// stays a list — the dual-pane payoff of comparing two shapes at once. Drives the tab directly.
     @objc func toggleTreeView(_ sender: Any?) {
         guard canUseTreeMode else { return }
+        toggleViewMode(.tree)
+    }
+
+    /// Give the active tab the shape `mode`, or the list's when it has that shape already. One way for
+    /// both commands, so that either shape turns the other off.
+    func toggleViewMode(_ mode: PanelViewMode) {
         // The table's selection is the live cursor until its change notification fires a runloop pass
         // later; reconcile first so entering/leaving the tree anchors on the row the user is on.
         reconcileCursorFromTable()
-        viewMode = (viewMode == .tree) ? .list : .tree
+        viewMode = (viewMode == mode) ? .list : mode
         applyViewMode()
         // Size bars carry into a tree, re-scoped per level (`SizeVisualization(tree:)`); this keeps
         // the column, projection and scan queue in step with the new shape, installing the column if
@@ -102,12 +116,16 @@ extension PanelViewController {
     /// while already a tree is untouched. Called on the toggle and after every navigation; a
     /// navigation into an archive or a remote volume leaves tree mode without forgetting the
     /// preference, so walking back out to a local folder re-enters it.
+    ///
+    /// The view that draws the shape comes with it (`installSurface`), so each caller draws the rows
+    /// again afterwards.
     func applyViewMode() {
         if viewMode == .tree, canUseTreeMode {
             panel.enterTreeMode()
         } else {
             panel.exitTreeMode()
         }
+        installSurface()
     }
 
     // MARK: - Rendering one row's tree structure
@@ -138,66 +156,13 @@ extension PanelViewController {
         cell.applyTreeLayout()
     }
 
-    // MARK: - Indent guides
-
-    /// Re-derive which indent guide is the active one and, if it moved, repaint the rows on screen.
-    ///
-    /// The focus is the **pointer** while it is over this pane and the **cursor** otherwise. That
-    /// order is the one thing here worth arguing: VS Code's guides are hover-driven because a tree
-    /// there is a mouse surface, and this pane is not — a user arrowing through a tree would never
-    /// see the highlight at all, so the cursor has to carry it. The pointer still wins while it is
-    /// in the pane, which is what makes the guide answer the question the *hand* is asking.
-    ///
-    /// Called from `updateChrome`, the funnel every cursor move already goes through, and from the
-    /// hover callback. Deriving it costs one scan of the rows, so it is done once here and read back
-    /// per row from `tableView.activeTreeGuide` rather than recomputed in the render path.
-    func updateTreeGuides() {
-        let guide = treeGuideFocusIndex.flatMap { panel.tree?.activeGuide(forRow: $0) }
-        guard guide != tableView.activeTreeGuide else { return }
-        tableView.activeTreeGuide = guide
-        repaintTreeGuides()
-    }
-
-    /// The row the active guide is derived from, as a `panel` entry index — the hovered row when the
-    /// pointer is over a real one, else the cursor. `nil` on `..` (hovered or the cursor), which is
-    /// not an entry and belongs to no folder in the tree.
-    private var treeGuideFocusIndex: Int? {
-        if let hovered = entryIndex(forRow: tableView.hoveredRow) { return hovered }
-        return cursorOnParentRow ? nil : panel.cursor
-    }
-
-    /// The guide level entry `index` should draw as the active one, or `nil` — read per row by
-    /// `applyTreeLayout(to:entry:entryIndex:)`, so a cell built while scrolling arrives correct.
-    func activeTreeGuideLevel(forEntryIndex index: Int) -> Int? {
-        guard let guide = tableView.activeTreeGuide, guide.rows.contains(index) else { return nil }
-        return guide.level
-    }
-
-    /// Push the new active level onto the name cells already on screen. A `reloadData` would do it
-    /// too and is far too much for a pointer moving one row: the cursor row's editor, the scroll
-    /// position and every badge would be rebuilt to change the color of one hairline.
-    ///
-    /// Reaches the cell through the row view's own subviews rather than `view(atColumn:row:)`, which
-    /// was measured to answer `nil` for a freshly built row (`FileTableView.disclosureCell`).
-    private func repaintTreeGuides() {
-        let rows = tableView.rows(in: tableView.visibleRect)
-        guard rows.length > 0 else { return }
-        for row in rows.lowerBound..<rows.upperBound {
-            guard let rowView = tableView.rowView(atRow: row, makeIfNecessary: false) else { continue }
-            let level = entryIndex(forRow: row).flatMap(activeTreeGuideLevel(forEntryIndex:))
-            for case let cell as FileCellView in rowView.subviews where cell.isNameCell {
-                cell.activeTreeGuideLevel = level
-            }
-        }
-    }
-
     // MARK: - Keys (→ expand / step in, ← collapse / step out)
 
     /// →: open a closed folder, or step into an already-open one (the sidebar's vocabulary,
     /// `SidebarViewController+Keyboard`). Returns `false` in list mode so the arrow falls through to
     /// the table unchanged; `true` in a tree, whether or not anything moved — the arrows belong to
     /// the tree there.
-    func fileTableExpandOrStepIn(_ tableView: FileTableView) -> Bool {
+    func paneSurfaceExpandOrStepIn(_ surface: any PaneSurface) -> Bool {
         guard let tree = panel.tree else { return false }
         reconcileCursorFromTable()
         guard let entry = panel.currentEntry, entry.isDirectoryLike else { return true }
@@ -210,8 +175,8 @@ extension PanelViewController {
     }
 
     /// ←: close an open folder, or step out to its parent folder's row. Same `false`/`true` contract
-    /// as `fileTableExpandOrStepIn`.
-    func fileTableCollapseOrStepOut(_ tableView: FileTableView) -> Bool {
+    /// as `paneSurfaceExpandOrStepIn`.
+    func paneSurfaceCollapseOrStepOut(_ surface: any PaneSurface) -> Bool {
         guard let tree = panel.tree else { return false }
         reconcileCursorFromTable()
         guard let entry = panel.currentEntry else { return true }
@@ -331,13 +296,28 @@ extension PanelViewController {
     /// expansions still listing, would drop a cursor waiting inside the second one's.
     @discardableResult
     func performTreeChildLoad(_ plan: TreeChildLoadPlan) async -> TreeChildLoadOutcome {
-        defer {
-            if plan.duringRestore, plan.token == loadToken {
-                finishRestoreTreeLoad(inTab: plan.tabIndex)
-            }
+        await landTreeChild(treeChildListing(at: plan.path), plan)
+    }
+
+    /// Put a folder's listing in the tree, now or, for rows that arrive under an open rename, once it
+    /// ends (`catchUpAfterRename`).
+    ///
+    /// Drawing rows takes the name field away and what was typed in it. Until 2026-12-22 the rows were
+    /// thrown away instead, and the folder stayed open with nothing beneath it, since the refresh a
+    /// rename owes re-reads only the folders that have listed. A restore goes on waiting for the marks
+    /// in them, but not for the cursor: somebody is renaming the row it is on.
+    @discardableResult
+    func landTreeChild(_ listing: TreeChildListing, _ plan: TreeChildLoadPlan) -> TreeChildLoadOutcome {
+        guard plan.token == loadToken else { return .dropped }
+        if case .listed = listing, deferRefreshIfRenaming() {
+            treeListingsHeldByRename.append(HeldTreeListing(listing: listing, plan: plan))
+            tabs[activeTabIndex].dropPendingCursor()
+            return .held
         }
-        let listing = await treeChildListing(at: plan.path)
-        guard plan.token == loadToken, panel.isTree, panel.path == plan.root else { return .dropped }
+        defer {
+            if plan.duringRestore { finishRestoreTreeLoad(inTab: plan.tabIndex) }
+        }
+        guard panel.isTree, panel.path == plan.root else { return .dropped }
         let outcome = switch listing {
         case let .listed(entries): installTreeChild(entries, plan)
         case let .failed(error): foldBackUnlistedTreeChild(plan, error: error)
@@ -350,7 +330,6 @@ extension PanelViewController {
     }
 
     private func installTreeChild(_ entries: [FileEntry], _ plan: TreeChildLoadPlan) -> TreeChildLoadOutcome {
-        if deferRefreshIfRenaming() { return .dropped }
         reconcileCursorFromTable()
         panel.setTreeChildListing(plan.path, entries: entries)
         var anchoredCursor = false
@@ -425,11 +404,15 @@ extension PanelViewController {
     /// list mode or an all-collapsed tree, so the common case stays out of the JSON. Directory-
     /// relative and sorted for a stable on-disk form, the same anchoring the cursor and marks use.
     /// Takes the tab (not the active `panel`) so `persistState` can capture every tab, active or not.
+    ///
+    /// Folders a restored tab has still to open count as open: all of them until it lists, and after
+    /// that the ones inside a share that has not mounted yet.
     func persistedExpandedPaths(for tab: PanelTab) -> [String]? {
-        guard let expanded = tab.panel.tree?.expanded, !expanded.isEmpty else { return nil }
         let root = tab.panel.path
-        let relative = expanded.compactMap { rootRelativePath($0, under: root) }.sorted()
-        return relative.isEmpty ? nil : relative
+        let open = (tab.panel.tree?.expanded ?? []).compactMap { rootRelativePath($0, under: root) }
+        let waiting = (tab.pendingExpandedPaths ?? []) + tab.pendingShareExpansions.values.joined()
+        let relative = Set(open + waiting)
+        return relative.isEmpty ? nil : relative.sorted()
     }
 
     /// Re-expand and lazily re-list the folders a restored tree had open (PLAN.md §M15 "relaunch

@@ -16,6 +16,21 @@ extension UserScriptsOrganizerController {
     /// Anchored at the button's bottom-left corner, so the menu drops away from the list rather than
     /// over the row the user is about to compare against.
     @objc func showAddMenu(_ sender: Any?) {
+        makeAddMenu().popUp(
+            positioning: nil,
+            at: NSPoint(x: 0, y: addButton.bounds.maxY),
+            in: addButton
+        )
+    }
+
+    /// The menu itself, apart from showing it, so a test can choose from it.
+    ///
+    /// **Its items have no target, and must not get one.** This window is app-modal, and while one is
+    /// up AppKit refuses a menu item aimed at a particular object: the item is greyed out, and its
+    /// action is dropped even when `autoenablesItems` is off and it looks fine. With no target the
+    /// action goes up the modal window's responder chain, which reaches this controller wherever the
+    /// focus is (docs/NOTES.md ▸ Key equivalents, key monitors and menus).
+    func makeAddMenu() -> NSMenu {
         let menu = NSMenu()
         let blank = NSMenuItem(
             title: String(
@@ -25,7 +40,6 @@ extension UserScriptsOrganizerController {
             action: #selector(addBlankScript(_:)),
             keyEquivalent: ""
         )
-        blank.target = self
         menu.addItem(blank)
         menu.addItem(.separator())
         for template in UserScriptTemplate.all {
@@ -34,18 +48,13 @@ extension UserScriptsOrganizerController {
                 action: #selector(addTemplate(_:)),
                 keyEquivalent: ""
             )
-            item.target = self
             // The template rides on the item rather than an index: the menu is rebuilt on every
             // click, and an index would be one reorder of `UserScriptTemplate.all` away from
             // seeding the wrong script.
             item.representedObject = template
             menu.addItem(item)
         }
-        menu.popUp(
-            positioning: nil,
-            at: NSPoint(x: 0, y: addButton.bounds.maxY),
-            in: addButton
-        )
+        return menu
     }
 
     /// Seed the picked template: a real script, named and keyworded in the user's language, saved

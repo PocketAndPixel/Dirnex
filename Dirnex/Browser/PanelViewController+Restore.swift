@@ -17,7 +17,8 @@ extension PanelViewController {
 
     /// Write this pane's tabs (paths, per-tab sort, columns, the tree's expansion, and the
     /// cursor/marks) so they survive a relaunch. The cursor and marks are captured from the tab's own
-    /// `Panel`, so an inactive tab persists exactly what the user last left in it. Cursor moves and
+    /// `Panel`, so an inactive tab persists exactly what the user last left in it, and from what the
+    /// tab was restored with while that has not landed yet (`persistedCursor`). Cursor moves and
     /// mark toggles don't call this (a `UserDefaults` write per arrow key would be wasteful); the
     /// final position is instead captured on the way down via
     /// `BrowserWindowController.persistTabState`.
@@ -29,19 +30,16 @@ extension PanelViewController {
             : 0
         let persisted = kept.map { tab in
             if let folder = folderUnderResults(in: tab) { return persisted(tab, at: folder) }
+            let cursor = persistedCursor(for: tab)
             return PersistedTab(
                 path: tab.panel.path,
                 sort: tab.panel.model.sort,
                 columns: tab.columnLayout,
                 viewMode: tab.viewMode,
                 expandedPaths: persistedExpandedPaths(for: tab),
-                cursorPath: tab.cursorOnParentRow
-                    ? nil
-                    : tab.panel.currentEntry.map { restoreAnchor(for: $0.path, in: tab) },
-                cursorOnParent: tab.cursorOnParentRow,
-                markedPaths: tab.panel.selection.isEmpty
-                    ? nil
-                    : tab.panel.selection.map { restoreAnchor(for: $0, in: tab) }.sorted(),
+                cursorPath: cursor.path,
+                cursorOnParent: cursor.onParent,
+                markedPaths: persistedMarks(for: tab),
                 endpoint: reconnectEndpoint(for: tab) ?? shareEndpoint(for: tab),
                 history: persistedHistory(for: tab)
             )
@@ -51,6 +49,36 @@ extension PanelViewController {
             paneKey: restorationKey,
             to: tabStateDefaults
         )
+    }
+
+    /// Where a tab's cursor is written down as being: the row it is on, or the one it was restored
+    /// with while that has yet to land.
+    ///
+    /// A restored tab's `Panel` is empty until the tab lists, so reading only that wrote a tab nobody
+    /// opened back down with no cursor and no marks, and the next launch opened it at the top (seen
+    /// 2026-12-22). An empty pane says nothing of its own either: drawing one parks the cursor on `..`
+    /// (`syncCursorToTable`).
+    ///
+    /// A cursor somebody has moved off the first row, which is where a landing leaves it, is theirs and
+    /// is the one written.
+    private func persistedCursor(for tab: PanelTab) -> (path: String?, onParent: Bool) {
+        let hasNeverListed = !tab.hasLoaded && tab.panel.isEmpty
+        let isStillToLand = tab.isAwaitingRestore && tab.panel.cursor == 0
+            && (tab.pendingCursorPath != nil || tab.pendingCursorOnParent)
+        if hasNeverListed || isStillToLand {
+            return (tab.pendingCursorPath, tab.pendingCursorOnParent)
+        }
+        if tab.cursorOnParentRow { return (nil, true) }
+        return (tab.panel.currentEntry.map { restoreAnchor(for: $0.path, in: tab) }, false)
+    }
+
+    /// A tab's marks as they are written down, `nil` for none: the ones on screen, and the ones it was
+    /// restored with that are still waiting for their rows.
+    private func persistedMarks(for tab: PanelTab) -> [String]? {
+        let shown = tab.panel.selection.map { restoreAnchor(for: $0, in: tab) }
+        let waiting = tab.isAwaitingRestore ? tab.pendingMarkPaths ?? [] : []
+        let marks = Set(shown + waiting)
+        return marks.isEmpty ? nil : marks.sorted()
     }
 
     /// A tab showing results in place of a folder, written down as that folder. The results cannot

@@ -202,6 +202,47 @@ struct ShareTabRestoreTests {
         #expect(vc.shareEndpoint(for: vc.tabs[0]) == .smb(Self.share))
     }
 
+    // MARK: - A share mounted under another name
+
+    /// macOS mounts a share at `/Volumes/media-1` when `/Volumes/media` is taken, so the first folder
+    /// the tab lists is spelled differently from the one it was restored at.
+    @Test("a tab gets its cursor and marks back when its share mounts somewhere else")
+    func mountedUnderAnotherName() async throws {
+        let mount = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ShareTabRestore-\(UUID().uuidString)")
+        let tv = mount.appendingPathComponent("TV")
+        try FileManager.default.createDirectory(at: tv, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: mount) }
+        for name in ["one.mkv", "two.mkv"] {
+            try Data().write(to: tv.appendingPathComponent(name))
+        }
+        let mounter = SMBMounter.shared
+        let netfsMount = mounter.netfsMount
+        mounter.netfsMount = { _, _, _ in SMBMounter.MountOutcome(status: 0, mountPoint: mount) }
+        defer {
+            mounter.netfsMount = netfsMount
+            mounter.forget(mountedAt: mount.path)
+        }
+        let waiting = PersistedTab(
+            path: Self.folder, sort: .default, columns: nil,
+            cursorPath: "two.mkv", markedPaths: ["one.mkv"], endpoint: .smb(Self.share)
+        )
+        let shown = PersistedTab(path: .local(mount.path), sort: .default, columns: nil)
+        let vc = PanelViewController(
+            backend: CompositeBackend(local: LocalBackend()),
+            restoration: PersistedPane(tabs: [shown, waiting], activeIndex: 0),
+            defaultPath: .local(mount.path),
+            restorationKey: nil
+        )
+        vc.loadViewIfNeeded()
+        vc.selectTab(at: 1)
+        try await settleUntil { vc.tabs[1].hasLoaded }
+
+        #expect(vc.panel.path == .local(tv.path))
+        #expect(vc.panel.currentEntry?.name == "two.mkv")
+        #expect(vc.panel.selectedEntries.map(\.name) == ["one.mkv"])
+    }
+
     // MARK: - One mount for both panes
 
     @Test("two panes asking for one share at once mount it once")

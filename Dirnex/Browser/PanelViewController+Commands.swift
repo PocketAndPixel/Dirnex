@@ -7,12 +7,12 @@ import AppKit
 extension PanelViewController {
     /// ⌘Y — toggle the Quick Look preview panel (same as the in-table gesture).
     @objc func toggleQuickLookPreview(_ sender: Any?) {
-        fileTableToggleQuickLook(tableView)
+        paneSurfaceToggleQuickLook(surface)
     }
 
     /// ⌘L — edit the current location as text in the path bar.
     @objc func editLocation(_ sender: Any?) {
-        fileTableEditPath(tableView)
+        paneSurfaceEditPath(surface)
     }
 
     /// ⌘↑ — walk up to the parent directory, landing on the folder we came from.

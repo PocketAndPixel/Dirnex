@@ -149,7 +149,10 @@ public struct LocalBackend: VFSBackend {
         do {
             try FileManager.default.removeItem(atPath: path.path)
         } catch {
-            throw Self.mapCocoaError(error, path: path)
+            let mapped = Self.mapCocoaError(error, path: path)
+            // The error names the folder that was asked for, whichever item inside it refused.
+            guard mapped == .permissionDenied(path) else { throw mapped }
+            throw VFSError.permissionDenied(path, refusedBy: .notDeletable(path))
         }
     }
 
@@ -214,13 +217,15 @@ public struct LocalBackend: VFSBackend {
         if nsError.domain == NSCocoaErrorDomain, nsError.code == NSFeatureUnsupportedError {
             return .unsupported(.trash)
         }
-        return mapCocoaError(error, path: path)
+        let mapped = mapCocoaError(error, path: path)
+        guard mapped == .permissionDenied(path) else { return mapped }
+        return .permissionDenied(path, refusedBy: .notTrashable(path))
     }
 
     /// Translate a `FileManager` failure into a `VFSError`, recovering the POSIX errno
     /// when Cocoa tucked one under `NSUnderlyingErrorKey`, else falling back to the
     /// Cocoa file-error code so the UI still gets a specific message.
-    private static func mapCocoaError(_ error: Error, path: VFSPath) -> VFSError {
+    static func mapCocoaError(_ error: Error, path: VFSPath) -> VFSError {
         let nsError = error as NSError
         if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError,
            underlying.domain == NSPOSIXErrorDomain {

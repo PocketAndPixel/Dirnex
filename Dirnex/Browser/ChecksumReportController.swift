@@ -165,7 +165,6 @@ private extension ChecksumReportController {
             width: 280
         )
         tableView.rowHeight = 20
-        tableView.usesAlternatingRowBackgroundColors = true
         tableView.allowsColumnResizing = true
         tableView.dataSource = self
         tableView.delegate = self

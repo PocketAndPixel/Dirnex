@@ -104,6 +104,16 @@ final class AppPreferences: ObservableObject {
         }
     }
 
+    /// Panels ▸ how big the grid's tiles are (PLAN.md §M47 Slice 6), which ⌘+, ⌘− and ⌘0 change too.
+    /// App-wide like `rowDensity`. Changing it posts `tileSizeDidChange`.
+    @Published var tileSize: GridTileSize {
+        didSet {
+            guard tileSize != oldValue else { return }
+            defaults.set(tileSize.rawValue, forKey: Keys.tileSize)
+            NotificationCenter.default.post(name: Self.tileSizeDidChange, object: self)
+        }
+    }
+
     /// Panels ▸ what the size-visualization column draws: the bar, the folder-share percentage, or
     /// both (PLAN.md §M15). A single app-wide value like `rowDensity`, not a per-tab one — it is a
     /// reading preference, not a question about one directory. Changing it posts
@@ -126,54 +136,42 @@ final class AppPreferences: ObservableObject {
     /// annoyance the two keys exist to remove. Changing it posts `quickViewRenderStyleDidChange` so
     /// every open preview re-renders the file it is already showing.
     @Published var quickViewRenderStyle: QuickViewRenderStyle {
-        didSet {
-            guard quickViewRenderStyle != oldValue else { return }
-            defaults.set(quickViewRenderStyle.rawValue, forKey: Keys.quickViewRenderStyle)
-            NotificationCenter.default.post(name: Self.quickViewRenderStyleDidChange, object: self)
-        }
+        didSet { quickViewStyleChanged(
+            quickViewRenderStyle,
+            oldValue,
+            key: Keys.quickViewRenderStyle
+        ) }
     }
 
     /// How Quick View draws a CSV or TSV file — its source, or a table (2026-09-15). A preference of
     /// its own rather than `quickViewRenderStyle`, because the two families default to opposite
     /// styles (`QuickViewDualStyleKind`). Changing it posts the same notification.
     @Published var quickViewTableStyle: QuickViewRenderStyle {
-        didSet {
-            guard quickViewTableStyle != oldValue else { return }
-            defaults.set(quickViewTableStyle.rawValue, forKey: Keys.quickViewTableStyle)
-            NotificationCenter.default.post(name: Self.quickViewRenderStyleDidChange, object: self)
-        }
+        didSet { quickViewStyleChanged(quickViewTableStyle, oldValue, key: Keys.quickViewTableStyle) }
     }
 
     /// How Quick View draws a JSON file — its source, or a tree of its values (a table, for a list of
     /// like objects), 2026-09-15. Its own preference for the table's reason, so `1` on a JSON file
     /// turns neither a CSV nor a page into source. Changing it posts the same notification.
     @Published var quickViewJSONStyle: QuickViewRenderStyle {
-        didSet {
-            guard quickViewJSONStyle != oldValue else { return }
-            defaults.set(quickViewJSONStyle.rawValue, forKey: Keys.quickViewJSONStyle)
-            NotificationCenter.default.post(name: Self.quickViewRenderStyleDidChange, object: self)
-        }
+        didSet { quickViewStyleChanged(quickViewJSONStyle, oldValue, key: Keys.quickViewJSONStyle) }
     }
 
     /// How Quick View draws an XML file or a property list — its source, or a tree (a table, for a list
     /// of like elements), 2026-09-16. Its own preference for JSON's reason.
     @Published var quickViewXMLStyle: QuickViewRenderStyle {
-        didSet {
-            guard quickViewXMLStyle != oldValue else { return }
-            defaults.set(quickViewXMLStyle.rawValue, forKey: Keys.quickViewXMLStyle)
-            NotificationCenter.default.post(name: Self.quickViewRenderStyleDidChange, object: self)
-        }
+        didSet { quickViewStyleChanged(quickViewXMLStyle, oldValue, key: Keys.quickViewXMLStyle) }
     }
 
     /// How Quick View draws an RTF file — its control words, or the document they describe (PLAN.md
     /// §M39 ▸ Slice 3). Its own preference because it opens on the document, as RTF always had, where a
     /// page opens on its source; one shared choice would make `1` on a letter turn every page to source.
     @Published var quickViewRichTextStyle: QuickViewRenderStyle {
-        didSet {
-            guard quickViewRichTextStyle != oldValue else { return }
-            defaults.set(quickViewRichTextStyle.rawValue, forKey: Keys.quickViewRichTextStyle)
-            NotificationCenter.default.post(name: Self.quickViewRenderStyleDidChange, object: self)
-        }
+        didSet { quickViewStyleChanged(
+            quickViewRichTextStyle,
+            oldValue,
+            key: Keys.quickViewRichTextStyle
+        ) }
     }
 
     /// Panels ▸ whether a rendered HTML preview may run the page's own JavaScript (PLAN.md §M16).
@@ -424,6 +422,7 @@ final class AppPreferences: ObservableObject {
         // (or a hand-edited defaults domain) falls back to the shipped default rather than
         // trapping, the same way `PersistedTab` reads its sort key.
         rowDensity = RowDensity(rawValue: defaults.string(forKey: Keys.rowDensity) ?? "") ?? .regular
+        tileSize = GridTileSize(saved: defaults.string(forKey: Keys.tileSize))
         // Empty (never written) = the bar alone, and so is anything an older/newer build can't parse.
         sizeVizDisplayMode = SizeVizDisplayMode(
             rawValue: defaults.string(forKey: Keys.sizeVizDisplayMode) ?? ""

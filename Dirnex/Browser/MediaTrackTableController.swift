@@ -62,7 +62,6 @@ final class MediaTrackTableController: NSObject {
             width: width - 24 - 64 - 110 - 30
         )
         tableView.rowHeight = 34
-        tableView.usesAlternatingRowBackgroundColors = true
         tableView.allowsColumnResizing = true
         tableView.dataSource = self
         tableView.delegate = self

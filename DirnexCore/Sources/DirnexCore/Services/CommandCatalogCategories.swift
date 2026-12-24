@@ -57,6 +57,22 @@ extension CommandCatalog {
             // anyone who wants a key. The tree's own keys (→ / ←) live on the rows once it is on.
         ),
         Command(
+            id: "view.gridView",
+            title: "Grid View",
+            category: .view,
+            keywords: [
+                "grid", "thumbnails", "thumbnail", "icons", "icon view", "pictures", "photos",
+                "gallery", "tiles", "large icons", "preview"
+            ]
+            // No shortcut, for Tree View's reason: a shape is picked now and then, not by gesture.
+        ),
+        Command(
+            id: "view.briefView",
+            title: "Brief View",
+            category: .view,
+            keywords: ["brief", "columns", "names", "names only", "compact", "short", "multi-column"]
+        ),
+        Command(
             id: "view.toggleTags",
             title: "Show Tags",
             category: .view,
@@ -236,12 +252,13 @@ extension CommandCatalog {
             // text-system meaning to lose.
             shortcut: CommandShortcut(key: "d", modifiers: .command)
         ),
-        // The preview's zoom, on the keys every Mac browser and viewer uses. A menu key equivalent
-        // with ⌘ has no text-system meaning to take away, and the three are disabled whenever the
-        // preview on screen cannot zoom (a photograph, Quick Look's own view, no preview at all).
-        // ⌘+ is the binding a user sees and can change; a plain ⌘= press is caught by a hidden
-        // alias in the menu, because an item bound to "+" measurably does not match it
-        // (`MainMenuBuilder`).
+        // The preview's zoom, on the keys every Mac browser and viewer uses, and with no preview up the
+        // size of a grid's tiles (PLAN.md §M47 Slice 6). The ids are from when it was the preview alone.
+        // A menu key equivalent with ⌘ has no text-system meaning to take away, and the three are
+        // disabled whenever there is nothing to zoom: a preview that cannot (Quick Look's own view), or
+        // no preview and no grid. ⌘+ is the binding a user sees and can change; a plain ⌘= press is
+        // caught by a hidden alias in the menu, because an item bound to "+" measurably does not match
+        // it (`MainMenuBuilder`).
         Command(
             id: "view.quickViewZoomIn",
             title: "Zoom In",
@@ -254,6 +271,9 @@ extension CommandCatalog {
                 "bigger",
                 "magnify",
                 "enlarge",
+                "grid",
+                "thumbnail size",
+                "icon size",
                 "cmd +"
             ],
             shortcut: CommandShortcut(key: "+", modifiers: .command)
@@ -262,7 +282,18 @@ extension CommandCatalog {
             id: "view.quickViewZoomOut",
             title: "Zoom Out",
             category: .view,
-            keywords: ["quick view", "preview", "zoom", "smaller", "shrink", "reduce", "cmd -"],
+            keywords: [
+                "quick view",
+                "preview",
+                "zoom",
+                "smaller",
+                "shrink",
+                "reduce",
+                "grid",
+                "thumbnail size",
+                "icon size",
+                "cmd -"
+            ],
             shortcut: CommandShortcut(key: "-", modifiers: .command)
         ),
         Command(
@@ -277,6 +308,9 @@ extension CommandCatalog {
                 "fit",
                 "original",
                 "100",
+                "grid",
+                "thumbnail size",
+                "icon size",
                 "cmd 0"
             ],
             // "Reset" rather than Safari's "Actual Size": a Word page opens fitted to the surface and

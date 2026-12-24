@@ -4,9 +4,13 @@ import DirnexCore
 /// `NSTableView` subclass that intercepts the file-manager key model before the
 /// default table behavior. Arrow keys and mouse selection fall through to `super`,
 /// which moves the cursor (the table's own selection); everything else — navigation,
-/// marking, and type-to-filter — is routed to the controller via `FileTableViewInput`.
+/// marking, and type-to-filter — is routed to the controller via `PaneSurfaceInput`.
+///
+/// The list and the tree are drawn by it. What a pane asks of it is `PaneSurface`
+/// (`FileTableView+Surface`), and the keys and clicks it shares with any other shape are
+/// `PaneSurface+Keys`.
 final class FileTableView: StripedTableView {
-    weak var inputDelegate: FileTableViewInput?
+    weak var inputDelegate: PaneSurfaceInput?
 
     /// The row under the pointer, or `-1`. View-level state on purpose: it is *where the mouse is*,
     /// which no model here has an opinion about.
@@ -24,7 +28,7 @@ final class FileTableView: StripedTableView {
     private var hoverTracking: NSTrackingArea?
 
     /// The press in progress, read for a Force Click (`FileTableView+ForceClick`). Armed by
-    /// `mouseDown` only for a plain single click on a row.
+    /// `takesPress` only for a plain single click on a row.
     var forceClick = ForceClickRecognizer()
 
     override var acceptsFirstResponder: Bool { true }
@@ -98,13 +102,13 @@ final class FileTableView: StripedTableView {
     private func setHoveredRow(_ row: Int) {
         guard row != hoveredRow else { return }
         hoveredRow = row
-        inputDelegate?.fileTable(self, didHoverRow: row)
+        inputDelegate?.paneSurface(self, didHoverRow: row)
     }
 
     override func becomeFirstResponder() -> Bool {
         let didBecome = super.becomeFirstResponder()
         if didBecome {
-            inputDelegate?.fileTableDidBecomeFirstResponder(self)
+            inputDelegate?.paneSurfaceDidBecomeFirstResponder(self)
         }
         return didBecome
     }
@@ -113,7 +117,7 @@ final class FileTableView: StripedTableView {
     /// plain `keyDown:` we can switch on, so we take it here — this clears the active
     /// type-to-filter (then the marks).
     override func cancelOperation(_ sender: Any?) {
-        inputDelegate?.fileTableCancel(self)
+        inputDelegate?.paneSurfaceCancel(self)
     }
 
     /// Cmd+A — mark every visible entry. Routed through the standard `selectAll:` action
@@ -121,7 +125,7 @@ final class FileTableView: StripedTableView {
     /// an inline rename field is being edited, the *field editor* wins the shortcut and
     /// selects all of the name (extension included) instead of this marking the whole pane.
     override func selectAll(_ sender: Any?) {
-        inputDelegate?.fileTableMarkAll(self)
+        inputDelegate?.paneSurfaceMarkAll(self)
     }
 
     /// Keep the "Select All" menu item live even though the table is single-selection
@@ -134,15 +138,14 @@ final class FileTableView: StripedTableView {
         return super.validateUserInterfaceItem(item)
     }
 
-    /// Route clicks through the controller's Finder-style selection first. A Cmd/Shift
-    /// click is consumed there (it drives the mark set, not the table's own single
-    /// selection); a plain click leaves the marks alone and falls through to `super` so
-    /// the cursor moves and a drag-out can begin.
+    /// The triangle first, which only a tree in a table has; then what a press means in any file pane
+    /// (`takesPress`), which is the controller's Finder-style selection. A plain click on a row is
+    /// left to `super`, so the cursor moves and a drag-out can begin.
     override func mouseDown(with event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let point = convert(event.locationInWindow, from: nil)
         let row = row(at: point)
-        // Every press starts unarmed. Only the plain single click that reaches `super` below arms.
+        // Before the triangle, whose press never gets as far as `takesPress`.
         forceClick.disarm()
 
         // A plain click on a folder's disclosure triangle toggles it here, at press time, and stops.
@@ -158,24 +161,7 @@ final class FileTableView: StripedTableView {
             return
         }
 
-        // Ahead of the Cmd-click below, which would read the second click as another toggle.
-        if handleCommandDoubleClick(event, row: row) { return }
-
-        if inputDelegate?.fileTable(self, didClickRow: row, modifiers: flags) == true {
-            return
-        }
-        // A plain click in the empty area below the last row would make `super` clear the
-        // selection (the table allows empty selection), dropping the cursor highlight and — since
-        // the file commands need a cursor/selection — effectively disabling F5/F6/F8. In a Total
-        // Commander pane an empty-space click is a no-op, not a deselect: take (or keep) focus for
-        // this pane but leave the cursor where it is. `super` is skipped so the selection stands.
-        if row < 0 {
-            window?.makeFirstResponder(self)
-            return
-        }
-        // Not a second click: the double click has already opened the row by the time its pressure
-        // events arrive.
-        if event.clickCount == 1 { forceClick.arm(row: row) }
+        if takesPress(event, onRow: row) { return }
         super.mouseDown(with: event)
     }
 
@@ -202,255 +188,13 @@ final class FileTableView: StripedTableView {
     /// the cursor), so the retargeting is the controller's to do.
     override func menu(for event: NSEvent) -> NSMenu? {
         let point = convert(event.locationInWindow, from: nil)
-        return inputDelegate?.fileTable(self, menuForRow: row(at: point))
+        return inputDelegate?.paneSurface(self, menuForRow: row(at: point))
     }
 
+    /// Every key a file pane gives a meaning is decoded in one place, whatever draws the rows
+    /// (`PaneSurface+Keys`). What is left is the table's own: ↑ and ↓ move its selection.
     override func keyDown(with event: NSEvent) {
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-
-        if handleCommandReturn(event) { return }
-
-        if flags == .command {
-            if handleCommandArrow(event.keyCode) { return }
-            if event.keyCode == 51 { // Cmd+Delete — move to Trash (Finder's shortcut)
-                inputDelegate?.fileTableDeleteToTrash(self)
-                return
-            }
-            switch event.charactersIgnoringModifiers {
-            // Cmd+A (mark all) is handled via the `selectAll:` action so the rename field
-            // editor can claim it while editing — see `selectAll(_:)` above.
-            case "y": inputDelegate?.fileTableToggleQuickLook(self); return
-            case "l": inputDelegate?.fileTableEditPath(self); return
-            default: break
-            }
-        }
-
-        if flags == [.command, .shift] {
-            if event.keyCode == 51 { // Cmd+Shift+Delete — delete permanently
-                inputDelegate?.fileTableDeletePermanently(self)
-                return
-            }
-            if event.charactersIgnoringModifiers?.lowercased() == "n" { // Cmd+Shift+N — new folder
-                inputDelegate?.fileTableNewFolder(self)
-                return
-            }
-        }
-
-        // A bare function key (F1–F12) the menu didn't already claim: hand it to the function bar.
-        // F2/F5–F8 carry menu key-equivalents, so those fire via the menu and never arrive here;
-        // only a function key *without* one (F3 View, a user script's binding) reaches this, so
-        // there is no double-dispatch. The `fn` layer rides with every F-key, so allow it.
-        if flags.subtracting([.function, .numericPad]).isEmpty,
-           let number = Self.functionKeyNumber(for: event),
-           inputDelegate?.fileTable(self, functionKey: number) == true {
-            return
-        }
-
-        // Plain keys, plus Shift/keypad/function so uppercase typing and the arrow/
-        // navigation cluster still route through here.
-        let passthrough: NSEvent.ModifierFlags = [.shift, .numericPad, .function]
-        if flags.subtracting(passthrough).isEmpty, handleTypingKey(event) { return }
-
+        if takesKey(event) { return }
         super.keyDown(with: event)
-    }
-
-    /// The number of the function key `event` represents (F5 → 5), or `nil` when it isn't one —
-    /// AppKit reports F-keys as scalars in the contiguous `NSF1FunctionKey…NSF35FunctionKey` range.
-    private static func functionKeyNumber(for event: NSEvent) -> Int? {
-        guard let scalar = event.charactersIgnoringModifiers?.unicodeScalars.first else { return nil }
-        let value = Int(scalar.value)
-        guard value >= NSF1FunctionKey, value <= NSF35FunctionKey else { return nil }
-        return value - NSF1FunctionKey + 1
-    }
-
-    /// Cmd + arrow: enter directory / go up, mirroring Finder's Cmd+Down / Cmd+Up.
-    private func handleCommandArrow(_ keyCode: UInt16) -> Bool {
-        switch keyCode {
-        case 125: // Down
-            inputDelegate?.fileTableOpenSelection(self)
-            return true
-        case 126: // Up
-            inputDelegate?.fileTableGoToParent(self)
-            return true
-        default:
-            return false
-        }
-    }
-
-    private func handleTypingKey(_ event: NSEvent) -> Bool {
-        if handleQuickViewScroll(event) { return true }
-
-        switch event.keyCode {
-        case 48: // Tab
-            inputDelegate?.fileTableSwitchPanel(self)
-            return true
-        case 36, 76: // Return, keypad Enter
-            inputDelegate?.fileTableOpenSelection(self)
-            return true
-        case 51: // Delete (Backspace)
-            inputDelegate?.fileTableBackspace(self)
-            return true
-        case 115: // Home
-            moveCursor(to: 0)
-            return true
-        case 119: // End
-            moveCursor(to: numberOfRows - 1)
-            return true
-        case 116: // Page Up
-            moveCursor(by: -visibleRowCount())
-            return true
-        case 121: // Page Down
-            moveCursor(by: visibleRowCount())
-            return true
-        // Any arrow — Quick View stepping, or tree expansion (PLAN.md §M11, §M15). See `handleArrow`.
-        case 123, 124, 125, 126:
-            return handleArrow(event)
-        case 69: // Keypad + — select by wildcard (TC's gray-plus)
-            inputDelegate?.fileTableSelectByPattern(self)
-            return true
-        case 78: // Keypad - — unselect by wildcard (TC's gray-minus)
-            inputDelegate?.fileTableDeselectByPattern(self)
-            return true
-        default:
-            break
-        }
-
-        switch event.charactersIgnoringModifiers {
-        case " ":
-            inputDelegate?.fileTableToggleMarkAndAdvance(self)
-            return true
-        case "*":
-            inputDelegate?.fileTableInvertMarks(self)
-            return true
-        default:
-            break
-        }
-
-        return forwardTypedCharacter(event)
-    }
-
-    /// Handle an arrow key. First offered to a full-size Quick View, which steps to the previous/next
-    /// *file* while it covers the list (PLAN.md §M11) — ↑/↓ mean the same as ←/→ there, and left to
-    /// `NSTableView` would walk onto the `..` row and preview nothing. Otherwise a bare ←/→ drives
-    /// tree expansion (PLAN.md §M15 Slice 4), a no-op that falls through to the table in list mode.
-    /// ⇧-arrow and ↑/↓ are left to `super`: the first must keep whatever the table does with it, the
-    /// latter move the cursor by row. A ⇧-arrow only gets this far with no preview up; with one, it
-    /// scrolled the preview in `handleTypingKey` instead. Returns `true` when consumed.
-    private func handleArrow(_ event: NSEvent) -> Bool {
-        let backwards = event.keyCode == 123 || event.keyCode == 126
-        if inputDelegate?.fileTable(self, stepQuickViewCursorBy: backwards ? -1 : 1) == true {
-            return true
-        }
-        guard !event.modifierFlags.contains(.shift) else { return false }
-        switch event.keyCode {
-        case 123: return inputDelegate?.fileTableCollapseOrStepOut(self) == true
-        case 124: return inputDelegate?.fileTableExpandOrStepIn(self) == true
-        default: return false
-        }
-    }
-
-    /// Route a single printable character into the type-to-filter, excluding control
-    /// characters and the 0xF700–0xF8FF function-key range (arrows, F-keys) that AppKit
-    /// reports as "characters" but which must reach `super` for cursor movement.
-    private func forwardTypedCharacter(_ event: NSEvent) -> Bool {
-        guard let chars = event.characters,
-              chars.count == 1,
-              let scalar = chars.unicodeScalars.first,
-              scalar.value > 0x20,
-              scalar.value != 0x7F,
-              !(0xF700...0xF8FF).contains(scalar.value) else {
-            return false
-        }
-        inputDelegate?.fileTable(self, didType: chars)
-        return true
-    }
-
-    // MARK: - Cursor movement
-
-    /// Move the cursor `delta` rows, clamped at the ends. Internal because the two-finger swipe
-    /// (PLAN.md §M11) arrives as a raw scroll event at the window rather than as a key here, and
-    /// must land on the same movement ← / → make rather than a second copy of it.
-    func moveCursor(by delta: Int) {
-        moveCursor(to: selectedRow + delta)
-    }
-
-    private func moveCursor(to row: Int) {
-        guard numberOfRows > 0 else { return }
-        // Floored rather than clamped at 0: Home and Page Up would otherwise land on `..` under a
-        // full-size Quick View, which previews nothing.
-        let floor = inputDelegate?.fileTableMinimumCursorRow(self) ?? 0
-        let clamped = min(max(row, floor), numberOfRows - 1)
-        selectRowIndexes(IndexSet(integer: clamped), byExtendingSelection: false)
-        scrollRowToVisible(clamped)
-    }
-
-    private func visibleRowCount() -> Int {
-        let rows = rows(in: visibleRect)
-        return max(rows.length - 1, 1)
-    }
-}
-
-// MARK: - Opening in the other pane
-
-/// Cmd+Return and the Cmd-double-click, which open the row in a new tab of the other pane. Both read
-/// ⌘ off the four modifier keys alone, because each key and lock adds a flag of its own: keypad Enter
-/// carries the numeric-pad flag, fn+Return the function flag, and Caps Lock is on whenever it is lit.
-extension FileTableView {
-    /// Cmd+Return, and Cmd+Enter on the keypad. `true` when it was one.
-    fileprivate func handleCommandReturn(_ event: NSEvent) -> Bool {
-        guard Self.holdsCommandAlone(event), event.keyCode == 36 || event.keyCode == 76 else {
-            return false
-        }
-        inputDelegate?.fileTableOpenSelectionInOtherPane(self)
-        return true
-    }
-
-    /// The second click of a Cmd-double-click on `row`. `true` when the click belongs to one.
-    ///
-    /// Caught in `mouseDown`, because a Cmd-click is consumed there and never reaches `super`, so the
-    /// table's `doubleAction` never fires for one. A third click is swallowed rather than read as
-    /// another Cmd-click, which would mark the row just opened.
-    fileprivate func handleCommandDoubleClick(_ event: NSEvent, row: Int) -> Bool {
-        guard Self.holdsCommandAlone(event), event.clickCount >= 2 else { return false }
-        if event.clickCount == 2, row >= 0 {
-            inputDelegate?.fileTable(self, didCommandDoubleClickRow: row)
-        }
-        return true
-    }
-
-    private static func holdsCommandAlone(_ event: NSEvent) -> Bool {
-        event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command
-    }
-}
-
-// MARK: - Scrolling a Quick View preview
-
-extension FileTableView {
-    /// ⇧ with an arrow, Page Up/Down or Home/End scrolls a Quick View preview, and only while one is
-    /// up: with none, each key falls through to what it did before. `true` when it was taken.
-    fileprivate func handleQuickViewScroll(_ event: NSEvent) -> Bool {
-        guard event.modifierFlags.contains(.shift),
-              let move = QuickViewScroll(shiftedKeyCode: event.keyCode)
-        else { return false }
-        return inputDelegate?.fileTable(self, scrollQuickView: move) == true
-    }
-}
-
-extension QuickViewScroll {
-    /// The move a key asks for when ⇧ is held with it, by key code, or `nil` for any other key.
-    ///
-    /// ⇧↑ / ⇧↓ step a line and ⇧Page Up / ⇧Page Down a screenful. ⇧← / ⇧→ go to the top and the end,
-    /// and so do ⇧Home / ⇧End, because on a laptop those *are* fn⇧← and fn⇧→: left out, the key
-    /// beside ⇧Page Down would jump the file cursor to the first file instead.
-    init?(shiftedKeyCode keyCode: UInt16) {
-        switch keyCode {
-        case 126: self = .lineUp // ↑
-        case 125: self = .lineDown // ↓
-        case 116: self = .pageUp // Page Up
-        case 121: self = .pageDown // Page Down
-        case 123, 115: self = .top // ←, Home
-        case 124, 119: self = .end // →, End
-        default: return nil
-        }
     }
 }

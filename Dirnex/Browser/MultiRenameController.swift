@@ -162,7 +162,6 @@ final class MultiRenameController: NSViewController {
             tableView.addTableColumn(column)
         }
         tableView.rowHeight = 20
-        tableView.usesAlternatingRowBackgroundColors = true
         tableView.allowsColumnResizing = true
         tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         tableView.dataSource = self

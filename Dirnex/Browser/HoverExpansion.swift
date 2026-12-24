@@ -9,8 +9,8 @@ import AppKit
 /// pointer moves again.
 ///
 /// **Driven by a local monitor on mouse-moved events**, which a pane's window already posts for the
-/// table's own hover (`FileTableView` turns `acceptsMouseMovedEvents` on), so nothing here needs a
-/// tracking area. **While the panel is up, a short poll watches the pointer instead**, because the
+/// table's own hover (`FileTableView` and `GridPaneView` turn `acceptsMouseMovedEvents` on), so nothing
+/// here needs a tracking area. **While the panel is up, a short poll watches the pointer instead**, because the
 /// ways it goes stale send no event here: the pointer leaving the window, or the rows scrolling or
 /// reloading under a pointer that has not moved.
 @MainActor
@@ -56,14 +56,23 @@ enum HoverExpansion {
         var view = frameView.hitTest(frameView.convert(windowPoint, from: nil))
         while let current = view {
             if let cell = current as? NSTableCellView {
-                guard let label = cell.textField, label is ExpandingLabel,
-                      label.bounds.contains(label.convert(windowPoint, from: nil)),
-                      ExpansionPanel.screenFrame(for: label) != nil else { return nil }
-                return label
+                return truncated(cell.textField, at: windowPoint)
+            }
+            // The grid takes every press itself, so the hit ends there and not on the tile.
+            if let grid = current as? GridPaneView {
+                return truncated(grid.nameLabel(atWindowPoint: windowPoint), at: windowPoint)
             }
             view = current.superview
         }
         return nil
+    }
+
+    /// `label` if it is one that floats, is under `windowPoint`, and is cut short.
+    private static func truncated(_ label: NSTextField?, at windowPoint: NSPoint) -> NSTextField? {
+        guard let label, label is ExpandingLabel,
+              label.bounds.contains(label.convert(windowPoint, from: nil)),
+              ExpansionPanel.screenFrame(for: label) != nil else { return nil }
+        return label
     }
 
     /// Take the hover's panel away and forget a reveal that has not happened yet. A ⌘ hold's panel is

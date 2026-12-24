@@ -1,8 +1,8 @@
 import AppKit
 
-/// A single-line label whose value floats whole when the column is too narrow for it, as Finder and
-/// every stock list does for a name that does not fit. Used for every file-list cell
-/// (`FileCellView`). The floated panel itself is `ExpansionPanel`, put up on hover
+/// A label whose value floats whole when there is no room for it, as Finder and every stock list does
+/// for a name that does not fit. Used for every file-list cell (`FileCellView`), on one line, and for
+/// the name under a tile (`FileTileView`), on two. The floated panel itself is `ExpansionPanel`, put up on hover
 /// (`HoverExpansion`) and for the cursor row on a held ⌘ (`CursorNamePeek`); this label's cell
 /// answers where the panel goes (`expansionFrame`) and draws what is in it.
 ///
@@ -56,6 +56,7 @@ final class ExpandingLabelCell: NSTextFieldCell {
     /// AppKit's width at the label's own height, grown outward by `padding`, so the panel grows
     /// evenly around the text and the text still lands exactly over the truncated one in the row.
     override func expansionFrame(withFrame cellFrame: NSRect, in view: NSView) -> NSRect {
+        if wraps { return wrappedExpansionFrame(withFrame: cellFrame) }
         var frame = super.expansionFrame(withFrame: cellFrame, in: view)
         // An empty frame is AppKit's "it fits, show nothing". Growing that would float a panel
         // over every row.
@@ -67,6 +68,22 @@ final class ExpandingLabelCell: NSTextFieldCell {
         frame.origin.y = cellFrame.origin.y
         frame.size.height = cellFrame.height
         return frame.insetBy(dx: -Self.padding.width, dy: -Self.padding.height)
+    }
+
+    /// The same for a name on several lines: as wide as the label and as tall as all its lines, so the
+    /// first ones land over those already shown. AppKit answers an empty frame for every such label,
+    /// cut short or not (probed 2026-12-22), so a tile's long name could never be read whole.
+    private func wrappedExpansionFrame(withFrame cellFrame: NSRect) -> NSRect {
+        let whole = NSTextFieldCell(textCell: stringValue)
+        whole.font = font
+        whole.alignment = alignment
+        whole.wraps = true
+        let height = whole.cellSize(
+            forBounds: NSRect(x: 0, y: 0, width: cellFrame.width, height: .greatestFiniteMagnitude)
+        ).height
+        guard height > cellFrame.height else { return .zero }
+        return NSRect(origin: cellFrame.origin, size: NSSize(width: cellFrame.width, height: height))
+            .insetBy(dx: -Self.padding.width, dy: -Self.padding.height)
     }
 
     override func draw(withExpansionFrame cellFrame: NSRect, in view: NSView) {
@@ -87,10 +104,12 @@ final class ExpandingLabelCell: NSTextFieldCell {
         let ink = textColor
         if let expansionInk { textColor = expansionInk }
         // The text goes back into the frame AppKit measured, before `expansionFrame` padded it.
-        super.draw(
-            withExpansionFrame: cellFrame.insetBy(dx: Self.padding.width, dy: Self.padding.height),
-            in: view
-        )
+        let text = cellFrame.insetBy(dx: Self.padding.width, dy: Self.padding.height)
+        if wraps {
+            drawInterior(withFrame: text, in: view)
+        } else {
+            super.draw(withExpansionFrame: text, in: view)
+        }
         textColor = ink
     }
 }

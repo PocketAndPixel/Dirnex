@@ -20,7 +20,7 @@ extension PanelViewController {
     /// Only keys with *no* menu equivalent arrive here — AppKit dispatches an equivalent before
     /// `keyDown` — which is exactly the set `FunctionBar` lets a user script bind, so a script's
     /// key reaches this method and nothing else can shadow it.
-    func fileTable(_ tableView: FileTableView, functionKey number: Int) -> Bool {
+    func paneSurface(_ surface: any PaneSurface, functionKey number: Int) -> Bool {
         let scripts = UserScriptStore.load()
         let slots = FunctionBar.slots(
             userScripts: scripts.scripts,
@@ -28,7 +28,7 @@ extension PanelViewController {
         )
         guard let slot = FunctionBar.slot(forFunctionKey: number, in: slots) else { return false }
         // A user script has no AppKit selector to send; resolve it and run it here. This pane is
-        // the first responder (the press came from its table), so it needs none of the focus
+        // the first responder (the press came from its surface), so it needs none of the focus
         // restoration `BrowserWindowController.runCommand(id:)` does for a click or an Apple event
         // — both paths converge on `runScript`, which is where the one behavior lives.
         if let name = UserScript.name(fromCommandID: slot.commandID) {
@@ -37,6 +37,6 @@ extension PanelViewController {
             return true
         }
         guard let selector = CommandBinding.selector(for: slot.commandID) else { return false }
-        return NSApp.sendAction(selector, to: nil, from: tableView)
+        return NSApp.sendAction(selector, to: nil, from: surface)
     }
 }

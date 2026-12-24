@@ -274,10 +274,7 @@ extension PanelViewController {
     private func presentShareSheet(for urls: [URL]) {
         guard !urls.isEmpty else { return }
         let picker = NSSharingServicePicker(items: urls)
-        let row = cursorOnParentRow ? 0 : row(forEntryIndex: panel.cursor)
-        // Same anchoring as the tags menu, and for the same reason: the model's cursor, not
-        // `tableView.selectedRow`, which is -1 whenever marks were made without moving the cursor.
-        picker.show(relativeTo: tableView.rect(ofRow: row), of: tableView, preferredEdge: .maxY)
+        picker.show(relativeTo: cursorRowAnchor(), of: surface, preferredEdge: .maxY)
     }
 
     /// The system's own "Share…" item, for nesting in the right-click menu. AppKit fills its
@@ -288,18 +285,31 @@ extension PanelViewController {
 
     // MARK: - Shared plumbing
 
-    /// Drop `menu` under the cursor row, where the tags menu appears. The row is scrolled into view
-    /// first, or the menu would open beside a row the pane is not showing. With no rows at all the
-    /// table answers a zero rect, which puts the menu at the top of the pane.
+    /// Drop `menu` under the cursor row, or its tile. The surface is flipped: `maxY` is the row's bottom
+    /// on screen, so the menu drops below the file it will act on rather than covering it.
     func popUpOverCursorRow(_ menu: NSMenu) {
-        let row = cursorOnParentRow ? 0 : row(forEntryIndex: panel.cursor)
-        if row < tableView.numberOfRows { tableView.scrollRowToVisible(row) }
-        let anchor = tableView.rect(ofRow: row)
+        let anchor = cursorRowAnchor()
         menu.popUp(
             positioning: nil,
             at: NSPoint(x: anchor.minX + 24, y: anchor.maxY),
-            in: tableView
+            in: surface
         )
+    }
+
+    /// Where the cursor row is drawn, for a menu or the share sheet to appear at. The row is scrolled
+    /// into view first, or the menu would open beside a row the pane is not showing. With no rows at all
+    /// the surface answers a zero rect, which puts the menu at the top of the pane.
+    ///
+    /// The **model's** cursor, not `surface.cursorRow`. The two are not the same question: marks are
+    /// independent of the cursor here, so ⌘A-then-⌃T leaves the table with no selected row at all —
+    /// `cursorRow` answers -1, and a fallback to `visibleRect` drops the menu at the *bottom* of the pane
+    /// (the table is flipped, so `maxY` is its lowest edge), clipped and scrolling. Found live. The model
+    /// always has a cursor, and `..` lives only in `cursorOnParentRow`, so this is also the one source
+    /// that knows about that row.
+    func cursorRowAnchor() -> NSRect {
+        let row = cursorOnParentRow ? 0 : row(forEntryIndex: panel.cursor)
+        if row < surface.rowCount { surface.scrollRowToVisible(row) }
+        return surface.rect(ofRow: row)
     }
 }
 

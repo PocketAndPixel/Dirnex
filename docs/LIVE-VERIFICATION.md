@@ -90,7 +90,9 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     store against *its own* journal (`ArchiveUndoStorage.purgeUnreferenced`). A copy's journal is
     empty, so its launch deletes every snapshot the real build's undo stack names. That day the store
     was already empty (its folder unchanged since the day before), so nothing was lost. Before
-    launching a copy, list the store, and copy its files aside if there are any. A copy stopped with
+    launching a copy, list the store, and copy its files aside if there are any. Better, gate the purges in
+    `AppDelegate` on the same variable as `cloudPlaces()`: on 2026-12-22 the store held four snapshots and
+    the preview cache 45 files, and both compared equal after the run. A copy stopped with
     `kill` also leaves its `gm-<id>.sock` there; `lsof` says which socket nobody holds.
     - **Nor the remote preview cache.** Found 2026-11-21: every launch removes
       `$TMPDIR/DirnexRemote` (`RemoteFileCache.purgeTemporaries`), and a copy launched by Oleg's
@@ -103,6 +105,11 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
         104 files, all `report.pdf` and `a.txt` in folders dated during that day's test runs, and
         the copy's launch emptied it. `ditto` the folder aside before the launch and back after it
         costs nothing whoever wrote them.
+      - **`TMPDIR` in the copy's environment does not move it.** Seen 2026-12-22: launched with `open --env
+        TMPDIR=<scratch>`, the copy still removed the real `DirnexRemote`, since `NSTemporaryDirectory()`
+        ignores the variable (a six-line `swiftc` program answers the same). `CFFIXED_USER_HOME` did move
+        Application Support, and not the defaults, which stay in the copy's own domain. So gate the purges
+        in `AppDelegate`, or `ditto` the folder aside.
   - **Its first launch asks macOS about every cloud provider, on Oleg's screen.** Seen 2026-11-10: the
     copy showed no window, its main thread sat in `open` under `CloudStorageMounts.entryDirectory`, and
     he got "“Dirnex.app” wants to access files managed by “Box”", one per provider, which screenshots
@@ -192,6 +199,12 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   - **A posted click after a posted ⌘ key can arrive as a ⌘-click.** Seen 2026-12-19: after ⌘I, clicks on a
     table's rows added to the selection and took rows out of it, which read as a fault in the table. Post from
     a `CGEventSource(stateID: .privateState)` and set `flags` on every mouse event.
+  - **Real drags work there, with a key held too, which computer use cannot do on this Mac.** Done 2026-12-23
+    for M47 Slice 5: a press, some twenty `leftMouseDragged` 20 ms apart, a rest of half a second, then the
+    release drove drags between panes, to and from Finder, and a rectangle. For ⌥, post its key down and set
+    `flags` on the mouse events as well. Leave the button down between two runs of the poster to take a
+    screenshot in the middle, and start the next run from `NSEvent.mouseLocation`, not from (0, 0). A trackpad's
+    pressure cannot be posted. The image is macOS 26.6.2, so say so beside the result.
   - **A menu Dirnex opened from the keyboard ignored a posted click on its item.** ⌃T's menu stayed
     up after the click; a posted Down and Return chose the item. Finder's context menu, opened by a
     posted right-click, did take a posted click.
@@ -321,6 +334,8 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
 - **A check in the light appearance needs no change to the system.** Seen 2026-11-09: `open <app> --args
   -NSRequiresAquaSystemAppearance YES` drew the whole app light with the Mac still dark, and
   `-AppleLanguages '(de)'` beside it set the language for that launch.
+  - **`-AppleShowScrollBars Always` gives one launch scroll bars that take room,** and `WhenScrolling` floating ones,
+    whatever the Mac is set to (2026-12-24).
   - **There is no such argument for dark.** Seen 2026-12-13 with the Mac light: `-AppleInterfaceStyle Dark`
     left the app light. A temporary env-gated `NSApp.appearance = NSAppearance(named: .darkAqua)` did it.
 
@@ -519,8 +534,12 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   - **A background `app_key escape` did arrive.** Seen 2026-11-19 on ⌘K's palette in
     `build/live-copy`, with the copy in front after a `run operation`: the tool reported it "delivered
     via raw input" to the palette's field, and the palette closed. So the swallowing above belongs to
-    the full-screen takeover. Not tried with the copy behind another app, and the palette's close is
-    not a test of any other window's Escape.
+    the full-screen takeover.
+    - **With the copy behind another app it does nothing, and the next key acts on the wrong state.**
+      Seen 2026-12-22: Escape meant to clear a filter was lost, other keys in the same batch were not, and
+      the Return after it opened a fixture file in TextEdit. Escape becomes an action AppKit sends through
+      the key window (NOTES.md ▸ Windows, sheets and key events in a test), which a background app does not
+      have. Bring the copy forward with `open -b` first, and look at the pane before a Return.
   - **`NSApp.postEvent` is the documented way in for a *monitor*, and it does not reach
     key-equivalent dispatch at all** — so it cannot verify a button's Escape or ⌘-key binding, and
     it fails in the quiet direction: the sheet simply stays open, which reads as a broken binding.
@@ -766,6 +785,9 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   second capture a moment later drew it. The next Find came back with image *and* summary both
   stale — there the async search had simply not landed yet. Either way the first capture said the
   action did nothing; take another before believing it.
+  - **A sheet raised in a background app can stay blank in every capture.** Seen 2026-12-24 on F8's failure alert in
+    `build/live-copy`: three captures over several seconds showed the panel with no text and no button, while the
+    accessibility tree had both and the app was idle. With the copy in front, the same alert drew in full.
   - **A window under another of the same app at the same frame can capture as the one on top.** Seen
     2026-12-18 on Get Info in `build/live-copy`, which opens every panel at one spot. Two PDF panels
     captured as the Dirnex.app panel above them, while each capture's accessibility tree still named
@@ -783,6 +805,8 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     can be stale anyway. Reopen Closed Tab being *disabled* afterwards says the closed tab was used, and
     a ⌘T that landed instead would have left it enabled. Ask what state only the gesture under test
     could leave behind.
+  - **A list gives titles and no ticks.** Seen 2026-12-22 on View ▸ Sort By: which item was ticked came
+    back nowhere, so read what the choice changed, and leave the tick itself to a test on the menu's item.
   - **A list does not re-validate the menu of an app in the background.** Seen 2026-11-19 on Edit ▸
     Undo in the copy, with Oleg's Chrome in front: after an undo that emptied the stack, `list` still
     gave "Undo Change Attributes" and a plain Redo, while the saved journal (`Dirnex.undoJournal`) held
@@ -810,6 +834,11 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
     came back `AXError: cannotComplete`, and the next screenshot showed the menu up, with `lsappinfo
     front` naming the copy. Its items were in the capture, and one pressed by element index chose it
     and closed the menu. Choose at once, then put Oleg's app back.
+    - **Items that hang outside the window are out of reach.** Seen 2026-12-24 on the Scripts window's + menu:
+      only the item inside the window's own frame was listed, and `app_key down` was refused as "a different
+      process". With the window at the bottom of the screen the menu opened over it, and every item could be
+      pressed. A dialog's saved frame can be given for one launch, with nothing written: `open <app> --args
+      '-NSWindow Frame Dialog.<Controller>' '544 0 640 492 0 0 1728 1084 '`. A data value goes in as `<hex>`.
 - **A key a window takes with a local key monitor cannot be sent from the background.** Seen
   2026-10-25 on the compare window's ⌥⌘→: `app_key` reported the key delivered, and the probe in
   `handleKey` logged nothing. The monitor is installed in `windowDidBecomeKey` and removed when the
@@ -840,6 +869,9 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
 - **F-keys cannot be sent to a background app, and the function bar can be clicked instead.** `app_key
   f5` was refused outright (2026-10-23), while the bar's "F5 Copy" button took an `AXPress` and ran
   the shipped copy with no sheet. Put the cursor on the row with a click first.
+  - **Quick Look's panel, opened by F3, lies over the function bar.** Seen 2026-12-22: close it with `run
+    operation "view.quickLook"` before the next press on the bar. `run operation "file.move"` moved the
+    marked files with no sheet.
 - **Text typed into a document app from the background is not an edit to its document.** Seen
   2026-10-26 in TextEdit: `app_type` set the text through `AXSelectedText`, and the window showed it,
   but the title had no "— Edited" and Edit ▸ Undo was empty. A coordinated write then reverted the

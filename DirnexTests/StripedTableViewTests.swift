@@ -5,100 +5,126 @@ import Testing
 
 @testable import Dirnex
 
-/// The stripes under a table's last row (2026-10-14). AppKit paints that space with a view of its
-/// own, laid from the last row to the table's bottom. On a resize, that view repaints all of itself
-/// only when it grows past the largest size it was last drawn at. So a table whose height changed and
-/// which then lost rows grew it back inside that size: its bottom band kept the old rows' pixels, and
-/// the stripes there ran the wrong way round (``TableFillerRepaint``).
+/// The rows of the tables in Quick View, Get Info and the dialogs, which draw their selection and their
+/// stripes with rounded corners as a pane does (2026-12-24, ``RoundedRowView`` and ``RowStripes``).
 ///
-/// A test can't see that band. `cacheDisplay` and `CALayer.render(in:)` both redraw from scratch
-/// rather than showing what the layer holds, and only the screen shows it (measured with a scratch
-/// table, stock against fixed). So this pins what the fix stands on: AppKit's view is one of the
-/// table's own subviews, a striped table repaints such a view whole whenever it moves, and every
-/// striped table the app builds is one that does.
-@Suite("Stripes below the rows")
+/// AppKit's own stripes are never used. They are square, and those under the last row had to be repainted
+/// by hand whenever the table's height changed (2026-10-14, docs/NOTES.md ▸ Drawing rows and cells).
+@Suite("Rounded rows in every table", .serialized)
 @MainActor
 struct StripedTableViewTests {
-    @Test("AppKit lays a view of its own from the last row to the table's bottom")
-    func appKitLaysAViewUnderTheRows() throws {
-        let fixture = Fixture(rows: 10)
-        defer { fixture.window.orderOut(nil) }
-        let filler = try #require(fixture.filler)
-        let rowHeight = fixture.table.rowHeight + fixture.table.intercellSpacing.height
-        #expect(filler.frame.minY == 10 * rowHeight)
-        #expect(filler.frame.maxY == fixture.table.bounds.maxY)
-    }
-
-    /// AppKit's view is private, so a view of the same kind stands in for it: one that redraws only
-    /// when it is told to, as AppKit's own does. Without the fix nothing tells it.
-    @Test(
-        "a view under the rows is repainted whole when it resizes or only moves",
-        arguments: [TableKind.table, .outline, .filePane]
-    )
-    func movedSubviewIsRepaintedWhole(_ kind: TableKind) {
-        let table = kind.make()
-        let filler = InvalidationLog(frame: NSRect(x: 0, y: 100, width: 400, height: 200))
-        filler.layerContentsRedrawPolicy = .onSetNeedsDisplay
-        table.addSubview(filler)
-
-        filler.invalidated = []
-        filler.frame = NSRect(x: 0, y: 40, width: 400, height: 260)
-        #expect(filler.invalidated.last == filler.bounds)
-
-        // A move alone shifts what the view holds just the same.
-        filler.invalidated = []
-        filler.setFrameOrigin(NSPoint(x: 0, y: 62))
-        #expect(filler.invalidated.last == filler.bounds)
-
-        // Once it is gone, the table stops listening.
-        filler.removeFromSuperview()
-        filler.invalidated = []
-        filler.setFrameOrigin(NSPoint(x: 0, y: 84))
-        #expect(filler.invalidated.isEmpty)
-    }
-
-    /// Built the way the app builds each one, then searched: a table that sets its stripes is the
-    /// thing being checked, so the sheet that forgets to use the class is the one that fails.
-    @Test("every striped table the app builds is one that keeps its stripes in step")
-    func everyStripedTableIsStriped() throws {
-        for (surface, view) in try Self.stripedSurfaces() {
-            let striped = Self.tables(in: view).filter(\.usesAlternatingRowBackgroundColors)
-            #expect(!striped.isEmpty, "\(surface) shows no striped table")
-            for table in striped {
+    /// Built the way the app builds each one, then searched, so the sheet whose table is a plain one is the
+    /// one that fails.
+    @Test("every table the app builds makes rounded rows, and none has AppKit's stripes")
+    func everyTableIsRounded() throws {
+        for (surface, view) in try Self.surfaces() {
+            let tables = Self.tables(in: view)
+            #expect(!tables.isEmpty, "\(surface) shows no table")
+            // The two lists that never had stripes.
+            let isStriped = !surface.hasPrefix("Organize")
+            for table in tables {
+                let row = table.makeView(withIdentifier: NSTableView.rowViewIdentifier, owner: nil)
+                #expect(row is RoundedRowView, "\(surface): \(type(of: table))")
                 #expect(
-                    table is StripedTableView || table is StripedOutlineView,
-                    "\(surface): \(type(of: table))"
+                    (table is StripedTableView || table is StripedOutlineView) == isStriped,
+                    "\(surface)"
                 )
+                #expect(!table.usesAlternatingRowBackgroundColors, "\(surface)")
             }
         }
+    }
+
+    /// AppKit does this without a layout, and the rows below change places.
+    @Test("rows put in and taken out leave the stripes in step", arguments: [false, true])
+    func rowsComeAndGo(bordered: Bool) throws {
+        let fixture = Fixture(StripedTableView(), bordered: bordered)
+        let table = fixture.table, inset: CGFloat = bordered ? 4 : 0
+        fixture.show(rows: 5)
+        try expectRowStripes(in: table, rows: 5, inset: inset)
+
+        fixture.rows = 6
+        table.insertRows(at: [1])
+        fixture.settle()
+        try expectRowStripes(in: table, rows: 6, inset: inset)
+
+        // As many as before, and every row that stayed is on the other color.
+        table.beginUpdates()
+        table.removeRows(at: [0])
+        table.insertRows(at: [5])
+        table.endUpdates()
+        fixture.settle()
+        try expectRowStripes(in: table, rows: 6, inset: inset)
+
+        for rows in [0, 100, 3] {
+            fixture.show(rows: rows)
+            try expectRowStripes(in: table, rows: rows, inset: inset)
+        }
+        // As Quick View's zoom does.
+        table.rowHeight = 30
+        fixture.settle()
+        try expectRowStripes(in: table, rows: 3, inset: inset)
+    }
+
+    @Test("opening and closing a branch of a tree leaves the stripes in step")
+    func branches() throws {
+        let outline = StripedOutlineView()
+        let fixture = Fixture(outline, bordered: false)
+        fixture.show(rows: 4)
+        for (rows, change) in [
+            (7, { outline.expandItem(fixture.items[0]) }),
+            (10, { outline.expandItem(fixture.items[2]) }),
+            (7, { outline.collapseItem(fixture.items[0]) }),
+            (4, { outline.collapseItem(fixture.items[2]) })
+        ] as [(Int, () -> Void)] {
+            change()
+            fixture.settle()
+            try expectRowStripes(in: outline, rows: rows)
+        }
+    }
+
+    @Test("selected rows next to each other make one block, rounded at its ends")
+    func selectedRowsJoin() throws {
+        let fixture = Fixture(StripedTableView(), bordered: false)
+        fixture.show(rows: 6)
+        for (selected, square) in [
+            ([2, 3, 4], [2: "bottom", 3: "top bottom", 4: "top"]), ([2, 4], [2: "", 4: ""])
+        ] as [(IndexSet, [Int: String])] {
+            fixture.table.selectRowIndexes(selected, byExtendingSelection: false)
+            fixture.settle()
+            for (row, expected) in square {
+                let view = try #require(fixture.table.rowView(atRow: row, makeIfNecessary: false))
+                let drawn = try BitmapPixels(capturing: view, scale: 2)
+                #expect(drawn.rgba(x: 1, y: drawn.height / 2).w == 1)
+                let filled = [("top", 0), ("bottom", drawn.height - 1)].filter { _, y in
+                    drawn.rgba(x: 0, y: y).w > 0.9 && drawn.rgba(x: drawn.width - 1, y: y).w > 0.9
+                }
+                #expect(filled.map(\.0).joined(separator: " ") == expected, "row \(row)")
+            }
+        }
+    }
+
+    @Test("a part of the stripes redrawn alone is the same as when all are")
+    func partialRedraw() throws {
+        let fixture = Fixture(StripedTableView(), bordered: false)
+        fixture.show(rows: 2)
+        let view = try #require(fixture.table.subviews.first { $0 is RowStripesView })
+        try #require(view.bounds.width >= 100 && view.bounds.height >= 65)
+        let whole = try BitmapPixels(capturing: view, scale: 1)
+        let rep = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 100, pixelsHigh: 30,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32
+        ))
+        view.cacheDisplay(in: NSRect(x: 0, y: 35, width: 100, height: 30), to: rep)
+        let part = try BitmapPixels(rep)
+        let wrong = (0..<30).filter { part.rgba(x: 50, y: $0) != whole.rgba(x: 50, y: $0 + 35) }
+        #expect(wrong.isEmpty)
     }
 
     // MARK: - Fixtures
 
-    enum TableKind: CustomStringConvertible {
-        case table, outline, filePane
-
-        var description: String {
-            switch self {
-            case .table: "StripedTableView"
-            case .outline: "StripedOutlineView"
-            case .filePane: "FileTableView"
-            }
-        }
-
-        @MainActor
-        func make() -> NSTableView {
-            let frame = NSRect(x: 0, y: 0, width: 400, height: 300)
-            return switch self {
-            case .table: StripedTableView(frame: frame)
-            case .outline: StripedOutlineView(frame: frame)
-            case .filePane: FileTableView(frame: frame)
-            }
-        }
-    }
-
-    /// Every surface with a striped table, as the app builds it, named for the failure message.
-    private static func stripedSurfaces() throws -> [(String, NSView)] {
+    /// Every surface with a table, as the app builds it, named for the failure message.
+    private static func surfaces() throws -> [(String, NSView)] {
         let entry = FileEntry(
             path: .local("/tmp/a.txt"),
             name: "a.txt",
@@ -133,12 +159,28 @@ struct StripedTableViewTests {
         let attributes = ExtendedAttributeTableController(
             attributes: [ExtendedAttribute(name: "com.example.note", data: Data("x".utf8))]
         )
+        let tags = MediaTagTableController(
+            entries: [MediaTagEntry(name: "ISRC", value: "XX0000000001")]
+        )
+        let otherTags = try SoundOtherTagsEditor(#require(
+            SoundMetadataSave.otherTags(
+                fileAt: SoundMetadataEditingTests.fixtures.appending(path: "Sound/lavf-tagged.flac").path
+            )
+        ))
         return [
             ("Synchronize", sync.view),
             ("Verify Checksums", checksums.view),
             ("Multi-Rename", rename.view),
             ("Get Info ▸ Sharing", sharing.makeView(width: 400)),
             ("Get Info ▸ Attributes", attributes.makeView(width: 400)),
+            ("Get Info ▸ Audio, other tags", tags.makeView(width: 400)),
+            ("Get Info ▸ Audio, other tags to edit", otherTags.makeView(width: 400)),
+            (
+                "Get Info ▸ Video",
+                MediaTrackTableController(tracks: []).makeView(width: 548, height: 200)
+            ),
+            ("Organize Scripts", UserScriptsOrganizerController().view),
+            ("Organize Workspaces", WorkspaceOrganizerController().view),
             (
                 "Quick View table",
                 QuickViewTableView(
@@ -159,68 +201,78 @@ struct StripedTableViewTests {
         return own + view.subviews.flatMap(tables(in:))
     }
 
-    /// Records every rect it is told to repaint.
-    private final class InvalidationLog: NSView {
-        var invalidated: [NSRect] = []
-
-        override func setNeedsDisplay(_ invalidRect: NSRect) {
-            invalidated.append(invalidRect)
-            super.setNeedsDisplay(invalidRect)
-        }
-    }
-
-    /// A pane's table on screen in a window of its own, with a fixed number of plain rows.
+    /// A table in a window of its own, showing a number of plain rows. A tree's first and third have three
+    /// rows each under them.
     @MainActor
-    private final class Fixture: NSObject, NSTableViewDataSource, NSTableViewDelegate {
-        let table = FileTableView()
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 400, height: 560),
+    private final class Fixture: NSObject, NSTableViewDataSource, NSTableViewDelegate,
+        NSOutlineViewDataSource, NSOutlineViewDelegate {
+        let table: NSTableView
+        let items = (0..<4).map { NSNumber(value: $0) }
+        var rows = 0
+        private let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 400),
             styleMask: [.titled],
             backing: .buffered,
             defer: false
         )
-        private let rows: Int
 
-        init(rows: Int) {
-            self.rows = rows
+        init(_ table: NSTableView, bordered: Bool) {
+            self.table = table
             super.init()
             let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("name"))
-            column.width = 380
+            column.width = 300
             table.addTableColumn(column)
-            table.style = .plain
-            table.rowSizeStyle = .custom
-            table.rowHeight = RowDensity.regular.rowHeight
-            table.usesAlternatingRowBackgroundColors = true
-            table.dataSource = self
-            table.delegate = self
-            let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 400, height: 560))
+            if !bordered { table.style = .plain }
+            table.rowHeight = 20
+            table.allowsMultipleSelection = true
+            let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 400, height: 400))
+            scrollView.borderType = bordered ? .bezelBorder : .noBorder
             scrollView.documentView = table
             window.contentView = NSView(frame: scrollView.frame)
             window.contentView?.addSubview(scrollView)
-            // On screen, or AppKit lays nothing under the rows at all.
             window.isReleasedWhenClosed = false
-            window.orderFront(nil)
-            table.reloadData()
-            // Two passes: the first makes the rows, and only the second lays the view under them.
-            for _ in 0..<2 {
-                window.contentView?.layoutSubtreeIfNeeded()
-                window.displayIfNeeded()
+            RetainedWindows.all.append(window)
+            if let outline = table as? NSOutlineView {
+                outline.outlineTableColumn = column
+                outline.dataSource = self
+                outline.delegate = self
+            } else {
+                table.dataSource = self
+                table.delegate = self
             }
         }
 
-        /// The view AppKit lays under the last row: the table's one visible subview that is not a row.
-        var filler: NSView? {
-            table.subviews.first { !($0 is NSTableRowView) && !$0.isHidden }
+        func show(rows: Int) {
+            self.rows = rows
+            table.reloadData()
+            settle()
         }
 
-        func numberOfRows(in tableView: NSTableView) -> Int {
-            rows
+        func settle() {
+            window.contentView?.layoutSubtreeIfNeeded()
         }
+
+        func numberOfRows(in tableView: NSTableView) -> Int { rows }
 
         func tableView(
             _ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int
-        ) -> NSView? {
-            NSTextField(labelWithString: "row \(row)")
+        ) -> NSView? { NSView() }
+
+        func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
+            item == nil ? items.count : 3
         }
+
+        func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
+            guard let parent = item as? NSNumber else { return items[index] }
+            return "\(parent).\(index)" as NSString
+        }
+
+        func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
+            item as? NSNumber == items[0] || item as? NSNumber == items[2]
+        }
+
+        func outlineView(
+            _ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any
+        ) -> NSView? { NSView() }
     }
 }

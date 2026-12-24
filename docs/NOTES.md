@@ -498,6 +498,10 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     `NSApp.currentEvent` stays as the last event taken from the queue, so the next test's table still saw a
     `.leftMouseDown` and did not select its first row. It failed in two runs of three, by the order the
     tests ran in. Post and take an `.applicationDefined` event in a `defer`, or ask the rule without an event.
+    - **And one that asks a table what is under a point has to put a mouse move there first.** Probed
+      2026-12-23: `hitTest` over a cell's label answers the label while the current event is a mouse move or a
+      release, and the table itself while it is a press or `nil`. So `HoverExpansionTests` failed whenever it
+      ran before every test that leaves an event behind: always when run alone, and once in a full run.
   - **Turn off the fixture window's opening animation before showing it.** With the default
     animation, a posted x=380 arrived at x=379.582, and x=430 at x=430.601. With `.none`, the
     coordinates stayed exact. An `.alertPanel` animation amplified this into five failed drag tests
@@ -560,6 +564,10 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   makes `keyWindow` answer the window for the press alone, which is the state a real key arrives in.
   In the probe, Tab then went all the way round, and the four suites passed. The app is unaffected:
   it never sends a key event itself, and AppKit delivers a real key to the key window.
+  - **Escape is the same.** Seen 2026-12-22: a file list handed Escape through `keyDown` called no
+    `cancelOperation:`, and did under `KeyWindowStandIn.during(window)` with the list as the window's
+    first responder. Calling `cancelOperation(nil)` in a test skips that step, so it says nothing about
+    the key.
 - **A fixture that builds its window in a helper and returns only the view leaves every later step
   running in no window at all.** Measured 2026-09-15: `QuickViewTableFixtures.loaded` created an
   `NSWindow`, laid the preview out in it and returned the preview, so `surface.window` was `nil` by the
@@ -1407,6 +1415,24 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   every pixel, and the control then failed it. When a control passes, ask what the fixture would look
   like if the code were broken before blaming the control.
 
+### A cache test and memory pressure
+
+- **From a low-memory warning until macOS says memory is fine again, an `NSCache` keeps nothing it is given.**
+  Measured 2026-12-22 on macOS 27.2, in a process of its own: 0 of 4 000 entries that fit, where 4 000 were kept
+  before it. What it already held stayed at a warning and went at the critical level. So one warning early in
+  a run breaks every later test of what a cache keeps, a minute on: four `RowIconCacheTests` failed that way,
+  and `binaryIsNotDrawnAsText` waited 60 s for a result the shared cache would not hold. A rerun inside the same
+  process cannot help.
+  - **The level says nothing about a process.** At `kern.memorystatus_vm_pressure_level` 2 a probe's cache kept
+    everything, because it had started after the warning and was never sent one. Look for the event instead:
+    `log show --predicate 'eventMessage CONTAINS[c] "memory pressure event"'`.
+  - **A process can warn its own caches.** libcache exports `cache_simulate_memory_warning_event(UInt64)`, with
+    1 for normal, 2 for a warning and 4 for critical, and no header declares it. `MemoryWarning` in the app tests
+    wraps it. `RowIconCacheTests` says memory is fine before each test, and sent as the test host starts, a
+    warning gave the five failures again exactly.
+  - **Wait for a load to land, not for a cache to have it.** `RowIconLoaderTests` has a loader of its own and is
+    told each result (`didStore`).
+
 ### Runs and assertions that prove nothing
 
 - **A sheet gone is not its answer handled.** `endSheet` and a wait for `attachedSheet == nil`
@@ -1560,6 +1586,11 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
 
 ### Fixtures and shared state
 
+- **An edit to PLAN.md can fail the core suite.** `MarkdownCorpusTests` renders the repository's own
+  documents, and its table-of-contents test counts PLAN.md's in-page links against its headings, taking
+  every `#…` link to be the table's. Seen 2026-12-22: M47's plan linked twice to its own heading, 15
+  links against 13 headings, and was committed that way, because a plan-only change ran no tests. Write
+  `§M47` instead of a link, and run `swift test` after editing a document the suite reads.
 - **A corpus sampled from a source folder changes when a file is added beside it.** Seen 2026-11-14:
   `LineDiffGitCorpusTests.corpus()` takes every seventh file of `Services`, and two new files from M39
   Slice 8 shifted the sample, which shifted the seeded edits every later file got. README.md then drew
@@ -1756,6 +1787,11 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
       asserting a fresh domain's defaults passed over them. `scripts/check_test_defaults_suites.py`
       runs in CI and refuses any `suiteName:` that is not a fixed literal; against the suites as
       they were before the fix it reports exactly the 10 sites that leaked.
+  - **A scratch `AppPreferences` still posts to the whole process.** Seen 2026-12-23: a test changed the
+    thumbnail size on one, every pane observed that notification with `object: nil`, and another suite's
+    grid went from four columns to two in the middle of its test. Observe with `object: AppPreferences.shared`,
+    and hand a scratch one to the handler in a direct call. A test that posts from the shared one still
+    reaches every pane, so `PaneGridTests` takes its panes off that notification.
   - **A process-wide singleton needs a funnel, and the pane's `host` is one.** Every test that
     navigated a pane wrote the folder into `FrecencyStore.shared`: 280 of the developer's 378
     frecency entries on 2026-09-14 were fixtures under `$TMPDIR`, and each one counted toward the
@@ -2277,6 +2313,13 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     added is rightmost. `setFrameSize` to zero width on one reflows the row, and its frame then reads
     back at the edge, so the row's reach is the sum of their widths whatever is showing. Measured the
     same day.
+- **A window wider than its screen gets the width it asked for back on the way out of full screen.** Probed
+  2026-12-23 with a bare window on a 1024 × 768 screen (macOS 26.6.2): asked for 1300 × 750, it was shown at
+  1024 × 680, went into full screen, and came back 1300 × 680 with its right edge off the screen. Moving it
+  first changed nothing. Only the width does this: 900 × 1200 came back 900 × 680. Asking for a size that fits
+  did not, and nor did `setFrame(from:)` with a frame saved on a larger screen, which AppKit fits as it reads
+  it. So `centerOnScreen` and `DialogWindowPlacement` shrink a window before it is shown
+  (`NSWindow.shrink(toFit:)`).
 - **In full screen, a `.fullSizeContentView` window is told nothing when its title bar drops over
   the content.** Probed 2026-10-15 with a throwaway app on a 16-inch MacBook Pro: in the space, the
   content view's `safeAreaInsets.top` is 0, `contentLayoutRect` is the whole window, and the title
@@ -3038,6 +3081,19 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   ⇧⌘M (characters `M`) matched nothing. The shipped menu does neither, so in that process shift
   matching is not evidence in either direction. Settle a ⇧ chord inside the app's test target, or by
   analogy with one that already ships, and keep a bare-chord item in the probe as the control.
+- **While a window is app-modal, a menu shown with `popUp(positioning:at:in:)` refuses every item that has a
+  target, and it refuses twice.** Probed 2026-12-24 on macOS 27.2.1 with a controller up through
+  `presentAsModalWindow`. Automatic enabling greys the item out, and `NSApp.sendAction` from it returns
+  `false`, so with `autoenablesItems = false` the item looks fine and does nothing. Seen on the Scripts
+  window's **+** menu, on macOS 26.6.2 as well: choosing an item closed the menu and added no script.
+  - **Leave the target `nil`.** The action then goes up the modal window's responder chain and reaches its
+    controller, with the focus in a field or on the window itself. A target that answers `worksWhenModal` with
+    `true` gets through too, but the SDK's headers declare that only for windows and panels.
+  - **These are let through with a target:** a context menu (`popUpContextMenu`, or a table's `menu`), an
+    `NSPopUpButton`, pull-down or not, and any menu over a *sheet*, since `NSApp.modalWindow` is `nil` under one.
+    So a menu that worked in a sheet breaks when the sheet becomes a window (`DialogWindow.swift`).
+  - **A test has to choose the item, not only read `isEnabled`:** `NSMenu.performActionForItem(at:)` inside
+    `NSApp.beginModalSession(for:)` goes through the same refusal (`ScriptsAddMenuTests`).
 - **An open `NSMenu` runs its own event loop, and a local event monitor sees none of it.** Measured
   2026-10-25 with a logging monitor: ↓ and Escape pressed in a popped context menu never reached it,
   as `addLocalMonitorForEvents`' documentation says of menu tracking. That has two consequences.
@@ -3170,6 +3226,8 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     into a `CGLayer` and painting the color through its alpha (`.sourceIn`) looks like the
     shape-proof answer and came out **half a point wide on each side** — a fatter pill than AppKit's.
     The hand-drawn path matched more closely than the one that reuses AppKit's own pixels.
+  - **A row in no table draws another selection**: measured 2026-12-23, inset from the row's edges, where the same row in
+    a `.plain` table fills it from edge to edge. A test of the cursor's shape takes its row from a table.
   - **A cell cannot tell a selected-but-unfocused row from an ordinary one**: `backgroundStyle` is
     `.normal` for both (probed). That matters because a source list tints the *unfocused* selected
     row's glyph with the accent — a second place the cursor color belongs — so the row view has to
@@ -3253,11 +3311,31 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   that went, keeps pixels drawn for those rows. An odd count inverts the stripes there: two dark
   rows in a row with a sliver of a light one between, on the pane's bottom edge. An even count is the
   same staleness drawn right by luck. A resize clears it, which is why it comes and goes.
-  `TableFillerRepaint` repaints every non-row subview whole on `frameDidChangeNotification`, a move
-  alone included. **A striped table is a `StripedTableView` or a `StripedOutlineView`**, never a
-  plain `NSTableView`, and `StripedTableViewTests` builds every striped surface and fails on one
-  that isn't.
-  - **Repro**: in the app, Common (15 rows), open the drawer, go up to Dev (12 rows). For Quick View's
+  **No table in the app has that view since 2026-12-24**: a striped table is a `StripedTableView` or a
+  `StripedOutlineView`, which draw their own stripes, and any other in Quick View, Get Info or a dialog is a
+  `RoundedTableView`. `StripedTableViewTests` builds every such surface and fails on a plain `NSTableView` and on
+  `usesAlternatingRowBackgroundColors`.
+  - **AppKit's stripes under the rows cannot be rounded, so ours take their place** (`RowStripesView`), set in the
+    table's `layout()`, where AppKit places its own. With the flag on, AppKit's view comes later in the subviews
+    than one already there, so it would draw over ours.
+  - **`insertRows`, `removeRows`, `expandItem` and `collapseItem` move rows without a layout**, and a row that
+    stayed may then be of the other color. `didAdd` and `didRemove` ask for one. It costs nothing in
+    scrolling: 120 steps over 3 000 rows took 120 layouts, and as long, in a stock table and in ours.
+  - **A table asks its own `makeView` for a row its delegate does not supply**, under
+    `NSTableView.rowViewIdentifier`, so a subclass can give every table its row class in one override. Measured on
+    macOS 27.2 (`makeRowViewForRow:`) and seen on 26.6.2, not on 14 or 15.
+  - **A stripe draws nothing but itself**: the background is the scroll view's, seen through a plain row, and the
+    dark stripe is white at 5 %. So two square stripes on top of each other show, and a corner cut off needs
+    nothing painted into it. In light, AppKit's own stripe also makes its row `isOpaque`.
+  - **A table in the default style is drawn edge to edge inside a border and inset without one**
+    (`effectiveStyle`: `.fullWidth` in a bezel-bordered scroll view, `.inset` in a bare one). Rounded fills that
+    touch the border lose their corners in it, so ours stay 4 points clear of one.
+  - **The ring around a right-clicked row is a private `NSMenuHighlightView`** over the whole table, added when
+    `table.menu` opens and drawn from a private path, so a row view cannot round it. Synchronize is the one table
+    here that sets `menu`.
+  - **A table given its rows before it is in a scroll view makes a view for every one of them**, a stock table
+    too: 3 014 for 3 000 rows. A probe with 100 000 looked hung.
+  - **Repro**, with AppKit's stripes: in the app, Common (15 rows), open the drawer, go up to Dev (12 rows). For Quick View's
     table: ⌃Q on a 7-row CSV, open the drawer, move to a 4-row one. In a scratch
     table: 10 rows, the scroll view 100 pt shorter, 7 rows.
   - **Instruments that can't see it**: `cacheDisplay` and `CALayer.render(in:)` redraw through the
@@ -3300,7 +3378,8 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     substitute: 308 ms against 56 for the same items, and three applications drawn differently.
   - **Quick Look's picture of text says less than the type icon at row size**: at 16 pt a `.js`, `.json`,
     `.txt` or `.md` is a white square with grey lines, and audio is a note on a blank page. Images, movies
-    and PDFs are the ones worth a thumbnail (`RowIcon.isPreviewed`).
+    and PDFs are the ones worth a thumbnail in a row, and from 64 pt every file is
+    (`RowIcon.isPreviewed`; what Quick Look answers per type is under Previews: Quick Look, PDF and images).
 - **Work that runs when a load lands must not be able to start a load, or a cache that lets go under memory
   pressure turns it into a loop.** Seen 2026-11-17 as row icons blinking several times a second:
   `RowIconLoader` kept images only in an `NSCache`, and each arrival made every pane ask again for its rows,
@@ -3321,9 +3400,10 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
     Home's folders logged one (both custom-icon My Drive folders, Desktop and `Applications (Parallels)`),
     none of Documents' folders did, and thumbnails of a PNG and a PDF did not. So a loop over icons can be
     counted from the unified log after the fact, but only for those rows.
-  - **A test cannot raise memory pressure**: `__NSFakeMemoryPressureNotification` posted on the
-    distributed center left an `NSCache` untouched. `memory_pressure -S` was not tried, since it sets the
-    level for every app on the Mac. Make the cache forget instead (`RowIconLoader.forget`, `didStore`).
+  - **A test can raise memory pressure for its own process** (Testing ▸ A cache test and memory pressure).
+    `__NSFakeMemoryPressureNotification` posted on the distributed center left an `NSCache` untouched, and
+    `memory_pressure -S` was not tried, since it sets the level for every app on the Mac. For a few keys, make
+    the cache forget them instead (`RowIconLoader.forget`, `didStore`).
 - **A badge on a template glyph stays a template if it is cut out rather than painted over.** Built
   2026-11-17 for the Favorites marks (`BadgedGlyph`). Drawing the mark with `.destinationOut` sixteen
   times around a 1.2 pt circle, then once normally, leaves a ring of clear pixels that follows its outline,
@@ -3370,6 +3450,20 @@ A trap that can bite any live run goes there; one tied to an area goes under tha
   two files that had just been erased. The real-directory refresh ends with
   `reconcileCursorFromTable` → `installSortedModel` → `reloadEverything`; a new refresh path needs
   the same tail.
+- **What the pane was asked for and what its rows are in differ while a sort runs, so the next step has
+  to start from the first.** A sort runs off the main thread, and reading `panel.model.sort` meanwhile
+  gives the order before it. Found 2026-12-22 adding the Sort By commands (PLAN.md §M47): two of them in
+  one script turned around the order before both, and a folder opened or a tab made at once came up in
+  the old one. A second click on a header, or a re-list planned before the first sort landed, had the
+  same hole, which in a folder of 100 000 files stays open for over half a second.
+  `PanelTab.requestedSort` holds what was asked, with the folder it was asked for, and `currentSort` is
+  what every reader takes. Three things to keep in mind:
+  - A re-list that lands first brings the order with it, and its rows are the newer ones, so the sort
+    that was running has nothing left to install. Rows changed in place, as a rename in a search listing
+    does, bring no order, so that sort starts again from the rows on screen.
+  - It has to be cleared on every way out (the tab left, the folder changed), or the tab keeps an order
+    it no longer owes.
+  - The test runs the two steps without waiting in between. With a wait after each, none of this fails.
 - **A bare `reloadData` drops the pane's cursor, because the cursor *is* the table's selection.**
   Three marks-only gestures — Invert Selection, ⌘A, Esc-clear — repainted with `tableView
   .reloadData()` and nothing else, so the blue row simply vanished while `panel.cursor` still pointed
@@ -3496,6 +3590,83 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     refresh would overwrite the model and the persisted cursor would come back as a root-level entry.
     It survived, so both agree. Worth reaching for whenever the thing to verify is "what is
     selected" — `screencapture` needs a permission the shell tool does not have.
+
+### Collection views
+
+Measured 2026-12-22 on macOS 27.2 for the thumbnail grid (PLAN.md §M47 Slice 4), an `NSCollectionView` with a
+layout of our own as the document view of the pane's scroll view.
+
+- **One that is in no window lays its items out and never takes their size.** The layout answered 188 000 pt
+  and the view stayed as tall as its scroll view, so nothing scrolled. In a window, on screen or not, it
+  grows at the next layout. A test of anything that scrolls needs the window.
+- **It holds its data source weakly, and a layout after that has gone raises from inside AppKit.**
+  `indexPath (0,1494) out of bounds`, thrown in a display cycle, so the test that failed was whichever ran by
+  then. Swift Testing restarted the process and printed "23 tests passed" at the end, and only the exit status
+  and `Restarting after unexpected exit` said otherwise. A fixture has to outlive its window.
+- **Its width follows what the layout answers, not the clip view.** A layout that computes columns from the
+  collection view's own width keeps the old one after the pane is resized. Read the clip view's.
+- **`scrollToVisible` straight after `reloadData` stops at the old height.** Call `layoutSubtreeIfNeeded()`
+  first. For 100 000 items the reload and that layout took 1.1 ms together and made 12 views.
+- **`isSelectable = false` also makes `acceptsFirstResponder` false**, so a view that keeps a cursor of its own
+  has to override it. Swapping a scroll view's `documentView` drops the first responder to the window as well.
+- **VoiceOver's children are the items on screen**, so 100 000 of them cost it nothing.
+- **A tile AppKit makes to answer VoiceOver about a file off screen is never taken back.** Measured 2026-12-23 on
+  macOS 27.2 and 26.6. For such a row the accessibility code asks the data source, which calls `makeItem`. With
+  nothing to recycle it gets a new view in no window, which harms nothing. A recycled view is still a subview,
+  only hidden, and `makeItem` shows it. No row has it, so `reloadData`, another layout and another folder all
+  leave it on screen. `GridPaneView` takes it down at the next layout (`GridPaneView+ScreenReader`).
+  - **It needs tiles to spare**, so a folder that showed more of them has to come first. With none to
+    spare, 16 questions about files off screen left nothing. Random questions between tab switches found it on
+    every seed that ran, and shrinking a failing run gave the cause.
+  - **In a test**, `accessibilityAttributeValue` with `AXLastContentSibling` on an item asks the same way.
+  - **Asking an item kept from the last folder for its neighbors raises** "indexPath out of bounds" inside AppKit.
+    In a test that ends the process. Asked from another process, the client gets an error and the app goes on.
+- **Taking a list out of its window ends an open name field and keeps what was typed.** AppKit sends
+  `controlTextDidEndEditing` during the swap, so the rename is made without resigning the field first.
+- **A text field inside an item ends its edit when the item scrolls off screen**, handing over the half-typed
+  text. Probed 2026-12-23: keeping that item's attributes in the layout did not help. `NSTableView` keeps the
+  row being edited through any scroll. A field added to the collection view itself, beside its items, survives
+  scrolling and `reloadData`, keeps the keyboard and stays on top.
+- **It gets `mouseDown`, `mouseDragged` and `mouseUp` one by one**, where `NSTableView` runs a loop from the
+  press to the release. So a view drawing its own cursor has to remember the press, and drop it when it leaves
+  the window with the button down.
+- **It grows sideways only under a flow layout that scrolls sideways.** Probed 2026-12-23 for Brief view. Under a
+  plain `NSCollectionViewLayout` answering a content size 20 000 pt wide the view stayed as wide as its scroll
+  view, and nothing scrolled. Overriding `setFrameSize` or `layout` did not hold. `GridPaneLayout` is an
+  `NSCollectionViewFlowLayout` for its `scrollDirection` alone, and answers every place itself. 100 000 items in
+  columns took 6.4 ms for the first layout and 2.9 ms for a reload.
+- **Giving it another layout scrolls it and changes the scroll view's bars.** AppKit scrolled to a place of its
+  own in the new layout, during the assignment and again in the next layout pass, so an offset set before or
+  between is lost. Set it after `super.layout()`. With a flow layout of the other direction it also set
+  `hasVerticalScroller` and `hasHorizontalScroller`, though not when both were off. It does so at every layout
+  while the view is the document view. So where bars take room, as they do with a mouse attached, bars set for
+  the next view before it was swapped in were set back: a long list came up with no vertical bar. Swap the
+  document view first, then set them.
+- **It rounds its own frame up to whole points, and half a point is enough for a scroll bar.** Seen 2026-12-23: in
+  a pane 420.5 pt wide, content of that width made a view of 421, and a bar appeared under columns that all
+  fitted, 17 pt of the pane with it. Answer a content size from the width rounded down. A test over panes of
+  whole widths cannot show it, and a split view gives halves.
+- **When a resized pane's layout is prepared, the clip view has its new size already.** So "which rows were on
+  screen" asked of `contentView.bounds` leaves out those in the part just cut off. The grid lost the cursor's
+  line that way from its first day, whenever the pane got too narrow for the cursor's column. Take the old
+  layout's own width (or height, sideways).
+- **A wheel or a vertical swipe does nothing over a view that only scrolls sideways.** The view has to turn it in
+  `scrollWheel(with:)`. Overriding that leaves `isCompatibleWithResponsiveScrolling` true.
+  - **AppKit keeps a whole swipe once it is handed its start.** Fingers that rest on the trackpad first send
+    `.mayBegin`, then a `.began` that has not moved. Passed on to `super` because they pointed nowhere, they took
+    the rest of the swipe with them, and nothing scrolled (seen 2026-12-23 with posted events). A swipe whose
+    first event already moved did scroll. Decide once a swipe, at its first movement, and keep the start to hand
+    over (`SidewaysScroll`).
+  - **Such events can be made**, by a `CGEvent` scroll event's `scrollWheelEventScrollPhase` and
+    `scrollWheelEventMomentumPhase` fields (`SidewaysScrollTests`). Handed to a scroll view in a window off
+    screen, a whole swipe of them scrolled nothing (probed the same day), so a test can say whose a swipe is and
+    not what AppKit does with its own. Posted in a running app, they scroll.
+- **The widest of many names is cheap by glyph advances and dear by drawing.** Measured 2026-12-23 over 100 000
+  names: 1 117 ms with `size(withAttributes:)`, 792 ms with `CTLine`, and 7 ms optimized (40–44 ms in Debug)
+  adding up advances from the font. The sum was from 0.8 pt under to 6.6 pt over the drawn width. It is far too
+  wide for scripts that join or stack (Arabic 169 pt for 127, Hindi 154 for 94, Thai 124 for 111) and for joined
+  emoji, too narrow for a plain emoji unless its surrogates are given a width, and twice too wide for Korean in
+  its decomposed form unless the letters are composed first (`FileNameRuler`).
 
 ### Text fields and text views
 
@@ -3792,6 +3963,13 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   `MultiLineTextView` answers `true`, so a `MultiLineField` takes the click as the field it imitates
   does.
 
+- **`NSTextFieldCell.expansionFrame(withFrame:in:)` answers `.zero` for every label that wraps**, cut short or
+  not, so the hover that shows a whole name found nothing in a tile. Measured 2026-12-22 on a two-line label.
+  `ExpandingLabel` measures the text itself when its cell wraps.
+- **Two centered lines cut at the end need `.byWordWrapping` and `truncatesLastVisibleLine`.** Character
+  wrapping breaks words that would have fitted on the next line. A long name with no space in it is broken by
+  character either way.
+
 ### Views, layout and hit testing
 
 - **A view at zero alpha is still hit-tested, so a fading overlay goes on taking clicks after it
@@ -3998,6 +4176,14 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
   its strip from `caption` there, and a surface opened with the cursor on `..` is given `nil`, which
   equals the initial `nil`, so the strip kept the state it was built in: every style button visible
   with AppKit's own title, "Button". Put a view into its empty state in `init` (2026-11-20).
+
+- **Content of a fixed width in a scroll view ends up behind a scroll bar that takes room.** Such a bar is 17 pt wide
+  and comes out of the clip view, and no Mac with a trackpad shows it by default. Set `scrollView.scrollerStyle =
+  .legacy` in a test and measure against the clip view's width (`AttributesScrollBarLayoutTests`, 2026-12-24). AppKit
+  goes through the same setter when the preference changes, so an override with `didSet` hears a mouse plugged in.
+  - **A table a few points wider than its clip view is not refitted when the bar comes,** where one no wider is.
+  - **Content held back from the clip view's trailing edge can widen the scroll view instead of moving.** In a pane
+    sized by constraints, a leading pin at 750 did that by 5 pt. At 100 the content moved.
 
 ### Mouse, trackpad and animation
 
@@ -4392,6 +4578,30 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     the pane's own directory must still appear) — without it, "never reload" would pass.
 
 ### Previews: Quick Look, PDF and images
+
+- **What `QLThumbnailGenerator` answers at tile size**, asked with `.thumbnail` alone over 80 made-up files on
+  macOS 27.2 (2026-12-22, PLAN.md §M47 Slice 3). Another Mac's installed apps may add types.
+  - **It draws nothing for much of what is text**: `.css`, `.yml`, `.toml`, `.ini`, and every extension macOS
+    has no type for (`.go`, `.rs`, `.kt`, `.vue`, `.gitignore`), while a `README` or `Makefile` with no
+    extension it draws. Setting the request's `contentType` to `.plainText` draws all of them. It then draws
+    a program or a zip as text as well, so check the bytes first (`RowIconLoader.thumbnail`).
+  - **`.ts` depends on the file.** A real transport stream gets its frame, H.264 or MPEG-2, and TypeScript gets
+    nothing. An `.mts` or `.m2ts` gets nothing either way.
+  - **HTML and XML are loaded whole before the top is drawn**: 0.6 s for 1 MB of HTML, 1.9 s for 4, 11.7 s for
+    16, and 36 s with 7 GB in a WebContent process for 305 MB. Plain text, JSON and logs of 0.5 to 1.8 GB took
+    20 to 60 ms, and a CSV 350 ms at any size.
+  - **None of them reached the network.** HTML, XHTML, SVG, Markdown and a web archive naming images, a style
+    sheet and a script on a local server made no request, where a `curl` afterwards showed in its log.
+  - **It never enlarges.** A 16-pixel image comes back 16 pixels wide at any size asked, so dividing by the
+    screen's scale draws it at 8 points (`RowIcon.pictureSize`). An SVG and a page of text fill what is asked.
+- **`NSCache` keeps to `totalCostLimit`, though its documentation says the limit is not strict.** Measured
+  2026-12-22 on macOS 27.2 with 4 000 pictures of 0.7 MB and a limit of 128 MB: never over it, the last 192
+  kept, one read at every step kept as well, and an entry larger than the limit not kept at all. Give an entry
+  with nothing in it a cost too, or a folder of misses grows without end (`RowIconCache`).
+  - **`phys_footprint` does not see a `CGImage` until something draws it.** The same run read 7 MB with 128 MB
+    held in images straight from `makeImage()`. Draw each picture before believing a small footprint.
+  - **A test of a budget has to count the bytes itself.** The first one priced the pictures with the cache's own
+    function, so with the pixels left out of the price it still found the cache under its limit.
 
 - **The shared `QLPreviewPanel` (⌘Y) is key while open**, so arrows navigate its preview items,
   not the table. `QLPreviewView` is not opaque and `init(frame:style:)` is failable — an
@@ -4945,6 +5155,12 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
     Whether the page's resources, its forms' included, name a font agreed with PDFKit on all 124, and
     cost 67 ms over a 959-page scan's every page.
 
+- **A Quick Look picture of a page has no edge of its own.** Seen 2026-12-22 at tile size in the light
+  appearance: a white page on a white pane is loose lines, and an empty `.txt` is a blank white square, which
+  is nothing at all. `PictureEdge` draws a hairline where the corners are opaque.
+- **`NSBitmapImageRep.colorAt(x:y:)` converted to sRGB is not the byte that is stored.** Seen 2026-12-22: 204
+  of 255 read back as 0.84 instead of 0.80. Read the image's own bytes when a test names a value.
+
 ### Previews: web views
 
 - **A local HTML file previewed in a plain `WKWebView` reaches the network, and the page's own error
@@ -5354,6 +5570,16 @@ Measured 2026-11-08 for M37's byte view, whose table has a row for every 16 byte
 
 ### Drag and drop, and handing files to other apps
 
+- **An `NSImageView` takes drops by itself, editable or not, so an icon over a drop target is a hole in it.**
+  Found 2026-12-23: a new one is registered for eight types, files and pictures among them, and AppKit gives
+  a drag to the deepest view registered for what it carries, whatever `hitTest` answers. A drop on a folder's
+  icon was lost in the list, the grid and the sidebar. `leaveDropsToTheViewBelow()` unregisters it, and a later
+  image or window does not register it again. A tab chip's icon is safe, since a tab's drag carries a type of
+  its own only. **A test that calls `draggingEntered` on the target cannot see this**: assert that nothing
+  inside has `registeredDraggedTypes`, and drop on the icon in a live run.
+- **AppKit does not scroll a collection view under a drag for a view that answers `draggingUpdated` itself.**
+  Measured 2026-12-23: held at a point where our own code asks for 600 pt a second, the grid went about 540.
+  `NSView.autoscroll(with:)` is for a view's own mouse tracking, and scrolls by the distance past the edge.
 - **A template SF Symbol drawn into a hand-drawn drag image comes out black.** Nothing tints it
   outside a view, so a tab chip's glyph that is white on the accent in the strip turned black in
   the image the pointer carries. Measured 2026-10-15 in `TabSourceGlyphTests`: color it with
@@ -10516,6 +10742,39 @@ during the session. This is the ground the Photos backend stands on (PLAN.md §M
     not stable, the cache would never hit and would say nothing about it, since a miss is also a
     correct answer.
 
+- **The library's own pictures come with the network refused, in about 2 ms, at any size a tile has.** Measured
+  2026-12-23 on macOS 27.2 over 25 photos, 2 of them edited and every original on this Mac, six requests at a
+  time, `PHImageManager.requestImage` with `isNetworkAccessAllowed` off and `.highQualityFormat`: a median of
+  1.7–2.1 ms at each of 128 to 512 pixels, all at the size asked for. Fetching one asset by its identifier first
+  costs 1.4 ms.
+  - **`targetSize` is in pixels, and 64 is the fewest there are.** Asked for 32, it gave 64, with
+    `resizeMode = .exact` as with `.fast`. So a picture can come back larger than it was asked for, which
+    Quick Look's never does.
+  - **`.fastFormat` gives those 64 pixels at every size**, in 0.2 ms. `.opportunistic` calls back twice.
+  - **`version` decides what it costs.** `.current` is the small copy Photos keeps, with the edits in it.
+    `.unadjusted` is the photo as taken, at a median of 8 ms, and `.original` gave the same picture for both
+    edited photos at 148 ms, so it presumably decodes the original.
+  - **An answer comes on the main queue unless `isSynchronous` is set**, when it comes once and on the calling
+    thread, before the call returns. A probe that blocked the main thread waiting for one waited for ever.
+  - **It answers in an `NSImage`, and without an `NSApplication` a command-line tool read no pixels out of
+    it.** With one, `cgImage(forProposedRect: nil, …)` is the picture pixel for pixel. The representation is no
+    guide: it said 384 × 512 for a picture of 192 × 256 on a 2× screen.
+  - **An original that is only in iCloud has its picture too, and asking leaves it in iCloud.** Measured the
+    same evening on the library's one video, whose original answered 3164 (network access required) before and
+    ten seconds after: a full-size picture at each of 128 to 512 pixels in 0.4–4.6 ms. Some came a little larger
+    than asked (139 for 128, 277 for 256, 553 for 512). `.unadjusted` gave the same as `.current`.
+  - **Photos fetches a new photo's original by itself, so one that is only in iCloud is hard to catch.**
+    `photolibraryd` logged it for two Live Photos just taken on an iPhone: "Starting automatic prefetch" of the
+    `JPEGThumbnail` resource, 23 s until it landed, then of the original and its movie, 22 s more. The video's
+    original was not in that list and stayed in iCloud. So an original that turns up on this Mac is no sign that
+    the app asked for it: read the log first (`process == "photolibraryd"`, "prefetch" and
+    "downloadDidFinish"). Its lines hold asset identifiers and paths, so cut them before keeping any.
+  - **An app started from Terminal has Terminal's grant, as a command-line tool does (below).** On 2026-12-23
+    `build/live-copy`'s executable, started by a `.command` file opened with `open -g -a Terminal`, read the
+    library with no prompt. To keep people's photos out of a session, the probe in it reported counts, sizes and
+    times, and saved its window only through `CIPixellate` at 28 pixels, which still shows whether the layout is
+    right.
+
 - **Under the hardened runtime, access needs an entitlement *and* a usage description, and each one
   missing fails differently.** Three throwaway bundles around the same binary, each ad-hoc signed
   with `--options runtime` and launched with `open` so each was its own TCC responsible process:
@@ -11240,6 +11499,36 @@ written. Several results changed the model, not just confirmed it.
   import and act on the link itself, matching Finder's Get Info.
 - **`FileManager.removeItem` fails on a `UF_IMMUTABLE` file**, so a test that locks one must unlock it
   before teardown or it strands the temp tree.
+  - **On a folder it never says which item inside refused.** Probed 2026-12-24 with locked folders, a
+    locked file two levels down and a `0500` folder: Cocoa's 513 over `EPERM` (`EACCES` for the mode)
+    each time, and `NSFilePath` was the folder passed in. So checking that path's own flags finds
+    nothing, and the tree has to be walked (`PermissionRefusal.notDeletable`; 63 000 items took 0.24 s).
+  - **It stops at the first refusal and does not put back what it had already removed.** With one
+    locked file two levels down, the two free files beside and above it were gone and the locked one
+    was left.
+  - **With a delegate it carries on.** `shouldProceedAfterError` answering `true` takes it past every
+    refusal, and it then **returns without throwing**, so the caller has to ask the delegate what stayed.
+    Every folder above such an item is refused as well, and Cocoa gives `EPERM` for it rather than
+    `ENOTEMPTY`, so only the first refusal says anything. 20 000 files took 0.66 s against 0.60 s.
+  - **Carrying on empties the unlocked folders inside a locked one.** `uchg` stops an unlink of the item
+    and of what is directly in it, and nothing deeper: with `folder1` locked and `folder1/sub` not,
+    `sub/x` was deleted and `sub` stayed. `shouldRemoveItemAtPath` comes for a folder before its
+    contents, and answering `false` there leaves it whole.
+  - **So does carrying on in a folder that may not be deleted itself,** by an ACL that denies it (macOS's own on
+    Documents and Desktop) or a parent that can't be written to: all of its contents went first, with or without a
+    delegate. `faccessat(…, _DELETE_OK, …)` tells beforehand (below).
+  - **The delegate's paths have the links on the way resolved** (`/private/var/…` for `/var/…`), so they do
+    not start with the path that was passed in. The first item it asks about is the root, which gives
+    its resolved spelling (`DeleteRefusalRecorder`).
+- **`FileManager.trashItem` gives a lock, a mode and an ACL one error,** Cocoa's 513 over `NSOSStatusErrorDomain`
+  -5000 with no errno, and it is 513 with no errno for a File Provider item as well (▸ The Trash). Probed 2026-12-24.
+  What tells them apart is asking the kernel: `faccessat(…, _DELETE_OK, AT_SYMLINK_NOFOLLOW)` answered `EACCES` for a
+  folder that can't be written to and for an ACL that denies delete, and `EPERM` for a lock (`PermissionRefusal.notTrashable`).
+  - **A `0555` folder can be deleted and not trashed.** Its parent lets it go, but a move to another parent also has to
+    write to the folder itself, which `_APPEND_OK` answers for. A mode 000 *file* went to the Trash.
+  - **Plain `access` follows a symlink**, so it answers for the target: wrong both ways round for a link into or out of
+    a closed folder.
+  - A `0444` file in a folder that can be written to is deleted without a word, by F8 and ⇧F8 alike: the folder decides.
 - **`utimes` and `setattrlist(CRTIME)` are both `EPERM` on a locked file**, like `chmod` and `chown`
   — so date editing needs the same unlock/relock dance, not a separate design. Dates otherwise have
   no range to defend: a 2096 mtime and a pre-epoch 1938 one both applied cleanly, and a `Date`

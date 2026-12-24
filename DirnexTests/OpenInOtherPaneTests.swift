@@ -237,7 +237,7 @@ struct OpenInOtherPaneTests {
 
         // The plain click, through the seam `mouseDown` hands it to before `super`. `super` itself
         // runs the table's tracking loop, which waits for a mouse-up no test posts.
-        _ = panes.pane.fileTable(panes.table, didClickRow: row, modifiers: [])
+        _ = panes.pane.paneSurface(panes.table, didClickRow: row, modifiers: [])
         panes.table.mouseDown(with: try click(row: row, clicks: 2, in: panes))
 
         #expect(panes.otherTabs == [.local("/tmp"), Self.folder.path])

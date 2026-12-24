@@ -38,6 +38,9 @@ extension PanelViewController {
             applyViewMode()
             reloadEverything()
             refreshActiveDirectory()
+            // That re-reads the folders a tree has listed. The ones still listing when the tab was left
+            // lost their listing with its token, and are asked for again.
+            resumeDroppedTreeLoads()
             // The tab renders its own stored Git state immediately (it is per-tab, like the cursor);
             // this re-points the pane's single repository watcher at it and refreshes what may have
             // gone stale while the tab was inactive. A fresh tab gets both from `navigate`.
@@ -55,7 +58,10 @@ extension PanelViewController {
             // itself, empty, until then. Not when the table already shows its folder, as after ⌘T,
             // where the same rows are right and an empty pane would only flash, and not at the
             // pane's first activation, when nothing has been drawn that could be stale.
-            if let renderedPath, renderedPath != panel.path { reloadEverything() }
+            // A tab of the other shape draws itself either way, since its view shows no rows of this
+            // folder yet.
+            let hasNewSurface = installSurface()
+            if let renderedPath, hasNewSurface || renderedPath != panel.path { reloadEverything() }
             navigate(to: panel.path, unasked: unasked)
         }
         // Re-point the remote poll at whichever tab is now on screen. It cannot ride
@@ -100,7 +106,7 @@ extension PanelViewController {
         startWatching(path)
         // Off-main sort (PLAN.md §M7 perf pass): re-activating a stale 100k tab must not re-sort on
         // the main actor. `installSortedModel` re-applies the live filter and any in-flight total.
-        let sort = panel.model.sort
+        let sort = currentSort
         let showHidden = panel.model.showHidden
         let sizes = panel.model.directorySizes
         Task {
@@ -154,7 +160,7 @@ extension PanelViewController {
         captureColumnLayout()
         let tab = PanelTab(
             path: path,
-            sort: panel.model.sort,
+            sort: currentSort,
             // The app-wide toggle, not this pane's model: the caller is typically a results tab,
             // which forces hidden files on, and a real directory must not inherit that.
             showHidden: AppPreferences.shared.showHidden,
@@ -212,7 +218,7 @@ extension PanelViewController {
         guard isResultsListing else {
             return PanelTab(
                 path: panel.path,
-                sort: panel.model.sort,
+                sort: currentSort,
                 showHidden: panel.model.showHidden
             )
         }
@@ -297,6 +303,11 @@ extension PanelViewController {
         tab.hasLoaded = false
         tab.cursorOnParentRow = false
         tab.clearResultsIdentity()
+        // What it was restored with was about the folder that has gone, and would be written down
+        // against this one, and opened, marked and landed on here.
+        tab.pendingRestoreTreeLoads = 0
+        tab.pendingExpandedPaths = nil
+        tab.clearPendingRestore()
     }
 
     /// Close the tab at `index`. The last tab is never closed here (the caller closes the

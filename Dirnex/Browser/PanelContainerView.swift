@@ -9,12 +9,13 @@ import AppKit
 /// the table keeps this pane focused and active, matching Finder — click anywhere in a pane and
 /// it takes focus.
 final class PanelContainerView: NSView {
-    /// The file table to hand focus back to. Weak — it is owned by the view hierarchy.
-    weak var fileTable: NSView?
+    /// The view drawing the pane's rows, to hand focus back to. Weak — it is owned by the view
+    /// hierarchy.
+    weak var surface: (any PaneSurface)?
 
     override func mouseDown(with event: NSEvent) {
-        if let fileTable, window?.firstResponder !== fileTable {
-            window?.makeFirstResponder(fileTable)
+        if let surface, window?.firstResponder !== surface {
+            window?.makeFirstResponder(surface)
         }
         // Deliberately not calling `super`: the click's only job here is to refocus the pane.
         // Forwarding it up the responder chain would just reach the window's content view.

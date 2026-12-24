@@ -49,8 +49,8 @@ enum OptionTapMenu {
     /// list holding the focus. `true` when it ended a tap.
     static func handle(_ event: NSEvent) -> Bool {
         let ended = ends(event, tap: &tap)
-        if ended, let table = focusedTable(in: event.window) {
-            open(for: table)
+        if ended, let surface = focusedSurface(in: event.window) {
+            open(for: surface)
         }
         return ended
     }
@@ -88,21 +88,21 @@ enum OptionTapMenu {
     }
 
     /// The file list holding the focus in `window`, or `nil` when something else holds it.
-    static func focusedTable(in window: NSWindow?) -> FileTableView? {
-        window?.firstResponder as? FileTableView
+    static func focusedSurface(in window: NSWindow?) -> (any PaneSurface)? {
+        window?.firstResponder as? any PaneSurface
     }
 
     // MARK: - Opening
 
-    /// Open the menu of `table`'s pane a turn later, if the table still has the focus then.
-    private static func open(for table: FileTableView) {
-        DispatchQueue.main.async { [weak table] in
-            guard let table, let window = table.window, window.isKeyWindow,
-                  focusedTable(in: window) === table else { return }
+    /// Open the menu of `surface`'s pane a turn later, if the surface still has the focus then.
+    private static func open(for surface: any PaneSurface) {
+        DispatchQueue.main.async { [weak surface] in
+            guard let surface, let window = surface.window, window.isKeyWindow,
+                  focusedSurface(in: window) === surface else { return }
             NSApp.sendAction(
                 #selector(PanelViewController.showContextMenu(_:)),
                 to: nil,
-                from: table
+                from: surface
             )
         }
     }

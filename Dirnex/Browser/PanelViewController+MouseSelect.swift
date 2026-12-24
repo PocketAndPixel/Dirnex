@@ -10,12 +10,12 @@ import DirnexCore
 ///
 /// A Cmd/Shift click is consumed here and never reaches `NSTableView`'s own
 /// single-selection/drag machinery; a plain click falls through to `super.mouseDown`
-/// so the cursor moves and a drag-out can still begin (see `FileTableView.mouseDown`).
+/// so the cursor moves and a drag-out can still begin (see `PaneSurface.takesPress`).
 /// The `mouseSelectionAnchor`/`mouseSelectionBase` state for the range sweep lives on
 /// `PanelViewController`.
 extension PanelViewController {
-    func fileTable(
-        _ tableView: FileTableView,
+    func paneSurface(
+        _ surface: any PaneSurface,
         didClickRow row: Int,
         modifiers: NSEvent.ModifierFlags
     ) -> Bool {
@@ -64,7 +64,7 @@ extension PanelViewController {
     ///
     /// The `..` row has no mark to put back and nothing to open in another pane, so it goes up, as
     /// a double-click does.
-    func fileTable(_ tableView: FileTableView, didCommandDoubleClickRow row: Int) {
+    func paneSurface(_ surface: any PaneSurface, didCommandDoubleClickRow row: Int) {
         if isParentRow(row) {
             goToParent()
             return

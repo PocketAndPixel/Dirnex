@@ -18,22 +18,7 @@ extension PanelViewController {
     /// ⌃T — drop the tag menu over the cursor row.
     @objc func showTagsMenu(_ sender: Any?) {
         guard canEditTags else { return }
-        let menu = buildTagsMenu(for: tagTargets())
-        // Anchored on the **model's** cursor, not `tableView.selectedRow`. The two are not the same
-        // question: marks are independent of the cursor here, so ⌘A-then-⌃T leaves the table with no
-        // selected row at all — `selectedRow` answers -1, and a fallback to `visibleRect` drops the
-        // menu at the *bottom* of the pane (the table is flipped, so `maxY` is its lowest edge),
-        // clipped and scrolling. Found live. The model always has a cursor, and `..` lives only in
-        // `cursorOnParentRow`, so this is also the one source that knows about that row.
-        let row = cursorOnParentRow ? 0 : row(forEntryIndex: panel.cursor)
-        let anchor = tableView.rect(ofRow: row)
-        // The table is flipped: `maxY` is the row's bottom on screen, so the menu drops below the
-        // file it will act on rather than covering it.
-        menu.popUp(
-            positioning: nil,
-            at: NSPoint(x: anchor.minX + 24, y: anchor.maxY),
-            in: tableView
-        )
+        popUpOverCursorRow(buildTagsMenu(for: tagTargets()))
     }
 
     // MARK: - Targets

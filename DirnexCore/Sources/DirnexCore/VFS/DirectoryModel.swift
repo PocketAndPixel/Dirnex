@@ -21,6 +21,7 @@ public struct FileSort: Sendable, Hashable, Codable {
         /// the listing decides which date that column holds (``ListingDate``). Named for the first,
         /// and kept that way because the raw value is what a tab persists.
         case modified
+        /// Grouped by extension, by name inside a group (``ExtensionOrder``).
         case fileExtension
     }
 
@@ -245,11 +246,15 @@ public struct DirectoryModel: Sendable {
         if !showHidden {
             items = items.filter { !$0.isHidden }
         }
-        items.sort(by: Self.comparator(
-            for: sort,
-            sizes: directorySizes,
-            date: ListingDate(listing: listing.path)
-        ))
+        if sort.key == .fileExtension {
+            items = ExtensionOrder.sorted(items, by: sort)
+        } else {
+            items.sort(by: Self.comparator(
+                for: sort,
+                sizes: directorySizes,
+                date: ListingDate(listing: listing.path)
+            ))
+        }
         sortedEntries = items
         loweredNames = nil
         refilter()
@@ -376,7 +381,8 @@ public struct DirectoryModel: Sendable {
         date: ListingDate
     ) -> ComparisonResult {
         switch key {
-        case .name:
+        // By extension, name is what orders a group: the groups are ``ExtensionOrder``'s.
+        case .name, .fileExtension:
             return lhs.name.localizedStandardCompare(rhs.name)
         case .size:
             return compareValues(
@@ -390,9 +396,6 @@ public struct DirectoryModel: Sendable {
                 date.date(of: lhs) ?? FileEntry.unknownDate,
                 date.date(of: rhs) ?? FileEntry.unknownDate
             )
-        case .fileExtension:
-            let byExt = lhs.fileExtension.localizedStandardCompare(rhs.fileExtension)
-            return byExt == .orderedSame ? lhs.name.localizedStandardCompare(rhs.name) : byExt
         }
     }
 

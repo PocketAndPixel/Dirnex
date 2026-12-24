@@ -46,11 +46,11 @@ enum CursorNamePeek {
 
     // MARK: - Showing
 
-    /// Float the cursor row's full name over `table`, if the Name column truncates it. `true` when a
+    /// Float the cursor row's full name over `surface`, if it is drawn cut short. `true` when a
     /// panel went up.
     @discardableResult
-    static func show(for table: NSTableView) -> Bool {
-        guard let label = cursorNameLabel(in: table) else { return false }
+    static func show(for surface: any PaneSurface) -> Bool {
+        guard let label = cursorNameLabel(in: surface) else { return false }
         return ExpansionPanel.show(over: label, for: .commandHold)
     }
 
@@ -62,35 +62,30 @@ enum CursorNamePeek {
         ExpansionPanel.hide(ifShownBy: .commandHold)
     }
 
-    /// The cursor row's name label, when the row is on screen. `nil` for a table with no Name column,
-    /// no cursor, or a cursor scrolled out of view.
-    static func cursorNameLabel(in table: NSTableView) -> NSTextField? {
-        let row = table.selectedRow
-        let column = table.column(
-            withIdentifier: NSUserInterfaceItemIdentifier(PanelViewController.Column.name.rawValue)
-        )
-        guard row >= 0, column >= 0, table.visibleRect.intersects(table.rect(ofRow: row)),
-              let cell = table.view(atColumn: column, row: row, makeIfNecessary: false)
-              as? NSTableCellView else { return nil }
-        return cell.textField
+    /// The cursor row's name label, when the row is on screen. `nil` for a pane showing no names, with
+    /// no cursor, or with its cursor scrolled out of view.
+    static func cursorNameLabel(in surface: any PaneSurface) -> NSTextField? {
+        let row = surface.cursorRow
+        guard row >= 0, surface.visibleRect.intersects(surface.rect(ofRow: row)) else { return nil }
+        return surface.nameField(atRow: row, makeIfNecessary: false)
     }
 
     // MARK: - Monitors
 
     private static func handleFlagsChanged(_ event: NSEvent) {
         guard holdsCommandAlone(event.modifierFlags), let window = event.window, window.isKeyWindow,
-              let table = window.firstResponder as? FileTableView else {
+              let surface = window.firstResponder as? any PaneSurface else {
             hide()
             return
         }
         // Already up, or on its way: Caps Lock or fn changing under a held ⌘ is not a new hold.
         guard revealTimer == nil, ExpansionPanel.owner != .commandHold else { return }
-        let timer = Timer(timeInterval: TabShortcuts.revealDelay, repeats: false) { [weak table] _ in
+        let timer = Timer(timeInterval: TabShortcuts.revealDelay, repeats: false) { [weak surface] _ in
             MainActor.assumeIsolated {
                 revealTimer = nil
-                guard let table, holdsCommandAlone(NSEvent.modifierFlags),
-                      table.window?.firstResponder === table else { return }
-                show(for: table)
+                guard let surface, holdsCommandAlone(NSEvent.modifierFlags),
+                      surface.window?.firstResponder === surface else { return }
+                show(for: surface)
             }
         }
         RunLoop.main.add(timer, forMode: .common)
