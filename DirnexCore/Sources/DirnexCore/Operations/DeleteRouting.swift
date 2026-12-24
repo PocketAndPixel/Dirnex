@@ -63,3 +63,18 @@ public extension DeletePass.Outcome {
         return paths.filter { !kept.contains($0) }
     }
 }
+
+public extension OperationItemFailure {
+    /// What to call the item that refused: the name of the one asked for, or its path from there when
+    /// the refusal came from inside it (`Projects/2026/notes.txt`), since a bare `notes.txt` would not
+    /// say where to look.
+    var refusedName: String {
+        let asked = path.lastComponent
+        guard let refused = error.path, refused.backend == path.backend,
+              refused.path.hasPrefix(path.path + "/")
+        else {
+            return asked
+        }
+        return asked + refused.path.dropFirst(path.path.count)
+    }
+}

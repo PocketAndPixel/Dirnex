@@ -28222,6 +28222,54 @@ browsed archive closed the three plain "no" cells in LOCATION-SUPPORT.md's archi
 Progress). What the list still holds is M15's own cut. This summary moved out of the plan on
 2026-11-05. Three passes of 2026-12-22 were added later, at the top.
 
+**2026-12-24 — A permanent delete takes everything it can.** The day's other half of the entry below. A delete stopped
+at the first locked item with part of the folder gone, and which part depended on the order the disk listed it in.
+Oleg's rule: delete everything that can be deleted, then show the message for the first item that couldn't.
+
+- **Core:** `VFSBackend.removeAsMuchAsPossible(at:)`, which carries on past every refusal and then throws the first one,
+  with the path of the item that stayed. `LocalBackend` does it with a `FileManager` delegate, probed first
+  (docs/NOTES.md ▸ ACLs and file attributes). The default is `removeItem`, so a server and an archive are as they were.
+- **A locked folder stays whole,** and so does an item in one. Without that, the unlocked folders inside a locked one
+  were emptied and left standing.
+- **App:** the alert is about the item that stayed, named from the one deleted: *Couldn’t delete “permissions/folder1”*,
+  *“folder1” is locked. Turn off Locked in Get Info, then try again.* No new strings. It holds for any refusal, so a
+  file its folder's permissions protect is named too.
+- **Who gets it:** ⇧F8, F8 where there is no Trash, a sync's permanent deletes, and Empty Trash, which had a loop of its
+  own and now uses `DeletePass`. An overwrite and a move to another volume keep `removeItem`: a replace that has failed
+  gains nothing from taking more away.
+- `VFSError` moved to a file of its own, since `VFSBackend.swift` was two lines from the lint ceiling.
+- **Negative control:** without the locked check, the locked parent check or the composite's forward, a test failed each
+  time. The first run of the new tests also found that Cocoa resolves the links in the paths it reports.
+- **Checks:** core 6,988 tests, app 3,368 with the 1 known issue, both linters clean, the defaults unchanged. The live
+  suites were not run, since no server was up. Seen in `build/live-copy` on macOS 27.2: two locked folders among free
+  files, and one locked file two levels down. Empty Trash and a sync were not tried live.
+- **Left as it was:** in a search tab that lists both a folder and files inside it, rows for files that a partly refused
+  delete of the folder took away stay until the search is run again.
+
+**2026-12-24 — Deleting a folder with something locked inside says so.** Oleg pressed ⇧F8 on a folder holding two
+locked ones and was sent to Full Disk Access. The locked sentence of 2026-10-30 looked at the item and the folder it
+is in, and here neither was locked.
+
+- **Probed first:** `FileManager.removeItem` on a folder gives the same `EPERM` and names only the folder, whichever
+  item inside refused (docs/NOTES.md ▸ ACLs and file attributes).
+- **Core:** `PermissionRefusal.containsLocked(_:hasMore:)`. When a delete is refused and no lock is found on the item
+  or its folder, `notDeletable(_:)` walks what is left of the tree and stops at the second locked item. Walking 63 000
+  items took 0.24 s. A network volume is not walked, since its refusals are the server's, and a folder whose listing
+  is still in the cloud is not entered.
+- **App:** *“permissions” contains locked items, including “folder1”. Turn off Locked for them in Get Info, then try
+  again.* A single one has a sentence of its own, and an item further down is named by its path inside the folder. Both
+  are in all 14 languages, with each catalog's own words for Get Info and Locked. The Open System Settings button stays
+  off without code of its own.
+- **Everything that deletes through `LocalBackend.removeItem` got it.** Since the entry above, ⇧F8 and Empty Trash go
+  another way, which leaves an overwrite and the last step of a move to another volume. Those two were not tried live.
+- **Negative control:** with the old mapping back, the two core tests with a lock inside a folder failed, and the other
+  14 in `PermissionRefusalTests` passed.
+- **Checks:** core 6,978 tests, app 3,368 with the 1 known issue, both linters clean, the defaults unchanged. The live
+  suites were not run, since no server was up. Seen in `build/live-copy` on macOS 27.2: two locked folders in one, and
+  one locked file two levels down. The other languages were not seen on screen.
+- **Seen on the way:** a refused delete has already removed what it reached before the locked item, and the alert did
+  not say so. That became the entry above.
+
 **2026-12-24 — Get Info's rows stand clear of a scroll bar that takes room.** With scroll bars always shown, the
 right edge of fields, tables and separators was behind the bar, on every tab with a pane and in a server file's
 panel. Seen during the rounded rows pass below.

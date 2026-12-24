@@ -11499,6 +11499,24 @@ written. Several results changed the model, not just confirmed it.
   import and act on the link itself, matching Finder's Get Info.
 - **`FileManager.removeItem` fails on a `UF_IMMUTABLE` file**, so a test that locks one must unlock it
   before teardown or it strands the temp tree.
+  - **On a folder it never says which item inside refused.** Probed 2026-12-24 with locked folders, a
+    locked file two levels down and a `0500` folder: Cocoa's 513 over `EPERM` (`EACCES` for the mode)
+    each time, and `NSFilePath` was the folder passed in. So checking that path's own flags finds
+    nothing, and the tree has to be walked (`PermissionRefusal.notDeletable`; 63 000 items took 0.24 s).
+  - **It stops at the first refusal and does not put back what it had already removed.** With one
+    locked file two levels down, the two free files beside and above it were gone and the locked one
+    was left.
+  - **With a delegate it carries on.** `shouldProceedAfterError` answering `true` takes it past every
+    refusal, and it then **returns without throwing**, so the caller has to ask the delegate what stayed.
+    Every folder above such an item is refused as well, and Cocoa gives `EPERM` for it rather than
+    `ENOTEMPTY`, so only the first refusal says anything. 20 000 files took 0.66 s against 0.60 s.
+  - **Carrying on empties the unlocked folders inside a locked one.** `uchg` stops an unlink of the item
+    and of what is directly in it, and nothing deeper: with `folder1` locked and `folder1/sub` not,
+    `sub/x` was deleted and `sub` stayed. `shouldRemoveItemAtPath` comes for a folder before its
+    contents, and answering `false` there leaves it whole.
+  - **The delegate's paths have the links on the way resolved** (`/private/var/…` for `/var/…`), so they do
+    not start with the path that was passed in. The first item it asks about is the root, which gives
+    its resolved spelling (`DeleteRefusalRecorder`).
 - **`utimes` and `setattrlist(CRTIME)` are both `EPERM` on a locked file**, like `chmod` and `chown`
   — so date editing needs the same unlock/relock dance, not a separate design. Dates otherwise have
   no range to defend: a 2096 mtime and a pre-epoch 1938 one both applied cleanly, and a `Date`

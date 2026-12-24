@@ -254,6 +254,66 @@ struct PermissionSentenceTests {
         #expect(text != sentence(Self.ordinary))
     }
 
+    /// The reported case (2026-12-24): the folder in the title is not locked and what it holds is, so
+    /// both are named, and one locked item reads differently from several.
+    @Test("a folder holding locked items names itself and one of them")
+    func containsLockedNamesBoth() {
+        let folder = VFSPath.local("/Users/jane/Projects")
+        let item = VFSPath.local("/Users/jane/Projects/Frozen")
+        let one = sentence(folder, refusedBy: .containsLocked(item, hasMore: false))
+        let several = sentence(folder, refusedBy: .containsLocked(item, hasMore: true))
+        #expect(one != several)
+        for text in [one, several] {
+            #expect(text != sentence(folder))
+            #expect(text.contains("Projects"))
+            #expect(text.contains("Frozen"))
+            #expect(!text.contains("Projects/Frozen"))
+            guard readsEnglish else { continue }
+            #expect(text.contains("Locked"))
+            #expect(!text.contains("Full Disk Access"))
+        }
+    }
+
+    /// A bare name would not say where to look, so an item further down is named by its way there.
+    @Test("a locked item further down is named by its path inside the folder")
+    func containsLockedNamesTheWayDown() {
+        let folder = VFSPath.local("/Users/jane/Projects")
+        let item = VFSPath.local("/Users/jane/Projects/2026/old/notes.txt")
+        let text = sentence(folder, refusedBy: .containsLocked(item, hasMore: false))
+        #expect(text.contains("2026/old/notes.txt"))
+        #expect(!text.contains("/2026/old"))
+    }
+
+    /// The whole route on the real disk, as ⇧F8 takes it: everything beside the locked folder goes, and
+    /// the alert is about the locked folder, where it used to send the user to Full Disk Access.
+    @Test("a real delete of a folder with a locked one inside is reported as the locked one")
+    @MainActor
+    func realDeleteWithALockedFolderInside() throws {
+        let top = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dirnex-holds-locked-\(UUID().uuidString)").path
+        let locked = top + "/folder1"
+        try FileManager.default.createDirectory(atPath: locked, withIntermediateDirectories: true)
+        try Data().write(to: URL(fileURLWithPath: top + "/free.txt"))
+        #expect(chflags(locked, UInt32(UF_IMMUTABLE)) == 0)
+        defer {
+            chflags(locked, 0)
+            try? FileManager.default.removeItem(atPath: top)
+        }
+
+        // Through the composite, which is the backend a pane holds.
+        let backend = CompositeBackend(local: LocalBackend())
+        let failures = DeletePass.run([.local(top)], using: backend, permanent: true).failures
+        #expect(try FileManager.default.contentsOfDirectory(atPath: top) == ["folder1"])
+        let error = try #require(failures.first?.error)
+        #expect(
+            VFSErrorText.sentence(for: error) { _ in false }
+                == sentence(Self.ordinary, refusedBy: .locked(.local(locked)))
+        )
+        let name = VFSPath.local(top).lastComponent + "/folder1"
+        let title = PanelViewController.deletionFailureTitle(failures, permanent: true)
+        #expect(title == String(localized: "Couldn’t delete “\(name)”"))
+    }
+
     // MARK: - Only permission failures
 
     /// The branch reads the path, so it could in principle leak into other cases. Nothing else

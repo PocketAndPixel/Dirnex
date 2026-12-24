@@ -44,6 +44,10 @@ public extension VFSBackend {
         throw VFSError.unsupported(.removeItem)
     }
 
+    func removeAsMuchAsPossible(at path: VFSPath) throws {
+        try removeItem(at: path)
+    }
+
     @discardableResult
     func trashItem(at path: VFSPath) throws -> VFSPath? {
         throw VFSError.unsupported(.trash)

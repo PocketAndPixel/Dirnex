@@ -142,6 +142,112 @@ struct PermissionRefusalTests {
         #expect(mapped == .permissionDenied(lockedFile, refusedBy: .locked(lockedFile)))
     }
 
+    // MARK: - Something locked inside a folder being deleted
+
+    /// The reported shape (2026-12-24): an ordinary folder holding two locked ones, whose files are
+    /// locked too. Which folder the disk lists first is not fixed, so either may be the one named.
+    @Test("deleting a folder names a locked one inside it and says there are more")
+    func deletingAFolderWithLockedOnesInside() throws {
+        let tree = try TempTree()
+        defer { tree.cleanup() }
+        var locked: [String] = []
+        for name in ["folder1", "folder2"] {
+            try tree.makeDir("top/\(name)")
+            locked.append(try tree.writeFile("top/\(name)/a.txt", contents: "a"))
+            locked.append(tree.vfsPath("top/\(name)").path)
+        }
+        for path in locked { #expect(chflags(path, UInt32(UF_IMMUTABLE)) == 0) }
+        defer { for path in locked.reversed() { chflags(path, 0) } }
+
+        let top = tree.vfsPath("top")
+        let error = #expect(throws: VFSError.self) { try LocalBackend().removeItem(at: top) }
+        let expected = ["top/folder1", "top/folder2"].map {
+            VFSError.permissionDenied(
+                top,
+                refusedBy: .containsLocked(tree.vfsPath($0), hasMore: true)
+            )
+        }
+        #expect(error.map(expected.contains) == true)
+        for path in locked { #expect(FileManager.default.fileExists(atPath: path)) }
+    }
+
+    @Test("a single locked file is found however deep it is")
+    func oneLockedFileDeepInside() throws {
+        let tree = try TempTree()
+        defer { tree.cleanup() }
+        try tree.makeDir("top/a/b")
+        try tree.writeFile("top/a/b/free.txt", contents: "f")
+        let file = try tree.writeFile("top/a/b/locked.txt", contents: "l")
+        #expect(chflags(file, UInt32(UF_IMMUTABLE)) == 0)
+        defer { chflags(file, 0) }
+
+        let top = tree.vfsPath("top")
+        let inside = PermissionRefusal.containsLocked(
+            tree.vfsPath("top/a/b/locked.txt"),
+            hasMore: false
+        )
+        #expect(throws: VFSError.permissionDenied(top, refusedBy: inside)) {
+            try LocalBackend().removeItem(at: top)
+        }
+    }
+
+    /// The folder's own lock is the first thing in the way, so it is what the user is told about.
+    @Test("a folder that is locked itself is named ahead of what it holds")
+    func theFoldersOwnLockComesFirst() throws {
+        let tree = try TempTree()
+        defer { tree.cleanup() }
+        let folder = try tree.makeDir("top")
+        let file = try tree.writeFile("top/a.txt", contents: "a")
+        #expect(chflags(file, UInt32(UF_IMMUTABLE)) == 0)
+        #expect(chflags(folder, UInt32(UF_IMMUTABLE)) == 0)
+        defer {
+            chflags(folder, 0)
+            chflags(file, 0)
+        }
+
+        let top = tree.vfsPath("top")
+        #expect(throws: VFSError.permissionDenied(top, refusedBy: .locked(top))) {
+            try LocalBackend().removeItem(at: top)
+        }
+    }
+
+    /// A link's own flags are its own, and what it points at is not inside the folder: deleting the
+    /// folder removes the link and leaves the target, so a locked target is in nobody's way.
+    @Test("a locked item behind a symbolic link is not inside the folder")
+    func linkTargetsAreNotInside() throws {
+        let tree = try TempTree()
+        defer { tree.cleanup() }
+        let outside = try tree.makeDir("outside")
+        let folder = try tree.makeDir("top")
+        try tree.writeFile("outside/a.txt", contents: "a")
+        try FileManager.default.createSymbolicLink(
+            atPath: folder + "/link",
+            withDestinationPath: outside
+        )
+        #expect(chflags(outside, UInt32(UF_IMMUTABLE)) == 0)
+        defer { chflags(outside, 0) }
+
+        #expect(PermissionRefusal.notDeletable(tree.vfsPath("top")) == .unattributed)
+    }
+
+    /// Refusals no lock explains keep the answer they had: a mode refusal deep inside is still the
+    /// items' permissions, and a tree with nothing locked in it stays unattributed.
+    @Test("a delete refused by something other than a lock is not called locked")
+    func otherDeleteRefusals() throws {
+        let tree = try TempTree()
+        defer { tree.cleanup() }
+        let closed = try tree.makeDir("top/closed")
+        try tree.writeFile("top/closed/a.txt", contents: "a")
+        #expect(PermissionRefusal.notDeletable(tree.vfsPath("top")) == .unattributed)
+
+        #expect(chmod(closed, 0o500) == 0)
+        defer { chmod(closed, 0o755) }
+        let top = tree.vfsPath("top")
+        #expect(throws: VFSError.permissionDenied(top, refusedBy: .itemPermissions)) {
+            try LocalBackend().removeItem(at: top)
+        }
+    }
+
     /// The negative half on the same disk: an `EPERM` with nothing locked stays unattributed, so the
     /// refusals Full Disk Access does lift keep the sentence that names it.
     @Test("nothing locked leaves an EPERM unattributed")

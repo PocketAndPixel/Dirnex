@@ -213,6 +213,10 @@ final class CompositeBackend: VFSBackend, @unchecked Sendable {
         try backend(for: path).removeItem(at: path)
     }
 
+    func removeAsMuchAsPossible(at path: VFSPath) throws {
+        try backend(for: path).removeAsMuchAsPossible(at: path)
+    }
+
     @discardableResult
     func trashItem(at path: VFSPath) throws -> VFSPath? {
         try backend(for: path).trashItem(at: path)

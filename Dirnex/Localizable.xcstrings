@@ -204546,6 +204546,184 @@
         }
       }
     },
+    "“%@” contains a locked item, “%@”. Turn off Locked for it in Get Info, then try again.": {
+      "comment": "Error sentence: a folder can't be deleted because one item inside it is locked (Finder's Locked, UF_IMMUTABLE). The first %@ is the folder's name, the second the locked item's name or path inside it. \"Locked\" and \"Get Info\" are the names Get Info uses.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ enthält ein gesichertes Objekt: „%2$@“. Deaktivieren Sie dafür „Gesichert“ unter „Informationen“ und versuchen Sie es erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” contains a locked item, “%2$@”. Turn off Locked for it in Get Info, then try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» contiene un ítem bloqueado: «%2$@». Desactiva «Bloqueado» para ese ítem en Obtener información y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» contient un élément verrouillé : «%2$@». Décochez «Verrouillé» pour cet élément dans Lire les informations, puis réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” contiene un elemento bloccato: “%2$@”. Disattiva “Bloccato” per questo elemento in Ottieni informazioni, poi riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”には、ロックされた項目“%2$@”が含まれています。“情報を見る”でその“ロック”をオフにしてから、もう一度試してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”에 잠겨 있는 항목 “%2$@”이(가) 있습니다. 정보 가져오기에서 해당 항목의 ‘잠김’을 끈 다음 다시 시도하십시오."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” bevat een beveiligd onderdeel: “%2$@”. Schakel ‘Beveiligd’ voor dit onderdeel uit in Toon info en probeer het opnieuw."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder „%1$@” zawiera zablokowany element: „%2$@”. Wyłącz dla niego opcję „Zablokowany” w oknie Pokaż informacje i spróbuj ponownie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” contém um item bloqueado: “%2$@”. Desative “Bloqueado” para esse item em Obter informações e tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка «%1$@» содержит защищённый объект «%2$@». Снимите для него флажок «Защищённый» в окне «Свойства» и повторите попытку."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка «%1$@» містить захищений об’єкт «%2$@». Зніміть для нього позначку «Захищений» у вікні «Властивості» і повторіть спробу."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”包含一个已锁定的项目“%2$@”。请在“显示简介”中关闭该项目的“已锁定”，然后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」包含一個已鎖定的項目「%2$@」。請在「顯示簡介」中關閉該項目的「已鎖定」，然後再試一次。"
+          }
+        }
+      }
+    },
+    "“%@” contains locked items, including “%@”. Turn off Locked for them in Get Info, then try again.": {
+      "comment": "Error sentence: a folder can't be deleted because several items inside it are locked (Finder's Locked, UF_IMMUTABLE). The first %@ is the folder's name, the second one locked item's name or path inside it. \"Locked\" and \"Get Info\" are the names Get Info uses.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ enthält gesicherte Objekte, darunter „%2$@“. Deaktivieren Sie für diese „Gesichert“ unter „Informationen“ und versuchen Sie es erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” contains locked items, including “%2$@”. Turn off Locked for them in Get Info, then try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» contiene ítems bloqueados, entre ellos «%2$@». Desactiva «Bloqueado» para esos ítems en Obtener información y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» contient des éléments verrouillés, dont «%2$@». Décochez «Verrouillé» pour ces éléments dans Lire les informations, puis réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” contiene elementi bloccati, tra cui “%2$@”. Disattiva “Bloccato” per questi elementi in Ottieni informazioni, poi riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”には、“%2$@”などロックされた項目が含まれています。“情報を見る”でそれらの“ロック”をオフにしてから、もう一度試してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”에 “%2$@” 등 잠겨 있는 항목이 있습니다. 정보 가져오기에서 해당 항목의 ‘잠김’을 끈 다음 다시 시도하십시오."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” bevat beveiligde onderdelen, waaronder “%2$@”. Schakel ‘Beveiligd’ voor deze onderdelen uit in Toon info en probeer het opnieuw."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder „%1$@” zawiera zablokowane elementy, między innymi „%2$@”. Wyłącz dla nich opcję „Zablokowany” w oknie Pokaż informacje i spróbuj ponownie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” contém itens bloqueados, incluindo “%2$@”. Desative “Bloqueado” para esses itens em Obter informações e tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка «%1$@» содержит защищённые объекты, в том числе «%2$@». Снимите для них флажок «Защищённый» в окне «Свойства» и повторите попытку."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка «%1$@» містить захищені об’єкти, зокрема «%2$@». Зніміть для них позначку «Захищений» у вікні «Властивості» і повторіть спробу."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”包含已锁定的项目，其中包括“%2$@”。请在“显示简介”中关闭这些项目的“已锁定”，然后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」包含已鎖定的項目，其中包括「%2$@」。請在「顯示簡介」中關閉這些項目的「已鎖定」，然後再試一次。"
+          }
+        }
+      }
+    },
     "“%@” could not be run.": {
       "comment": "Shortcuts error when an operation could not be dispatched; %@ is its name.",
       "localizations": {
