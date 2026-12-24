@@ -28222,6 +28222,38 @@ browsed archive closed the three plain "no" cells in LOCATION-SUPPORT.md's archi
 Progress). What the list still holds is M15's own cut. This summary moved out of the plan on
 2026-11-05. Three passes of 2026-12-22 were added later, at the top.
 
+**2026-12-24 — ⇧F8 leaves a protected folder whole.** A folder that can't be deleted itself, while its contents can, was
+emptied and left standing. macOS puts such a rule ("everyone deny delete") on the home folder, Documents, Desktop and
+Downloads. Oleg's rule: the same as a locked folder, so it stays with everything in it, and what is beside it goes.
+
+- **Fix, in the core:** the delete asks the kernel about each folder before going into it, as it already read the lock
+  (`DeleteRefusalRecorder`). It covers the deny rule, and a folder inside one that can't be written to. The alert names
+  the folder, with the sentence for file permissions.
+- **Read-only is not protected:** an empty `0555` folder in one that can be written to is still deleted.
+- **On a network volume nothing is asked,** since the permissions there are the server's. A folder the server refuses
+  can still be emptied first.
+- **Negative control:** without the question the three new tests about such folders failed; asking whether the folder can
+  be written to instead failed five, the one about an empty read-only folder among them.
+- **Checks:** core 6,995 tests, app 3,369 with the 1 known issue, both linters clean, the defaults unchanged. The live
+  suites were not run, since no server was up. Seen in `build/live-copy` on macOS 27.2: a folder with the deny rule
+  among free files. A real Documents folder and a network volume were not tried.
+
+**2026-12-24 — F8 says when permissions keep an item out of the Trash.** Oleg asked what a delete does when the user
+has no rights to it. ⇧F8 named the permissions, and F8 on the same file offered Full Disk Access, with its button.
+
+- **Cause:** `trashItem` gives one error for a lock and a permission, with no errno under it. The lock was read off the
+  flags since 2026-10-30, and everything else was taken for privacy protection.
+- **Fix, in the core:** `PermissionRefusal.notTrashable(_:)` asks the kernel whether the item may leave its folder
+  (docs/NOTES.md ▸ ACLs and file attributes). The sentence is the one ⇧F8 has, so there are no new strings, and the Open
+  System Settings button goes with the old one.
+- **Not the same question as a delete's:** a read-only folder can be deleted but not moved, since a move writes to the
+  folder itself. F8 now names its permissions too.
+- **Negative control:** with the old mapping back, all three new core tests failed; with links followed, or without the
+  question about the folder itself, one did.
+- **Checks:** core 6,991 tests, app 3,369 with the 1 known issue, both linters clean, the defaults unchanged. The live
+  suites were not run, since no server was up. Seen in `build/live-copy` on macOS 27.2: a file in a folder that can't be
+  written to, and a read-only folder. A real privacy refusal was not tried; it should keep the Full Disk Access advice.
+
 **2026-12-24 — A permanent delete takes everything it can.** The day's other half of the entry below. A delete stopped
 at the first locked item with part of the folder gone, and which part depended on the order the disk listed it in.
 Oleg's rule: delete everything that can be deleted, then show the message for the first item that couldn't.

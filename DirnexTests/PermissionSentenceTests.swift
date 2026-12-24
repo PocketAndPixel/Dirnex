@@ -314,6 +314,33 @@ struct PermissionSentenceTests {
         #expect(title == String(localized: "Couldn’t delete “\(name)”"))
     }
 
+    /// F8 on a file whose folder this account can't write to, as a pane sends it. The sheet used to
+    /// send the user to Full Disk Access (found 2026-12-24).
+    @Test("a real F8 that permissions refuse says so")
+    @MainActor
+    func realTrashRefusedByPermissions() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dirnex-read-only-\(UUID().uuidString)").path
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try Data().write(to: URL(fileURLWithPath: folder + "/a.txt"))
+        #expect(chmod(folder, 0o555) == 0)
+        defer {
+            chmod(folder, 0o755)
+            try? FileManager.default.removeItem(atPath: folder)
+        }
+
+        let backend = CompositeBackend(local: LocalBackend())
+        let outcome = DeletePass.run([.local(folder + "/a.txt")], using: backend, permanent: false)
+        let error = try #require(outcome.failures.first?.error)
+        #expect(
+            VFSErrorText.sentence(for: error) { _ in false }
+                == sentence(Self.ordinary, refusedBy: .itemPermissions)
+        )
+        let title = PanelViewController.deletionFailureTitle(outcome.failures, permanent: false)
+        let name = "a.txt"
+        #expect(title == String(localized: "Couldn’t move “\(name)” to the Trash"))
+    }
+
     // MARK: - Only permission failures
 
     /// The branch reads the path, so it could in principle leak into other cases. Nothing else

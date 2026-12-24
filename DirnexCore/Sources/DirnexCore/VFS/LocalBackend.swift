@@ -217,7 +217,9 @@ public struct LocalBackend: VFSBackend {
         if nsError.domain == NSCocoaErrorDomain, nsError.code == NSFeatureUnsupportedError {
             return .unsupported(.trash)
         }
-        return mapCocoaError(error, path: path)
+        let mapped = mapCocoaError(error, path: path)
+        guard mapped == .permissionDenied(path) else { return mapped }
+        return .permissionDenied(path, refusedBy: .notTrashable(path))
     }
 
     /// Translate a `FileManager` failure into a `VFSError`, recovering the POSIX errno

@@ -71,6 +71,30 @@ extension PermissionRefusal {
         return .containsLocked(.local(first), hasMore: locked.count > 1)
     }
 
+    /// What refused moving `path` to the Trash: ``notPermitted(at:flags:)``'s answer, or else
+    /// ``itemPermissions`` when the item's own permissions, or its folder's, do not let it leave.
+    ///
+    /// `trashItem` gives a lock, a mode and an ACL one and the same error, with no errno (probed
+    /// 2026-12-24), so the kernel is asked instead: `EACCES` is a permission, and `EPERM` a lock or
+    /// privacy protection, as above. A folder has to be writable itself as well, since a move changes
+    /// its `..`, while a delete does not ask for that. A symlink is asked about as the link it is.
+    static func notTrashable(_ path: VFSPath) -> PermissionRefusal {
+        let refusal = notPermitted(at: [path])
+        guard refusal == .unattributed, path.backend == .local else { return refusal }
+        var info = stat()
+        guard lstat(path.path, &info) == 0 else { return .unattributed }
+        let isFolder = info.st_mode & S_IFMT == S_IFDIR
+        let refused = refusesByPermissions(_DELETE_OK, at: path.path)
+            || (isFolder && refusesByPermissions(_APPEND_OK, at: path.path))
+        return refused ? .itemPermissions : .unattributed
+    }
+
+    /// Whether the kernel refuses `access` (`_DELETE_OK` and the like) to the item at `path`, a symlink
+    /// as the link it is, because of permissions: the item's own, or the folder's it is in.
+    static func refusesByPermissions(_ access: Int32, at path: String) -> Bool {
+        faccessat(AT_FDCWD, path, access, AT_SYMLINK_NOFOLLOW) != 0 && errno == EACCES
+    }
+
     /// Up to `limit` locked items inside the folder at `root`, a folder ahead of what it holds. Empty
     /// for anything that is not a folder; a symlink is never followed.
     private static func lockedItems(inside root: String, limit: Int) -> [String] {
@@ -96,7 +120,7 @@ extension PermissionRefusal {
         return found
     }
 
-    private static func isOnLocalVolume(_ path: String) -> Bool {
+    static func isOnLocalVolume(_ path: String) -> Bool {
         var info = statfs()
         guard statfs(path, &info) == 0 else { return false }
         return info.f_flags & UInt32(MNT_LOCAL) != 0

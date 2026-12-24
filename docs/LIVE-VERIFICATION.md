@@ -785,6 +785,9 @@ so a trap goes here only if it can bite any live run; one tied to an area goes u
   second capture a moment later drew it. The next Find came back with image *and* summary both
   stale — there the async search had simply not landed yet. Either way the first capture said the
   action did nothing; take another before believing it.
+  - **A sheet raised in a background app can stay blank in every capture.** Seen 2026-12-24 on F8's failure alert in
+    `build/live-copy`: three captures over several seconds showed the panel with no text and no button, while the
+    accessibility tree had both and the app was idle. With the copy in front, the same alert drew in full.
   - **A window under another of the same app at the same frame can capture as the one on top.** Seen
     2026-12-18 on Get Info in `build/live-copy`, which opens every panel at one spot. Two PDF panels
     captured as the Dirnex.app panel above them, while each capture's accessibility tree still named

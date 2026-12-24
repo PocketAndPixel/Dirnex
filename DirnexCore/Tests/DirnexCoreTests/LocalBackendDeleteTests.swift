@@ -129,6 +129,88 @@ struct LocalBackendDeleteTests {
         #expect(left(in: tree) == ["frozen", "frozen/sub", "frozen/sub/a.txt"])
     }
 
+    // MARK: - A folder whose permissions keep it
+
+    /// The rule macOS itself puts on Documents, Desktop and the rest of a home folder.
+    private func denyDelete(_ path: String) throws {
+        let chmod = Process()
+        chmod.executableURL = URL(fileURLWithPath: "/bin/chmod")
+        chmod.arguments = ["+a", "everyone deny delete", path]
+        try chmod.run()
+        chmod.waitUntilExit()
+        #expect(chmod.terminationStatus == 0)
+    }
+
+    /// Everything in it could be deleted, and was, before the folder itself was refused.
+    @Test("a folder that may not be deleted stays whole and everything beside it goes")
+    func protectedFolderInside() throws {
+        let tree = try TempTree()
+        defer { tree.cleanup() }
+        let folder = try tree.makeDir("top/kept")
+        try tree.makeDir("top/kept/sub")
+        try tree.makeDir("top/free/deep")
+        for name in ["kept/a.txt", "kept/sub/b.txt", "free/deep/c.txt", "0.txt", "z.txt"] {
+            try tree.writeFile("top/\(name)", contents: "x")
+        }
+        try denyDelete(folder)
+
+        let item = tree.vfsPath("top/kept")
+        #expect(throws: refusal(item, .itemPermissions)) {
+            try backend.removeAsMuchAsPossible(at: tree.vfsPath("top"))
+        }
+        #expect(left(in: tree) == [
+            "top", "top/kept", "top/kept/a.txt", "top/kept/sub", "top/kept/sub/b.txt"
+        ])
+    }
+
+    @Test("the folder asked for stays whole when it may not be deleted itself")
+    func protectedFolderItself() throws {
+        let tree = try TempTree()
+        defer { tree.cleanup() }
+        try denyDelete(tree.makeDir("Documents"))
+        try tree.writeFile("Documents/a.txt", contents: "a")
+
+        let folder = tree.vfsPath("Documents")
+        #expect(throws: refusal(folder, .itemPermissions)) {
+            try backend.removeAsMuchAsPossible(at: folder)
+        }
+        #expect(left(in: tree) == ["Documents", "Documents/a.txt"])
+    }
+
+    /// The mode's way to the same thing: `sub` can be written to, and the folder it is in cannot.
+    @Test("a folder in one that can't be written to stays whole, asked for or met on the way")
+    func folderInAReadOnlyFolder() throws {
+        let tree = try TempTree()
+        defer { tree.cleanup() }
+        let closed = try tree.makeDir("top/closed")
+        try tree.makeDir("top/closed/sub")
+        try tree.writeFile("top/closed/sub/a.txt", contents: "a")
+        try tree.writeFile("top/free.txt", contents: "f")
+        #expect(chmod(closed, 0o555) == 0)
+        defer { chmod(closed, 0o755) }
+
+        let sub = tree.vfsPath("top/closed/sub")
+        for (asked, stays) in [("top/closed/sub", ["top/free.txt"]), ("top", [])] {
+            #expect(throws: refusal(sub, .itemPermissions)) {
+                try backend.removeAsMuchAsPossible(at: tree.vfsPath(asked))
+            }
+            #expect(left(in: tree) == [
+                "top", "top/closed", "top/closed/sub", "top/closed/sub/a.txt"
+            ] + stays)
+        }
+    }
+
+    /// Read-only is not protected: its own folder decides whether it goes.
+    @Test("an empty read-only folder still goes")
+    func emptyReadOnlyFolder() throws {
+        let tree = try TempTree()
+        defer { tree.cleanup() }
+        #expect(try chmod(tree.makeDir("top/empty"), 0o555) == 0)
+
+        try backend.removeAsMuchAsPossible(at: tree.vfsPath("top"))
+        #expect(left(in: tree).isEmpty)
+    }
+
     @Test("with nothing in the way it all goes, and a link's target stays")
     func nothingInTheWay() throws {
         let tree = try TempTree()

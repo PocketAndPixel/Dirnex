@@ -11514,9 +11514,21 @@ written. Several results changed the model, not just confirmed it.
     and of what is directly in it, and nothing deeper: with `folder1` locked and `folder1/sub` not,
     `sub/x` was deleted and `sub` stayed. `shouldRemoveItemAtPath` comes for a folder before its
     contents, and answering `false` there leaves it whole.
+  - **So does carrying on in a folder that may not be deleted itself,** by an ACL that denies it (macOS's own on
+    Documents and Desktop) or a parent that can't be written to: all of its contents went first, with or without a
+    delegate. `faccessat(…, _DELETE_OK, …)` tells beforehand (below).
   - **The delegate's paths have the links on the way resolved** (`/private/var/…` for `/var/…`), so they do
     not start with the path that was passed in. The first item it asks about is the root, which gives
     its resolved spelling (`DeleteRefusalRecorder`).
+- **`FileManager.trashItem` gives a lock, a mode and an ACL one error,** Cocoa's 513 over `NSOSStatusErrorDomain`
+  -5000 with no errno, and it is 513 with no errno for a File Provider item as well (▸ The Trash). Probed 2026-12-24.
+  What tells them apart is asking the kernel: `faccessat(…, _DELETE_OK, AT_SYMLINK_NOFOLLOW)` answered `EACCES` for a
+  folder that can't be written to and for an ACL that denies delete, and `EPERM` for a lock (`PermissionRefusal.notTrashable`).
+  - **A `0555` folder can be deleted and not trashed.** Its parent lets it go, but a move to another parent also has to
+    write to the folder itself, which `_APPEND_OK` answers for. A mode 000 *file* went to the Trash.
+  - **Plain `access` follows a symlink**, so it answers for the target: wrong both ways round for a link into or out of
+    a closed folder.
+  - A `0444` file in a folder that can be written to is deleted without a word, by F8 and ⇧F8 alike: the folder decides.
 - **`utimes` and `setattrlist(CRTIME)` are both `EPERM` on a locked file**, like `chmod` and `chown`
   — so date editing needs the same unlock/relock dance, not a separate design. Dates otherwise have
   no range to defend: a 2096 mtime and a pre-epoch 1938 one both applied cleanly, and a `Date`
